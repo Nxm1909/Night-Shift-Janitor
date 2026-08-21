@@ -1,6 +1,1818 @@
 {
   "version": 1,
   "skills": {
+    "Unity Architecture": {
+      "source": "cryptorabea/claude_unity_dev_plugin",
+      "sourceType": "github",
+      "skillPath": "skills/unity-architecture/SKILL.md",
+      "computedHash": "a45936cf895238e94814d0b2e66227a59d66a90d2e6782e4f2f8d398624fe747"
+    },
+    "Unity Fundamentals": {
+      "source": "cryptorabea/claude_unity_dev_plugin",
+      "sourceType": "github",
+      "skillPath": "skills/unity-fundamentals/SKILL.md",
+      "computedHash": "3108cb2c922bc28e43c62424e6c8f33b02cfa390bfae9d08a7477322c76d5664"
+    },
+    "Unity Performance": {
+      "source": "cryptorabea/claude_unity_dev_plugin",
+      "sourceType": "github",
+      "skillPath": "skills/unity-performance/SKILL.md",
+      "computedHash": "7cf718cb5941681cdf8d3ebd6b56d42ea964f9fabb940e65019d21586632308c"
+    },
+    "Unity Workflows": {
+      "source": "cryptorabea/claude_unity_dev_plugin",
+      "sourceType": "github",
+      "skillPath": "skills/unity-workflows/SKILL.md",
+      "computedHash": "4c35da2158278df84ed3205f8516e430e57720db0a9d9c3a811ca7ae396660b1"
+    },
+    "accessibility-compliance-accessibility-audit": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/accessibility-compliance-accessibility-audit/SKILL.md",
+      "computedHash": "88ca8b1875ecff37447776baa519f3f2bd309fd9936395b081e2f0136011dc94"
+    },
+    "agent-orchestration-improve-agent": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/agent-orchestration-improve-agent/SKILL.md",
+      "computedHash": "43d9c2e6b65984778514b2b0deef672690a686160dfe80c6471d7b13620171b5"
+    },
+    "agent-orchestration-multi-agent-optimize": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/agent-orchestration-multi-agent-optimize/SKILL.md",
+      "computedHash": "06e1882f7907796cb5049dc38c8fef550df32b31f8de764b47021b03c64a22a3"
+    },
+    "ai-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ai-engineer/SKILL.md",
+      "computedHash": "c608a15b7e1099b9f98c046d283af5f9e29b52cf59639c7e35f0425107a21a9e"
+    },
+    "airflow-dag-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/airflow-dag-patterns/SKILL.md",
+      "computedHash": "7eeccbb7c6d72eee4ce568bd6617c3fea24f383e6a3a228af8d05c1cca2bbe73"
+    },
+    "angular-migration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/angular-migration/SKILL.md",
+      "computedHash": "6c34d7ad04bbcf53950b804ab61d1a4c24f83f7c14caa8e71f0cfe82d3b89729"
+    },
+    "anti-reversing-techniques": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/anti-reversing-techniques/SKILL.md",
+      "computedHash": "cf7a467c406e25d3e2e49c449bdd60bce9bf813df1475e6396b84ba335f7845a"
+    },
+    "antigravity-skills-manager": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/antigravity-skills-manager/SKILL.md",
+      "computedHash": "7fad15aca60d115aef8a6f155726fa085b6d79611a7bed4c6f8fcbeda7fd7388"
+    },
+    "api-design-principles": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/api-design-principles/SKILL.md",
+      "computedHash": "cfdd3b4c1412f34f2fb6ee6c3e9fce721ea3a1624d4e3b2e3aa4db21b13ed721"
+    },
+    "api-documenter": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/api-documenter/SKILL.md",
+      "computedHash": "14792a8fdba78d78ef4d9542c1a872264fb0e9e2fec881a636a6ecbc9ada917c"
+    },
+    "api-testing-observability-api-mock": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/api-testing-observability-api-mock/SKILL.md",
+      "computedHash": "ea21ba1c515d16d0477a23754f6883ca6caa46f485fcf7f5a0b75cb0d73c3298"
+    },
+    "application-performance-performance-optimization": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/application-performance-performance-optimization/SKILL.md",
+      "computedHash": "ee29410c1161e89af86182877d2bbee61e461a7667444c636e111ad07f7b77d1"
+    },
+    "architect-review": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/architect-review/SKILL.md",
+      "computedHash": "170a5e1df7b050c19dacd9ef943122e565cb2f2dad8d7f95ddffe2f2e54a18d7"
+    },
+    "architecture-decision-records": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/architecture-decision-records/SKILL.md",
+      "computedHash": "7faaf0788d89bf32e85e4047727cc4f7a1abe30d14a4472f8bd5b130c213a11e"
+    },
+    "architecture-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/architecture-patterns/SKILL.md",
+      "computedHash": "bbe293d604d27ea57552560a3220876e264c3aeed51058b173836b492c9b8d13"
+    },
+    "arm-cortex-expert": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/arm-cortex-expert/SKILL.md",
+      "computedHash": "e1231e5ab88087758bcc23ff2e4baf8cc0a1ca81aa49735f6c7d11d87e2e4f75"
+    },
+    "article-illustrations": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/article-illustrations/SKILL.md",
+      "computedHash": "36a2f3d172bfd5f52215ccec79e1f76cade3b70d2bdc5c9f0208a592b257a588"
+    },
+    "async-python-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/async-python-patterns/SKILL.md",
+      "computedHash": "0210c5aff02486f976a2dac0bcc24e3dbd6bc2e70a297cb15d9d6e28dc978f5f"
+    },
+    "attack-tree-construction": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/attack-tree-construction/SKILL.md",
+      "computedHash": "16f1dedd2a8cacb144cf0c136c67d76fdb59657d1c156776af2681aece26a9f9"
+    },
+    "auth-implementation-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/auth-implementation-patterns/SKILL.md",
+      "computedHash": "975c2129bf11efd8c4cc81cf447d40bccd0b621dadcd54a567073c203e268ab7"
+    },
+    "backend-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/backend-architect/SKILL.md",
+      "computedHash": "4feefce5cbbe7fb54b40fe7cae85c06837789ba569966a47ddfcd4cc3cf81741"
+    },
+    "backend-development-feature-development": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/backend-development-feature-development/SKILL.md",
+      "computedHash": "073b26ff23590604617562b9f91a35739a942a1c27fd11943aebea1074a40454"
+    },
+    "backend-security-coder": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/backend-security-coder/SKILL.md",
+      "computedHash": "f9c4364e1c99867774b991f75908928973b497218e35270d7f9f8c2f48525635"
+    },
+    "backtesting-frameworks": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/backtesting-frameworks/SKILL.md",
+      "computedHash": "b94fbb8d039967debd50177091b986b765cc1825768b8b7ef2f45e815d7824da"
+    },
+    "bash-defensive-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/bash-defensive-patterns/SKILL.md",
+      "computedHash": "ded487a3f2485b3678c8ebbea702d959c4570cbe88127814c3136fd2ca8304ee"
+    },
+    "bash-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/bash-pro/SKILL.md",
+      "computedHash": "09e74574fd49d1dae99db14a2cf0a93c60718559716317b0d80a127baec06764"
+    },
+    "bats-testing-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/bats-testing-patterns/SKILL.md",
+      "computedHash": "2bd701be2e0075703bcdb6a72d9a1f492be7e6c061b7fdea6fb74de1755a8efe"
+    },
+    "bazel-build-optimization": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/bazel-build-optimization/SKILL.md",
+      "computedHash": "8e2574b58e9bd0ae4bb8b5c342cca4205b09730a6eab2ee4065ae28ebc4176c2"
+    },
+    "billing-automation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/billing-automation/SKILL.md",
+      "computedHash": "ee5bb0d2ce46e2c24fd98b5c9157d8650df10a36f11a0d9118c7845e07a45fe6"
+    },
+    "binary-analysis-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/binary-analysis-patterns/SKILL.md",
+      "computedHash": "d2be7b30c096217df8d7dfc7181d5f51cd21572cd4456ec96ec05c2f3611d8fa"
+    },
+    "blockchain-developer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/blockchain-developer/SKILL.md",
+      "computedHash": "68e2458cbaf11443646180b9d956b2d99f95f714bbf00be3deda70a07424421f"
+    },
+    "business-analyst": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/business-analyst/SKILL.md",
+      "computedHash": "2ca78c6a9edfe20160c0000b625ce20dfe7a8beb11eb5d3d9d9edd80611b93b9"
+    },
+    "c-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/c-pro/SKILL.md",
+      "computedHash": "adddd32cfe073100157d0e11f58e31135f4984e492aa42e6e8dc3e28f02fd73e"
+    },
+    "c4-architecture-c4-architecture": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/c4-architecture-c4-architecture/SKILL.md",
+      "computedHash": "87552ebcea95f1af03e3bfd89e61fb2d5d2b113e99c4de8cc8169685ab3e598a"
+    },
+    "c4-code": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/c4-code/SKILL.md",
+      "computedHash": "40a798ef8334347f88a3869dd9c572a670d5f108ceff7985212631f51f842a4f"
+    },
+    "c4-component": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/c4-component/SKILL.md",
+      "computedHash": "740127e71cba86eb7c81f970609538d949f07e155893aa3c0ea7321f957e4117"
+    },
+    "c4-container": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/c4-container/SKILL.md",
+      "computedHash": "a63a24084076e7860ef4de5c52af94afca6d154627a6c2756f31a22de1d9f5de"
+    },
+    "c4-context": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/c4-context/SKILL.md",
+      "computedHash": "f10a74f7ab751a387d68e5f096406ca9636e3f1d6a41d586211819a0d589de4d"
+    },
+    "changelog-automation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/changelog-automation/SKILL.md",
+      "computedHash": "f76e7314ba1119150af355f03d89864ecd7a5fb1a203fee9bf72f185dbd3d548"
+    },
+    "cicd-automation-workflow-automate": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cicd-automation-workflow-automate/SKILL.md",
+      "computedHash": "b44d0ce7d583f9f3f7f252dfff709ecaac2a0ff24ec303159afd2d5412c417a1"
+    },
+    "cloud-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cloud-architect/SKILL.md",
+      "computedHash": "54dfd049c876c3c963118d84d3a9a551076fc27b9cb300509abeb9966dab6e96"
+    },
+    "code-documentation-code-explain": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-documentation-code-explain/SKILL.md",
+      "computedHash": "b0bfd79a61b2eee44a33f21d17bde49a1b6e466efa86ed30b7f73bc4469af47f"
+    },
+    "code-documentation-doc-generate": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-documentation-doc-generate/SKILL.md",
+      "computedHash": "ea62797b4a45bde0e78a7dfef0b93cb8878b5dc69c301a2de97076dcb345ef2e"
+    },
+    "code-refactoring-context-restore": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-refactoring-context-restore/SKILL.md",
+      "computedHash": "ff0cc73da56878a614b1b2a09cb03c059dd967e30008302b323a95088d8ce890"
+    },
+    "code-refactoring-refactor-clean": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-refactoring-refactor-clean/SKILL.md",
+      "computedHash": "9f5fcc2ae59c89c37e99552235751a614383aa3908e43a90e23f4d62e3d38a16"
+    },
+    "code-refactoring-tech-debt": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-refactoring-tech-debt/SKILL.md",
+      "computedHash": "4a588f9351f60e285514472bcf453a414693745ee397b016c95effdd9eab9a2e"
+    },
+    "code-review-ai-ai-review": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-review-ai-ai-review/SKILL.md",
+      "computedHash": "4343f0586389222c376df57bb6cd1a14b243e74ce474f23b81c5af041f0c356d"
+    },
+    "code-review-excellence": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-review-excellence/SKILL.md",
+      "computedHash": "0d98ec6a73b7019b1368a72e2b4dd7a224eb4e6b87b3566b5b2e53641218a313"
+    },
+    "code-reviewer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/code-reviewer/SKILL.md",
+      "computedHash": "cbed8ef9ed1b1f735e655e9330607efe1836c5ccf5951d94642c8ec7f75c9b73"
+    },
+    "codebase-cleanup-deps-audit": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/codebase-cleanup-deps-audit/SKILL.md",
+      "computedHash": "fca61921556fa882587d03e3fb5e0c807389079fa1fd823afd7fe45dbb6cb287"
+    },
+    "codebase-cleanup-refactor-clean": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/codebase-cleanup-refactor-clean/SKILL.md",
+      "computedHash": "e0ec2b58a2a1bbd5d1af90628d1b312577157c25b1f5b317483c6cd49c4e9e7b"
+    },
+    "codebase-cleanup-tech-debt": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/codebase-cleanup-tech-debt/SKILL.md",
+      "computedHash": "6fd09c0c1c29515bbe58127fa46a43e2b4a13f1cb9ec166e6a2521eab0e17cee"
+    },
+    "competitive-landscape": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/competitive-landscape/SKILL.md",
+      "computedHash": "e340ee0978d44a6cbb654d9abe37a5e9c929f25643023d6f64ec6458a954c70b"
+    },
+    "comprehensive-review-full-review": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/comprehensive-review-full-review/SKILL.md",
+      "computedHash": "e7c2ad334c3742a0fcf5f3c6c69b458f04098e5098b7ad4333f20a1b5693f74f"
+    },
+    "comprehensive-review-pr-enhance": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/comprehensive-review-pr-enhance/SKILL.md",
+      "computedHash": "528d13d057439c725410128b55b515b491fd980a5c1c2c24743e5e415b9c0b9e"
+    },
+    "conductor-implement": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-implement/SKILL.md",
+      "computedHash": "15d9065ef54d9d85264509a9bc793874d5d040dd39ec83a53196ae6087864c9f"
+    },
+    "conductor-manage": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-manage/SKILL.md",
+      "computedHash": "59b0564b7fbb67565c8a2d6b7db18cf7f017df4572fd4b289bbd72c3fdc6adfc"
+    },
+    "conductor-new-track": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-new-track/SKILL.md",
+      "computedHash": "9b3fe63bcdea019ee502066bceb87f92b9e5a8837d0f72975c233315aeee1763"
+    },
+    "conductor-revert": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-revert/SKILL.md",
+      "computedHash": "05a57e08dedaa3bb4eb651f11223c2e43642958d0342ef18af428de5c555155d"
+    },
+    "conductor-setup": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-setup/SKILL.md",
+      "computedHash": "8a1ad1ecb42ddb109b284f7833960cbd70b11df3ac06b11571558269c8cd72b5"
+    },
+    "conductor-status": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-status/SKILL.md",
+      "computedHash": "e0cdb0013aa13f2d36864822584c7e4d9b04119497fc67bd760e05fae3fa18d5"
+    },
+    "conductor-validator": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/conductor-validator/SKILL.md",
+      "computedHash": "0f9567faad93402eaa99fec116329793f036d9bfa1d6ac85d1753a473f0b506e"
+    },
+    "content-marketer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/content-marketer/SKILL.md",
+      "computedHash": "e5239d8e70be74c58068fa723667d33271529d8aa684dca915caf629198d724b"
+    },
+    "context-driven-development": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/context-driven-development/SKILL.md",
+      "computedHash": "96d302d364c1ccb1e083379d75c118a571ee5e697075a39c84b9374557ad5b69"
+    },
+    "context-management-context-restore": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/context-management-context-restore/SKILL.md",
+      "computedHash": "024fc457e2b27e1f51b533b469ab38c567455607b90a529b50fc5996bc2e3cec"
+    },
+    "context-management-context-save": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/context-management-context-save/SKILL.md",
+      "computedHash": "3ba72c43c3d41c2a8b8a6b5f3c46ad34758c6dd9ebc0d9b618661e2da3169057"
+    },
+    "context-manager": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/context-manager/SKILL.md",
+      "computedHash": "0db190f6d1e030b8f5a60d734170575b4fc2624c8482eb9af8e348e49c9aa157"
+    },
+    "cost-optimization": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cost-optimization/SKILL.md",
+      "computedHash": "7bb89fb172d0ddf20e6a00010bff123dbad1abe312f7952dcd04016fc5a1b30e"
+    },
+    "cpp-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cpp-pro/SKILL.md",
+      "computedHash": "7c3259fb0861dbaeee2575d12cf01d31b2ad49c3a0b04f6ed51a5e95b1dc80f7"
+    },
+    "cqrs-implementation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/cqrs-implementation/SKILL.md",
+      "computedHash": "f4b15877a0050600778b3cf01fb5c989dfab287c4181c9aa4eab95815c95e834"
+    },
+    "csharp-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/csharp-pro/SKILL.md",
+      "computedHash": "b2383bec439b6db8f72fd48e6490af4d786c42d66915111e55d752ac8feeed26"
+    },
+    "customer-support": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/customer-support/SKILL.md",
+      "computedHash": "f6d052ab99b7e3fec0925994ca4d62386a52d7840f830c6deb4d5323e05104ec"
+    },
+    "data-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/data-engineer/SKILL.md",
+      "computedHash": "394d75c6bb2ddaeeb6ced771871197c02b6fce77b5a2c4c2b0be4da979cd6b64"
+    },
+    "data-engineering-data-driven-feature": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/data-engineering-data-driven-feature/SKILL.md",
+      "computedHash": "10c5139481ab4c2436317e0c2f204cb4eb3e18de8e49772cb6f002ecabc87866"
+    },
+    "data-engineering-data-pipeline": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/data-engineering-data-pipeline/SKILL.md",
+      "computedHash": "43a21177a2be08f3140c97aee73e577499e24bdf8548a8d88e9e7aa3b2e1aafe"
+    },
+    "data-quality-frameworks": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/data-quality-frameworks/SKILL.md",
+      "computedHash": "1b428c4c36432bda2a24760296bf1d589fd46d7818bf7155e91510619f1ce579"
+    },
+    "data-scientist": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/data-scientist/SKILL.md",
+      "computedHash": "1e30787693f26992d2491cada12ec8cc8cf1ca134f89eb30be1f0beb7205678b"
+    },
+    "data-storytelling": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/data-storytelling/SKILL.md",
+      "computedHash": "38fe87570408b0cddc576eb61d3ff6cb3bdba21e79151951005f87f674135123"
+    },
+    "database-admin": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-admin/SKILL.md",
+      "computedHash": "3749a44ac76c1b62d4546a0199a78caa2be2e0455cb349b52b9ddc05530e2daa"
+    },
+    "database-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-architect/SKILL.md",
+      "computedHash": "4200c80bbaa1c1ec1ef77363c99a87c3fe74c9768739e22ee41662c4d9621c02"
+    },
+    "database-cloud-optimization-cost-optimize": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-cloud-optimization-cost-optimize/SKILL.md",
+      "computedHash": "3e8f6ea1dd888f035e4c8bb51bafed7a9222facfd0d4ca39804e92860a398d49"
+    },
+    "database-migration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-migration/SKILL.md",
+      "computedHash": "17dfce6e8bfd99639149b40dceed0eae6df365ee22416eded8b43bd77e5794f8"
+    },
+    "database-migrations-migration-observability": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-migrations-migration-observability/SKILL.md",
+      "computedHash": "f892f605872b1e95096bbe99bd6d0b189caffe1f5729efa3d32d540fb6cb85ec"
+    },
+    "database-migrations-sql-migrations": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-migrations-sql-migrations/SKILL.md",
+      "computedHash": "3a46fd26937136ad4157ca977ec6ecbbd40f9ad9a260e9204850e0f718294a19"
+    },
+    "database-optimizer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/database-optimizer/SKILL.md",
+      "computedHash": "ebb4465f78f77f96b0fee6bc85cbcb90b06d80e0bb1e0d7719ff8c7382a84be7"
+    },
+    "dbt-transformation-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dbt-transformation-patterns/SKILL.md",
+      "computedHash": "69ac48f2ba1266fc307d8700cde9ae68f09b4a4003b2f4cc467c6f774fe233f8"
+    },
+    "debugger": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/debugger/SKILL.md",
+      "computedHash": "337bc20890823bd2786db557b3d2c5a0892bcc9d27ac3621ebdb22e3623a1e4f"
+    },
+    "debugging-strategies": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/debugging-strategies/SKILL.md",
+      "computedHash": "faca2695a7aee2dcbfb6dcda3b41edfe8d1ef3d03cfd6f85cdffadb1fd157d35"
+    },
+    "debugging-toolkit-smart-debug": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/debugging-toolkit-smart-debug/SKILL.md",
+      "computedHash": "76998e42815a2321393067f914d4b89630e91d4e859ad93d98d8b62ac28430a3"
+    },
+    "defi-protocol-templates": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/defi-protocol-templates/SKILL.md",
+      "computedHash": "6cda5c5535ecaac53053813ef0abf4c6f8eebb265cc82d33b3d1c46afe354e92"
+    },
+    "dependency-management-deps-audit": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dependency-management-deps-audit/SKILL.md",
+      "computedHash": "b2c550f6916d16830e9eafc9dc574c5173c769cace5fc7358ded73c1040d5d5b"
+    },
+    "dependency-upgrade": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dependency-upgrade/SKILL.md",
+      "computedHash": "6fd39eb7082a7bd0f2c4042e0f649c878a4eee8c23e5f803ebcd41f889dee8f2"
+    },
+    "deployment-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/deployment-engineer/SKILL.md",
+      "computedHash": "d74899f620bead8719a8fb2cf328a09c7ccaaf044b378d83526d7e0c86ca8256"
+    },
+    "deployment-pipeline-design": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/deployment-pipeline-design/SKILL.md",
+      "computedHash": "41c0e803689e5a93ad1f5bcc7d3adbaa136ab160fa849d49b12013e1d7897d9d"
+    },
+    "deployment-validation-config-validate": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/deployment-validation-config-validate/SKILL.md",
+      "computedHash": "a60c23c1ea3469f26083d16c79d87f5765576bfff19b9b570cbfeabefff1ca25"
+    },
+    "devops-troubleshooter": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/devops-troubleshooter/SKILL.md",
+      "computedHash": "20ddc745399dc95f7ec5eb358c3e010a7b9af57a1f5bfd38c0ce2a39be26df3f"
+    },
+    "distributed-debugging-debug-trace": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/distributed-debugging-debug-trace/SKILL.md",
+      "computedHash": "2421446d347432648911d47bfa031450ee7319ec3c7321c02a247824fda58bbe"
+    },
+    "distributed-tracing": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/distributed-tracing/SKILL.md",
+      "computedHash": "e909cc78ea586efe76af9d73656f17cf7a5227deb1c81f621fef4d88a848fed7"
+    },
+    "django-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/django-pro/SKILL.md",
+      "computedHash": "0cde00446035a687e0f0b7b378f355f789757d6a5a9574b23ed0151e0fe6cf28"
+    },
+    "docs-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/docs-architect/SKILL.md",
+      "computedHash": "040fa2f390f1dfc0fa376a29138b99c51133d1d1ed83e36b6bb34631a32290c1"
+    },
+    "documentation-generation-doc-generate": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/documentation-generation-doc-generate/SKILL.md",
+      "computedHash": "c9c9e4071e9a1d6c9ba4afe6a664aff0dc5dc85b34dcba5f94ba9fc7e503e3a7"
+    },
+    "dotnet-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dotnet-architect/SKILL.md",
+      "computedHash": "922c2a75a57df786c41ce87882bb06c34e971ecdc7a6249e2b94a21330989549"
+    },
+    "dotnet-backend-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dotnet-backend-patterns/SKILL.md",
+      "computedHash": "61ff28df0ee087ff6352ca78677095fa97908cd3128c4611e89676155019c650"
+    },
+    "dx-optimizer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/dx-optimizer/SKILL.md",
+      "computedHash": "a358f5773976e90dbcbfd7904defe28deb9d74f06f8846b39b6d27bb310c6890"
+    },
+    "e2e-testing-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/e2e-testing-patterns/SKILL.md",
+      "computedHash": "84b3e351cea3a265b9a6f43b818fc8018aa1c2ddf9e069e681ce5b6a474b5843"
+    },
+    "elixir-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/elixir-pro/SKILL.md",
+      "computedHash": "19822df6ee9c9863ac6a653110d50ce3fd29cb4c7637164aeadbd2e1e5cad373"
+    },
+    "embedding-strategies": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/embedding-strategies/SKILL.md",
+      "computedHash": "b56b7983d93e9ca2d8363f19942fbaa2e11e23638c4a6797698e4cabe2cd93f8"
+    },
+    "employment-contract-templates": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/employment-contract-templates/SKILL.md",
+      "computedHash": "995ee08f78b358a5e2b40a606cd682f76a4a07965de47bdc855ed53974c8021a"
+    },
+    "error-debugging-error-analysis": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-debugging-error-analysis/SKILL.md",
+      "computedHash": "1b79ebf54d1e35e1f8a7143d30b8b9658355f0b313c15ef7c393e8ac6e4501bf"
+    },
+    "error-debugging-error-trace": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-debugging-error-trace/SKILL.md",
+      "computedHash": "e4fd32b6398534b6580c6d3cad2951c2199e0cab0cd62e30f54a6df4afd0657f"
+    },
+    "error-debugging-multi-agent-review": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-debugging-multi-agent-review/SKILL.md",
+      "computedHash": "390eb2477512dddcb5afeba2be6165ec6ef3ec8e558a8f29d8eb0c87660c79dc"
+    },
+    "error-detective": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-detective/SKILL.md",
+      "computedHash": "2ae5b716e56b18e10f07e1ba5da70a754d8ffc975614c5cce5c74b7bc95ad258"
+    },
+    "error-diagnostics-error-analysis": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-diagnostics-error-analysis/SKILL.md",
+      "computedHash": "2d5d11d0eded1377af256b683e3fb8abcc952ca6fcc3f859f4563ee57355d23d"
+    },
+    "error-diagnostics-error-trace": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-diagnostics-error-trace/SKILL.md",
+      "computedHash": "c4ffc63422b1c92ef8a2159645fb6bb09cbd88444bfa9878734aaf863ec7b9c4"
+    },
+    "error-diagnostics-smart-debug": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-diagnostics-smart-debug/SKILL.md",
+      "computedHash": "3c419a68fc817942ff6744304766c71f5b4ac95edae1e0c459370d45fbb74d2d"
+    },
+    "error-handling-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/error-handling-patterns/SKILL.md",
+      "computedHash": "5896927de70615b3861a1c39de7f3eac8393b8fdf8a6a9b117408c33925cd73b"
+    },
+    "event-sourcing-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/event-sourcing-architect/SKILL.md",
+      "computedHash": "e6c0bcab449fda6975028bd73c69fbd6a44764be428cec44fdb169eec4c81ef1"
+    },
+    "event-store-design": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/event-store-design/SKILL.md",
+      "computedHash": "c55f71daaa1f501037f5fbf7ab1f0ced477e5788f778f98058c04b915b8fcfe7"
+    },
+    "fastapi-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/fastapi-pro/SKILL.md",
+      "computedHash": "7d0137467a120b4121c68453e6fe63a6d429cef1e2c347c83df60c095a857de0"
+    },
+    "fastapi-templates": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/fastapi-templates/SKILL.md",
+      "computedHash": "eb528ed7e7c71e0d5a0c99fa72bfa491c08fc56976c4a6c019337f772e3fdcf3"
+    },
+    "firmware-analyst": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/firmware-analyst/SKILL.md",
+      "computedHash": "d55b1d2473fa45ce4bde86b54c7d6ba613da754d56eaa1ff61696eaacd99351a"
+    },
+    "flutter-expert": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/flutter-expert/SKILL.md",
+      "computedHash": "b4c0481f2da9956fac25343ab59e15a161de67cae1dd10dd488fab693d67de5e"
+    },
+    "framework-migration-code-migrate": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/framework-migration-code-migrate/SKILL.md",
+      "computedHash": "0a3b4c7105c528f0c7554824cc28b32e2cff4fdf230f1f835290b61e650eb732"
+    },
+    "framework-migration-deps-upgrade": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/framework-migration-deps-upgrade/SKILL.md",
+      "computedHash": "a5e7dc63be12af343f6de9f2c40829521adbccdfa6dd624c65d9efe9a41ef17e"
+    },
+    "framework-migration-legacy-modernize": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/framework-migration-legacy-modernize/SKILL.md",
+      "computedHash": "adea31a71005989066a3552c43baa2e8b656088a46cf5f3359d7e381fd616741"
+    },
+    "frontend-developer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-developer/SKILL.md",
+      "computedHash": "a5e913546be2ecc6769d44034d35bde367fe7f9fb5712b7d4121c17b0c5df92a"
+    },
+    "frontend-mobile-development-component-scaffold": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-mobile-development-component-scaffold/SKILL.md",
+      "computedHash": "a9337184848be1f948167ef7545fd48d0803f8f89c791485fed01243100d8d2e"
+    },
+    "frontend-mobile-security-xss-scan": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-mobile-security-xss-scan/SKILL.md",
+      "computedHash": "5d64278de37f7b8d60d148124c7804858bac693ced99c9dc940647138a4c87f2"
+    },
+    "frontend-security-coder": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-security-coder/SKILL.md",
+      "computedHash": "f1bd7ec97b3a142faa645623092c5fcf970011e2f49a8f8677b78e07854546a5"
+    },
+    "full-stack-orchestration-full-stack-feature": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/full-stack-orchestration-full-stack-feature/SKILL.md",
+      "computedHash": "3bdebbefb2d197904b6b028673a216429657f84ca755c7b44c518cb26287d5a3"
+    },
+    "gdpr-data-handling": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/gdpr-data-handling/SKILL.md",
+      "computedHash": "6b1c8a2868025d2ddf4e87add0d16505527e269417dfd8b1397a93ccefd90636"
+    },
+    "git-advanced-workflows": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/git-advanced-workflows/SKILL.md",
+      "computedHash": "6d0f3938a2f99735ff94a277b2cfa4ee1d2de4b079e1b6c9b3f6fec82191cd7a"
+    },
+    "git-pr-workflows-git-workflow": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/git-pr-workflows-git-workflow/SKILL.md",
+      "computedHash": "8aedd07562ac12ea0e61a52cf26a6eee54766d182645da59f0ba72ed2c8aac64"
+    },
+    "git-pr-workflows-onboard": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/git-pr-workflows-onboard/SKILL.md",
+      "computedHash": "04fc0bea39ca843da0caa48f939e8ad8656a9b4c408d1a7359ec683d0efed978"
+    },
+    "git-pr-workflows-pr-enhance": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/git-pr-workflows-pr-enhance/SKILL.md",
+      "computedHash": "dcae5fc760a7e80bcea7b0c6a2d56cacac3aaa016aaffdb2c510335108afe8a7"
+    },
+    "github-actions-templates": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/github-actions-templates/SKILL.md",
+      "computedHash": "3cc8cc06448f6fe7da40672b050eac2b1417fa3409eeac228adc2f5b84f5b0c0"
+    },
+    "gitlab-ci-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/gitlab-ci-patterns/SKILL.md",
+      "computedHash": "0c33dbd0df2191487e166310923dd9ee14a4bc02446eeab7aed475157c0d32e0"
+    },
+    "gitops-workflow": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/gitops-workflow/SKILL.md",
+      "computedHash": "9ef1cbdccca7dca2c199e4c8ccfaea16f5a5cc80b5d3ca909eb7ca2b0e50f071"
+    },
+    "go-concurrency-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/go-concurrency-patterns/SKILL.md",
+      "computedHash": "f67e2ed9639dac21064810b3919991931728df9f770e0d1642c81a8a64a6b438"
+    },
+    "godot-gdscript-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/godot-gdscript-patterns/SKILL.md",
+      "computedHash": "f465ce64c8087fbd857f40c08a042d9dab3c359de8e3a600e94accbfc1b6a920"
+    },
+    "golang-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/golang-pro/SKILL.md",
+      "computedHash": "785db5fb797889b6cf2378e114bd79740c0ef7cf4df6e4bb9c246187adbec760"
+    },
+    "grafana-dashboards": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/grafana-dashboards/SKILL.md",
+      "computedHash": "19cefc70c984308bc022181d949c7fa6b1761cd5bc3f32323a928d85ebbacc71"
+    },
+    "graphql-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/graphql-architect/SKILL.md",
+      "computedHash": "ade118156130e53a992c2d05972826b94121f3b88c7c9a1db4299e034dbeebe0"
+    },
+    "haskell-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/haskell-pro/SKILL.md",
+      "computedHash": "ff59034582da272c327cc9938818948246f7a4d7ea479d015d6bf2d012b5d93a"
+    },
+    "helm-chart-scaffolding": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/helm-chart-scaffolding/SKILL.md",
+      "computedHash": "a8d10f0d86a32f4a08533f67713c51ddbbc8a610b7aee50896c2b88127b9efcf"
+    },
+    "hr-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/hr-pro/SKILL.md",
+      "computedHash": "343482dd8ec5c196211bec4fc533d52af2735c433641735ea407f6bde0b3b0ac"
+    },
+    "hybrid-cloud-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/hybrid-cloud-architect/SKILL.md",
+      "computedHash": "b68038810e813be46bd15a91f554a0cd00ed2b132d7c0afbfc21fe4bab4a3ed1"
+    },
+    "hybrid-cloud-networking": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/hybrid-cloud-networking/SKILL.md",
+      "computedHash": "36e67c91b4c1b765cd8380f5c4b26a76bcdf058a7fc0cf81e63f8051fabf90f0"
+    },
+    "hybrid-search-implementation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/hybrid-search-implementation/SKILL.md",
+      "computedHash": "c5c97df7d911665c5404fc510a623f46b71cba9f052d045a26d5a55631db179d"
+    },
+    "incident-responder": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/incident-responder/SKILL.md",
+      "computedHash": "8306dfe8342942923c0bdfd2a807e6c38ba7b52079721624b90933a6595f318d"
+    },
+    "incident-response-incident-response": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/incident-response-incident-response/SKILL.md",
+      "computedHash": "8d154a3481edc7f0a2c29bbffa9191278e37ca44947cb7f1736a710e9a987215"
+    },
+    "incident-response-smart-fix": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/incident-response-smart-fix/SKILL.md",
+      "computedHash": "6474e580c2283ffb79bb95b7e0784a0cb82e562f275e8b996b74ce7c7ab754e7"
+    },
+    "incident-runbook-templates": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/incident-runbook-templates/SKILL.md",
+      "computedHash": "b4a6e826f7b8440fbee946a7fb2179acf8a5ea2bdf214da68e818717b8ec994a"
+    },
+    "ios-developer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ios-developer/SKILL.md",
+      "computedHash": "e43078b5ac9b88fafc98e1b6185dd049295dc28049fdc01fa0721eaac3722889"
+    },
+    "istio-traffic-management": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/istio-traffic-management/SKILL.md",
+      "computedHash": "ccfc8fdc1b21b4f18cba0b527f2f4f21ba77c751a1ec09fced326f29f89ab5d4"
+    },
+    "java-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/java-pro/SKILL.md",
+      "computedHash": "44f683afc92cae6b5a3d8d98ffab106215500fd1f5d46ee61a488d5b20f8c769"
+    },
+    "javascript-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/javascript-pro/SKILL.md",
+      "computedHash": "5981cfe50e1bcd342b06d24ccd96657faac82e5176ce12806ad5b45bf17fa07c"
+    },
+    "javascript-testing-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/javascript-testing-patterns/SKILL.md",
+      "computedHash": "370b58f39514f0a630c14866984e4b96df953d7c46642d1bcc82b213b3b84410"
+    },
+    "javascript-typescript-typescript-scaffold": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/javascript-typescript-typescript-scaffold/SKILL.md",
+      "computedHash": "10fea1ec42e5c0927b5e4b56fa6e05c15e50222bf89790f9961c59fd81eeecb9"
+    },
+    "julia-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/julia-pro/SKILL.md",
+      "computedHash": "7de1c33db7502d2a265cb9a5b78b0edb00afc9762b6a36ded7ad982a994a74a5"
+    },
+    "k8s-manifest-generator": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/k8s-manifest-generator/SKILL.md",
+      "computedHash": "68176b76299d4312bb1f384b03566915249a3851ed5d898d36868f7c6c7604e3"
+    },
+    "k8s-security-policies": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/k8s-security-policies/SKILL.md",
+      "computedHash": "377ccd5ce0e8f5deeb70f2d461a0131b388fb38cc8d48355d7b621efa7ebb053"
+    },
+    "kpi-dashboard-design": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/kpi-dashboard-design/SKILL.md",
+      "computedHash": "e8be52486574a71521af24e4d063df2c098f974af194aaf8b3b683448cc3fbe2"
+    },
+    "kubernetes-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/kubernetes-architect/SKILL.md",
+      "computedHash": "60211a5187bdd513a7261411662fe1f1ff99ad2e6ad52d76ec19215463ffd301"
+    },
+    "langchain-architecture": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/langchain-architecture/SKILL.md",
+      "computedHash": "988803d14fa82c4734f4616a85f95798579aeaee6ce694dadf40f37ae62b31f6"
+    },
+    "legacy-modernizer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/legacy-modernizer/SKILL.md",
+      "computedHash": "3854346380105b6eebaa82628e10bd20a09c205b35658d8810eaf32ee4f3679b"
+    },
+    "legal-advisor": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/legal-advisor/SKILL.md",
+      "computedHash": "5398b3c1128fa3d35af2f1622660d072a6d460ac9ecc5af791002f298f0e4cdd"
+    },
+    "linkerd-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/linkerd-patterns/SKILL.md",
+      "computedHash": "783d7a7e0662bc5f8300d027449363a1f3c4e9815e9e74b46a8979ebd87b5c76"
+    },
+    "llm-application-dev-ai-assistant": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/llm-application-dev-ai-assistant/SKILL.md",
+      "computedHash": "cf86a76dd1c19f19d2f31c48c818021174eac2a352245fc30e3ade0f62faae4d"
+    },
+    "llm-application-dev-langchain-agent": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/llm-application-dev-langchain-agent/SKILL.md",
+      "computedHash": "691d662cf4b51f6b1ce4ab923e94f811a7970f14cb3c316d13fa9453c799dded"
+    },
+    "llm-application-dev-prompt-optimize": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/llm-application-dev-prompt-optimize/SKILL.md",
+      "computedHash": "682c0913f75be09f2a02d1ccd12ffff85b4626ab04183aef0dc8513c95bd2489"
+    },
+    "llm-evaluation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/llm-evaluation/SKILL.md",
+      "computedHash": "b196176a2e3bd6bd7272a5573b3534bfaef37990ab50e5cc59bea758ab816427"
+    },
+    "machine-learning-ops-ml-pipeline": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/machine-learning-ops-ml-pipeline/SKILL.md",
+      "computedHash": "24ce06f7acfca9e8ad04f79033aaed5e6bf7055eba440bf53a7e2282a78138cd"
+    },
+    "malware-analyst": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/malware-analyst/SKILL.md",
+      "computedHash": "5c8cc21104a55c86c4f436e8eb3941d8f918633dc3e5727effd75e853bb77f47"
+    },
+    "market-sizing-analysis": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/market-sizing-analysis/SKILL.md",
+      "computedHash": "a788e85171cb482b04eedf63a8cd2ad233bb9284fe7b99fc950d78f8987baf1b"
+    },
+    "memory-forensics": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/memory-forensics/SKILL.md",
+      "computedHash": "11db0e9df297ec41220b55e2c3a051054ff1296639a61cffb79a42eb7fb6f15f"
+    },
+    "memory-safety-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/memory-safety-patterns/SKILL.md",
+      "computedHash": "8cda2d40c4aa28e8c942e8f4ac51a425648dcb5422e853a3b349b58f1b596958"
+    },
+    "mermaid-expert": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mermaid-expert/SKILL.md",
+      "computedHash": "0d5be1090c94e988ecefb9d959eed4bcdf5da12e4198bd896f1c3fbc8b121bb1"
+    },
+    "microservices-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/microservices-patterns/SKILL.md",
+      "computedHash": "c2939ed16a5270d2229e730f34c9df971d592c25c00848b17eb56315aedf63ed"
+    },
+    "minecraft-bukkit-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/minecraft-bukkit-pro/SKILL.md",
+      "computedHash": "45f56a5605dd5b377bb69e0cc5fa11c37af2907ff6a811e7be27453201dacfd2"
+    },
+    "ml-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ml-engineer/SKILL.md",
+      "computedHash": "c50546463f9bb972924d1a611f116773f8dde82a4969cbac9ea75778bb286e0c"
+    },
+    "ml-pipeline-workflow": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ml-pipeline-workflow/SKILL.md",
+      "computedHash": "d177ae12980cb5b64f1ebdf5e3be5037d37f02c2dce17549c64eb84754e445db"
+    },
+    "mlops-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mlops-engineer/SKILL.md",
+      "computedHash": "62a966a153bfa088baf3e7b0dda115e4a89df14b783c67a6571d855662dc6f3f"
+    },
+    "mobile-developer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mobile-developer/SKILL.md",
+      "computedHash": "6d2fde183ebce0fd70919a3280f30616c5c0c057b007ca000cd81f67c1b4acff"
+    },
+    "mobile-security-coder": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mobile-security-coder/SKILL.md",
+      "computedHash": "5ad6f47d48a7a0d651885ae259593136e177ac086b0dce1d19888eb95c534bca"
+    },
+    "modern-javascript-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/modern-javascript-patterns/SKILL.md",
+      "computedHash": "236d4e36b23b3a89332ee574c94910b5a8a84affa288253cd651e17f902efdbc"
+    },
+    "monorepo-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/monorepo-architect/SKILL.md",
+      "computedHash": "689cd3f156d7487478d6c98c46d1598e20456ca86c88abd1ac290f8fb311eeaf"
+    },
+    "monorepo-management": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/monorepo-management/SKILL.md",
+      "computedHash": "8a5291301258f75125beb17f6165b7fc19059b5cc0cf58deb3740b45927575d3"
+    },
+    "mtls-configuration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/mtls-configuration/SKILL.md",
+      "computedHash": "ffc686327e343f5dbfb912f79e1ac1342c3b1afdb97330dcfcd83b5502f1e003"
+    },
+    "multi-cloud-architecture": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/multi-cloud-architecture/SKILL.md",
+      "computedHash": "43150cf6cef8a67346127fc84118034452f4c796624d3de62547c224e15b2e11"
+    },
+    "multi-platform-apps-multi-platform": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/multi-platform-apps-multi-platform/SKILL.md",
+      "computedHash": "d77efc811ed4c3a5f66909eceefc85eb48bbdf7e42b6a8f175b92a0ffa46e891"
+    },
+    "network-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/network-engineer/SKILL.md",
+      "computedHash": "0aed585fe9d45545bf878340f6e76c37b3b23c53ae3ce8ccc4943b985031e343"
+    },
+    "nextjs-app-router-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/nextjs-app-router-patterns/SKILL.md",
+      "computedHash": "f736e4d0c70ca1d1f103672ad5fee3a80caace22afc629fa5a6e120f2a85f70c"
+    },
+    "nft-standards": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/nft-standards/SKILL.md",
+      "computedHash": "ab47dcefaa7bdbd51dfa82e5f81a2b90aca1fec048490370bececd48fb8e73e3"
+    },
+    "nodejs-backend-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/nodejs-backend-patterns/SKILL.md",
+      "computedHash": "85b8899e30d4529f1f1ccf4b7e25ad76604f974e585013544fc9fd32feb25976"
+    },
+    "nx-workspace-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/nx-workspace-patterns/SKILL.md",
+      "computedHash": "62b9c0e249efe220dbea46e3c7874428524b9f88491f67c515b890dce6df59d4"
+    },
+    "observability-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/observability-engineer/SKILL.md",
+      "computedHash": "c0d7f6311febb6b1f1fe9d857a531198aa96c85d1b791b7168b76aedf3fcd581"
+    },
+    "observability-monitoring-monitor-setup": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/observability-monitoring-monitor-setup/SKILL.md",
+      "computedHash": "c54ad16604811e05298599741cb315ecdb35893b48e8403f1d7d3a4165b1c65d"
+    },
+    "observability-monitoring-slo-implement": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/observability-monitoring-slo-implement/SKILL.md",
+      "computedHash": "dafb3f3fc54f84cf0855b155bdc44a434c56634068cdd21849bb935f7edd0129"
+    },
+    "on-call-handoff-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/on-call-handoff-patterns/SKILL.md",
+      "computedHash": "dfc71c1d6853fee283e6bb380b84cafae36fbf3d381020a6a9a70d9757d27b8b"
+    },
+    "openapi-spec-generation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/openapi-spec-generation/SKILL.md",
+      "computedHash": "f0785caef3cd66eb423422457d58e621440b4dd4ca7c6aa2940918e7765306a6"
+    },
+    "payment-integration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/payment-integration/SKILL.md",
+      "computedHash": "de40ad788fa25ec0d22cf63bfd77aa95ad90f54e053af9c70df3d8e6a97adc2e"
+    },
+    "paypal-integration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/paypal-integration/SKILL.md",
+      "computedHash": "98d6c439eef5c1686eb20566d152968454391d11a213ca5e2600e806f251bcb6"
+    },
+    "pci-compliance": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/pci-compliance/SKILL.md",
+      "computedHash": "70341bafd8c98b437b30aae4beb6c24c589f8e58f3a76c9cdaf2c3127af819b0"
+    },
+    "performance-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/performance-engineer/SKILL.md",
+      "computedHash": "012b364e87b44c1ff50a86602325af8f2c1fa0ac2f9c3b0162f360db8ad24b8d"
+    },
+    "performance-testing-review-ai-review": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/performance-testing-review-ai-review/SKILL.md",
+      "computedHash": "69fdb6ed7fca9b65c30aac6b9d8fff5be4e2fad78a468012a0fe0660e81b3b77"
+    },
+    "performance-testing-review-multi-agent-review": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/performance-testing-review-multi-agent-review/SKILL.md",
+      "computedHash": "7c5fefb8df92dc0267624b226853c96c5f560275f136ba53761a3a9cf82b1105"
+    },
+    "php-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/php-pro/SKILL.md",
+      "computedHash": "bf540b138918cb7a19045e5423637a372d8dd3bc48ff2559f687d43540d9485e"
+    },
+    "posix-shell-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/posix-shell-pro/SKILL.md",
+      "computedHash": "9dd0d60a13d106a5d2e579c5293faee047953972d18754f93b542604bb61357b"
+    },
+    "postgresql": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/postgresql/SKILL.md",
+      "computedHash": "da80c5121e2d1c520aa449c515a738e8252ec85395eb065ce680bfbe44bcdc82"
+    },
+    "postmortem-writing": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/postmortem-writing/SKILL.md",
+      "computedHash": "4b167ad5305ef4575304b5f94092c60638483de0cc88a2deaa2149da71e3916b"
+    },
+    "projection-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/projection-patterns/SKILL.md",
+      "computedHash": "6936092460e171449a3ee54104610f359f3629a4770c1e79b837ebca70c4ba0c"
+    },
+    "prometheus-configuration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/prometheus-configuration/SKILL.md",
+      "computedHash": "51f4de3f910ec9b1041901d5fb170cfea58a66f08e563d3a40984f52d0dbc2a5"
+    },
+    "prompt-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/prompt-engineer/SKILL.md",
+      "computedHash": "7da8008b314a4408aae7911497e6c059e3d966973fb24ce5d4f6ad788c553d1a"
+    },
+    "prompt-engineering-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/prompt-engineering-patterns/SKILL.md",
+      "computedHash": "c6dda752e4f05510bc1200a174fa61b2d6ccf5bfe60758992755630741671015"
+    },
+    "protocol-reverse-engineering": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/protocol-reverse-engineering/SKILL.md",
+      "computedHash": "0a95826a8271a0a4a5839901fc22ec317bb7b11408c75bc230a1267d803fe49f"
+    },
+    "python-development-python-scaffold": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/python-development-python-scaffold/SKILL.md",
+      "computedHash": "554a8bb1eed9646d8f0a90a654ff79b161e98684016ceeadebeed7da7e9da92d"
+    },
+    "python-packaging": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/python-packaging/SKILL.md",
+      "computedHash": "bdcaf3bfca2798d48cf6eb6d74dfb093c6d27f1640e2610c165f13dd0f61342f"
+    },
+    "python-performance-optimization": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/python-performance-optimization/SKILL.md",
+      "computedHash": "5ed8c6bdd4df21f71ae04ba35e0b8874ae14efd72f409da573a5d8322b3ab615"
+    },
+    "python-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/python-pro/SKILL.md",
+      "computedHash": "13a2ed8d517ddf045a5dddb9c48b79064edc0d7174fc93994afda08cb3c1f980"
+    },
+    "python-testing-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/python-testing-patterns/SKILL.md",
+      "computedHash": "e49e78c52e784e35bb74766017739a7f6ae0ccf26b6efdb9c43e1a580fb3eec5"
+    },
+    "quant-analyst": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/quant-analyst/SKILL.md",
+      "computedHash": "b011c3b1182ffa98f8262fe2ae1da3f44cfe29b33c1be4382b87a225465a7a66"
+    },
+    "rag-implementation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/rag-implementation/SKILL.md",
+      "computedHash": "ebb111706b48127eacd65e4c615b1fae65a194d94dff43ae21b7c3d410302f55"
+    },
+    "react-modernization": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-modernization/SKILL.md",
+      "computedHash": "5272d64ce5ab4805e117a65814d955e153f8fd8ddfd44de42fed602a55c65258"
+    },
+    "react-native-architecture": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-native-architecture/SKILL.md",
+      "computedHash": "ca580a25eb2c1979cb4b9e8f6c857af00fe532f4926a21886cc50add8a785928"
+    },
+    "react-state-management": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/react-state-management/SKILL.md",
+      "computedHash": "72926d80d2262bbd9defecb9bd4f8203851fe1ca39dab8d8a6f2aaf23dae1924"
+    },
+    "reference-builder": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/reference-builder/SKILL.md",
+      "computedHash": "f1d19617dacaf1b9c4435dd9f92155a39e99a64543894f059154aafc85384a46"
+    },
+    "reverse-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/reverse-engineer/SKILL.md",
+      "computedHash": "61ec8fb42ee1da6b7b67771f5157af7ccbb21599f7ab744a78decac332cde62c"
+    },
+    "risk-manager": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/risk-manager/SKILL.md",
+      "computedHash": "d82e4ce5fdcdc65be7544870379864a4ee15e45c7e3fe3cf45b72b6a3e715a01"
+    },
+    "risk-metrics-calculation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/risk-metrics-calculation/SKILL.md",
+      "computedHash": "b964f20b549603ed167d4955acc3ac222df9f8e47c64e4665e125c34d549a830"
+    },
+    "ruby-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ruby-pro/SKILL.md",
+      "computedHash": "c98222dfbb4f47dc053350aca638deeb744c8b83e1d23519810f616d2ccec927"
+    },
+    "rust-async-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/rust-async-patterns/SKILL.md",
+      "computedHash": "fc090c1c2f5e33ecab4fc8e262beb7b9cf14201a05dededb422204bbdebd4b0a"
+    },
+    "rust-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/rust-pro/SKILL.md",
+      "computedHash": "c2eec2ad878d943c84333cca25c30bae96c04138404164533f1e5530dfaa583a"
+    },
+    "saga-orchestration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/saga-orchestration/SKILL.md",
+      "computedHash": "166359eca27e435c1d333a140942ec938aa18a340c8fe455188a9fecf5340978"
+    },
+    "sales-automator": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/sales-automator/SKILL.md",
+      "computedHash": "3cd69465495cd5dbd327924c56ead4b4f0aa9022a199ae8b13ce592e5169932c"
+    },
+    "sast-configuration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/sast-configuration/SKILL.md",
+      "computedHash": "eed75998db09b25edb45ea2488e67de9287f8e3ab7d4a241e436e4b5bbb8b448"
+    },
+    "scala-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/scala-pro/SKILL.md",
+      "computedHash": "c38f572069ee4cd6bd04cdaeb60384ac3a66d9cd649fe2b90e400c2b13a29294"
+    },
+    "screen-reader-testing": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/screen-reader-testing/SKILL.md",
+      "computedHash": "b7352906aceb42b085361fdd2c881a94c957bd9a8666c304ebecfc39144aed74"
+    },
+    "search-specialist": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/search-specialist/SKILL.md",
+      "computedHash": "6775523e3824b1e8bdb15da7b3efd40ea397baf2714c01692a8c8805ad795aea"
+    },
+    "secrets-management": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/secrets-management/SKILL.md",
+      "computedHash": "127b9dbab06879669423acbef1e7acd906a85b39477f8571bc8f77377ba1fc5b"
+    },
+    "security-auditor": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-auditor/SKILL.md",
+      "computedHash": "8dd443bdb8f6f68194e22832c46f4a8469b65cd4c34cc363dd2add15773c1303"
+    },
+    "security-compliance-compliance-check": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-compliance-compliance-check/SKILL.md",
+      "computedHash": "3f0616f806ba26bef9af8bb764b10136820b4bccb4d43b9152c5842e8c1b502e"
+    },
+    "security-requirement-extraction": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-requirement-extraction/SKILL.md",
+      "computedHash": "06981b42497e0965f5456a52e312375df9ec122227f5e2edca3b0b8168620f60"
+    },
+    "security-scanning-security-dependencies": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-scanning-security-dependencies/SKILL.md",
+      "computedHash": "f92fdfc046bcccd5f4103316d4da947f70d63b10b3a00880c5ebddfc5fe36895"
+    },
+    "security-scanning-security-hardening": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-scanning-security-hardening/SKILL.md",
+      "computedHash": "8e2fbe9ea26971a211e55896925419b042e04f348a379404efeadfcd44da5b75"
+    },
+    "security-scanning-security-sast": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/security-scanning-security-sast/SKILL.md",
+      "computedHash": "8105e62a7ad292937928f1235796e4efa94df7f04478fbaccf848ebd4a333e25"
+    },
+    "seo-authority-builder": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-authority-builder/SKILL.md",
+      "computedHash": "e92f975b3485015e979e13a8863ec89af2037f619b8684310becda5b47d9db65"
+    },
+    "seo-cannibalization-detector": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-cannibalization-detector/SKILL.md",
+      "computedHash": "93b79966cb793a33380c8cca8cf8422274503d1de3c23e73781787a0691a3989"
+    },
+    "seo-content-auditor": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-content-auditor/SKILL.md",
+      "computedHash": "49fe5628ef1b178fc3f49d3113032fb0b5433582919d60d19915f9ea5fd05f14"
+    },
+    "seo-content-planner": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-content-planner/SKILL.md",
+      "computedHash": "8f906386114f791e6dc791ea69c110661ad49fa8570598f3a7704b811402eec6"
+    },
+    "seo-content-refresher": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-content-refresher/SKILL.md",
+      "computedHash": "bb50e7dbf5658debdacad1ece9cc0fbcc158d4e913dfce9ddf8991211a2dc4be"
+    },
+    "seo-content-writer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-content-writer/SKILL.md",
+      "computedHash": "3a0e51e5da871064b81a701583d59de85b93dcf58963850b3a4eb89d9f4b8142"
+    },
+    "seo-keyword-strategist": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-keyword-strategist/SKILL.md",
+      "computedHash": "8d12ac7f10fcad6fe4aecb014c6c97015af92c8b2ab807f6d6c3cd95f9d6ed33"
+    },
+    "seo-meta-optimizer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-meta-optimizer/SKILL.md",
+      "computedHash": "ef1ab57a6199551404b1487318459b22a0ad12d01d086ef2994b6f061b631dc3"
+    },
+    "seo-snippet-hunter": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-snippet-hunter/SKILL.md",
+      "computedHash": "eb0d653c6e2d213ba1746fa5584b8cdca90205f9c06e35315a52c4e488a23e3a"
+    },
+    "seo-structure-architect": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/seo-structure-architect/SKILL.md",
+      "computedHash": "cb71106b2c84aeb07bc9f365ea396c1a979561ae543494a89a51f35b4c6fc466"
+    },
+    "service-mesh-expert": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/service-mesh-expert/SKILL.md",
+      "computedHash": "cf151ac3ba87cbcb9b08afa1ca2cdca049593999c33d2740fbcc940afe1fad77"
+    },
+    "service-mesh-observability": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/service-mesh-observability/SKILL.md",
+      "computedHash": "bc4da25c8bbd965fe0d5a0fc49a1488cf649c1c2758faf9c492168c7e9d5917c"
+    },
+    "shellcheck-configuration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/shellcheck-configuration/SKILL.md",
+      "computedHash": "d386d94b6b9fd76131c442ec37fa8b84982a3d035ae20adeb86c81f898900f41"
+    },
+    "similarity-search-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/similarity-search-patterns/SKILL.md",
+      "computedHash": "c43e20a0071c2143a34bf79772fc06cfe86fcb013d53b4fd20a25a4ff69bdd3d"
+    },
+    "slo-implementation": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/slo-implementation/SKILL.md",
+      "computedHash": "c04fccf7d5baf7d1dd915ab28d1d95a768cb7643aa21e5589109a50045fc8b44"
+    },
+    "solidity-security": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/solidity-security/SKILL.md",
+      "computedHash": "0a911c1a6eb6d32f3b702fec9a3a3482ce1606aaffedaae8f5851ad79f110dd2"
+    },
+    "spark-optimization": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/spark-optimization/SKILL.md",
+      "computedHash": "7654c1988584a95e79cf0e6f6ca83634e1e1fb7b812eca25bb158e1479067bce"
+    },
+    "sql-optimization-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/sql-optimization-patterns/SKILL.md",
+      "computedHash": "c6a619d6f5c0bc4798a80a1a6a42ff3e6d446d256e7178205b6e819be2e3e968"
+    },
+    "sql-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/sql-pro/SKILL.md",
+      "computedHash": "84179de49d44b5d7e628f0b86e40f386774ba2e34981081e9d0dbe7302904071"
+    },
+    "startup-analyst": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/startup-analyst/SKILL.md",
+      "computedHash": "4046a05fb4f9bbf2324356a18df8447c0909dac678ef3ee9a29f73a5c5ccac15"
+    },
+    "startup-business-analyst-business-case": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/startup-business-analyst-business-case/SKILL.md",
+      "computedHash": "1b3239b20dbc6b6084d7b4f2ffdf3c9ee2a69200aa83fef7841c0ca6e66ebaf1"
+    },
+    "startup-business-analyst-financial-projections": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/startup-business-analyst-financial-projections/SKILL.md",
+      "computedHash": "e69fdf6a482d07ddfaf7168b5baa3a600f64884f70769b300bb11f2b95a62506"
+    },
+    "startup-business-analyst-market-opportunity": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/startup-business-analyst-market-opportunity/SKILL.md",
+      "computedHash": "e06905eae00d4a036dde78d4135d6ab170b2ff52a77aa47d1f24503b70c6fdc8"
+    },
+    "startup-financial-modeling": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/startup-financial-modeling/SKILL.md",
+      "computedHash": "df8a221496130cc610baf5524275670cdccfc30673a99d3f9465a46ac854958e"
+    },
+    "startup-metrics-framework": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/startup-metrics-framework/SKILL.md",
+      "computedHash": "ed30dee73a4367d4c56d1846c0aca2e7d2a326e26a360b9a0fc717efaf18858a"
+    },
+    "stride-analysis-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/stride-analysis-patterns/SKILL.md",
+      "computedHash": "9b7a8a57ea08b49ef55734a319fb440b37b4a6e676e8d1b665abe3ace9aaca4a"
+    },
+    "stripe-integration": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/stripe-integration/SKILL.md",
+      "computedHash": "1b1d2825d0f6f565e5404227e73462d7870e3314e8ec217c5335871de0862aa5"
+    },
+    "systems-programming-rust-project": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/systems-programming-rust-project/SKILL.md",
+      "computedHash": "a3c36794f9c1bceb08c836f1140c01621518e62ea829542756a006c2f35057f6"
+    },
+    "tailwind-design-system": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tailwind-design-system/SKILL.md",
+      "computedHash": "b05ff736f220ac495164cc50836dc9fcc9f0608111e3a9fcff7ae68cb5dbeab3"
+    },
+    "tdd-orchestrator": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tdd-orchestrator/SKILL.md",
+      "computedHash": "8d4222de41d6f6f29d9e7972a7d11ea2fcebf57b84a277522e803533498661cf"
+    },
+    "tdd-workflows-tdd-cycle": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tdd-workflows-tdd-cycle/SKILL.md",
+      "computedHash": "c29bc817d2b2f446dc225bb0d0d9ebf4f93df77d330ecda0fe32791ffe3f3741"
+    },
+    "tdd-workflows-tdd-green": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tdd-workflows-tdd-green/SKILL.md",
+      "computedHash": "2567a79b82a7f62488c2183db0536e08b428bc2cbd3575098ceb057cafceb9ae"
+    },
+    "tdd-workflows-tdd-red": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tdd-workflows-tdd-red/SKILL.md",
+      "computedHash": "235bd9a128a4eb1651e65758a0e7f952a46d3d47279acd85a664f3004608ff90"
+    },
+    "tdd-workflows-tdd-refactor": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tdd-workflows-tdd-refactor/SKILL.md",
+      "computedHash": "b2b7193cf63e04831f0edaf9e9158034c55b49d1612c3213b8b475f0719ef4be"
+    },
+    "team-collaboration-issue": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/team-collaboration-issue/SKILL.md",
+      "computedHash": "e706da94f1cb20560da8ab885bd51fc4fdec88460968c63e602541ee6324efc4"
+    },
+    "team-collaboration-standup-notes": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/team-collaboration-standup-notes/SKILL.md",
+      "computedHash": "75055bc6240883361bdec6e6e625f1324dd14b9089e15b6c37d81463b759ee3a"
+    },
+    "team-composition-analysis": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/team-composition-analysis/SKILL.md",
+      "computedHash": "8947e8073fd8c7eec63562f7a038fc4122d1d01d2349025f0ebfc44add2feeca"
+    },
+    "temporal-python-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/temporal-python-pro/SKILL.md",
+      "computedHash": "c4513093749110aaa41e2d5c247df8177c3e6c7e4c8a012701eb17ebc758831d"
+    },
+    "temporal-python-testing": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/temporal-python-testing/SKILL.md",
+      "computedHash": "89379f5b49eed99cd26e500b702aeaff1ab5651c56557007417e6f790a491519"
+    },
+    "terraform-module-library": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/terraform-module-library/SKILL.md",
+      "computedHash": "b49d893a4661489d29b2c18a1c1f3b0c45f1b8580e0a11024d91621cd1989a8b"
+    },
+    "terraform-specialist": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/terraform-specialist/SKILL.md",
+      "computedHash": "bf8b5417f5b26f8895d913d7b47289e26e21f8fb6cfe6c3e0595f7dc91531b9b"
+    },
+    "test-automator": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/test-automator/SKILL.md",
+      "computedHash": "3889cc5cd0927aa6ec3df231c8eafecdd765135f3e37e766d65e783ee13d5cfa"
+    },
+    "threat-mitigation-mapping": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threat-mitigation-mapping/SKILL.md",
+      "computedHash": "399b33efd7c3d0988f2564b4e69dd85add7c0a68b296ab91069e258ef9929ad6"
+    },
+    "threat-modeling-expert": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/threat-modeling-expert/SKILL.md",
+      "computedHash": "f878f365a2760ffe499bf78740b3df2e0be15069e1cfba783bbbe9df8e18829d"
+    },
+    "track-management": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/track-management/SKILL.md",
+      "computedHash": "4c7e5d3e7352f46f90ef4e50d24c8419cdc11c45b1ec8316fd55d2b3db009a62"
+    },
+    "turborepo-caching": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/turborepo-caching/SKILL.md",
+      "computedHash": "9ed62477a75722ab95e93ee55fcbc31664fb74fbd479c6949275b446bcce7a57"
+    },
+    "tutorial-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/tutorial-engineer/SKILL.md",
+      "computedHash": "bcdce5a4848324bb556f1a8556f06063fac6c82f15d5ed95e428d29e50bbf436"
+    },
+    "typescript-advanced-types": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/typescript-advanced-types/SKILL.md",
+      "computedHash": "8d911cfead3cfe8ac5169f41afcffec90d041983e2369e435ed76f2b3aa14554"
+    },
+    "typescript-pro": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/typescript-pro/SKILL.md",
+      "computedHash": "bef6e83ae8e3d8b49c4930fdefe3611bf8176f081853ac20127e3fafd218fc53"
+    },
+    "ui-ux-designer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ui-ux-designer/SKILL.md",
+      "computedHash": "a03cd55c9300699bd5aeee986abc576384f579eeed56d3fd8d7124654eea5485"
+    },
+    "ui-visual-validator": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ui-visual-validator/SKILL.md",
+      "computedHash": "ba28a9980056994e7e344279db3048c644f6cc690c71ee16618f9ea8c09d1a2b"
+    },
+    "unit-testing-test-generate": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/unit-testing-test-generate/SKILL.md",
+      "computedHash": "8aaab2732a262d8f675a1fc6f6a07998c8963205ccfcc1ba9b5b802f16b96559"
+    },
     "unity-animation": {
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
       "sourceType": "github",
@@ -18,6 +1830,18 @@
       "sourceType": "github",
       "skillPath": "skills/unity/unity-csharp-scripting/SKILL.md",
       "computedHash": "050e5798e44ffe1fbd62126db21370977de156a2bb2ff6eeff6a6088cee42920"
+    },
+    "unity-developer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/unity-developer/SKILL.md",
+      "computedHash": "c6187682ca8edc8bdf87bc96bc4a28b7117dab7f1f2ea92275690f4e62dae921"
+    },
+    "unity-ecs-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/unity-ecs-patterns/SKILL.md",
+      "computedHash": "57767c64dea43c371d3f4e93ee74d7b9807b2dcdcd479709401ad6dee27dc01d"
     },
     "unity-input-system": {
       "source": "gamedev-skills/awesome-gamedev-agent-skills",
@@ -42,6 +1866,48 @@
       "sourceType": "github",
       "skillPath": "skills/unity/unity-scriptableobjects/SKILL.md",
       "computedHash": "5e30fd4e71f4ee7abd8c56ff4ad01dea47f1b6c645be97d84e7465adb09b93ca"
+    },
+    "uv-package-manager": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/uv-package-manager/SKILL.md",
+      "computedHash": "bd5c3368b56f05211a7577372c6de89a3ea185b020dacc357720f124bbeca88e"
+    },
+    "vector-database-engineer": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/vector-database-engineer/SKILL.md",
+      "computedHash": "b26e53bf5a3671ac9edb15388448f8804d0bd32198f43f15ebb5531de08318fc"
+    },
+    "vector-index-tuning": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/vector-index-tuning/SKILL.md",
+      "computedHash": "63ef5e9ff7e64fcd61b22f2a6fa0cc9107344b45d15ba793afa86df71a151497"
+    },
+    "wcag-audit-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/wcag-audit-patterns/SKILL.md",
+      "computedHash": "4b958feadb506e26c641e37685c5bd945b227dea8dc8e98e30a4d303f85cb91f"
+    },
+    "web3-testing": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/web3-testing/SKILL.md",
+      "computedHash": "2c89f6bfc8a8a25e0c706f7a0ba3c1d1beebceb749ae471c3011731b2c6da19e"
+    },
+    "workflow-orchestration-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/workflow-orchestration-patterns/SKILL.md",
+      "computedHash": "ace912accb7a7d4577eda3ac364a5bccf65cd0b1bf53c8a3123880c58e40f21f"
+    },
+    "workflow-patterns": {
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github",
+      "skillPath": "skills/workflow-patterns/SKILL.md",
+      "computedHash": "9f8147d4b256cccf1d0f32e315aa0739ed45e4e51dd59374a971e02b9d38c3af"
     }
   }
 }
