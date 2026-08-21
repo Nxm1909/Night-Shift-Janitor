@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public sealed class PlayerDataManager : MonoBehaviour
@@ -7,6 +8,7 @@ public sealed class PlayerDataManager : MonoBehaviour
 
     public static PlayerDataManager Instance { get; private set; }
     public PlayerSaveData Data { get; private set; } = new PlayerSaveData();
+    public event Action<PlayerSaveData> DataChanged;
 
     private void Awake()
     {
@@ -38,6 +40,7 @@ public sealed class PlayerDataManager : MonoBehaviour
             money = 0
         };
 
+        NotifyDataChanged();
         SaveManager.Save(Data);
     }
 
@@ -52,11 +55,25 @@ public sealed class PlayerDataManager : MonoBehaviour
         }
 
         Data = loadedData;
+        NotifyDataChanged();
     }
 
     public void AddStress(int amount)
     {
-        Data.stress = Mathf.Clamp(Data.stress + amount, 0, MaximumStress);
+        SetStress(Data.stress + amount);
+    }
+
+    public void SetStress(int value)
+    {
+        int clampedValue = Mathf.Clamp(value, 0, MaximumStress);
+
+        if (Data.stress == clampedValue)
+        {
+            return;
+        }
+
+        Data.stress = clampedValue;
+        NotifyDataChanged();
     }
 
     public void CompleteDay(int reward)
@@ -65,6 +82,7 @@ public sealed class PlayerDataManager : MonoBehaviour
         Data.stress = Mathf.Max(0, Data.stress - DailyStressRecovery);
         Data.currentDay++;
 
+        NotifyDataChanged();
         SaveManager.Save(Data);
     }
 
@@ -74,6 +92,12 @@ public sealed class PlayerDataManager : MonoBehaviour
         Data.stress = 0;
         Data.money = 0;
 
+        NotifyDataChanged();
         SaveManager.Save(Data);
+    }
+
+    private void NotifyDataChanged()
+    {
+        DataChanged?.Invoke(Data);
     }
 }
