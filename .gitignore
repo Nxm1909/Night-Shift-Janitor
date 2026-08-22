@@ -75,3 +75,7 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
 *.slnx
+
+#AI Agent configs & rules
+AGENTS.md
+.agents/
