@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace NightShiftJanitor.Core.Interfaces
 {
     public interface IInteractable
