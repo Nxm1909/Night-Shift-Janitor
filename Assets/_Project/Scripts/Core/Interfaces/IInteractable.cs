@@ -6,6 +6,7 @@ namespace NightShiftJanitor.Core.Interfaces
     {
         // Return prompt text
         string InteractionPrompt { get; }
+        float HoldDuration { get; }
 
         // Action to perform when interacting
         void Interact(GameObject interactor);

@@ -36,11 +36,10 @@ namespace NightShiftJanitor.Core
             _movement.ProcessMovement(_inputs.MoveInput, _inputs.SprintHeld, _inputs.JumpPressed);
 
             // Process Interaction
-            _interaction.ProcessInteraction(_inputs.InteractPressed);
+            _interaction.ProcessInteraction(_inputs.IsInteractHeld);
 
             // 3. Reset trigger inputs after consumption
             _inputs.ConsumeJump();
-            _inputs.ConsumeInteract();
 
         }
     }

@@ -1,14 +1,20 @@
 using NightShiftJanitor.Core.Interfaces;
 using System;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class PlayerInteraction : MonoBehaviour
 {
     [SerializeField] private Transform playerCamera;
     [SerializeField] private float interactionDistance = 2f;
     [SerializeField] private LayerMask interactableLayer;
+    [SerializeField] private Image holdProgressImage;
+    [SerializeField] private TMP_Text promptText;
+    private float _currentHoldTime = 0f; //Differents task has different holding time
 
-    public void ProcessInteraction(bool interactPressed)
+
+    public void ProcessInteraction(bool isInteractHeld)
     {
         Ray ray = new Ray(playerCamera.position, playerCamera.forward);
 
@@ -18,13 +24,36 @@ public class PlayerInteraction : MonoBehaviour
             if (hit.collider.TryGetComponent<IInteractable>(out var interactable))
             {
                 //TODO: If it does, show the text to interact
+                promptText.gameObject.SetActive(true);
+                promptText.text = interactable.InteractionPrompt;
 
-                //If player presses E button as action map
-                if (interactPressed == true)
+                //If players holding E button 
+                if (isInteractHeld == true)
                 {
-                    interactable.Interact(this.gameObject);
+                    _currentHoldTime += Time.deltaTime;
+
+                    holdProgressImage.fillAmount = _currentHoldTime / interactable.HoldDuration;
+
+                    if (_currentHoldTime >= interactable.HoldDuration)
+                    {
+                        interactable.Interact(this.gameObject);
+                    }
                 }
+
+                return;
             }
         }
+        else
+        {
+            promptText.gameObject.SetActive(false);
+        }
+
+        ResetHold();
+    }
+
+    private void ResetHold()
+    {
+        _currentHoldTime = 0f;
+        holdProgressImage.fillAmount = 0f;
     }
 }
