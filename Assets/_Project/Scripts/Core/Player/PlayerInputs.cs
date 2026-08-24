@@ -14,6 +14,7 @@ namespace NightShiftJanitor.Core
         public Vector2 LookInput { get; private set; }
         public bool JumpPressed { get; private set; }
         public bool SprintHeld { get; private set; }
+        public bool IsInteractHeld { get; private set; }
 
         private void Awake()
         {
@@ -37,6 +38,9 @@ namespace NightShiftJanitor.Core
 
             _inputActions.Player.Jump.performed += OnJumpPerformed;
 
+            _inputActions.Player.Interact.started += OnInteractStarted;
+            _inputActions.Player.Interact.canceled += OnInteractCanceled;
+
             _inputActions.Player.Sprint.performed += OnSprintStarted;
             _inputActions.Player.Sprint.canceled += OnSprintCanceled;
         }
@@ -52,6 +56,9 @@ namespace NightShiftJanitor.Core
                 _inputActions.Player.Look.canceled -= OnLookCanceled;
 
                 _inputActions.Player.Jump.performed -= OnJumpPerformed;
+
+                _inputActions.Player.Interact.started -= OnInteractStarted;
+                _inputActions.Player.Interact.canceled -= OnInteractCanceled;
 
                 _inputActions.Player.Sprint.performed -= OnSprintStarted;
                 _inputActions.Player.Sprint.canceled -= OnSprintCanceled;
@@ -72,6 +79,8 @@ namespace NightShiftJanitor.Core
         private void OnLookCanceled(InputAction.CallbackContext ctx) => LookInput = Vector2.zero;
 
         private void OnJumpPerformed(InputAction.CallbackContext ctx) => JumpPressed = true;
+        private void OnInteractStarted(InputAction.CallbackContext ctx) => IsInteractHeld = true;
+        private void OnInteractCanceled(InputAction.CallbackContext ctx) => IsInteractHeld = false;
 
         private void OnSprintStarted(InputAction.CallbackContext ctx) => SprintHeld = true;
         private void OnSprintCanceled(InputAction.CallbackContext ctx) => SprintHeld = false;
