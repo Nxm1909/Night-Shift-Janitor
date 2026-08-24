@@ -183,8 +183,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.PlayerLook
   playerCamera: {fileID: 330585546}
-  mouseSensitivityX: 15
-  mouseSensitivityY: 15
+  mouseSensitivityX: 10
+  mouseSensitivityY: 7
   invertY: 0
   minPitchAngle: -85
   maxPitchAngle: 85
