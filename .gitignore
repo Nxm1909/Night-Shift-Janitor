@@ -81,4 +81,5 @@ crashlytics-build.properties
 AGENTS.md
 PROJECT_STRUCTURE.md
 PRE_CODE_WORKFLOW.md
+/plans/
 .agents/
