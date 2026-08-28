@@ -39,6 +39,10 @@ public class PlayerInteraction : MonoBehaviour
                         interactable.Interact(this.gameObject);
                     }
                 }
+                else
+                {
+                    ResetHold();
+                }
 
                 return;
             }
