@@ -80,4 +80,5 @@ crashlytics-build.properties
 #AI Agent configs & rules
 AGENTS.md
 PROJECT_STRUCTURE.md
+PRE_CODE_WORKFLOW.md
 .agents/
