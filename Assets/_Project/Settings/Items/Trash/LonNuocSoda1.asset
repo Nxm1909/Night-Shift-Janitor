@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
-  m_Name: Item_SodaCan
+  m_Name: LonNuocSoda1
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.ItemDataSO
-  itemId: 
-  itemName: Name
+  itemId: can_1_crushed
+  itemName: Lon soda
   itemType: 1
   icon: {fileID: 0}
   maxStack: 1
-  worldPrefab: {fileID: 0}
+  worldPrefab: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
   heldPrefab: {fileID: 0}
