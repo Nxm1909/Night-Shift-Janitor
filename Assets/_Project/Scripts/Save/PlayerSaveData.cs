@@ -1,8 +1,10 @@
 [System.Serializable]
 public class PlayerSaveData
 {
-    public int saveVersion = 1;
-    public int currentDay = 1;
-    public int stress = 0;
-    public int money = 0;
+    public const int CurrentSaveVersion = 1;
+
+    public int saveVersion = CurrentSaveVersion;
+    public RunSaveData run = new RunSaveData();
+    public StressSaveData stress = new StressSaveData();
+    public EconomySaveData economy = new EconomySaveData();
 }
