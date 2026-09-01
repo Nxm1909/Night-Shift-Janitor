@@ -3,9 +3,6 @@ using UnityEngine;
 
 public sealed class PlayerDataManager : MonoBehaviour
 {
-    private const int DailyStressRecovery = 40;
-    private const int MaximumStress = 100;
-
     public static PlayerDataManager Instance { get; private set; }
     public PlayerSaveData Data { get; private set; } = new PlayerSaveData();
     public event Action<PlayerSaveData> DataChanged;
@@ -32,72 +29,43 @@ public sealed class PlayerDataManager : MonoBehaviour
 
     public void NewGame()
     {
-        Data = new PlayerSaveData
-        {
-            saveVersion = 1,
-            currentDay = 1,
-            stress = 0,
-            money = 0
-        };
-
-        NotifyDataChanged();
-        SaveManager.Save(Data);
+        ReplaceData(new PlayerSaveData());
+        SaveGame();
     }
 
-    public void LoadGame()
+    public bool LoadGame(string saveId)
     {
-        PlayerSaveData loadedData = SaveManager.Load();
+        PlayerSaveData loadedData = SaveManager.Load(saveId);
 
         if (loadedData == null)
         {
-            NewGame();
-            return;
+            return false;
         }
 
-        Data = loadedData;
-        NotifyDataChanged();
+        ReplaceData(loadedData);
+        return true;
     }
 
-    public void AddStress(int amount)
+    public bool SaveGame()
     {
-        SetStress(Data.stress + amount);
-    }
-
-    public void SetStress(int value)
-    {
-        int clampedValue = Mathf.Clamp(value, 0, MaximumStress);
-
-        if (Data.stress == clampedValue)
-        {
-            return;
-        }
-
-        Data.stress = clampedValue;
-        NotifyDataChanged();
-    }
-
-    public void CompleteDay(int reward)
-    {
-        Data.money += reward;
-        Data.stress = Mathf.Max(0, Data.stress - DailyStressRecovery);
-        Data.currentDay++;
-
-        NotifyDataChanged();
-        SaveManager.Save(Data);
+        return SaveManager.Save(Data);
     }
 
     public void ResetRun()
     {
-        Data.currentDay = 1;
-        Data.stress = 0;
-        Data.money = 0;
-
-        NotifyDataChanged();
-        SaveManager.Save(Data);
+        ReplaceData(new PlayerSaveData());
+        SaveGame();
     }
 
-    private void NotifyDataChanged()
+    public void ReplaceData(PlayerSaveData data)
     {
+        if (data == null)
+        {
+            Debug.LogError("Cannot replace player data with null.");
+            return;
+        }
+
+        Data = data;
         DataChanged?.Invoke(Data);
     }
 }

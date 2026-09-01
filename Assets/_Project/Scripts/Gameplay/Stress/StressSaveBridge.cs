@@ -42,23 +42,33 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (stressSystem != null && playerDataManager != null)
             {
-                stressSystem.SetStress(playerDataManager.Data.stress, this);
+                stressSystem.SetStress(playerDataManager.Data.stress.currentStress, this);
             }
         }
 
         private void OnStressChanged(StressChange change)
         {
-            if (playerDataManager != null)
+            if (playerDataManager == null)
             {
-                playerDataManager.SetStress(change.Current);
+                return;
             }
+
+            PlayerSaveData data = playerDataManager.Data;
+
+            if (data.stress.currentStress == change.Current)
+            {
+                return;
+            }
+
+            data.stress.currentStress = change.Current;
+            playerDataManager.ReplaceData(data);
         }
 
         private void OnPlayerDataChanged(PlayerSaveData data)
         {
             if (data != null && stressSystem != null)
             {
-                stressSystem.SetStress(data.stress, this);
+                stressSystem.SetStress(data.stress.currentStress, this);
             }
         }
     }
