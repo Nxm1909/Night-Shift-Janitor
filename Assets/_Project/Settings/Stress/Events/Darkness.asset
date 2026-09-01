@@ -15,5 +15,6 @@ MonoBehaviour:
   stressDelta: 1
   mode: 1
   activationDelay: 3
+  initialTickDelay: 1
   tickInterval: 2
   cooldownGroup: {fileID: 0}

@@ -13,6 +13,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [Tooltip("Continuous events wait this long before their first stress tick.")]
         [SerializeField, Min(0f)] private float activationDelay;
 
+        [Tooltip("Additional seconds a continuous event waits after activation before its first stress tick.")]
+        [SerializeField, Min(0f)] private float initialTickDelay;
+
         [Tooltip("Seconds between ticks for a continuous event.")]
         [SerializeField, Min(0.05f)] private float tickInterval = 2f;
 
@@ -22,6 +25,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public int StressDelta => stressDelta;
         public StressEventMode Mode => mode;
         public float ActivationDelay => activationDelay;
+        public float InitialTickDelay => initialTickDelay;
         public float TickInterval => tickInterval;
         public StressCooldownGroup CooldownGroup => cooldownGroup;
 
@@ -46,6 +50,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void OnValidate()
         {
             activationDelay = Mathf.Max(0f, activationDelay);
+            initialTickDelay = Mathf.Max(0f, initialTickDelay);
             tickInterval = Mathf.Max(0.05f, tickInterval);
         }
     }
