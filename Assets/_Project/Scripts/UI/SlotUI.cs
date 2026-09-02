@@ -22,7 +22,7 @@ namespace NightShiftjanitor.UI
             //Chỉ set quantity text đối với item nào có số lượng lớn hơn 1
             if (count > 1)
             {
-                itemCountText.text = count.ToString();
+                itemCountText.text = "x" + count.ToString();
             }
         }    
         public void ClearSlot()

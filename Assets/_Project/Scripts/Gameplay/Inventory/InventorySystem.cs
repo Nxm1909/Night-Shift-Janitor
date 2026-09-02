@@ -14,7 +14,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
         [SerializeField] private int _maxSlots = 5;
 
         public event Action<int, InventorySlot> OnSlotUpdate; //Fire when item on a slot updated
-        public event Action<int> OnActiveSlotChanded; //Fire when change active slot
+        public event Action<int> OnActiveSlotChanged; //Fire when change active slot
 
         private void Start()
         {
@@ -70,7 +70,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
 
                 //Fire event
-                OnActiveSlotChanded?.Invoke(slotIndex);
+                OnActiveSlotChanged?.Invoke(slotIndex);
             }
         }
 
