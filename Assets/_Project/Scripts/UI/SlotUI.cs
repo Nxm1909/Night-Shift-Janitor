@@ -3,6 +3,7 @@ using TMPro;
 using System;
 using UnityEngine.EventSystems;
 using UnityEngine;
+using NightShiftJanitor.Gameplay.Items;
 
 namespace NightShiftjanitor.UI
 {
@@ -11,18 +12,27 @@ namespace NightShiftjanitor.UI
         [Header("UI References")]
         [SerializeField] private Image slotFrameImage;
         [SerializeField] private Image itemIconImage;
-        [SerializeField] private TextMeshProUGUI itemCounText;
+        [SerializeField] private TextMeshProUGUI itemCountText;
         [SerializeField] private GameObject selectionHighlight;
 
-        private int _slotIndex;
-        private Action<int> _onSlotClickedCallback;
-
-        /// <summary>
-        // khởi tạo chỉ số slot và sự kiện click
-        /// </summary>
-        public void InitSlot(int index, Action<int> onClicked)
+        public void SetItem(ItemDataSO item, int count)
         {
-            
+            itemIconImage.enabled = true;
+            itemIconImage.sprite = item.Icon;
+            //Chỉ set quantity text đối với item nào có số lượng lớn hơn 1
+            if (count > 1)
+            {
+                itemCountText.text = count.ToString();
+            }
+        }    
+        public void ClearSlot()
+        {
+            itemIconImage.enabled = false;
+        }
+
+        public void SetSelected(bool isSelected)
+        {
+            selectionHighlight.SetActive(isSelected);
         }
     }
 }
