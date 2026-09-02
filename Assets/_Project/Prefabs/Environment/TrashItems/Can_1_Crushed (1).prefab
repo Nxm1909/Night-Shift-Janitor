@@ -104,7 +104,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
-  prompt: "[E] \u0111\u1EC3 nh\u1EB7t r\xE1c"
+  itemData: {fileID: 11400000, guid: 528d4ea71a6066949908f79a6b703de3, type: 2}
   holdDuration: 0.4
 --- !u!65 &5175474003427620509
 BoxCollider:
