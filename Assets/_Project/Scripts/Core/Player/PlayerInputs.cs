@@ -18,6 +18,7 @@ namespace NightShiftJanitor.Core
         public bool IsInteractHeld { get; private set; }
 
         public event Action<int> OnSlotSelected;
+        public event Action OnDropItemPressed;
 
         private void Awake()
         {
@@ -53,6 +54,9 @@ namespace NightShiftJanitor.Core
             _inputActions.Player.Hotbar3.performed += OnHotbar3Performed;
             _inputActions.Player.Hotbar4.performed += OnHotbar4Performed;
             _inputActions.Player.Hotbar5.performed += OnHotbar5Performed;
+
+            //--Drop item
+            _inputActions.Player.DropItem.performed += OnItemDropPerformed;
         }
 
         private void OnDisable()
@@ -78,6 +82,10 @@ namespace NightShiftJanitor.Core
                 _inputActions.Player.Hotbar3.performed -= OnHotbar3Performed;
                 _inputActions.Player.Hotbar4.performed -= OnHotbar4Performed;
                 _inputActions.Player.Hotbar5.performed -= OnHotbar5Performed;
+
+                //--Drop item
+                _inputActions.Player.DropItem.performed -= OnItemDropPerformed;
+
 
                 _inputActions.Player.Disable();
             }
@@ -107,6 +115,8 @@ namespace NightShiftJanitor.Core
         private void OnHotbar3Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(2);
         private void OnHotbar4Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(3);
         private void OnHotbar5Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(4);
+
+        private void OnItemDropPerformed(InputAction.CallbackContext ctx) => OnDropItemPressed?.Invoke();
         /// <summary>
         /// Call this after consumption of jump input in Update or FixedUpdate.
         /// </summary>

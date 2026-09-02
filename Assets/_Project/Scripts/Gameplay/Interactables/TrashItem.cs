@@ -1,5 +1,6 @@
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Gameplay.Items;
+using NightShiftJanitor.Gameplay.Inventory;
 using UnityEngine;
 
 public class TrashItem : MonoBehaviour, IInteractable
@@ -22,11 +23,25 @@ public class TrashItem : MonoBehaviour, IInteractable
         {
             Debug.LogWarning("Trash item chưa được gắn ItemDataSO", this); 
         }
-        //Kiểm tra loại item
-        Debug.Log($"Nhặt được: {itemData.ItemName} - Loại: {itemData.ItemType}");
-        Debug.Log($"{interactor.name} đã nhặt rác");
 
-        //Destroy
-        Destroy(gameObject);
+        if(interactor.TryGetComponent<InventorySystem>(out var inventory))
+        {
+            //Add vao trong inventory
+            bool isAdded = inventory.TryAddItem(itemData, 1);
+            
+            if (isAdded == true)
+            {
+                //Kiểm tra loại item
+                Debug.Log($"Nhặt được: {itemData.ItemName} - Loại: {itemData.ItemType}");
+                Debug.Log($"{interactor.name} đã nhặt rác");
+                //Destroy
+                Destroy(gameObject);
+            }
+            else
+            {
+                Debug.Log("Inventory is full");
+            }
+        }
+
     }
 }

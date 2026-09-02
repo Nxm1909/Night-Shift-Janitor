@@ -333,6 +333,7 @@ GameObject:
   - component: {fileID: 35779172}
   - component: {fileID: 35779171}
   - component: {fileID: 35779176}
+  - component: {fileID: 35779177}
   m_Layer: 0
   m_Name: PlayerHolder
   m_TagString: Untagged
@@ -461,6 +462,19 @@ MonoBehaviour:
     m_Bits: 64
   holdProgressImage: {fileID: 1957254405}
   promptText: {fileID: 2118107036}
+--- !u!114 &35779177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 35779169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ead9899dea718674faeca4c28baca085, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.GamePlay.Inventory.InventorySystem
+  _maxSlots: 5
 --- !u!1 &93853171
 GameObject:
   m_ObjectHideFlags: 0
@@ -2927,7 +2941,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
-  prompt: "[E] \u0111\u1EC3 nh\u1EB7t r\xE1c"
+  itemData: {fileID: 0}
   holdDuration: 0.4
 --- !u!65 &1368736130
 BoxCollider:

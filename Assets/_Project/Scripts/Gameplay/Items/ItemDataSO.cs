@@ -21,6 +21,9 @@ namespace NightShiftJanitor.Gameplay.Items
         [Tooltip("Số lượng tối đa có thể stack vật phẩm")]
         [SerializeField] private int maxStack = 1;
 
+        [Tooltip("Vật phẩm có thể bị drop hay không")]
+        [SerializeField] private bool isDropable = false;
+
         [Header("--- Prefabs ---")]
         [Tooltip("Prefab khi vật phẩm nằm dưới sàn")]
         [SerializeField] private GameObject worldPrefab;
@@ -36,6 +39,7 @@ namespace NightShiftJanitor.Gameplay.Items
         public Sprite Icon => icon;
         public GameObject HeldPrefab => heldPrefab;
         public GameObject WorldPrefab => worldPrefab;
+        public bool IsDropable => isDropable;
 
 
         //Nếu như itemId bị để trống thì gắn theo tên file
