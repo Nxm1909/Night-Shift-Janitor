@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
   m_Name: LonNuocSoda1
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.ItemDataSO
-  itemId: can_1_crushed
+  itemId: lonnuocsoda1
   itemName: Lon soda
   itemType: 1
   icon: {fileID: 0}
