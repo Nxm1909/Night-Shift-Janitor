@@ -29,20 +29,9 @@ namespace NightShiftJanitor.Gameplay.Inventory
             _inputs.OnDropItemPressed += HandleDropItemPressed;
         }
 
-        private void Update()
-        {
-            for (int i = 0; i < slots.Length; i++)
-            {
-                if (slots[i] != null && slots[i].IsEmpty == false)
-                {
-                    Debug.Log($"Item dang co trong slots la: {slots[i].itemData.ItemName} trong slot : {i}");
-                }
-            }
-        }
-
         public bool TryAddItem(ItemDataSO itemData, int amount = 1)
         {
-            for (int i=0; i<=slots.Length; i++)
+            for (int i=0; i<slots.Length; i++)
             {
                 if (slots[i].itemData == itemData)
                 {
@@ -70,7 +59,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
 
                 //Fire event
-                OnActiveSlotChanged?.Invoke(slotIndex);
+                OnActiveSlotChanged?.Invoke(activeSlotIndex);
             }
         }
 
