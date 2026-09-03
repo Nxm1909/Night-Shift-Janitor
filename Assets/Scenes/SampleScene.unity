@@ -137,11 +137,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8937827040016497985, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 8937827040016497985, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.95989
+      value: 0.272
       objectReference: {fileID: 0}
     - target: {fileID: 8937827040016497985, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
       propertyPath: m_LocalRotation.w
@@ -1250,7 +1250,7 @@ GameObject:
   m_Component:
   - component: {fileID: 388029002}
   m_Layer: 0
-  m_Name: "Fix l\u1ED7i add v\xE0o inventory multiple"
+  m_Name: "Fix l\u1ED7i item n\u1EB1m \u0111\xE8 nhau l\xE0 collect h\u1EBFt"
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1682,9 +1682,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '1
-
-'
+  m_text: 5
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
   m_sharedMaterial: {fileID: 7583614005499980285, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
@@ -1821,9 +1819,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '1
-
-'
+  m_text: 3
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
   m_sharedMaterial: {fileID: 7583614005499980285, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
@@ -2097,9 +2093,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '1
-
-'
+  m_text: 2
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
   m_sharedMaterial: {fileID: 7583614005499980285, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
@@ -3375,9 +3369,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '1
-
-'
+  m_text: 4
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
   m_sharedMaterial: {fileID: 7583614005499980285, guid: 1bd6762dacefec147afe623d873ca79b, type: 2}
