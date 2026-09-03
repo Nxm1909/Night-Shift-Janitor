@@ -883,7 +883,7 @@ MonoBehaviour:
   slotFrameImage: {fileID: 573596904}
   itemIconImage: {fileID: 32351666}
   itemCountText: {fileID: 1596520836}
-  selectionHighlight: {fileID: 744017032}
+  selectionHighlight: {fileID: 104535067}
 --- !u!1 &272484878
 GameObject:
   m_ObjectHideFlags: 0
