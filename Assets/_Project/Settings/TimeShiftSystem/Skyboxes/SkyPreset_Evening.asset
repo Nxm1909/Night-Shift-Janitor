@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SkyPresetData
   skyColorTop: {r: 0.13789245, g: 0.1592699, b: 0.6830188, a: 1}
   skyColorHorizon: {r: 0.25896105, g: 0.115877494, b: 0.3509434, a: 1}
-  sunColor: {r: 0.86415094, g: 0.57229614, b: 0.63985085, a: 1}
+  sunColor: {r: 0.6097187, g: 0.6528301, b: 0.6312744, a: 1}
   sunIntensity: 0.4
   sunRotationX: -5
   ambientColor: {r: 0.66, g: 0.78, b: 0.88, a: 1}

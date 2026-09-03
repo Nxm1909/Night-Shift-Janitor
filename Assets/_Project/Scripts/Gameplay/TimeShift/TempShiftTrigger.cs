@@ -41,6 +41,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (!_playerInside) return;
 
             _playerInside = false;
+            enabled = false; // fire once only — re-enable if needed
 
             // TODO: Replace this call with Elevator.OnPlayerExited when Elevator is ready.
             shiftTimeManager?.TryStartShift();

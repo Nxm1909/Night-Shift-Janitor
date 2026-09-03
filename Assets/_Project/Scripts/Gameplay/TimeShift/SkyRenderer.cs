@@ -59,10 +59,7 @@ public sealed class SkyRenderer : MonoBehaviour
 
     private IEnumerator CrossfadeTo(SkyPresetData target)
     {
-        SkyPresetData from = _current != null ? _current : target;
-        float t = 0f;
-
-        // Neu day la lan dau (chua co _current), ap dung ngay lap tuc, khong fade
+        // Lan dau: ap dung ngay, khong fade
         if (_current == null)
         {
             ApplyLerp(target, target, 1f);
@@ -70,14 +67,16 @@ public sealed class SkyRenderer : MonoBehaviour
             yield break;
         }
 
+        SkyPresetData from = _current;
+        _current = target; // update ngay de neu bi interrupt, preset tiep theo fade tu dung diem
+
+        float t = 0f;
         while (t < 1f)
         {
             t += Time.deltaTime / Mathf.Max(0.01f, crossfadeDuration);
             ApplyLerp(from, target, Mathf.Clamp01(t));
             yield return null;
         }
-
-        _current = target;
     }
 
     private void ApplyLerp(SkyPresetData from, SkyPresetData to, float t)
