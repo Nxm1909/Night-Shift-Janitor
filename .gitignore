@@ -27,6 +27,7 @@
 
 # Visual Studio cache directory
 .vs/
+/.vscode/
 
 # Gradle cache directory
 .gradle/
@@ -75,3 +76,10 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 
 *.slnx
+
+#AI Agent configs & rules
+AGENTS.md
+PROJECT_STRUCTURE.md
+PRE_CODE_WORKFLOW.md
+/plans/
+.agents/

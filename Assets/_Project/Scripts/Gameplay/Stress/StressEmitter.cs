@@ -77,6 +77,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield return new WaitForSeconds(definition.ActivationDelay);
             }
 
+            if (definition.InitialTickDelay > 0f)
+            {
+                yield return new WaitForSeconds(definition.InitialTickDelay);
+            }
+
             var tickWait = new WaitForSeconds(definition.TickInterval);
 
             while (true)
