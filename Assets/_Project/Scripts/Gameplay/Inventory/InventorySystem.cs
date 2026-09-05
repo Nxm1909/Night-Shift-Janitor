@@ -52,7 +52,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
         private void SelectSlot(int slotIndex)
         {
-            //Check if button player pressed is valid in range of [0, maxSlot)
+           //Check if button player pressed is valid in range of [0, maxSlot)
             if (slotIndex >= 0 && slotIndex < _maxSlots)
             {
                 //Nếu như nhấn lại slot đang active thì set inactive không thì set slotIndex
