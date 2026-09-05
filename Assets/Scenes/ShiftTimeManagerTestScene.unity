@@ -2430,37 +2430,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 644797250}
   m_CullTransparentMesh: 1
---- !u!1 &733961823
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 733961824}
-  m_Layer: 0
-  m_Name: SkyEventSystem
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &733961824
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 733961823}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.45552, y: 1.66482, z: -0.12385}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &744017032
 GameObject:
   m_ObjectHideFlags: 0
@@ -2817,8 +2786,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1180, y: -695}
-  m_SizeDelta: {x: 200, y: 50}
+  m_AnchoredPosition: {x: 20, y: -20}
+  m_SizeDelta: {x: 400, y: 50}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &973020979
 MonoBehaviour:
@@ -2867,13 +2836,13 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36
-  m_fontSizeBase: 36
+  m_fontSize: 50
+  m_fontSizeBase: 50
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 0
+  m_fontStyle: 1
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
   m_textAlignment: 65535
@@ -3968,13 +3937,13 @@ MonoBehaviour:
   onSkyPresetChanged:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 175986220}
-        m_TargetAssemblyTypeName: 
-        m_MethodName: 
+      - m_Target: {fileID: 175986221}
+        m_TargetAssemblyTypeName: SkyRenderer, Assembly-CSharp
+        m_MethodName: SetSkyPreset
         m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
           m_StringArgument: 
@@ -4252,7 +4221,6 @@ GameObject:
   - component: {fileID: 1605216228}
   - component: {fileID: 1605216227}
   - component: {fileID: 1605216226}
-  - component: {fileID: 1605216225}
   - component: {fileID: 1605216229}
   m_Layer: 0
   m_Name: Elevator (temp)
@@ -4276,20 +4244,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1605216225
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1605216223}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f1ec43757b4b9e941918aef32d153409, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.TempShiftTrigger
-  playerTag: Player
-  shiftTimeManager: {fileID: 2117647006}
 --- !u!65 &1605216226
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -4380,7 +4334,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 76f9785444eb5f143a885402517d9859, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.Elevator
-  shiftTimeManager: {fileID: 2117647006}
+  playerTag: Player
 --- !u!1 &1671298964
 GameObject:
   m_ObjectHideFlags: 0
@@ -5558,7 +5512,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager
   shiftConfig: {fileID: 11400000, guid: 4267ea66afbf12f489e83b4fbaec33b6, type: 2}
   eventChannel: {fileID: 11400000, guid: aff140947d813484c8016861707b3aab, type: 2}
-  elevator: {fileID: 0}
+  elevator: {fileID: 1605216229}
 --- !u!4 &2117647007
 Transform:
   m_ObjectHideFlags: 0
@@ -5759,4 +5713,3 @@ SceneRoots:
   - {fileID: 981186658}
   - {fileID: 1442263918}
   - {fileID: 2117647007}
-  - {fileID: 733961824}

@@ -15,8 +15,8 @@ MonoBehaviour:
   skyColorTop: {r: 0.2262228, g: 0.22957356, b: 0.4490565, a: 1}
   skyColorHorizon: {r: 1, g: 0.40485874, b: 0.36862743, a: 1}
   sunColor: {r: 0.93962264, g: 0.36964512, b: 0.3315272, a: 1}
-  sunIntensity: 1
-  sunRotationX: 10
+  sunIntensity: 2
+  sunRotationX: 5
   ambientColor: {r: 0.66, g: 0.78, b: 0.88, a: 1}
   fogColor: {r: 0.78, g: 0.88, b: 0.94, a: 1}
   fogDensity: 0.01
