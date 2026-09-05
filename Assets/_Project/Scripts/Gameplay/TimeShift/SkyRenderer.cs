@@ -1,0 +1,113 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using NightShiftJanitor.Gameplay.TimeShift; // doi lai cho khop namespace chua enum SkyPreset trong project
+
+/// <summary>
+/// Nhan SkyPreset (enum) tu SkyController.onSkyPresetChanged va render bau troi
+/// bang cach crossfade mem giua SkyPresetData hien tai va preset moi.
+/// Gan method SetSkyPreset() vao Inspector cua SkyController (Events - Output).
+/// </summary>
+public sealed class SkyRenderer : MonoBehaviour
+{
+    [Serializable]
+    public struct SkyPresetEntry
+    {
+        public SkyPreset preset;
+        public SkyPresetData data;
+    }
+
+    [Header("References")]
+    [SerializeField] private Material skyboxMaterial; // material dung shader "TimeShift/SkyGradient"
+    [SerializeField] private Light sunLight;
+
+    [Header("Preset Mapping (gan du 4 preset: AFTERNOON, SUNSET, EVENING, NIGHT)")]
+    [SerializeField] private SkyPresetEntry[] presetMap;
+
+    [Header("Transition")]
+    [Tooltip("Thoi gian (giay) de crossfade mem giua 2 preset")]
+    [SerializeField] private float crossfadeDuration = 3f;
+
+    private SkyPresetData _current;
+    private Coroutine _fadeRoutine;
+
+    /// <summary>
+    /// Method nay se duoc goi moi khi SkyController doi preset.
+    /// Gan trong Inspector: SkyController -> On Sky Preset Changed -> + -> keo GameObject nay vao -> chon SkyRenderer.SetSkyPreset (Dynamic SkyPreset).
+    /// </summary>
+    public void SetSkyPreset(SkyPreset preset)
+    {
+        SkyPresetData target = FindData(preset);
+        if (target == null)
+        {
+            Debug.LogWarning("[SkyRenderer] Chua gan SkyPresetData cho preset: " + preset, this);
+            return;
+        }
+
+        if (_fadeRoutine != null) StopCoroutine(_fadeRoutine);
+        _fadeRoutine = StartCoroutine(CrossfadeTo(target));
+    }
+
+    private SkyPresetData FindData(SkyPreset preset)
+    {
+        for (int i = 0; i < presetMap.Length; i++)
+        {
+            if (presetMap[i].preset == preset) return presetMap[i].data;
+        }
+        return null;
+    }
+
+    private IEnumerator CrossfadeTo(SkyPresetData target)
+    {
+        // Lan dau: ap dung ngay, khong fade
+        if (_current == null)
+        {
+            ApplyLerp(target, target, 1f);
+            _current = target;
+            yield break;
+        }
+
+        SkyPresetData from = _current;
+        _current = target; // update ngay de neu bi interrupt, preset tiep theo fade tu dung diem
+
+        float t = 0f;
+        while (t < 1f)
+        {
+            t += Time.deltaTime / Mathf.Max(0.01f, crossfadeDuration);
+            ApplyLerp(from, target, Mathf.Clamp01(t));
+            yield return null;
+        }
+    }
+
+    private void ApplyLerp(SkyPresetData from, SkyPresetData to, float t)
+    {
+        Color top = Color.Lerp(from.skyColorTop, to.skyColorTop, t);
+        Color horizon = Color.Lerp(from.skyColorHorizon, to.skyColorHorizon, t);
+        Color sunColor = Color.Lerp(from.sunColor, to.sunColor, t);
+        float sunIntensity = Mathf.Lerp(from.sunIntensity, to.sunIntensity, t);
+        float sunRotX = Mathf.Lerp(from.sunRotationX, to.sunRotationX, t);
+        Color ambient = Color.Lerp(from.ambientColor, to.ambientColor, t);
+        Color fog = Color.Lerp(from.fogColor, to.fogColor, t);
+        float fogDensity = Mathf.Lerp(from.fogDensity, to.fogDensity, t);
+
+        if (skyboxMaterial != null)
+        {
+            skyboxMaterial.SetColor("_TopColor", top);
+            skyboxMaterial.SetColor("_HorizonColor", horizon);
+        }
+
+        if (sunLight != null)
+        {
+            sunLight.color = sunColor;
+            sunLight.intensity = sunIntensity;
+            Vector3 rot = sunLight.transform.eulerAngles;
+            sunLight.transform.eulerAngles = new Vector3(sunRotX, rot.y, rot.z);
+        }
+
+        RenderSettings.ambientLight = ambient;
+        RenderSettings.fogColor = fog;
+        RenderSettings.fogDensity = fogDensity;
+
+        DynamicGI.UpdateEnvironment();
+    }
+}
