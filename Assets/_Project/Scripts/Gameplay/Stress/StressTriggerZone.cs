@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using NightShiftJanitor.Core;
 
 namespace NightShiftJanitor.Gameplay.Stress
@@ -12,6 +13,12 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         [Tooltip("Nếu bật, sự kiện one-shot chỉ kích hoạt đúng một lần duy nhất trong phiên chơi.")]
         [SerializeField] private bool triggerOnce;
+
+        [Tooltip("Phản hồi khi collider đầu tiên của Player đi vào vùng trigger.")]
+        [SerializeField] private UnityEvent onPlayerEntered;
+
+        [Tooltip("Phản hồi khi collider cuối cùng của Player rời vùng trigger.")]
+        [SerializeField] private UnityEvent onPlayerExited;
 
         // Theo dõi các collider thực tế của Player đang ở trong vùng trigger
         private readonly HashSet<Collider> _occupyingColliders = new();
@@ -55,6 +62,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             // Nếu người chơi đã có một collider khác ở trong vùng rồi thì không kích hoạt lại
             if (!isFirstEntry) return;
 
+            onPlayerEntered?.Invoke();
+
             if (emitter == null)
             {
                 Debug.LogWarning($"[StressTriggerZone] '{name}' chưa được gán StressEmitter.", this);
@@ -86,9 +95,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _occupyingColliders.RemoveWhere(c => c == null || !c.enabled || !c.gameObject.activeInHierarchy);
 
                 // Chỉ khi collider CUỐI CÙNG của player rời khỏi vùng thì mới ngắt continuous stress
-                if (_occupyingColliders.Count == 0 && emitter != null)
+                if (_occupyingColliders.Count == 0)
                 {
-                    emitter.SetContinuousActive(false);
+                    onPlayerExited?.Invoke();
+                    if (emitter != null)
+                    {
+                        emitter.SetContinuousActive(false);
+                    }
                 }
             }
         }
@@ -99,6 +112,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_occupyingColliders.Count > 0)
             {
                 _occupyingColliders.Clear();
+                onPlayerExited?.Invoke();
                 if (emitter != null)
                 {
                     emitter.SetContinuousActive(false);
