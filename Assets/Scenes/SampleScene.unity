@@ -179,14 +179,42 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -8553346350194116293, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: -4153317027444488892, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: -334149040138979132, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 449600330131240860, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
       propertyPath: m_Name
       value: clock
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 4556533453016587443, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 6d464c2886886474dabd7a3d34d52f70, type: 2}
+    - target: {fileID: 5158956146163989802, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 7725722708412619893, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -353,6 +381,7 @@ GameObject:
   - component: {fileID: 35779171}
   - component: {fileID: 35779176}
   - component: {fileID: 35779177}
+  - component: {fileID: 35779178}
   m_Layer: 0
   m_Name: PlayerHolder
   m_TagString: Untagged
@@ -494,6 +523,29 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.GamePlay.Inventory.InventorySystem
   _maxSlots: 5
+--- !u!114 &35779178
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 35779169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22fc4f72cd6eba544aa1094eaa2d476b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Detection.VisionDetector
+  viewOrigin: {fileID: 330585546}
+  viewDistance: 8
+  viewAngle: 90
+  targetMask:
+    serializedVersion: 2
+    m_Bits: 8
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 1
+  detectionInterval: 0.2
+  showDebugGizmo: 1
 --- !u!1 &62635277
 GameObject:
   m_ObjectHideFlags: 0
