@@ -37,6 +37,7 @@ public class PlayerInteraction : MonoBehaviour
                     if (_currentHoldTime >= interactable.HoldDuration)
                     {
                         interactable.Interact(this.gameObject);
+                        ResetHold();
                     }
                 }
                 else
