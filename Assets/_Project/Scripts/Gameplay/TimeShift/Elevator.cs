@@ -4,20 +4,17 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
     /// <summary>
-    /// Elevator trigger — replaces TempShiftTrigger.
+    /// Elevator trigger — handles the start-of-shift mechanic:
+    ///   Player walks INTO the trigger  → recorded, nothing happens.
+    ///   Player walks BACK OUT          → OnPlayerExited raised once, trigger disables itself.
+    ///
+    /// Day transition is now handled automatically by DayTransitionController
+    /// via ShiftEventChannel.OnShiftEnded — no elevator interaction required.
     ///
     /// Setup:
-    ///   1. Add this component to the Elevator GameObject (or a child trigger volume).
-    ///   2. Attach a Collider with Is Trigger = true.
-    ///   3. Ensure the Player GameObject has the tag set in <see cref="playerTag"/>.
-    ///   4. Wire ShiftTimeManager → Inspector field of ShiftTimeManager, NOT here.
-    ///      (ShiftTimeManager subscribes to OnPlayerExited in its own OnEnable/OnDisable.)
-    ///
-    /// Behaviour:
-    ///   - Player walks INTO the trigger  → recorded, nothing else happens.
-    ///   - Player walks BACK OUT          → OnPlayerExited is raised once, trigger disables itself.
-    ///
-    /// TempShiftTrigger can now be removed from the scene.
+    ///   1. Attach a Collider with Is Trigger = true.
+    ///   2. Ensure the Player has the tag set in <see cref="playerTag"/>.
+    ///   3. Wire this Elevator into ShiftTimeManager's Inspector field.
     /// </summary>
     [AddComponentMenu("Night Shift Janitor/TimeShift/Elevator")]
     [RequireComponent(typeof(Collider))]
@@ -26,10 +23,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Tooltip("Tag on the Player GameObject (default: 'Player').")]
         [SerializeField] private string playerTag = "Player";
 
-        /// <summary>Raised once when the player exits the elevator trigger.</summary>
+        /// <summary>Raised once when the player exits the elevator trigger (starts the shift).</summary>
         public event Action OnPlayerExited;
 
         private bool _playerInside;
+        private bool _fired;
 
         private void OnTriggerEnter(Collider other)
         {
@@ -40,24 +38,23 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void OnTriggerExit(Collider other)
         {
             if (!other.CompareTag(playerTag)) return;
-            if (!_playerInside) return;
+            if (!_playerInside || _fired) return;
 
             _playerInside = false;
-            enabled = false; // fire once — re-enable manually if needed
+            _fired = true;
 
             OnPlayerExited?.Invoke();
             Debug.Log("[Elevator] Player exited — OnPlayerExited raised.");
         }
 
         /// <summary>
-        /// Call this from animation events, button presses, or any external code
-        /// to manually trigger the exit (bypasses the collider check).
+        /// Manually trigger the exit (bypasses the collider check).
         /// </summary>
         public void ActivateExit()
         {
-            if (!enabled) return; // already fired
+            if (_fired) return;
             _playerInside = false;
-            enabled = false;
+            _fired = true;
             OnPlayerExited?.Invoke();
             Debug.Log("[Elevator] ActivateExit() called manually.");
         }
@@ -65,7 +62,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void OnValidate()
         {
             if (TryGetComponent<Collider>(out var col) && !col.isTrigger)
-                Debug.LogWarning("[Elevator] The Collider on this GameObject should have Is Trigger = true.", this);
+                Debug.LogWarning("[Elevator] Collider should have Is Trigger = true.", this);
         }
     }
 }
