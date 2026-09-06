@@ -16,7 +16,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private ShiftEventChannel eventChannel;
 
         [Header("Scene References (optional)")]
-        [Tooltip("Wire the real Elevator here when it is implemented.")]
+        [Tooltip("Wire the Elevator here — subscribes to OnPlayerExited to start the shift.")]
         [SerializeField] private Elevator elevator;
 
         private ShiftPhase _phase = ShiftPhase.PREPARING;
@@ -72,7 +72,23 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         }
 
         /// <summary>
-        /// Starts the shift. Called by TempShiftTrigger or Elevator.
+        /// Injects a ShiftConfig at runtime (called by DayBootstrapper before the shift starts).
+        /// Must be called before TryStartShift(); safe to call in Start() order.
+        /// </summary>
+        public void InjectConfig(ShiftConfig config)
+        {
+            if (config == null)
+            {
+                Debug.LogWarning("[ShiftTimeManager] InjectConfig received a null config — keeping current.", this);
+                return;
+            }
+            shiftConfig = config;
+            _clock = new GameClock(shiftConfig.ShiftDuration);
+            Debug.Log($"[ShiftTimeManager] Config injected: {config.name}");
+        }
+
+        /// <summary>
+        /// Starts the shift. Called by Elevator.OnPlayerExited.
         /// Also callable from UnityEvent or any other script.
         /// </summary>
         public void TryStartShift()
