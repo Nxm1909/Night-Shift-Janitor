@@ -12,11 +12,18 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField] private Image holdProgressImage;
     [SerializeField] private TMP_Text promptText;
     private float _currentHoldTime = 0f; //Differents task has different holding time
-
+    private bool _hasInteractedThisHeld = false; //Keep track if player has finished collecting item or not
+    private Ray _debugRay;
 
     public void ProcessInteraction(bool isInteractHeld)
     {
+        if (!isInteractHeld)
+        {
+            _hasInteractedThisHeld = false;
+            ResetHold();
+        }    
         Ray ray = new Ray(playerCamera.position, playerCamera.forward);
+        _debugRay = ray;
 
         if(Physics.Raycast(ray, out RaycastHit hit, interactionDistance, interactableLayer))
         {
@@ -28,7 +35,7 @@ public class PlayerInteraction : MonoBehaviour
                 promptText.text = interactable.InteractionPrompt;
 
                 //If players holding E button 
-                if (isInteractHeld == true)
+                if (isInteractHeld == true && _hasInteractedThisHeld == false)
                 {
                     _currentHoldTime += Time.deltaTime;
 
@@ -37,6 +44,8 @@ public class PlayerInteraction : MonoBehaviour
                     if (_currentHoldTime >= interactable.HoldDuration)
                     {
                         interactable.Interact(this.gameObject);
+                        ResetHold();
+                        _hasInteractedThisHeld = true; //Require player to relase the hold button to continue interacting
                     }
                 }
                 else
@@ -59,5 +68,11 @@ public class PlayerInteraction : MonoBehaviour
     {
         _currentHoldTime = 0f;
         holdProgressImage.fillAmount = 0f;
+    }
+
+    private void OnDrawGizmos()
+    {
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawRay(_debugRay);
     }
 }

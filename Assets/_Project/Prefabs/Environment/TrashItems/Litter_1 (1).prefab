@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &8611496347863078333
+--- !u!1 &4246719468128083730
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,48 +8,46 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 3000546226121040036}
-  - component: {fileID: 4756876722731592173}
-  - component: {fileID: 3114118621864450017}
-  - component: {fileID: 8711927482508105683}
-  - component: {fileID: 2335397612294583282}
-  m_Layer: 6
-  m_Name: Litter_1 (1)
+  - component: {fileID: 2890481611849272990}
+  - component: {fileID: 7582754452419588805}
+  - component: {fileID: 1426486189381942968}
+  m_Layer: 0
+  m_Name: Visual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &3000546226121040036
+--- !u!4 &2890481611849272990
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8611496347863078333}
+  m_GameObject: {fileID: 4246719468128083730}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.000000021855694, y: 0, z: -0, w: 1}
-  m_LocalPosition: {x: 7.576, y: -1.12, z: -13.88}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 10.62205, y: 0.029155241, z: -1.8374999}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 3000546226121040036}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!33 &4756876722731592173
+--- !u!33 &7582754452419588805
 MeshFilter:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8611496347863078333}
+  m_GameObject: {fileID: 4246719468128083730}
   m_Mesh: {fileID: 6287435906489446732, guid: 046693c4713d89242a04b435c3b1f97a, type: 3}
---- !u!23 &3114118621864450017
+--- !u!23 &1426486189381942968
 MeshRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8611496347863078333}
+  m_GameObject: {fileID: 4246719468128083730}
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
@@ -92,6 +90,40 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8611496347863078333
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3000546226121040036}
+  - component: {fileID: 8711927482508105683}
+  - component: {fileID: 2335397612294583282}
+  m_Layer: 6
+  m_Name: Litter_1 (1)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3000546226121040036
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8611496347863078333}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2890481611849272990}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &8711927482508105683
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -112,7 +144,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 1.1045742, y: 0.000000048428774, z: 1.1045732}
-  m_Center: {x: -10.62205, y: -0.02915519, z: 1.8374999}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &2335397612294583282
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -125,5 +157,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
-  prompt: "[E] \u0111\u1EC3 nh\u1EB7t r\xE1c"
+  itemData: {fileID: 0}
   holdDuration: 0.4
