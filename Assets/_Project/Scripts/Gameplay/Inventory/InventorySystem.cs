@@ -82,7 +82,6 @@ namespace NightShiftJanitor.Gameplay.Inventory
         {
             if (activeSlotIndex >= 0 && activeSlotIndex < _maxSlots)
             {
-                Debug.Log("Player pressed drop button");
                 DropItem(activeSlotIndex, 1);
             }
         }
@@ -99,7 +98,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Instantiate model truoc mat player
             if (slot.itemData.WorldPrefab != null)
             {
-                Vector3 spawnPos = transform.position + transform.forward * 1.2f + Vector3.up * 0.5f;
+                Vector3 spawnPos = transform.position + transform.forward + Vector3.up * 0.5f;
                 Instantiate(slot.itemData.WorldPrefab, spawnPos, Quaternion.identity);
             }
 

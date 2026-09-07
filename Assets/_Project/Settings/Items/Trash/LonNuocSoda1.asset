@@ -17,6 +17,6 @@ MonoBehaviour:
   itemType: 1
   icon: {fileID: 21300000, guid: 152fb7c915f8fcb479ec2aa7c20d0d08, type: 3}
   maxStack: 1
-  isDropable: 0
+  isDropable: 1
   worldPrefab: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
   heldPrefab: {fileID: 0}
