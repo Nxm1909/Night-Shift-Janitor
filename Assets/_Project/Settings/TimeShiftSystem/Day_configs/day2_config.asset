@@ -21,5 +21,3 @@ MonoBehaviour:
     preset: 1
   - hour: 19
     preset: 2
-  - hour: 21
-    preset: 3
