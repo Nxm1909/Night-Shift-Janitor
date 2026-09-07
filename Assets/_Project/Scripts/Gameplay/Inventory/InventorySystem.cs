@@ -8,6 +8,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
 {
     public class InventorySystem : MonoBehaviour
     {
+        [SerializeField] private Transform playerCamera;
         private PlayerInputs _inputs;
         private InventorySlot[] slots;
         private int activeSlotIndex = -1;
@@ -20,6 +21,10 @@ namespace NightShiftJanitor.Gameplay.Inventory
         {
             _inputs = GetComponent<PlayerInputs>();
             slots = new InventorySlot[_maxSlots];
+            if (playerCamera == null && Camera.main != null)
+            {
+                playerCamera = Camera.main.transform;
+            }
             for (int i=0; i<slots.Length; i++)
             {
                 slots[i] = new InventorySlot(); //Khởi tạo trước các phần tử trong slots
@@ -98,8 +103,8 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Instantiate model truoc mat player
             if (slot.itemData.WorldPrefab != null)
             {
-                Vector3 spawnPos = transform.position + transform.forward + Vector3.up * 0.5f;
-                Instantiate(slot.itemData.WorldPrefab, spawnPos, Quaternion.identity);
+                Vector3 spawnPos = playerCamera.position + playerCamera.forward * 1.2f + Vector3.up * 0.2f;
+                Instantiate(slot.itemData.WorldPrefab, spawnPos, playerCamera.rotation);
             }
 
             return RemoveItem(slotIndex, amount);
