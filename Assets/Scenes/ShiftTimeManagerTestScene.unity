@@ -1107,8 +1107,6 @@ MonoBehaviour:
   - preset: 1
     data: {fileID: 11400000, guid: 5b8d71719414ac54b924f6dfa6265ef8, type: 2}
   - preset: 2
-    data: {fileID: 11400000, guid: 685cbc42bf881d24783f4151fa707cff, type: 2}
-  - preset: 3
     data: {fileID: 11400000, guid: 067d9ca682995114aa8944fc9f83abb9, type: 2}
   crossfadeDuration: 3
 --- !u!4 &175986222

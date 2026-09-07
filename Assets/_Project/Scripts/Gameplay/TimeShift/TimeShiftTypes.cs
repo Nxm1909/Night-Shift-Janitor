@@ -4,7 +4,7 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
     public enum ShiftPhase { PREPARING, IN_PROGRESS, ENDED }
-    public enum SkyPreset  { AFTERNOON, SUNSET, EVENING, NIGHT }
+    public enum SkyPreset  { AFTERNOON, SUNSET, NIGHT }
 
     /// <summary>Per-frame payload broadcast on OnTimeProgress.</summary>
     public readonly struct TimePayload

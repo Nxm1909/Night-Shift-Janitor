@@ -30,8 +30,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private List<SkyThreshold> skyThresholds = new List<SkyThreshold>
         {
             new SkyThreshold { hour = 18f, preset = SkyPreset.SUNSET  },
-            new SkyThreshold { hour = 19f, preset = SkyPreset.EVENING },
-            new SkyThreshold { hour = 21f, preset = SkyPreset.NIGHT   }
+            new SkyThreshold { hour = 19f, preset = SkyPreset.NIGHT   }
         };
 
         public float     StartShiftHour => startShiftHour;

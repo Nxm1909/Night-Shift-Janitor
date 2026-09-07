@@ -47,6 +47,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _elapsed = Mathf.Min(_elapsed + deltaTime, _duration);
         }
 
+        /// <summary>Jump to a normalised position [0,1] without stopping the clock.</summary>
+        public void Seek(float normalizedTime)
+        {
+            _elapsed = Mathf.Clamp01(normalizedTime) * _duration;
+        }
+
         /// <summary>Normalised progress [0, 1].</summary>
         public float GetNormalizedTime()
         {
