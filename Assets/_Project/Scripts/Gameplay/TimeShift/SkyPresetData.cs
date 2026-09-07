@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Du lieu cho 1 trang thai bau troi (Afternoon, Sunset, Evening, Night...).
+/// Du lieu cho 1 trang thai bau troi (Afternoon, Sunset, Night...).
 /// Moi preset la 1 asset rieng, chinh truc tiep trong Inspector.
 /// SkyController se lerp giua 2 preset lien tiep de tao hieu ung chuyen canh muot.
 /// </summary>

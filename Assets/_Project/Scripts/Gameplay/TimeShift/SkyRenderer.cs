@@ -21,7 +21,7 @@ public sealed class SkyRenderer : MonoBehaviour
     [SerializeField] private Material skyboxMaterial; // material dung shader "TimeShift/SkyGradient"
     [SerializeField] private Light sunLight;
 
-    [Header("Preset Mapping (gan du 4 preset: AFTERNOON, SUNSET, EVENING, NIGHT)")]
+    [Header("Preset Mapping (gan du 3 preset: AFTERNOON, SUNSET, NIGHT)")]
     [SerializeField] private SkyPresetEntry[] presetMap;
 
     [Header("Transition")]

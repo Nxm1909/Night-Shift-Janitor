@@ -24,6 +24,49 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public ShiftPhase CurrentPhase { get { return _phase; } }
 
+        // ── Dev-only properties (not serialized, controlled via custom Editor) ──
+        private float _devTimeScale = 1f;
+        private bool  _devPaused;
+
+        public float DevTimeScale
+        {
+            get => _devTimeScale;
+            set => _devTimeScale = Mathf.Max(0.1f, value);
+        }
+
+        public bool DevPaused
+        {
+            get => _devPaused;
+            set => _devPaused = value;
+        }
+
+        public float ShiftStartHour => shiftConfig != null ? shiftConfig.StartShiftHour : 18f;
+        public float ShiftEndHour => shiftConfig != null ? shiftConfig.EndShiftHour : 23f;
+
+        public float CurrentGameHour
+        {
+            get
+            {
+                if (shiftConfig == null || _clock == null) return ShiftStartHour;
+                return shiftConfig.GetGameTimeFromProgress(_clock.GetNormalizedTime());
+            }
+        }
+
+        public float NormalizedProgress => _clock != null ? _clock.GetNormalizedTime() : 0f;
+
+        public void DevSeekToHour(float hour)
+        {
+            if (_clock == null || shiftConfig == null) return;
+            float start = shiftConfig.StartShiftHour;
+            float end = shiftConfig.EndShiftHour;
+            float total = end - start;
+            if (total <= 0f) return;
+
+            float norm = Mathf.Clamp01((hour - start) / total);
+            _clock.Seek(norm);
+            BroadcastProgress();
+        }
+
         private void Awake()
         {
             if (shiftConfig == null)
@@ -63,8 +106,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void Update()
         {
             if (_phase != ShiftPhase.IN_PROGRESS) return;
+            if (_devPaused) return;
 
-            _clock.UpdateTime(Time.deltaTime);
+            _clock.UpdateTime(Time.deltaTime * _devTimeScale);
             BroadcastProgress();
 
             if (_clock.IsFinished())
