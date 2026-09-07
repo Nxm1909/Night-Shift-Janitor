@@ -52,5 +52,22 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Debug.LogWarning("[DayBootstrapper] PlayerDataManager not found — defaulting to Day 1.");
             return 1;
         }
+
+        public int DevCurrentDay => GetCurrentDay();
+        public int DevMaxDay => registry != null ? registry.MaxDay : 1;
+
+        public void DevSetDayAndReload(int targetDay)
+        {
+            targetDay = Mathf.Clamp(targetDay, 1, Mathf.Max(1, DevMaxDay));
+            if (PlayerDataManager.Instance != null)
+            {
+                PlayerDataManager.Instance.Data.run.currentDay = targetDay;
+                PlayerDataManager.Instance.SaveGame();
+            }
+
+            Debug.Log($"[DayBootstrapper] Dev jump to Day {targetDay}. Reloading scene.");
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+        }
     }
 }
