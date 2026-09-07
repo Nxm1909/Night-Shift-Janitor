@@ -15,3 +15,4 @@ MonoBehaviour:
   dayConfigs:
   - {fileID: 11400000, guid: 4267ea66afbf12f489e83b4fbaec33b6, type: 2}
   - {fileID: 11400000, guid: 69acf751832e0ea4588e89a8f0d590fd, type: 2}
+  - {fileID: 11400000, guid: 69acf751832e0ea4588e89a8f0d590fd, type: 2}
