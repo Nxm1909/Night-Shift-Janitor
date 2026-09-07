@@ -14,12 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ShiftConfig
   startShiftHour: 18
   endShiftHour: 23
-  shiftDuration: 30
+  shiftDuration: 360
   preShiftSky: 0
   skyThresholds:
   - hour: 18
     preset: 1
   - hour: 19
     preset: 2
-  - hour: 21
-    preset: 3
