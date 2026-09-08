@@ -1222,7 +1222,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000012, type: 2}
 --- !u!1 &272484878
 GameObject:
@@ -2497,7 +2497,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000017, type: 2}
 --- !u!1 &573596903
 GameObject:
@@ -2820,7 +2820,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000015, type: 2}
 --- !u!1001 &637263162
 PrefabInstance:
@@ -4346,7 +4346,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000011, type: 2}
 --- !u!1 &1080490872
 GameObject:
@@ -5196,7 +5196,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000019, type: 2}
 --- !u!1 &1289235747
 GameObject:
@@ -5815,7 +5815,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000014, type: 2}
 --- !u!1 &1474339580
 GameObject:
@@ -5863,7 +5863,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000016, type: 2}
 --- !u!1 &1495434418 stripped
 GameObject:
@@ -6155,7 +6155,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressSystem
   settings: {fileID: 11400000, guid: 10000000000000000000000000000001, type: 2}
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   initialStress: 0
 --- !u!1 &1596520835
 GameObject:
@@ -6552,7 +6551,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000018, type: 2}
 --- !u!1 &1743178060
 GameObject:
@@ -6891,7 +6890,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
+  stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000013, type: 2}
 --- !u!1 &1775123445
 GameObject:
