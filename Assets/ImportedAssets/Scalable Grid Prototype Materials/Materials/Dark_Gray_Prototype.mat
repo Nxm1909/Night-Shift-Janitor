@@ -40,7 +40,8 @@ Material:
     m_Ints: []
     m_Floats: []
     m_Colors:
+    - Color_1313CB5F: {r: 0.06666667, g: 0.078431375, b: 0.09803922, a: 0}
     - Color_2d523c9e87ea411c87ba7d7b977b62e7: {r: 0.06480328, g: 0.08021983, b: 0.09758736, a: 0}
-    - Color_BE5A53D8: {r: 0.06480328, g: 0.08021983, b: 0.09758736, a: 0}
+    - Color_BE5A53D8: {r: 0.06666667, g: 0.078431375, b: 0.09803922, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
