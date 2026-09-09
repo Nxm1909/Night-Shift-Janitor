@@ -16,16 +16,68 @@ namespace NightShiftJanitor.Gameplay.Stress
         Continuous
     }
 
-    public readonly struct StressRequest
+    public enum StressApplyStatus
     {
-        public StressRequest(StressEventDefinition definition, Object source)
+        NotReady,
+        Disabled,
+        InvalidDefinition,
+        CooldownActive,
+        NoChange,
+        Applied
+    }
+
+    public enum StressEmitterPhase
+    {
+        Idle,
+        ActivationDelay,
+        InitialTickDelay,
+        Ticking
+    }
+
+    public readonly struct StressApplyResult
+    {
+        public StressApplyResult(
+            StressApplyStatus status,
+            StressEventDefinition definition,
+            Object source,
+            int previous,
+            int current,
+            StressLevel previousLevel,
+            StressLevel currentLevel,
+            int requestedDelta,
+            StressCooldownGroup cooldownGroup,
+            float cooldownRemaining)
         {
+            Status = status;
             Definition = definition;
             Source = source;
+            Previous = previous;
+            Current = current;
+            PreviousLevel = previousLevel;
+            CurrentLevel = currentLevel;
+            RequestedDelta = requestedDelta;
+            CooldownGroup = cooldownGroup;
+            CooldownRemaining = cooldownRemaining;
         }
 
+        public StressApplyStatus Status { get; }
         public StressEventDefinition Definition { get; }
         public Object Source { get; }
+        public int Previous { get; }
+        public int Current { get; }
+        public int RequestedDelta { get; }
+        public int AppliedDelta => Current - Previous;
+        public StressLevel PreviousLevel { get; }
+        public StressLevel CurrentLevel { get; }
+        public StressCooldownGroup CooldownGroup { get; }
+        public float CooldownRemaining { get; }
+        public bool ValueChanged => Previous != Current;
+        public bool IsApplied => Status == StressApplyStatus.Applied;
+
+        public override string ToString()
+        {
+            return $"{Status}: {Previous}->{Current} (requested {RequestedDelta}, applied {AppliedDelta})";
+        }
     }
 
     public readonly struct StressTransition

@@ -15,6 +15,8 @@ namespace NightShiftJanitor.UI
             {
                 stressSystem.StressChanged += OnStressChanged;
             }
+
+            Refresh();
         }
 
         private void Start()
