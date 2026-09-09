@@ -111,7 +111,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             // Emitter tự xử lý: continuous bắt đầu coroutine, one-shot áp dụng ngay.
             emitter.Trigger();
-            LogDebug($"Event activation started for '{GetEventName()}'; xem StressEmitter.LastApplyResult để biết kết quả.");
+            LogDebug($"Event activation started for '{GetEventName()}'.");
         }
 
         private void OnTriggerExit(Collider other)

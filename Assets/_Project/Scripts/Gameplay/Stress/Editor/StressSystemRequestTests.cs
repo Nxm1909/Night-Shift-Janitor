@@ -1,14 +1,16 @@
+using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace NightShiftJanitor.Gameplay.Stress.Editor
 {
     public sealed class StressSystemRequestTests
     {
         private readonly List<Object> _owned = new();
+        private int _notificationCount;
 
         [TearDown]
         public void TearDown()
@@ -24,12 +26,16 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             _owned.Clear();
         }
 
-        [Test]
-        public void ApplyEventReportsAppliedThenCooldown()
+        [UnityTest]
+        public IEnumerator ApplyEventReportsAppliedThenCooldown()
         {
+            yield return new EnterPlayMode();
+
             StressCooldownGroup cooldown = CreateCooldown(30f);
             StressEventDefinition definition = CreateDefinition(5, cooldown);
             StressSystem system = CreateSystem();
+            yield return null;
+            Assert.That(system.IsReady, Is.True);
 
             StressApplyResult applied = system.ApplyEvent(definition, system);
             StressApplyResult blocked = system.ApplyEvent(definition, system);
@@ -39,47 +45,68 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(blocked.Status, Is.EqualTo(StressApplyStatus.CooldownActive));
             Assert.That(blocked.CooldownRemaining, Is.GreaterThan(0f));
             Assert.That(system.CurrentStress, Is.EqualTo(5));
+
+            yield return new ExitPlayMode();
         }
 
-        [Test]
-        public void ApplyEventReportsNoChangeAtClampWithoutNotification()
+        [UnityTest]
+        public IEnumerator ApplyEventReportsNoChangeAtClampWithoutNotification()
         {
+            yield return new EnterPlayMode();
+
             StressEventDefinition definition = CreateDefinition(5, null);
             StressSystem system = CreateSystem();
-            int notificationCount = 0;
-            system.StressChanged += _ => notificationCount++;
+            yield return null;
+            Assert.That(system.IsReady, Is.True);
+            _notificationCount = 0;
+            system.StressChanged += CountStressChange;
 
             system.SetStress(100, system);
-            notificationCount = 0;
+            _notificationCount = 0;
             StressApplyResult result = system.ApplyEvent(definition, system);
 
             Assert.That(result.Status, Is.EqualTo(StressApplyStatus.NoChange));
             Assert.That(result.AppliedDelta, Is.Zero);
-            Assert.That(notificationCount, Is.Zero);
+            Assert.That(_notificationCount, Is.Zero);
+
+            yield return new ExitPlayMode();
         }
 
-        [Test]
-        public void InvalidAndDisabledRequestsAreExplicit()
+        [UnityTest]
+        public IEnumerator InvalidAndDisabledRequestsAreExplicit()
         {
+            yield return new EnterPlayMode();
+
             StressSystem system = CreateSystem();
+            yield return null;
+            Assert.That(system.IsReady, Is.True);
             StressEventDefinition invalid = CreateDefinition(0, null);
 
             Assert.That(system.ApplyEvent(invalid).Status, Is.EqualTo(StressApplyStatus.InvalidDefinition));
 
             system.enabled = false;
             Assert.That(system.ApplyEvent(CreateDefinition(1, null)).Status, Is.EqualTo(StressApplyStatus.Disabled));
+
+            yield return new ExitPlayMode();
         }
 
-        [Test]
-        public void CooldownsAreOwnedByEachSystemInstance()
+        [UnityTest]
+        public IEnumerator CooldownsAreOwnedByEachSystemInstance()
         {
+            yield return new EnterPlayMode();
+
             StressCooldownGroup cooldown = CreateCooldown(30f);
             StressEventDefinition definition = CreateDefinition(5, cooldown);
             StressSystem first = CreateSystem();
             StressSystem second = CreateSystem();
+            yield return null;
+            Assert.That(first.IsReady, Is.True);
+            Assert.That(second.IsReady, Is.True);
 
             Assert.That(first.ApplyEvent(definition).Status, Is.EqualTo(StressApplyStatus.Applied));
             Assert.That(second.ApplyEvent(definition).Status, Is.EqualTo(StressApplyStatus.Applied));
+
+            yield return new ExitPlayMode();
         }
 
         private StressSystem CreateSystem()
@@ -89,16 +116,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var gameObject = new GameObject("StressSystemTest");
             _owned.Add(gameObject);
+            gameObject.SetActive(false);
             StressSystem system = gameObject.AddComponent<StressSystem>();
 
             var serializedSystem = new SerializedObject(system);
             serializedSystem.FindProperty("settings").objectReferenceValue = settings;
             serializedSystem.ApplyModifiedPropertiesWithoutUndo();
 
-            system.enabled = true;
-            typeof(StressSystem)
-                .GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(system, null);
+            gameObject.SetActive(true);
             return system;
         }
 
@@ -112,6 +137,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             serializedDefinition.FindProperty("cooldownGroup").objectReferenceValue = cooldown;
             serializedDefinition.ApplyModifiedPropertiesWithoutUndo();
             return definition;
+        }
+
+        private void CountStressChange(StressChange _)
+        {
+            _notificationCount++;
         }
 
         private StressCooldownGroup CreateCooldown(float seconds)
