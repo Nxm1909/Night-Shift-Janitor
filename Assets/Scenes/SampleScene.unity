@@ -1201,14 +1201,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 248310274}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -5.2999997, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1497806422}
   - {fileID: 15314672}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &248310276
 MonoBehaviour:
@@ -1222,9 +1222,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000012, type: 2}
-  debugTrace: 0
 --- !u!1 &272484878
 GameObject:
   m_ObjectHideFlags: 0
@@ -2477,14 +2476,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 564814333}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 2.6100006, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1114850552}
   - {fileID: 1289235748}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &564814335
 MonoBehaviour:
@@ -2498,9 +2497,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000017, type: 2}
-  debugTrace: 0
 --- !u!1 &573596903
 GameObject:
   m_ObjectHideFlags: 0
@@ -2800,7 +2798,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 619412976}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 3.58, y: 0, z: -3.39}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -2808,7 +2806,7 @@ Transform:
   - {fileID: 797587830}
   - {fileID: 942363328}
   - {fileID: 1104465543}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!114 &619412978
 MonoBehaviour:
@@ -2822,9 +2820,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000015, type: 2}
-  debugTrace: 0
 --- !u!1001 &637263162
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3166,7 +3163,7 @@ GameObject:
   - component: {fileID: 697477572}
   - component: {fileID: 697477573}
   m_Layer: 0
-  m_Name: StressUI
+  m_Name: StressHUD
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4328,14 +4325,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1069586606}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -10.23, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1773299014}
   - {fileID: 1113454732}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1069586608
 MonoBehaviour:
@@ -4349,9 +4346,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000011, type: 2}
-  debugTrace: 0
 --- !u!1 &1080490872
 GameObject:
   m_ObjectHideFlags: 0
@@ -5178,7 +5174,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1281753252}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 12.9, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -5186,7 +5182,7 @@ Transform:
   - {fileID: 2143225724}
   - {fileID: 694542413}
   - {fileID: 1743178061}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1281753254
 MonoBehaviour:
@@ -5200,9 +5196,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000019, type: 2}
-  debugTrace: 0
 --- !u!1 &1289235747
 GameObject:
   m_ObjectHideFlags: 0
@@ -5798,7 +5793,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1472845939}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 3.58, y: 0, z: 4.79}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -5806,7 +5801,7 @@ Transform:
   - {fileID: 1515654617}
   - {fileID: 1997228538}
   - {fileID: 406977335}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!114 &1472845941
 MonoBehaviour:
@@ -5820,9 +5815,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000014, type: 2}
-  debugTrace: 0
 --- !u!1 &1474339580
 GameObject:
   m_ObjectHideFlags: 0
@@ -5848,14 +5842,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1474339580}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 3.58, y: 0, z: 1.09}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 193119177}
   - {fileID: 1044528827}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!114 &1474339582
 MonoBehaviour:
@@ -5869,9 +5863,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000016, type: 2}
-  debugTrace: 0
 --- !u!1 &1495434418 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
@@ -6162,8 +6155,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressSystem
   settings: {fileID: 11400000, guid: 10000000000000000000000000000001, type: 2}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   initialStress: 0
-  debugTrace: 0
 --- !u!1 &1596520835
 GameObject:
   m_ObjectHideFlags: 0
@@ -6538,14 +6531,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1726284189}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 7.530001, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1366137863}
   - {fileID: 1960992247}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1726284191
 MonoBehaviour:
@@ -6559,9 +6552,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000018, type: 2}
-  debugTrace: 0
 --- !u!1 &1743178060
 GameObject:
   m_ObjectHideFlags: 0
@@ -6878,14 +6870,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1774668720}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -1.5699997, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 843441842}
   - {fileID: 1881557639}
-  m_Father: {fileID: 1379260822}
+  m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1774668722
 MonoBehaviour:
@@ -6899,9 +6891,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 35d06f12ee0710846ae19407f1c765d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter
-  stressSystem: {fileID: 1568236650}
+  eventChannel: {fileID: 11400000, guid: 10000000000000000000000000000002, type: 2}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000013, type: 2}
-  debugTrace: 0
 --- !u!1 &1775123445
 GameObject:
   m_ObjectHideFlags: 0
@@ -8340,7 +8331,15 @@ Transform:
   - {fileID: 1172959262}
   - {fileID: 1368736128}
   - {fileID: 272484879}
-  - {fileID: 1379260822}
+  - {fileID: 1069586607}
+  - {fileID: 248310275}
+  - {fileID: 1774668721}
+  - {fileID: 564814334}
+  - {fileID: 1726284190}
+  - {fileID: 1281753253}
+  - {fileID: 1472845940}
+  - {fileID: 1474339581}
+  - {fileID: 619412977}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2143225723
