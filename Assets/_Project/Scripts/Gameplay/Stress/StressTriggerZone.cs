@@ -109,9 +109,9 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _hasTriggered = true;
             }
 
-            // Emitter tự xử lý: nếu continuous sẽ bắt đầu coroutine, nếu one-shot sẽ phát request
+            // Emitter tự xử lý: continuous bắt đầu coroutine, one-shot áp dụng ngay.
             emitter.Trigger();
-            LogDebug($"Event request sent for '{GetEventName()}'.");
+            LogDebug($"Event activation started for '{GetEventName()}'.");
         }
 
         private void OnTriggerExit(Collider other)

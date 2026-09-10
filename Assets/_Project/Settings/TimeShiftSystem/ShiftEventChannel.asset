@@ -9,6 +9,6 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fd209be0cc3e1d64198d0cfb8b7136b2, type: 3}
-  m_Name: StressEventChannel
-  m_EditorClassIdentifier: 
+  m_Script: {fileID: 11500000, guid: 7e52ba8d9c5a9844da2ecd988e7f0dc3, type: 3}
+  m_Name: ShiftEventChannel
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ShiftEventChannel
