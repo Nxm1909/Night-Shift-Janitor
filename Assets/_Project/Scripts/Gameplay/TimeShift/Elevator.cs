@@ -1,0 +1,68 @@
+using System;
+using UnityEngine;
+
+namespace NightShiftJanitor.Gameplay.TimeShift
+{
+    /// <summary>
+    /// Elevator trigger — handles the start-of-shift mechanic:
+    ///   Player walks INTO the trigger  → recorded, nothing happens.
+    ///   Player walks BACK OUT          → OnPlayerExited raised once, trigger disables itself.
+    ///
+    /// Day transition is now handled automatically by DayTransitionController
+    /// via ShiftEventChannel.OnShiftEnded — no elevator interaction required.
+    ///
+    /// Setup:
+    ///   1. Attach a Collider with Is Trigger = true.
+    ///   2. Ensure the Player has the tag set in <see cref="playerTag"/>.
+    ///   3. Wire this Elevator into ShiftTimeManager's Inspector field.
+    /// </summary>
+    [AddComponentMenu("Night Shift Janitor/TimeShift/Elevator")]
+    [RequireComponent(typeof(Collider))]
+    public sealed class Elevator : MonoBehaviour
+    {
+        [Tooltip("Tag on the Player GameObject (default: 'Player').")]
+        [SerializeField] private string playerTag = "Player";
+
+        /// <summary>Raised once when the player exits the elevator trigger (starts the shift).</summary>
+        public event Action OnPlayerExited;
+
+        private bool _playerInside;
+        private bool _fired;
+
+        private void OnTriggerEnter(Collider other)
+        {
+            if (!other.CompareTag(playerTag)) return;
+            _playerInside = true;
+        }
+
+        private void OnTriggerExit(Collider other)
+        {
+            if (!other.CompareTag(playerTag)) return;
+            if (!_playerInside || _fired) return;
+
+            _playerInside = false;
+            _fired = true;
+
+            OnPlayerExited?.Invoke();
+            Debug.Log("[Elevator] Player exited — OnPlayerExited raised.");
+        }
+
+        /// <summary>
+        /// Manually trigger the exit (bypasses the collider check).
+        /// </summary>
+        public void ActivateExit()
+        {
+            if (_fired) return;
+            _playerInside = false;
+            _fired = true;
+            OnPlayerExited?.Invoke();
+            Debug.Log("[Elevator] ActivateExit() called manually.");
+        }
+
+        private void OnValidate()
+        {
+            if (TryGetComponent<Collider>(out var col) && !col.isTrigger)
+                Debug.LogWarning("[Elevator] Collider should have Is Trigger = true.", this);
+        }
+    }
+}
