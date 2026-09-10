@@ -6,7 +6,7 @@ using NightShiftJanitor.Gameplay.Economy;
 namespace NightShiftJanitor.EditorTools
 {
     [CustomEditor(typeof(EconomySystem))]
-    public class EconomySystemEditor : Editor
+    public class EconomySystemEditor : UnityEditor.Editor
     {
         private int customAmount = 50;
         private string testReason = "Editor Test";
