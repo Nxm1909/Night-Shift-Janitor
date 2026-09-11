@@ -17,6 +17,40 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void SampleSceneHasAnimationDriversForPrototypeEvents()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver"),
+                Is.EqualTo(3));
+            Assert.That(
+                Count(scene, "m_MethodName: PlayIfCooldownReady"),
+                Is.GreaterThanOrEqualTo(3));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation"),
+                Is.EqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FallingClockAnimation"),
+                Is.EqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.MovingTableAnimation"),
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SampleSceneClockAnimationUsesPlaneAndConfiguredSlide()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+            Assert.That(scene, Does.Contain("visualTarget: {fileID: 15314672}"));
+            Assert.That(scene, Does.Contain("landingSurface: {fileID: 1987343316}"));
+            Assert.That(scene, Does.Contain("slideDistance: 0.35"));
+            Assert.That(scene, Does.Contain("slideDuration: 0.2"));
+            Assert.That(scene, Does.Contain("localRotationOffset: {x: -90, y: 0, z: 0}"));
+        }
+
+        [Test]
         public void StressSystemTestSceneHasTenDirectStressEmitterTargets()
         {
             string scene = File.ReadAllText("Assets/Scenes/StressSystemTestScene.unity");

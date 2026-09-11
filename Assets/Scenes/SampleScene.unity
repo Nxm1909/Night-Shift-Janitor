@@ -974,7 +974,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 9.96
+      value: 11.31
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
       propertyPath: m_LocalRotation.w
@@ -15618,6 +15618,8 @@ GameObject:
   m_Component:
   - component: {fileID: 248310275}
   - component: {fileID: 248310276}
+  - component: {fileID: 248310277}
+  - component: {fileID: 248310278}
   m_Layer: 0
   m_Name: ClockFalling-Event
   m_TagString: Untagged
@@ -15634,7 +15636,7 @@ Transform:
   m_GameObject: {fileID: 248310274}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -8.59, y: -0.41, z: 4.97}
+  m_LocalPosition: {x: -8.59, y: -0.13, z: 3.57}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -15657,6 +15659,42 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000012, type: 2}
   debugTrace: 0
+--- !u!114 &248310277
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 248310274}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23695d0dcf764b77a911c52b3560d58f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver
+  emitter: {fileID: 248310276}
+  animationBehaviour: {fileID: 248310278}
+  debugTrace: 0
+--- !u!114 &248310278
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 248310274}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7de02baf400b435da584e1c0e901891f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FallingClockAnimation
+  visualTarget: {fileID: 15314672}
+  landingSurface: {fileID: 1987343316}
+  duration: 0.55
+  slideDistance: 0.35
+  slideDuration: 0.2
+  groundClearance: 0.05
+  localRotationOffset: {x: -90, y: 0, z: 0}
+  ease: 5
+  slideEase: 6
 --- !u!1 &258480556
 GameObject:
   m_ObjectHideFlags: 0
@@ -46546,7 +46584,19 @@ MonoBehaviour:
   triggerOnce: 0
   onPlayerEntered:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1774668723}
+        m_TargetAssemblyTypeName: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver
+        m_MethodName: PlayIfCooldownReady
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   onPlayerExited:
     m_PersistentCalls:
       m_Calls: []
@@ -60297,6 +60347,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1069586607}
   - component: {fileID: 1069586608}
+  - component: {fileID: 1069586609}
+  - component: {fileID: 1069586610}
   m_Layer: 0
   m_Name: LightFlicker-Event
   m_TagString: Untagged
@@ -60336,6 +60388,40 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000011, type: 2}
   debugTrace: 0
+--- !u!114 &1069586609
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1069586606}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23695d0dcf764b77a911c52b3560d58f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver
+  emitter: {fileID: 1069586608}
+  animationBehaviour: {fileID: 1069586610}
+  debugTrace: 0
+--- !u!114 &1069586610
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1069586606}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68c78ff2481e4a40b84e0a6bafa0f15f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation
+  emissiveRenderer: {fileID: 0}
+  targetLight: {fileID: 0}
+  pulseCount: 6
+  pulseInterval: 0.2
+  createdLightIntensity: 1.5
+  createdLightRange: 4
+  createdLightColor: {r: 1, g: 0.92, b: 0.72, a: 1}
 --- !u!1 &1072061950
 GameObject:
   m_ObjectHideFlags: 0
@@ -81314,7 +81400,7 @@ Transform:
   m_GameObject: {fileID: 1472845939}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 0.7071068, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: -19.86, y: 0, z: 6.48}
+  m_LocalPosition: {x: -19.86, y: 0, z: 7.85}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -82851,7 +82937,19 @@ MonoBehaviour:
   triggerOnce: 0
   onPlayerEntered:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 248310277}
+        m_TargetAssemblyTypeName: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver
+        m_MethodName: PlayIfCooldownReady
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   onPlayerExited:
     m_PersistentCalls:
       m_Calls: []
@@ -93090,8 +93188,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 3, y: 2.5, z: 3}
-  m_Center: {x: 0, y: 1, z: 0}
+  m_Size: {x: 3, y: 4.456336, z: 3}
+  m_Center: {x: 0, y: 0.02183199, z: 0}
 --- !u!114 &1773299017
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -93108,7 +93206,19 @@ MonoBehaviour:
   triggerOnce: 0
   onPlayerEntered:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1069586609}
+        m_TargetAssemblyTypeName: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver
+        m_MethodName: PlayIfCooldownReady
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   onPlayerExited:
     m_PersistentCalls:
       m_Calls: []
@@ -93122,6 +93232,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1774668721}
   - component: {fileID: 1774668722}
+  - component: {fileID: 1774668723}
+  - component: {fileID: 1774668724}
   m_Layer: 0
   m_Name: MovingTable-Event
   m_TagString: Untagged
@@ -93138,7 +93250,7 @@ Transform:
   m_GameObject: {fileID: 1774668720}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -1.57, y: 0, z: -3.65}
+  m_LocalPosition: {x: -1.57, y: 0, z: -2.675}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -93161,6 +93273,39 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000013, type: 2}
   debugTrace: 0
+--- !u!114 &1774668723
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1774668720}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23695d0dcf764b77a911c52b3560d58f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver
+  emitter: {fileID: 1774668722}
+  animationBehaviour: {fileID: 1774668724}
+  debugTrace: 0
+--- !u!114 &1774668724
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1774668720}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d0a40da649545fca011748cfa28489d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.MovingTableAnimation
+  deskParts: []
+  chairParts: []
+  deskDistance: 1.2
+  chairDistance: 0.9
+  duration: 0.35
+  ease: 6
 --- !u!1 &1775123445
 GameObject:
   m_ObjectHideFlags: 0
@@ -96501,8 +96646,12 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8285443070274026686, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.0000059604645
+      objectReference: {fileID: 0}
+    - target: {fileID: -8285443070274026686, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -116.3
+      value: -66.4007
       objectReference: {fileID: 0}
     - target: {fileID: -7382422853427583153, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
@@ -96522,7 +96671,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9100341401877898106, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -116.3
+      value: -66.4
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
