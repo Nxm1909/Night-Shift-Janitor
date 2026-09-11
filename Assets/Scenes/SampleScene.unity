@@ -18422,6 +18422,17 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &314501930 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7913433546728485905, guid: f1697511068608547878a7572a7c02c7, type: 3}
+  m_PrefabInstance: {fileID: 821217376}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 360a835aacee1ae4c9441d413dc5e86f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerDataManager
 --- !u!1 &319513251
 GameObject:
   m_ObjectHideFlags: 0
@@ -51540,7 +51551,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager
   shiftConfig: {fileID: 11400000, guid: 4267ea66afbf12f489e83b4fbaec33b6, type: 2}
   eventChannel: {fileID: 11400000, guid: aff140947d813484c8016861707b3aab, type: 2}
-  elevator: {fileID: 0}
+  elevator: {fileID: 729807143}
 --- !u!4 &942546433
 Transform:
   m_ObjectHideFlags: 0
@@ -80627,7 +80638,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SkyRenderer
   skyboxMaterial: {fileID: 2100000, guid: 6be8d16e1e5a4eb43819b5356414ca3f, type: 2}
-  sunLight: {fileID: 0}
+  sunLight: {fileID: 410087040}
   presetMap:
   - preset: 0
     data: {fileID: 11400000, guid: 45d056f0236804747bec75cd1923cb6a, type: 2}
@@ -85893,7 +85904,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressSaveBridge
   stressSystem: {fileID: 1568236650}
-  playerDataManager: {fileID: 0}
+  playerDataManager: {fileID: 314501930}
 --- !u!114 &1568236650
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -96390,50 +96401,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1858068820}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1862617643
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1862617645}
-  - component: {fileID: 1862617644}
-  m_Layer: 0
-  m_Name: ----- SAVE SYSTEM -----
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1862617644
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1862617643}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 360a835aacee1ae4c9441d413dc5e86f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerDataManager
---- !u!4 &1862617645
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1862617643}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.97881, y: 0, z: -5.31312}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1877848250
 GameObject:
   m_ObjectHideFlags: 0
@@ -107306,5 +107273,4 @@ SceneRoots:
   - {fileID: 981186658}
   - {fileID: 62635278}
   - {fileID: 821217376}
-  - {fileID: 1862617645}
   - {fileID: 2095851058}
