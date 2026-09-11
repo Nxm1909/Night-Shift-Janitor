@@ -9,6 +9,8 @@ namespace NightShiftJanitor.Gameplay.Inventory
     public class InventorySystem : MonoBehaviour
     {
         [SerializeField] private Transform playerCamera;
+        [SerializeField] private Transform handPivot;
+        private GameObject activeItemOnHand = null;
         private PlayerInputs _inputs;
         private InventorySlot[] slots;
         private int activeSlotIndex = -1;
@@ -40,7 +42,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
             {
                 if (slots[i].itemData == itemData)
                 {
-                    slots[i].Add(1);
+                    slots[i].Add(amount);
                     OnSlotUpdate?.Invoke(i, slots[i]);
                     return true;
 
@@ -63,10 +65,38 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 //Nếu như nhấn lại slot đang active thì set inactive không thì set slotIndex
                 activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
 
+                //Spawn held item on hand
+                HandleHeldItem();
+
                 //Fire event
                 OnActiveSlotChanged?.Invoke(activeSlotIndex);
             }
         }
+        private void HandleHeldItem()
+        {
+            if (handPivot == null) return;
+            //Destroy current item on hand
+            if (activeItemOnHand != null)
+            {
+                Destroy(activeItemOnHand);
+                activeItemOnHand = null;
+            }
+            if (activeSlotIndex == -1 || slots[activeSlotIndex].IsEmpty == true)
+            {
+                Destroy(activeItemOnHand);
+                activeItemOnHand = null;
+                return;
+            }
+
+            GameObject itemToSpawn = slots[activeSlotIndex].itemData.HeldPrefab;
+            if (itemToSpawn != null)
+            {
+                activeItemOnHand = Instantiate(itemToSpawn, handPivot);
+            }
+
+            return;
+        }
+
 
         private bool RemoveItem(int slotIndex, int amount = 1) //Dành cho consumable items
         {
@@ -78,7 +108,17 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Decrease amount
             slot.Remove(amount);
 
-            //Fire event de update UI
+            //Set activeSlotIndex = -1 if slot is empty
+            if (slot.IsEmpty == true)
+            {
+                activeSlotIndex = -1;
+                //Remove current held item on hand
+                HandleHeldItem();
+                OnActiveSlotChanged?.Invoke(activeSlotIndex);
+
+            }
+
+            //Khi doi qua slot khac Fire event de update UI
             OnSlotUpdate?.Invoke(slotIndex, slot);
             return true;
         }
