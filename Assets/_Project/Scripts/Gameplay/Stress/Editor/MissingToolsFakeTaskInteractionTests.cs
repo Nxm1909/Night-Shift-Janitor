@@ -1,0 +1,100 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using NightShiftJanitor.Gameplay.Interactables;
+using NightShiftJanitor.UI;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace NightShiftJanitor.Gameplay.Stress.Editor
+{
+    public sealed class MissingToolsFakeTaskInteractionTests
+    {
+        [Test]
+        public void DeferredInteractableUsesThePrototypeHoldDefault()
+        {
+            GameObject interactionObject = new("DeferredInteractionTest");
+            interactionObject.AddComponent<BoxCollider>();
+            DeferredJumpscareInteractable interaction =
+                interactionObject.AddComponent<DeferredJumpscareInteractable>();
+
+            Assert.That(interaction.HoldDuration, Is.EqualTo(1.4f).Within(0.0001f));
+            Assert.That(interaction.InteractionPrompt, Is.EqualTo("[E] Tương tác"));
+
+            Object.DestroyImmediate(interactionObject);
+        }
+
+        [Test]
+        public void RushOverlayUsesTheInstantOneSecondPrototypeDefaults()
+        {
+            GameObject overlayObject = new("RushOverlayTest");
+            overlayObject.AddComponent<Image>();
+            overlayObject.AddComponent<CanvasGroup>();
+            RushJumpscareOverlay overlay = overlayObject.AddComponent<RushJumpscareOverlay>();
+
+            Assert.That(overlay.DisplayDuration, Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(overlay.FadeOutDuration, Is.Zero);
+            Assert.That(overlay.IsPlaying, Is.False);
+
+            Object.DestroyImmediate(overlayObject);
+        }
+
+        [Test]
+        public void SampleSceneUsesInteractionPointsAndDisablesLegacyZoneActivation()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string normalizedScene = NormalizeSceneText(scene);
+
+            Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.Gameplay.Interactables.DeferredJumpscareInteractable"), Is.EqualTo(2));
+            Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.UI.RushJumpscareOverlay"), Is.EqualTo(1));
+            Assert.That(normalizedScene, Does.Contain("Giữ E để kiểm tra dụng cụ bị thiếu"));
+            Assert.That(normalizedScene, Does.Contain("Giữ E để hoàn thành công việc"));
+            Assert.That(scene, Does.Contain("stressEmitter: {fileID: 1472845941}"));
+            Assert.That(scene, Does.Contain("stressEmitter: {fileID: 1474339582}"));
+            Assert.That(scene, Does.Contain("guid: 93348de5fe228b142aef7d63ab578f37"));
+            Assert.That(GameObjectBlock(scene, "3100000001"), Does.Contain("m_Layer: 6"));
+            Assert.That(GameObjectBlock(scene, "3100000005"), Does.Contain("m_Layer: 6"));
+            Assert.That(MonoBehaviourBlock(scene, "1515654618"), Does.Contain("m_Enabled: 0"));
+            Assert.That(MonoBehaviourBlock(scene, "193119178"), Does.Contain("m_Enabled: 0"));
+            Assert.That(MonoBehaviourBlock(scene, "193119178"), Does.Contain("m_Calls: []"));
+        }
+
+        private static int Count(string value, string fragment)
+        {
+            return Regex.Matches(value, Regex.Escape(fragment)).Count;
+        }
+
+        private static string NormalizeSceneText(string scene)
+        {
+            string normalized = scene
+                .Replace("\\u1EEF", "ữ")
+                .Replace("\\u0111", "đ")
+                .Replace("\\u1EC3", "ể")
+                .Replace("\\u1EE5", "ụ")
+                .Replace("\\u1ECB", "ị")
+                .Replace("\\u1EC7", "ệ")
+                .Replace("\\u1EBF", "ế")
+                .Replace("\\xE0", "à")
+                .Replace("\\xF4", "ô");
+            return Regex.Replace(normalized, @"\r?\n\s+", " ");
+        }
+
+        private static string GameObjectBlock(string scene, string fileId)
+        {
+            return Block(scene, $"--- !u!1 &{fileId}");
+        }
+
+        private static string MonoBehaviourBlock(string scene, string fileId)
+        {
+            return Block(scene, $"--- !u!114 &{fileId}");
+        }
+
+        private static string Block(string scene, string header)
+        {
+            Match match = Regex.Match(
+                scene,
+                Regex.Escape(header) + @"[\s\S]*?(?=--- !u!|\z)");
+            return match.Success ? match.Value : string.Empty;
+        }
+    }
+}

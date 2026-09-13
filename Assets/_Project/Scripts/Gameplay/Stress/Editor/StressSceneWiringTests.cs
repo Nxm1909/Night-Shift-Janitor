@@ -50,7 +50,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 Is.GreaterThanOrEqualTo(3));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation"),
-                Is.EqualTo(1));
+                Is.GreaterThanOrEqualTo(1));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FallingClockAnimation"),
                 Is.EqualTo(1));

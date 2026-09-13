@@ -124,6 +124,27 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("createdLightColor"));
 
             serializedObject.ApplyModifiedProperties();
+
+            LightFlickerAnimation animation = (LightFlickerAnimation)target;
+            using (new EditorGUI.DisabledScope(!Application.isPlaying))
+            {
+                EditorGUILayout.Space();
+                EditorGUILayout.LabelField("Debug controls", EditorStyles.boldLabel);
+                if (GUILayout.Button("Play Flicker"))
+                {
+                    animation.Play();
+                }
+
+                if (GUILayout.Button("Reset Light"))
+                {
+                    animation.ResetToInitialState();
+                }
+            }
+
+            if (!Application.isPlaying)
+            {
+                EditorGUILayout.HelpBox("Enter Play Mode to use the debug controls.", MessageType.Info);
+            }
         }
     }
 
