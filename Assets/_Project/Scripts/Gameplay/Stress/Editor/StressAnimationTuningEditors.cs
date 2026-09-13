@@ -21,7 +21,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("chairDistance"), "Chair Distance", -100f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("duration"), "Duration", -100f, 100f);
+                serializedObject.FindProperty("duration"), "Duration", 0f, 100f);
 
             SerializedProperty useAuthoredDirection = serializedObject.FindProperty("useAuthoredMoveDirection");
             EditorGUILayout.PropertyField(useAuthoredDirection, new GUIContent("Use Authored Move Direction"));
@@ -57,13 +57,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Fall and Slide", EditorStyles.boldLabel);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("duration"), "Fall Duration", -100f, 100f);
+                serializedObject.FindProperty("duration"), "Fall Duration", 0f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("slideDistance"), "Slide Distance", -100f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("slideDuration"), "Slide Duration", -100f, 100f);
+                serializedObject.FindProperty("slideDuration"), "Slide Duration", 0f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("groundClearance"), "Ground Clearance", -100f, 100f);
+                serializedObject.FindProperty("groundClearance"), "Ground Clearance", 0f, 100f);
 
             SerializedProperty useRandomSlideDirection = serializedObject.FindProperty("useRandomSlideDirection");
             EditorGUILayout.PropertyField(useRandomSlideDirection, new GUIContent("Use Random Slide Direction"));
@@ -111,19 +111,108 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Flicker", EditorStyles.boldLabel);
             StressAnimationTuningInspector.DrawIntSlider(
-                serializedObject.FindProperty("pulseCount"), "Pulse Count", -100, 100);
+                serializedObject.FindProperty("pulseCount"), "Pulse Count", 1, 100);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("pulseInterval"), "Pulse Interval", -100f, 100f);
+                serializedObject.FindProperty("pulseInterval"), "Pulse Interval", 0f, 100f);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Created Light", EditorStyles.boldLabel);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("createdLightIntensity"), "Intensity", -100f, 100f);
+                serializedObject.FindProperty("createdLightIntensity"), "Intensity", 0f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
-                serializedObject.FindProperty("createdLightRange"), "Range", -100f, 100f);
+                serializedObject.FindProperty("createdLightRange"), "Range", 0f, 100f);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("createdLightColor"));
 
             serializedObject.ApplyModifiedProperties();
+        }
+    }
+
+    [CustomEditor(typeof(BleedingEventController))]
+    public sealed class BleedingEventControllerEditor : UnityEditor.Editor
+    {
+        public override void OnInspectorGUI()
+        {
+            serializedObject.Update();
+
+            EditorGUILayout.LabelField("References", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("stressSystem"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("initialStressDefinition"), new GUIContent("Initial Stress (+2)"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("escalatedStressDefinition"), new GUIContent("Escalated Stress (+4)"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("ceilingSurface"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("landingSurface"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("ceilingBlood"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("fallingBlood"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("floorStain"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("screenOverlay"));
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Entry and fall", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("entryDelay"), "Entry Delay", 0f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("fallDuration"), "Fall Duration", 0f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("frontOffset"), "Front Offset", -100f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("ceilingClearance"), "Ceiling Clearance", -100f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("floorClearance"), "Floor Clearance", -100f, 100f);
+            EditorGUILayout.HelpBox(
+                "Signed placement: Front Offset (+forward / -behind), Ceiling Clearance (+hit normal / -opposite), Floor Clearance (+world up / -world down).",
+                MessageType.Info);
+            EditorGUILayout.PropertyField(
+                serializedObject.FindProperty("repeatDrops"),
+                new GUIContent("Repeat Drops"));
+            using (new EditorGUI.DisabledScope(!serializedObject.FindProperty("repeatDrops").boolValue))
+            {
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("dropInterval"), "Drop Interval", 0f, 100f);
+            }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Escalation and overlay", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("escalationTime"), "Escalation / Overlay Start", 0f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("fullOverlayTime"), "Full Overlay Time", 0f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("exitFadeDuration"), "Exit Fade Duration", 0f, 100f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cooldownDuration"), "Cooldown Duration", 0f, 100f);
+
+            serializedObject.ApplyModifiedProperties();
+
+            BleedingEventController controller = (BleedingEventController)target;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Runtime diagnostics", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Active", controller.IsSessionActive ? "Yes" : "No");
+            EditorGUILayout.LabelField("Cooldown remaining", $"{controller.CooldownRemaining:0.###} s");
+            EditorGUILayout.LabelField("Overlay alpha", $"{controller.OverlayAlpha:0.###}");
+
+            using (new EditorGUI.DisabledScope(!Application.isPlaying))
+            {
+                EditorGUILayout.Space();
+                EditorGUILayout.LabelField("Debug controls", EditorStyles.boldLabel);
+                if (GUILayout.Button("Play Visual Only"))
+                {
+                    controller.PlayVisualOnly();
+                }
+
+                if (GUILayout.Button("Start Full Event"))
+                {
+                    controller.StartFullEventForDebug();
+                }
+
+                if (GUILayout.Button("Reset Bleeding Event"))
+                {
+                    controller.ResetEventForDebug();
+                }
+            }
+
+            if (!Application.isPlaying)
+            {
+                EditorGUILayout.HelpBox("Enter Play Mode to use the debug controls.", MessageType.Info);
+            }
         }
     }
 

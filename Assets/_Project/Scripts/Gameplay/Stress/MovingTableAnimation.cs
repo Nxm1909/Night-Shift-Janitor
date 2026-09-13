@@ -7,8 +7,8 @@ namespace NightShiftJanitor.Gameplay.Stress
     {
         [SerializeField] private Transform[] deskParts;
         [SerializeField] private Transform[] chairParts;
-        [SerializeField, Min(0f)] private float deskDistance = 1.2f;
-        [SerializeField, Min(0f)] private float chairDistance = 0.9f;
+        [SerializeField] private float deskDistance = 1.2f;
+        [SerializeField] private float chairDistance = 0.9f;
         [SerializeField, Min(0.01f)] private float duration = 0.35f;
         [SerializeField] private bool useAuthoredMoveDirection;
         [SerializeField] private float deskMoveDirectionDegrees;

@@ -1,0 +1,367 @@
+using System.Collections;
+using System.Collections.Generic;
+using NightShiftJanitor.Core;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace NightShiftJanitor.Gameplay.Stress.Editor
+{
+    public sealed class BleedingEventTests
+    {
+        private readonly List<Object> _owned = new();
+        private BleedingEventController _controller;
+        private StressSystem _stressSystem;
+        private PlayerController _player;
+        private BleedingFloorStain _floorStain;
+        private CanvasGroup _overlay;
+        private Collider _floorCollider;
+        private Collider _ceilingCollider;
+        private SpriteRenderer _ceilingBlood;
+        private bool _previousQueriesHitBackfaces;
+
+        [UnityTest]
+        public IEnumerator BleedingTimelineStartsAtImpactEscalatesAndHonorsCooldown()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            CreateFixture(
+                entryDelay: 0.02f,
+                fallDuration: 0.05f,
+                escalationTime: 0.25f,
+                fullOverlayTime: 0.45f,
+                exitFadeDuration: 0.05f,
+                cooldownDuration: 0.3f);
+            yield return null;
+
+            _controller.Enter(_player);
+            yield return null;
+            Assert.That(_stressSystem.CurrentStress, Is.Zero, "Stress must wait for the floor impact.");
+
+            yield return WaitForFrames(12);
+            Assert.That(_stressSystem.CurrentStress, Is.EqualTo(2));
+            Assert.That(_floorStain.IsVisible, Is.True);
+            Assert.That(_floorStain.transform.position.y, Is.EqualTo(_floorCollider.bounds.max.y + 0.01f).Within(0.01f));
+
+            yield return WaitForFrames(20);
+            Assert.That(_stressSystem.CurrentStress, Is.GreaterThanOrEqualTo(6), "The +4 escalation must begin at the configured threshold.");
+
+            yield return WaitForFrames(25);
+            Assert.That(_overlay.alpha, Is.EqualTo(1f).Within(0.05f));
+
+            int stressAtExit = _stressSystem.CurrentStress;
+            _controller.Exit();
+            yield return WaitForFrames(8);
+            Assert.That(_stressSystem.CurrentStress, Is.EqualTo(stressAtExit));
+            Assert.That(_overlay.alpha, Is.EqualTo(0f).Within(0.05f));
+            Assert.That(_floorStain.IsVisible, Is.True, "The floor stain is intentionally preserved after exit.");
+
+            _controller.Enter(_player);
+            yield return WaitForFrames(8);
+            Assert.That(_stressSystem.CurrentStress, Is.EqualTo(stressAtExit), "Cooldown must block a new activation.");
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator BleedingGeometryUsesOneVerticalPathAndResetClearsSingleStain()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+            yield return null;
+
+            _controller.PlayVisualOnly();
+            yield return WaitForFrames(20);
+
+            Assert.That(_floorStain.IsVisible, Is.True);
+            Assert.That(_floorStain.transform.position.x, Is.EqualTo(0f).Within(0.02f));
+            Assert.That(_floorStain.transform.position.z, Is.EqualTo(0.5f).Within(0.02f));
+
+            _controller.ResetEventForDebug();
+            Assert.That(_floorStain.IsVisible, Is.False);
+            Assert.That(_overlay.alpha, Is.Zero);
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatedDropsKeepFirstPoseAndFloorClearanceMovesWorldUp()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            _previousQueriesHitBackfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = true;
+            CreateFixture(
+                entryDelay: 0f,
+                fallDuration: 0.04f,
+                escalationTime: 5f,
+                fullOverlayTime: 6f,
+                useDownwardFloorNormal: true);
+
+            var controllerSettings = new SerializedObject(_controller);
+            controllerSettings.FindProperty("repeatDrops").boolValue = true;
+            controllerSettings.FindProperty("dropInterval").floatValue = 0.05f;
+            controllerSettings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            _controller.PlayVisualOnly();
+            yield return WaitForFrames(5);
+            Assert.That(_floorStain.IsVisible, Is.True);
+            Vector3 firstImpact = _floorStain.transform.position;
+            Assert.That(firstImpact.y, Is.EqualTo(0.01f).Within(0.005f));
+
+            Camera playerCamera = _player.GetComponentInChildren<Camera>();
+            playerCamera.transform.forward = Vector3.right;
+            yield return WaitForFrames(12);
+
+            Assert.That(_floorStain.transform.position.x, Is.EqualTo(firstImpact.x).Within(0.005f));
+            Assert.That(_floorStain.transform.position.z, Is.EqualTo(firstImpact.z).Within(0.005f));
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator SignedPlacementOffsetsRemainNegativeAndMoveBloodInTheOppositeDirection()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+
+            var settings = new SerializedObject(_controller);
+            settings.FindProperty("frontOffset").floatValue = -0.5f;
+            settings.FindProperty("ceilingClearance").floatValue = -0.1f;
+            settings.FindProperty("floorClearance").floatValue = -0.02f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            settings.Update();
+            Assert.That(settings.FindProperty("frontOffset").floatValue, Is.EqualTo(-0.5f).Within(0.001f));
+            Assert.That(settings.FindProperty("ceilingClearance").floatValue, Is.EqualTo(-0.1f).Within(0.001f));
+            Assert.That(settings.FindProperty("floorClearance").floatValue, Is.EqualTo(-0.02f).Within(0.001f));
+
+            _controller.PlayVisualOnly();
+            yield return WaitForFrames(20);
+
+            Assert.That(_floorStain.IsVisible, Is.True);
+            Assert.That(_floorStain.transform.position.z, Is.EqualTo(-0.5f).Within(0.02f));
+            Assert.That(
+                _floorStain.transform.position.y,
+                Is.EqualTo(_floorCollider.bounds.max.y - 0.02f).Within(0.01f));
+            Assert.That(
+                _ceilingBlood.transform.position.y,
+                Is.EqualTo(_ceilingCollider.bounds.min.y + 0.1f).Within(0.01f));
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator SampleSceneBleedingVisualsUseCurrentWiring()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+            yield return WaitForFrames(2);
+
+            BleedingEventController controller = Object.FindFirstObjectByType<BleedingEventController>();
+            Assert.That(controller, Is.Not.Null);
+            BleedingFloorStain stain = controller.GetComponentInChildren<BleedingFloorStain>(true);
+            Assert.That(stain, Is.Not.Null);
+            Assert.That(stain.IsVisible, Is.False);
+
+            var settings = new SerializedObject(controller);
+            PlayerController scenePlayer = Object.FindFirstObjectByType<PlayerController>();
+            SerializedProperty ceilingProperty = new SerializedObject(controller).FindProperty("ceilingSurface");
+            Collider sceneCeiling = ceilingProperty.objectReferenceValue as Collider;
+            if (scenePlayer != null && sceneCeiling != null)
+            {
+                Vector3 ceilingCenter = sceneCeiling.bounds.center;
+                scenePlayer.transform.SetPositionAndRotation(
+                    new Vector3(ceilingCenter.x, scenePlayer.transform.position.y, ceilingCenter.z - 1.5f),
+                    Quaternion.identity);
+                Physics.SyncTransforms();
+            }
+            settings.FindProperty("entryDelay").floatValue = 0f;
+            settings.FindProperty("fallDuration").floatValue = 0.05f;
+            settings.FindProperty("escalationTime").floatValue = 1f;
+            settings.FindProperty("fullOverlayTime").floatValue = 2f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            controller.PlayVisualOnly();
+            yield return WaitForFrames(30);
+            Assert.That(stain.IsVisible, Is.True);
+
+            controller.ResetEventForDebug();
+            Assert.That(stain.IsVisible, Is.False);
+            yield return new ExitPlayMode();
+        }
+
+        private void CreateFixture(
+            float entryDelay,
+            float fallDuration,
+            float escalationTime,
+            float fullOverlayTime,
+            float exitFadeDuration = 0.05f,
+            float cooldownDuration = 0.2f,
+            bool useDownwardFloorNormal = false)
+        {
+            StressSettings settings = ScriptableObject.CreateInstance<StressSettings>();
+            _owned.Add(settings);
+
+            GameObject stressObject = new("BleedingStressSystemTest");
+            _owned.Add(stressObject);
+            stressObject.SetActive(false);
+            _stressSystem = stressObject.AddComponent<StressSystem>();
+            var stressSettings = new SerializedObject(_stressSystem);
+            stressSettings.FindProperty("settings").objectReferenceValue = settings;
+            stressSettings.ApplyModifiedPropertiesWithoutUndo();
+            stressObject.SetActive(true);
+
+            StressEventDefinition initial = CreateDefinition("InitialBleeding", 2);
+            StressEventDefinition escalated = CreateDefinition("EscalatedBleeding", 4);
+
+            GameObject floorObject = new("BleedingFloor");
+            _owned.Add(floorObject);
+            if (useDownwardFloorNormal)
+            {
+                Mesh floorMesh = new()
+                {
+                    vertices = new[]
+                    {
+                        new Vector3(-5f, 0f, -5f),
+                        new Vector3(5f, 0f, -5f),
+                        new Vector3(-5f, 0f, 5f),
+                        new Vector3(5f, 0f, 5f)
+                    },
+                    triangles = new[] { 0, 1, 2, 2, 1, 3 }
+                };
+                floorMesh.RecalculateBounds();
+                _owned.Add(floorMesh);
+                MeshCollider meshCollider = floorObject.AddComponent<MeshCollider>();
+                meshCollider.sharedMesh = floorMesh;
+                _floorCollider = meshCollider;
+            }
+            else
+            {
+                BoxCollider boxCollider = floorObject.AddComponent<BoxCollider>();
+                boxCollider.size = new Vector3(10f, 0.1f, 10f);
+                _floorCollider = boxCollider;
+            }
+
+            GameObject ceilingObject = new("BleedingCeiling");
+            _owned.Add(ceilingObject);
+            ceilingObject.transform.position = new Vector3(0f, 2.5f, 0f);
+            BoxCollider ceilingCollider = ceilingObject.AddComponent<BoxCollider>();
+            ceilingCollider.size = new Vector3(10f, 0.1f, 10f);
+            _ceilingCollider = ceilingCollider;
+
+            GameObject root = new("BleedingEventTest");
+            _owned.Add(root);
+            root.SetActive(false);
+            _controller = root.AddComponent<BleedingEventController>();
+
+            GameObject ceilingBloodObject = new("CeilingBlood");
+            ceilingBloodObject.transform.SetParent(root.transform, false);
+            _ceilingBlood = ceilingBloodObject.AddComponent<SpriteRenderer>();
+
+            GameObject fallingBloodObject = new("FallingBlood");
+            fallingBloodObject.transform.SetParent(root.transform, false);
+            SpriteRenderer fallingBlood = fallingBloodObject.AddComponent<SpriteRenderer>();
+
+            GameObject floorStainObject = new("FloorStain");
+            floorStainObject.transform.SetParent(root.transform, false);
+            SpriteRenderer floorRenderer = floorStainObject.AddComponent<SpriteRenderer>();
+            _floorStain = floorStainObject.AddComponent<BleedingFloorStain>();
+
+            GameObject overlayObject = new("BloodOverlay");
+            overlayObject.transform.SetParent(root.transform, false);
+            _overlay = overlayObject.AddComponent<CanvasGroup>();
+
+            GameObject playerObject = new("BleedingPlayer");
+            _owned.Add(playerObject);
+            playerObject.SetActive(false);
+            _player = playerObject.AddComponent<PlayerController>();
+            GameObject cameraObject = new("BleedingCamera");
+            cameraObject.transform.SetParent(playerObject.transform, false);
+            cameraObject.transform.localPosition = new Vector3(0f, 1f, 0f);
+            cameraObject.transform.forward = Vector3.forward;
+            cameraObject.AddComponent<Camera>();
+            playerObject.SetActive(true);
+            playerObject.GetComponent<PlayerController>().enabled = false;
+
+            var serialized = new SerializedObject(_controller);
+            serialized.FindProperty("stressSystem").objectReferenceValue = _stressSystem;
+            serialized.FindProperty("initialStressDefinition").objectReferenceValue = initial;
+            serialized.FindProperty("escalatedStressDefinition").objectReferenceValue = escalated;
+            serialized.FindProperty("ceilingSurface").objectReferenceValue = ceilingCollider;
+            serialized.FindProperty("landingSurface").objectReferenceValue = _floorCollider;
+            serialized.FindProperty("ceilingBlood").objectReferenceValue = _ceilingBlood;
+            serialized.FindProperty("fallingBlood").objectReferenceValue = fallingBlood;
+            serialized.FindProperty("floorStain").objectReferenceValue = _floorStain;
+            serialized.FindProperty("screenOverlay").objectReferenceValue = _overlay;
+            serialized.FindProperty("entryDelay").floatValue = entryDelay;
+            serialized.FindProperty("fallDuration").floatValue = fallDuration;
+            serialized.FindProperty("frontOffset").floatValue = 0.5f;
+            serialized.FindProperty("ceilingClearance").floatValue = 0.01f;
+            serialized.FindProperty("floorClearance").floatValue = 0.01f;
+            serialized.FindProperty("escalationTime").floatValue = escalationTime;
+            serialized.FindProperty("fullOverlayTime").floatValue = fullOverlayTime;
+            serialized.FindProperty("exitFadeDuration").floatValue = exitFadeDuration;
+            serialized.FindProperty("cooldownDuration").floatValue = cooldownDuration;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            root.SetActive(true);
+        }
+
+        private StressEventDefinition CreateDefinition(string name, int delta)
+        {
+            StressEventDefinition definition = ScriptableObject.CreateInstance<StressEventDefinition>();
+            definition.name = name;
+            _owned.Add(definition);
+            var serialized = new SerializedObject(definition);
+            serialized.FindProperty("stressDelta").intValue = delta;
+            serialized.FindProperty("mode").enumValueIndex = (int)StressEventMode.Continuous;
+            serialized.FindProperty("tickInterval").floatValue = 1f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return definition;
+        }
+
+        private static IEnumerator WaitForFrames(int frameCount)
+        {
+            for (int index = 0; index < frameCount; index++)
+            {
+                yield return null;
+            }
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int index = _owned.Count - 1; index >= 0; index--)
+            {
+                if (_owned[index] != null)
+                {
+                    Object.DestroyImmediate(_owned[index]);
+                }
+            }
+
+            _owned.Clear();
+            _controller = null;
+            _stressSystem = null;
+            _player = null;
+            _floorStain = null;
+            _overlay = null;
+            _floorCollider = null;
+            _ceilingCollider = null;
+            _ceilingBlood = null;
+            Physics.queriesHitBackfaces = _previousQueriesHitBackfaces;
+            Time.captureFramerate = 0;
+        }
+    }
+}

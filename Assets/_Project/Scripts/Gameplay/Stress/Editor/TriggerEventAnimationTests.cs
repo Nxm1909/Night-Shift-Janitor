@@ -83,6 +83,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             MovingTableAnimation animation = _tableRoot.AddComponent<MovingTableAnimation>();
             var settings = new SerializedObject(animation);
             settings.FindProperty("duration").floatValue = 0.05f;
+            settings.FindProperty("deskDistance").floatValue = -1.2f;
+            settings.FindProperty("chairDistance").floatValue = -0.9f;
             settings.FindProperty("useAuthoredMoveDirection").boolValue = true;
             settings.FindProperty("deskMoveDirectionDegrees").floatValue = 90f;
             settings.FindProperty("deskYawDegrees").floatValue = 30f;
@@ -100,8 +102,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             animation.Play();
             yield return WaitForFrames(240);
 
-            Assert.That(Vector3.Distance(desk.transform.position - initialDeskPosition, Vector3.forward * 1.2f), Is.LessThan(0.05f));
-            Assert.That(Vector3.Distance(chair.transform.position - initialChairPosition, Vector3.back * 0.9f), Is.LessThan(0.05f));
+            Assert.That(Vector3.Distance(desk.transform.position - initialDeskPosition, Vector3.back * 1.2f), Is.LessThan(0.05f));
+            Assert.That(Vector3.Distance(chair.transform.position - initialChairPosition, Vector3.forward * 0.9f), Is.LessThan(0.05f));
             Assert.That(
                 Quaternion.Angle(desk.transform.rotation, Quaternion.AngleAxis(30f, Vector3.up) * initialDeskRotation),
                 Is.LessThan(0.1f));
@@ -150,6 +152,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var serializedAnimation = new SerializedObject(animation);
             serializedAnimation.FindProperty("landingSurface").objectReferenceValue = surfaceCollider;
             serializedAnimation.FindProperty("duration").floatValue = 0.02f;
+            serializedAnimation.FindProperty("slideDistance").floatValue = -0.35f;
             serializedAnimation.FindProperty("slideDuration").floatValue = 0.05f;
             serializedAnimation.FindProperty("groundClearance").floatValue = 0.01f;
             serializedAnimation.FindProperty("useRandomSlideDirection").boolValue = false;
@@ -188,7 +191,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 visual.transform.position.z - initialPosition.z);
             Assert.That(horizontalDisplacement.magnitude, Is.EqualTo(0.35f).Within(0.03f));
             Assert.That(horizontalDisplacement.x, Is.EqualTo(0f).Within(0.03f));
-            Assert.That(horizontalDisplacement.y, Is.EqualTo(0.35f).Within(0.03f));
+            Assert.That(horizontalDisplacement.y, Is.EqualTo(-0.35f).Within(0.03f));
 
             yield return new ExitPlayMode();
         }
@@ -289,6 +292,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             clockSettings.FindProperty("duration").floatValue = 0.02f;
             clockSettings.FindProperty("slideDuration").floatValue = 0.05f;
             float groundClearance = clockSettings.FindProperty("groundClearance").floatValue;
+            bool slideDisabled = clockSettings.FindProperty("disableSlide").boolValue;
+            bool usesCustomSlideOffset = clockSettings.FindProperty("useCustomSlideOffset").boolValue;
+            float expectedSlideDistance = slideDisabled
+                ? 0f
+                : usesCustomSlideOffset
+                    ? new Vector2(
+                        clockSettings.FindProperty("slideOffsetX").floatValue,
+                        clockSettings.FindProperty("slideOffsetZ").floatValue).magnitude
+                    : Mathf.Abs(clockSettings.FindProperty("slideDistance").floatValue);
             clockSettings.ApplyModifiedPropertiesWithoutUndo();
 
             var tableSettings = new SerializedObject(tableAnimation);
@@ -329,7 +341,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 Vector2.Distance(
                     new Vector2(clock.position.x, clock.position.z),
                     new Vector2(initialClockPosition.x, initialClockPosition.z)),
-                Is.EqualTo(0.35f).Within(0.04f));
+                Is.EqualTo(expectedSlideDistance).Within(0.04f));
 
             Vector3 deskDisplacement = desk.position - initialDeskPosition;
             Vector3 chairDisplacement = chair.position - initialChairPosition;

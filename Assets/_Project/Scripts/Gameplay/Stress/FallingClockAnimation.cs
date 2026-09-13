@@ -8,7 +8,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private Transform visualTarget;
         [SerializeField] private Collider landingSurface;
         [SerializeField, Min(0.01f)] private float duration = 0.55f;
-        [SerializeField, Min(0.01f)] private float slideDistance = 0.35f;
+        [SerializeField] private float slideDistance = 0.35f;
         [SerializeField, Min(0.01f)] private float slideDuration = 0.2f;
         [SerializeField, Min(0f)] private float groundClearance = 0.01f;
         [SerializeField] private bool useRandomSlideDirection = true;
