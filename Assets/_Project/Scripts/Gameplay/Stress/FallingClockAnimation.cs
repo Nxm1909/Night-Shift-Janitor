@@ -11,6 +11,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.01f)] private float slideDistance = 0.35f;
         [SerializeField, Min(0.01f)] private float slideDuration = 0.2f;
         [SerializeField, Min(0f)] private float groundClearance = 0.01f;
+        [SerializeField] private bool useRandomSlideDirection = true;
+        [SerializeField] private float slideDirectionDegrees;
+        [SerializeField] private bool useCustomSlideOffset;
+        [SerializeField] private float slideOffsetX;
+        [SerializeField] private float slideOffsetZ;
+        [SerializeField] private bool disableSlide;
         [SerializeField] private Vector3 localRotationOffset = new(-90f, 0f, 0f);
         [SerializeField] private Ease ease = Ease.InQuad;
         [SerializeField] private Ease slideEase = Ease.OutQuad;
@@ -51,18 +57,16 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
-            Vector2 slideDirection = Random.insideUnitCircle;
-            if (slideDirection.sqrMagnitude < 0.0001f)
+            Sequence fallSequence = DOTween.Sequence()
+                .Append(visualTarget.DOMove(landingPosition, duration).SetEase(ease))
+                .Join(visualTarget.DORotateQuaternion(landingRotation, duration).SetEase(ease));
+
+            if (!disableSlide)
             {
-                slideDirection = Vector2.right;
+                fallSequence.OnComplete(() => BeginSlide(GetSlideOffset()));
             }
 
-            Vector3 slideOffset = new Vector3(slideDirection.x, 0f, slideDirection.y).normalized * slideDistance;
-            _motionTween = DOTween.Sequence()
-                .Append(visualTarget.DOMove(landingPosition, duration).SetEase(ease))
-                .Join(visualTarget.DORotateQuaternion(landingRotation, duration).SetEase(ease))
-                .OnComplete(() => BeginSlide(slideOffset))
-                .SetTarget(this);
+            _motionTween = fallSequence.SetTarget(this);
         }
 
         public void ResetToInitialState()
@@ -184,6 +188,30 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             return hasBounds;
+        }
+
+        private static Vector2 DirectionFromDegrees(float degrees)
+        {
+            float radians = degrees * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
+        }
+
+        private Vector3 GetSlideOffset()
+        {
+            if (useCustomSlideOffset)
+            {
+                return new Vector3(slideOffsetX, 0f, slideOffsetZ);
+            }
+
+            Vector2 slideDirection = useRandomSlideDirection
+                ? Random.insideUnitCircle
+                : DirectionFromDegrees(slideDirectionDegrees);
+            if (slideDirection.sqrMagnitude < 0.0001f)
+            {
+                slideDirection = Vector2.right;
+            }
+
+            return new Vector3(slideDirection.x, 0f, slideDirection.y).normalized * slideDistance;
         }
 
         private void ResolveTarget()

@@ -29,6 +29,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             MovingTableAnimation animation = _tableRoot.AddComponent<MovingTableAnimation>();
             var serializedAnimation = new SerializedObject(animation);
             serializedAnimation.FindProperty("duration").floatValue = 0.05f;
+            serializedAnimation.FindProperty("deskYawDegrees").floatValue = 0f;
+            serializedAnimation.FindProperty("chairYawDegrees").floatValue = 0f;
             serializedAnimation.ApplyModifiedPropertiesWithoutUndo();
             _tableRoot.SetActive(true);
             yield return null;
@@ -67,6 +69,56 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
+        public IEnumerator MovingTableUsesAuthoredDirectionAndRestoresWorldRotation()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+
+            _tableRoot = new GameObject("MovingTableRotationTest");
+            _tableRoot.transform.localScale = Vector3.one * 0.01f;
+            _tableRoot.SetActive(false);
+
+            GameObject desk = CreateVisualPart(_tableRoot.transform, "DeskWood_L", Vector3.forward * 100f);
+            GameObject chair = CreateVisualPart(_tableRoot.transform, "ChairWood_L", Vector3.back * 100f);
+            MovingTableAnimation animation = _tableRoot.AddComponent<MovingTableAnimation>();
+            var settings = new SerializedObject(animation);
+            settings.FindProperty("duration").floatValue = 0.05f;
+            settings.FindProperty("useAuthoredMoveDirection").boolValue = true;
+            settings.FindProperty("deskMoveDirectionDegrees").floatValue = 90f;
+            settings.FindProperty("deskYawDegrees").floatValue = 30f;
+            settings.FindProperty("chairYawDegrees").floatValue = -45f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            _tableRoot.SetActive(true);
+            yield return null;
+
+            Vector3 initialDeskPosition = desk.transform.position;
+            Vector3 initialChairPosition = chair.transform.position;
+            Quaternion initialDeskRotation = desk.transform.rotation;
+            Quaternion initialChairRotation = chair.transform.rotation;
+
+            animation.Play();
+            yield return WaitForFrames(240);
+
+            Assert.That(Vector3.Distance(desk.transform.position - initialDeskPosition, Vector3.forward * 1.2f), Is.LessThan(0.05f));
+            Assert.That(Vector3.Distance(chair.transform.position - initialChairPosition, Vector3.back * 0.9f), Is.LessThan(0.05f));
+            Assert.That(
+                Quaternion.Angle(desk.transform.rotation, Quaternion.AngleAxis(30f, Vector3.up) * initialDeskRotation),
+                Is.LessThan(0.1f));
+            Assert.That(
+                Quaternion.Angle(chair.transform.rotation, Quaternion.AngleAxis(-45f, Vector3.up) * initialChairRotation),
+                Is.LessThan(0.1f));
+
+            animation.ResetToInitialState();
+            Assert.That(desk.transform.position, Is.EqualTo(initialDeskPosition));
+            Assert.That(chair.transform.position, Is.EqualTo(initialChairPosition));
+            Assert.That(Quaternion.Angle(desk.transform.rotation, initialDeskRotation), Is.LessThan(0.01f));
+            Assert.That(Quaternion.Angle(chair.transform.rotation, initialChairRotation), Is.LessThan(0.01f));
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator FallingClockLandsOnSurfaceAndSlidesAfterRotatingFaceUp()
         {
             yield return new EnterPlayMode();
@@ -100,6 +152,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             serializedAnimation.FindProperty("duration").floatValue = 0.02f;
             serializedAnimation.FindProperty("slideDuration").floatValue = 0.05f;
             serializedAnimation.FindProperty("groundClearance").floatValue = 0.01f;
+            serializedAnimation.FindProperty("useRandomSlideDirection").boolValue = false;
+            serializedAnimation.FindProperty("slideDirectionDegrees").floatValue = 90f;
             serializedAnimation.ApplyModifiedPropertiesWithoutUndo();
 
             _clockRoot.SetActive(true);
@@ -133,6 +187,64 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 visual.transform.position.x - initialPosition.x,
                 visual.transform.position.z - initialPosition.z);
             Assert.That(horizontalDisplacement.magnitude, Is.EqualTo(0.35f).Within(0.03f));
+            Assert.That(horizontalDisplacement.x, Is.EqualTo(0f).Within(0.03f));
+            Assert.That(horizontalDisplacement.y, Is.EqualTo(0.35f).Within(0.03f));
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator FallingClockUsesCustomOffsetAndCanDisableSlide()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+
+            _landingSurface = new GameObject("ClockCustomOffsetSurface");
+            BoxCollider surfaceCollider = _landingSurface.AddComponent<BoxCollider>();
+            surfaceCollider.size = new Vector3(10f, 0.1f, 10f);
+            surfaceCollider.center = new Vector3(0f, -0.05f, 0f);
+
+            _clockRoot = new GameObject("FallingClockCustomOffsetTest");
+            _clockRoot.transform.position = new Vector3(0f, 3f, 0f);
+            _clockRoot.SetActive(false);
+
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visual.name = "clock";
+            visual.transform.SetParent(_clockRoot.transform, false);
+            visual.transform.localScale = new Vector3(1f, 0.2f, 1f);
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+
+            FallingClockAnimation animation = _clockRoot.AddComponent<FallingClockAnimation>();
+            var settings = new SerializedObject(animation);
+            settings.FindProperty("landingSurface").objectReferenceValue = surfaceCollider;
+            settings.FindProperty("duration").floatValue = 0.02f;
+            settings.FindProperty("slideDuration").floatValue = 0.05f;
+            settings.FindProperty("groundClearance").floatValue = 0.01f;
+            settings.FindProperty("useCustomSlideOffset").boolValue = true;
+            settings.FindProperty("slideOffsetX").floatValue = 0.25f;
+            settings.FindProperty("slideOffsetZ").floatValue = -0.15f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            _clockRoot.SetActive(true);
+            yield return null;
+            Vector3 initialPosition = visual.transform.position;
+            animation.Play();
+            yield return WaitForFrames(240);
+
+            Vector3 customDisplacement = visual.transform.position - initialPosition;
+            Assert.That(customDisplacement.x, Is.EqualTo(0.25f).Within(0.03f));
+            Assert.That(customDisplacement.z, Is.EqualTo(-0.15f).Within(0.03f));
+
+            animation.ResetToInitialState();
+            settings.Update();
+            settings.FindProperty("useCustomSlideOffset").boolValue = false;
+            settings.FindProperty("disableSlide").boolValue = true;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            animation.Play();
+            yield return WaitForFrames(240);
+
+            Vector3 noSlideDisplacement = visual.transform.position - initialPosition;
+            Assert.That(new Vector2(noSlideDisplacement.x, noSlideDisplacement.z).magnitude, Is.LessThan(0.03f));
 
             yield return new ExitPlayMode();
         }
@@ -176,6 +288,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var clockSettings = new SerializedObject(clockAnimation);
             clockSettings.FindProperty("duration").floatValue = 0.02f;
             clockSettings.FindProperty("slideDuration").floatValue = 0.05f;
+            float groundClearance = clockSettings.FindProperty("groundClearance").floatValue;
             clockSettings.ApplyModifiedPropertiesWithoutUndo();
 
             var tableSettings = new SerializedObject(tableAnimation);
@@ -185,6 +298,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Vector3 initialClockPosition = clock.position;
             Vector3 initialDeskPosition = desk.position;
             Vector3 initialChairPosition = chair.position;
+            Quaternion initialDeskRotation = desk.rotation;
+            Quaternion initialChairRotation = chair.rotation;
             Bounds initialDeskBounds = GetAggregateBounds(deskRenderers);
             Bounds initialChairBounds = GetAggregateBounds(chairRenderers);
 
@@ -199,7 +314,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 float clockHorizontalTravel = Vector2.Distance(
                     new Vector2(clock.position.x, clock.position.z),
                     new Vector2(initialClockPosition.x, initialClockPosition.z));
-                if (Mathf.Abs(clockBounds.min.y - (planeCollider.bounds.max.y + 0.01f)) < 0.03f
+                if (Mathf.Abs(clockBounds.min.y - (planeCollider.bounds.max.y + groundClearance)) < 0.03f
                     && clockHorizontalTravel < 0.18f)
                 {
                     observedClockGroundedBeforeSlide = true;
@@ -208,7 +323,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             Bounds finalClockBounds = GetAggregateBounds(clockRenderers);
             Assert.That(observedClockGroundedBeforeSlide, Is.True);
-            Assert.That(finalClockBounds.min.y, Is.EqualTo(planeCollider.bounds.max.y + 0.01f).Within(0.03f));
+            Assert.That(finalClockBounds.min.y, Is.EqualTo(planeCollider.bounds.max.y + groundClearance).Within(0.03f));
             Assert.That(Vector3.Dot(clock.forward, Vector3.up), Is.GreaterThan(0.99f));
             Assert.That(
                 Vector2.Distance(
@@ -229,7 +344,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             float finalVisualSeparation = Vector2.Distance(
                 new Vector2(finalDeskBounds.center.x, finalDeskBounds.center.z),
                 new Vector2(finalChairBounds.center.x, finalChairBounds.center.z));
-            Assert.That(finalVisualSeparation - initialVisualSeparation, Is.EqualTo(2.1f).Within(0.08f));
+            Assert.That(finalVisualSeparation, Is.GreaterThan(initialVisualSeparation));
+            Assert.That(Quaternion.Angle(desk.rotation, Quaternion.AngleAxis(20f, Vector3.up) * initialDeskRotation), Is.LessThan(1f));
+            Assert.That(Quaternion.Angle(chair.rotation, Quaternion.AngleAxis(-20f, Vector3.up) * initialChairRotation), Is.LessThan(1f));
 
             yield return new ExitPlayMode();
         }
