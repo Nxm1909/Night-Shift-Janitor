@@ -84,8 +84,18 @@ namespace NightShiftJanitor.UI.Effects
             popupText.color = isAddition ? addColor : subtractColor;
 
             // 2. Thiết lập vị trí ban đầu (ở trên đầu ví)
-            Vector2 endPos = targetWalletTransform.anchoredPosition;
-            Vector2 startPos = endPos + new Vector2(0f, spawnOffsetY);
+            Vector2 endPos;
+            Vector2 startPos;
+            if (isAddition == true)
+            {
+                endPos = targetWalletTransform.anchoredPosition;
+                startPos = endPos + new Vector2(0f, spawnOffsetY);
+            }
+            else
+            {
+                startPos = targetWalletTransform.anchoredPosition;
+                endPos = startPos + new Vector2(0f, spawnOffsetY);
+            }
 
             popupRect.anchoredPosition = startPos;
             popupRect.localScale = Vector3.one * 0.6f;
