@@ -77,6 +77,11 @@ crashlytics-build.properties
 
 *.slnx
 
+# Generated PowerPoint build directory
+/.pptx-build/
+/pptx-output/
+/pptx-assets/
+
 #AI Agent configs & rules
 AGENTS.md
 PROJECT_STRUCTURE.md
