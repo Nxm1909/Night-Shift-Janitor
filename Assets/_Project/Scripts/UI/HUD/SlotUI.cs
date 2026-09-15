@@ -3,7 +3,7 @@ using TMPro;
 using System;
 using UnityEngine.EventSystems;
 using UnityEngine;
-using NightShiftJanitor.Gameplay.Items;
+using NightShiftJanitor.Core;
 
 namespace NightShiftjanitor.UI
 {
