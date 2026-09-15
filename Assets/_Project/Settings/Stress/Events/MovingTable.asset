@@ -16,4 +16,4 @@ MonoBehaviour:
   mode: 0
   activationDelay: 0
   tickInterval: 2
-  cooldownGroup: {fileID: 11400000, guid: 10000000000000000000000000000003, type: 2}
+  cooldownGroup: {fileID: 11400000, guid: 701de86c079147fabb838d4e3b50d45a, type: 2}
