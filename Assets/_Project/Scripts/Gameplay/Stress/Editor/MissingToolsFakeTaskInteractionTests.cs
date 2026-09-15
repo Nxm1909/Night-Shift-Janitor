@@ -1,9 +1,13 @@
+using System.Collections;
 using System.IO;
 using System.Text.RegularExpressions;
 using NightShiftJanitor.Gameplay.Interactables;
 using NightShiftJanitor.UI;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress.Editor
@@ -59,9 +63,62 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(MonoBehaviourBlock(scene, "193119178"), Does.Contain("m_Calls: []"));
         }
 
+        [UnityTest]
+        public IEnumerator SampleSceneInteractionsShowRushBeforeApplyingStress()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+            yield return WaitForFrames(3);
+
+            StressSystem stressSystem = Object.FindFirstObjectByType<StressSystem>();
+            RushJumpscareOverlay overlay = Object.FindFirstObjectByType<RushJumpscareOverlay>();
+            DeferredJumpscareInteractable[] interactions =
+                Object.FindObjectsByType<DeferredJumpscareInteractable>(FindObjectsSortMode.None);
+
+            Assert.That(stressSystem, Is.Not.Null);
+            Assert.That(overlay, Is.Not.Null);
+            Assert.That(interactions, Has.Length.EqualTo(2));
+            Assert.That(stressSystem.CurrentStress, Is.Zero, "Entering the scene must not trigger either event.");
+
+            var overlaySettings = new SerializedObject(overlay);
+            overlaySettings.FindProperty("displayDuration").floatValue = 0.05f;
+            overlaySettings.FindProperty("fadeOutDuration").floatValue = 0f;
+            overlaySettings.ApplyModifiedPropertiesWithoutUndo();
+
+            foreach (DeferredJumpscareInteractable interaction in interactions)
+            {
+                stressSystem.SetStress(0, stressSystem);
+                interaction.ResetInteractionForDebug();
+                interaction.Interact(null);
+                yield return null;
+
+                Assert.That(overlay.IsPlaying, Is.True, $"{interaction.name} must start the Rush overlay.");
+                Assert.That(overlay.GetComponent<Image>().enabled, Is.True);
+                Assert.That(overlay.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+                Assert.That(stressSystem.CurrentStress, Is.Zero, "Stress must wait until Rush is hidden.");
+
+                yield return WaitForFrames(8);
+                Assert.That(overlay.IsPlaying, Is.False);
+                Assert.That(stressSystem.CurrentStress, Is.GreaterThan(0));
+            }
+
+            Time.captureFramerate = 0;
+            yield return new ExitPlayMode();
+        }
+
         private static int Count(string value, string fragment)
         {
             return Regex.Matches(value, Regex.Escape(fragment)).Count;
+        }
+
+        private static IEnumerator WaitForFrames(int frameCount)
+        {
+            for (int index = 0; index < frameCount; index++)
+            {
+                yield return null;
+            }
         }
 
         private static string NormalizeSceneText(string scene)

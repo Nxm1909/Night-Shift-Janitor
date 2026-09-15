@@ -13189,7 +13189,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &193119177
 Transform:
   m_ObjectHideFlags: 0
@@ -82742,7 +82742,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1515654617
 Transform:
   m_ObjectHideFlags: 0
@@ -107610,7 +107610,7 @@ CanvasGroup:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3100000011}
-  m_Enabled: 1
+  m_Enabled: 0
   m_Alpha: 1
   m_Interactable: 0
   m_BlocksRaycasts: 0
@@ -107629,7 +107629,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.UI.RushJumpscareOverlay
   image: {fileID: 3100000013}
   canvasGroup: {fileID: 3100000015}
-  displayDuration: 10.890105
+  displayDuration: 0.5
   fadeOutDuration: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
