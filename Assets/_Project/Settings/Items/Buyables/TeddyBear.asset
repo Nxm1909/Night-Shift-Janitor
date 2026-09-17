@@ -12,13 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f6b518d1f8cec3b44bec6d19765fa1c7, type: 3}
   m_Name: TeddyBear
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.BuyableItemDataSO
-  itemId: 
-  itemName: Name
-  itemType: 1
-  icon: {fileID: 0}
+  itemId: teddybear
+  itemName: Teddy bear
+  itemType: 3
+  icon: {fileID: 21300000, guid: d797a61c7a6f18d4b9f1a2e7cdd715f2, type: 3}
   maxStack: 1
-  isDropable: 0
-  worldPrefab: {fileID: 0}
-  heldPrefab: {fileID: 0}
-  price: 0
-  description: 
+  isDropable: 1
+  worldPrefab: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+  heldPrefab: {fileID: 582542845572346880, guid: fed7f8e9e462d864cb9b5fa9c3cca96e, type: 3}
+  price: 100000
+  description: day la gau bong hihi

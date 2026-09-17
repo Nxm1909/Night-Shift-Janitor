@@ -9,6 +9,7 @@ namespace NightShiftJanitor.Core
     /// </summary>
     public class PlayerInputs : MonoBehaviour
     {
+        public static PlayerInputs Instance { get; private set; }
         private InputSystem_Actions _inputActions;
 
         public Vector2 MoveInput { get; private set; }
@@ -22,7 +23,35 @@ namespace NightShiftJanitor.Core
 
         private void Awake()
         {
+            if( Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
             _inputActions = new InputSystem_Actions();
+        }
+        public void SwitchUIActionMap()
+        {
+            _inputActions.Player.Disable();
+            _inputActions.UI.Enable();
+
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            MoveInput = Vector2.zero;
+            LookInput = Vector2.zero;
+            SprintHeld = false;
+
+        }
+
+        public void SwitchPlayerActionMap()
+        {
+            _inputActions.UI.Disable();
+            _inputActions.Player.Enable();
+
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
         }
 
         private void OnEnable()
