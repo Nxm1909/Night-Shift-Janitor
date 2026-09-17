@@ -19,4 +19,4 @@ MonoBehaviour:
   maxStack: 1
   isDropable: 1
   worldPrefab: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
-  heldPrefab: {fileID: 0}
+  heldPrefab: {fileID: 7104173306616238657, guid: 8226474fdaf16674eb751b68bd1a29f9, type: 3}

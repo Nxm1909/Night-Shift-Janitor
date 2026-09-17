@@ -168,6 +168,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             _cooldownEnds.Clear();
         }
 
+        public void ResetCooldown(StressCooldownGroup group)
+        {
+            if (group != null)
+            {
+                _cooldownEnds.Remove(group);
+            }
+        }
+
         public float GetCooldownRemaining(StressCooldownGroup group)
         {
             if (group == null || !_cooldownEnds.TryGetValue(group, out float cooldownEnd))

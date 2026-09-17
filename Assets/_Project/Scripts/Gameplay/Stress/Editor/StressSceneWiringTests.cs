@@ -7,13 +7,68 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
     public sealed class StressSceneWiringTests
     {
         [Test]
-        public void SampleSceneHasNineDirectStressEmitterTargets()
+        public void SampleSceneHasEightStandardStressEmitterTargetsAndBleedingController()
         {
             string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
 
-            Assert.That(Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter"), Is.EqualTo(9));
-            Assert.That(CountEmitterTargets(scene, "1568236650"), Is.EqualTo(9));
-            Assert.That(scene, Does.Not.Contain("eventChannel:"));
+            Assert.That(Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter"), Is.EqualTo(8));
+            Assert.That(CountEmitterTargets(scene, "1568236650"), Is.EqualTo(8));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.BleedingEventController"),
+                Is.EqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.BleedingEventZone"),
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SampleSceneBleedingVisualsAndOverlayAreWiredWithoutRedLight()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+            Assert.That(scene, Does.Not.Contain("m_Name: BloodBleeding"));
+            Assert.That(scene, Does.Not.Contain("m_Color: {r: 1, g: 0, b: 0, a: 1}"));
+            Assert.That(scene, Does.Contain("m_Name: BleedingScreenOverlay"));
+            Assert.That(scene, Does.Contain("m_Alpha: 0"));
+            Assert.That(scene, Does.Contain("m_RaycastTarget: 0"));
+            Assert.That(scene, Does.Contain("m_BlocksRaycasts: 0"));
+            Assert.That(scene, Does.Contain("guid: 5c9ad276297be2b439e2cd157a539e67"));
+            Assert.That(scene, Does.Contain("guid: 6ca3674c228ab5e468f9614def3d5c02"));
+            Assert.That(scene, Does.Contain("escalatedStressDefinition: {fileID: 11400000, guid: dd03054b2a7d434d9700151372a73b09, type: 2}"));
+        }
+
+        [Test]
+        public void SampleSceneHasAnimationDriversForPrototypeEvents()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver"),
+                Is.EqualTo(3));
+            Assert.That(
+                Count(scene, "m_MethodName: PlayIfCooldownReady"),
+                Is.GreaterThanOrEqualTo(3));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation"),
+                Is.GreaterThanOrEqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FallingClockAnimation"),
+                Is.EqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.MovingTableAnimation"),
+                Is.EqualTo(1));
+        }
+
+        [Test]
+        public void SampleSceneClockAnimationUsesPlaneAndConfiguredSlide()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+            Assert.That(scene, Does.Contain("visualTarget: {fileID: 15314672}"));
+            Assert.That(scene, Does.Contain("landingSurface: {fileID: 1987343316}"));
+            Assert.That(scene, Does.Contain("slideDistance: 0.35"));
+            Assert.That(scene, Does.Contain("slideDuration: 0.2"));
+            Assert.That(scene, Does.Contain("localRotationOffset: {x: -90, y: 0, z: 0}"));
         }
 
         [Test]
