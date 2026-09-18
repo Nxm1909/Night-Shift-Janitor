@@ -109,6 +109,31 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator ResetCooldownRemovesOnlyRequestedGroup()
+        {
+            yield return new EnterPlayMode();
+
+            StressCooldownGroup firstCooldown = CreateCooldown(30f);
+            StressCooldownGroup secondCooldown = CreateCooldown(30f);
+            StressSystem system = CreateSystem();
+            StressEventDefinition firstDefinition = CreateDefinition(1, firstCooldown);
+            StressEventDefinition secondDefinition = CreateDefinition(1, secondCooldown);
+            yield return null;
+
+            Assert.That(system.ApplyEvent(firstDefinition).Status, Is.EqualTo(StressApplyStatus.Applied));
+            Assert.That(system.ApplyEvent(secondDefinition).Status, Is.EqualTo(StressApplyStatus.Applied));
+            Assert.That(system.GetCooldownRemaining(firstCooldown), Is.GreaterThan(0f));
+            Assert.That(system.GetCooldownRemaining(secondCooldown), Is.GreaterThan(0f));
+
+            system.ResetCooldown(firstCooldown);
+
+            Assert.That(system.GetCooldownRemaining(firstCooldown), Is.Zero);
+            Assert.That(system.GetCooldownRemaining(secondCooldown), Is.GreaterThan(0f));
+
+            yield return new ExitPlayMode();
+        }
+
         private StressSystem CreateSystem()
         {
             StressSettings settings = ScriptableObject.CreateInstance<StressSettings>();
