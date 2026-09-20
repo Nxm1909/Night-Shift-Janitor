@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
+  m_Name: ColaCan
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.ItemDataSO
+  itemId: cola-can
+  itemName: Lon Cola
+  itemType: 3
+  icon: {fileID: 21300000, guid: f842875fe68fc704499da189a86490b9, type: 3}
+  maxStack: 1
+  isDropable: 1
+  worldPrefab: {fileID: 439191182258823757, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
+  heldPrefab: {fileID: 6567814940845237292, guid: 922789e5adfebd64983b260cda4a4679, type: 3}
+  useSettings:
+    kind: 2
+    prompt: "[E] Uống {itemName}"
+    holdDuration: 0.4
+    unavailableMessage: "Mình cảm thấy chưa nên sử dụng {itemName} lúc này."
+    consumesOnSuccess: 1
+    colaSpeedMultiplier: 1.25
+    colaDurationSeconds: 30
+    safeStressTarget: 24
+    sleepyDurationSeconds: 10
+    sleepyBlurCycleSeconds: 1
+    stressDefinition: {fileID: 0}

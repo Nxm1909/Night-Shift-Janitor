@@ -68,6 +68,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Teddy
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6591596782421332795, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
     - {fileID: 65702495048144492, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
@@ -76,6 +84,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6591596782421332795, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6206038480259331897}
+    - targetCorrespondingSourceObject: {fileID: 6591596782421332795, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2286137515586528211}
   m_SourcePrefab: {fileID: 100100000, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
 --- !u!1 &36740385191043907 stripped
 GameObject:
@@ -104,3 +115,17 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -7670612575500822426, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
+--- !u!114 &2286137515586528211
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 36740385191043907}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashItem
+  itemData: {fileID: 11400000, guid: 4d668dd247694aa40a3f87766856fb62, type: 2}
+  holdDuration: 1

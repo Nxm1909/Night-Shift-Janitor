@@ -31,6 +31,9 @@ namespace NightShiftJanitor.Gameplay.Items
         [Tooltip("Prefab khi hiển thị trên tay nhân vật")]
         [SerializeField] private GameObject heldPrefab;
 
+        [Header("--- Sử dụng ---")]
+        [SerializeField] private ItemUseSettings useSettings = new();
+
         //Public Getters
         public string ItemId => itemId;
         public string ItemName => itemName;
@@ -40,6 +43,8 @@ namespace NightShiftJanitor.Gameplay.Items
         public GameObject HeldPrefab => heldPrefab;
         public GameObject WorldPrefab => worldPrefab;
         public bool IsDropable => isDropable;
+        public ItemUseSettings UseSettings => useSettings;
+        public bool CanUse => useSettings != null && useSettings.Kind != ItemUseKind.None;
 
 
         //Nếu như itemId bị để trống thì gắn theo tên file

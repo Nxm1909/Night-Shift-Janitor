@@ -64,6 +64,18 @@ PrefabInstance:
       propertyPath: m_ConstrainProportionsScale
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -6393429278537217385, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -4307717911882283180, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: -69993364363827941, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
       propertyPath: m_Name
       value: Flash Light
@@ -75,6 +87,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -4307717911882283180, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4659912998182569683}
+    - targetCorrespondingSourceObject: {fileID: -4307717911882283180, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 919474102487385030}
   m_SourcePrefab: {fileID: 100100000, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
 --- !u!1 &7439256382200212390 stripped
 GameObject:
@@ -103,3 +118,17 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 6822876737751707987, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
+--- !u!114 &919474102487385030
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7439256382200212390}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrashItem
+  itemData: {fileID: 11400000, guid: e02e305d18a91ed45b42c3fccfb56533, type: 2}
+  holdDuration: 1
