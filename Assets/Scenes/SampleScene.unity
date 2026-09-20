@@ -3451,6 +3451,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.GamePlay.Inventory.InventorySystem
   playerCamera: {fileID: 330585546}
+  handPivot: {fileID: 881395301}
   _maxSlots: 5
 --- !u!114 &35779178
 MonoBehaviour:

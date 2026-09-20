@@ -24,10 +24,15 @@ namespace NightShiftjanitor.UI
             {
                 itemCountText.text = "x" + count.ToString();
             }
+            else
+            {
+                itemCountText.text = "";
+            }
         }    
         public void ClearSlot()
         {
-            itemIconImage.enabled = false;
+            itemIconImage.sprite = null;
+            itemCountText.text = "";
         }
 
         public void SetSelected(bool isSelected)
