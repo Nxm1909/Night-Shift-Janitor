@@ -24,19 +24,25 @@ namespace NightShiftJanitor.UI
         [SerializeField] private TMP_Text txt_itemPrice;
         [SerializeField] private Button btn_buyButton;
 
+        private bool _isDetailFrameEnabled;
+        private BuyableItemDataSO _selectedItem;
+        private ShopStation _currentStation;
 
         private void Awake()
         {
             btn_close.onClick.AddListener(OnCloseButtonClicked);
+            btn_buyButton.onClick.AddListener(OnBuyButtonClicked);
         }
         private void OnEnable()
         {
             ShopStation.OnShopOpened += HandleOpenUI;
+            EconomySystem.OnMoneyChanged += HandleMoneyChanged;
         }
 
         private void OnDisable()
         {
             ShopStation.OnShopOpened -= HandleOpenUI;   
+            EconomySystem.OnMoneyChanged -= HandleMoneyChanged;
         }
         private void DisplaySlotUI(BuyableItemDataSO[] items)
         {
@@ -56,6 +62,10 @@ namespace NightShiftJanitor.UI
         }
         private void OnUpdateDetailFrame(BuyableItemDataSO selectedItem)
         {
+            _isDetailFrameEnabled = true;
+
+            _selectedItem = selectedItem;
+
             img_itemIconDetailFrame.enabled = true;
             img_itemIconDetailFrame.sprite = selectedItem.Icon;
 
@@ -71,8 +81,31 @@ namespace NightShiftJanitor.UI
             btn_buyButton.gameObject.SetActive(true);
             btn_buyButton.interactable = (EconomySystem.Instance.CurrentMoney >=  selectedItem.Price);
         }
+        //Adapter Method
+        private void HandleMoneyChanged(int currentMoney)
+        {
+            OnUpdateBuyButton(currentMoney);
+        }
+
+        //Update buyButton visual everytime player's money changes
+        private void OnUpdateBuyButton(int currentMoney)
+        {
+            btn_buyButton.gameObject.SetActive(_isDetailFrameEnabled);
+            btn_buyButton.interactable = _selectedItem != null && currentMoney >= _selectedItem.Price;
+        }
+
+        //Method for buybutton onClick event 
+        private void OnBuyButtonClicked()
+        {
+            if(_currentStation != null && _selectedItem != null)
+            {
+                _currentStation.SpawnPurchasedItem(_selectedItem);
+            }
+        }
         private void HandleOpenUI(ShopStation station)
         {
+            _currentStation = station;
+
             PlayerInputs.Instance?.SwitchUIActionMap();
             DisplaySlotUI(station.ItemForSale);
             shopUI.SetActive(true);
@@ -86,12 +119,14 @@ namespace NightShiftJanitor.UI
         }
         private void ResetDetailFrame()
         {
+            _isDetailFrameEnabled = false;
+            _selectedItem = null;
+
             txt_itemDescription.enabled = false;
             txt_itemName.enabled = false;
-            txt_itemPrice.enabled = false;
             img_itemIconDetailFrame.enabled = false;
             btn_buyButton.gameObject.SetActive(false);
-            btn_buyButton.enabled = false;
+            btn_buyButton.interactable = false;
         }
     }
 }
