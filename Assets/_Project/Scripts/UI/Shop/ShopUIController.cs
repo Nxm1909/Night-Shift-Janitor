@@ -124,6 +124,7 @@ namespace NightShiftJanitor.UI
 
             txt_itemDescription.enabled = false;
             txt_itemName.enabled = false;
+            txt_itemPrice.enabled = false;
             img_itemIconDetailFrame.enabled = false;
             btn_buyButton.gameObject.SetActive(false);
             btn_buyButton.interactable = false;
