@@ -169,4 +169,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
   itemData: {fileID: 11400000, guid: 88d9605c0a51213438b7a7869867e31e, type: 2}
+  pickupRoot: {fileID: 6285301766642781481}
   holdDuration: 0.4
+--- !u!1 &6285301766642781481 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
+  m_PrefabInstance: {fileID: 6627197991691087992}
+  m_PrefabAsset: {fileID: 0}

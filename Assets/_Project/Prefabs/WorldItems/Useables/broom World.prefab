@@ -107,6 +107,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 9161916753459304238}
   m_SourcePrefab: {fileID: 100100000, guid: 624e413d810742c4f911418542e02248, type: 3}
+--- !u!1 &981610071732928352 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 624e413d810742c4f911418542e02248, type: 3}
+  m_PrefabInstance: {fileID: 98526108287959601}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &3145336210322318567 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3096350532385924822, guid: 624e413d810742c4f911418542e02248, type: 3}
@@ -173,4 +178,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
   itemData: {fileID: 11400000, guid: ae42f786cb730f4499cd7b6bcd17ff5f, type: 2}
+  pickupRoot: {fileID: 981610071732928352}
   holdDuration: 0.4

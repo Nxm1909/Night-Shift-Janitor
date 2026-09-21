@@ -10,6 +10,9 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     [Tooltip("Scriptable object chứa data của item")]
     [SerializeField] private ItemDataSO itemData;
 
+    [Tooltip("Object gốc cần xóa sau khi nhặt. Để trống sẽ xóa GameObject đang gắn script này.")]
+    [SerializeField] private GameObject pickupRoot;
+
     [Header("Interactions Settings")]
     [SerializeField] private float holdDuration = 0.4f;
     
@@ -32,8 +35,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
             
             if (isAdded == true)
             {
-                //Destroy
-                Destroy(gameObject);
+                Destroy(pickupRoot != null ? pickupRoot : gameObject);
             }
             else
             {
