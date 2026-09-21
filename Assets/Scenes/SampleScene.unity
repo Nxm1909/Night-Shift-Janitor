@@ -10026,9 +10026,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 727b85a9a5d289c45819ef8ef0ca176b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftjanitor.UI.SlotUI
-  slotFrameImage: {fileID: 573596904}
-  itemIconImage: {fileID: 32351666}
-  itemCountText: {fileID: 1596520836}
+  slotFrameImage: {fileID: 106867637}
+  itemIconImage: {fileID: 341304346}
+  itemCountText: {fileID: 74482347}
   selectionHighlight: {fileID: 104535067}
 --- !u!43 &118251528
 Mesh:
@@ -124159,6 +124159,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
   itemData: {fileID: 0}
+  pickupRoot: {fileID: 0}
   holdDuration: 0.4
 --- !u!65 &1368736130
 BoxCollider:

@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
   m_Name: Broom
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.ItemDataSO
-  itemId: 
-  itemName: Name
-  itemType: 1
-  icon: {fileID: 0}
+  itemId: broom
+  itemName: "Ch\u1ED5i qu\xE9t"
+  itemType: 0
+  icon: {fileID: 21300000, guid: d870c6619bba72644be279e3c749a6a9, type: 3}
   maxStack: 1
-  isDropable: 0
-  worldPrefab: {fileID: 0}
-  heldPrefab: {fileID: 0}
+  isDropable: 1
+  worldPrefab: {fileID: 981610071732928352, guid: 7bacdadd1a3a69c4786e74188d539646, type: 3}
+  heldPrefab: {fileID: 3948504947261884590, guid: dee4aaa3bc26f8c4589114ebea69049e, type: 3}
