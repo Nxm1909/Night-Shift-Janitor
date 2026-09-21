@@ -41,6 +41,7 @@ namespace NightShiftJanitor.Core
             // 3. Reset trigger inputs after consumption
             _inputs.ConsumeJump();
 
+
         }
     }
 }
