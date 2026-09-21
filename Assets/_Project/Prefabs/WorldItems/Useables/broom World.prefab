@@ -70,7 +70,15 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 1e3f4be4d9a5dda4dbdcc87599ea6bdd, type: 2}
     - target: {fileID: 919132149155446097, guid: 624e413d810742c4f911418542e02248, type: 3}
       propertyPath: m_Name
-      value: broom
+      value: broom World
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 624e413d810742c4f911418542e02248, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 3096350532385924822, guid: 624e413d810742c4f911418542e02248, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects:
