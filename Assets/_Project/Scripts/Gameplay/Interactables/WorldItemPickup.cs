@@ -4,7 +4,7 @@ using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Gameplay.Inventory;
 using UnityEngine;
 
-public class TrashItem : MonoBehaviour, IInteractable
+public class WorldItemPickup : MonoBehaviour, IInteractable
 {
     [Header("ItemData")]
     [Tooltip("Scriptable object chứa data của item")]
@@ -15,14 +15,14 @@ public class TrashItem : MonoBehaviour, IInteractable
     
     public string InteractionPrompt => itemData != null 
         ? $"[E] Nhặt {itemData.ItemName}" :
-        "[E] để nhặt rác";
+        "[E] để nhặt vật phẩm";
     public float HoldDuration => holdDuration;
 
     public void Interact(GameObject interactor)
     {
         if (itemData == null)
         {
-            Debug.LogWarning("Trash item chưa được gắn ItemDataSO", this); 
+            Debug.LogWarning("Item chưa được gắn ItemDataSO", this); 
         }
 
         if(interactor.TryGetComponent<InventorySystem>(out var inventory))
@@ -32,9 +32,6 @@ public class TrashItem : MonoBehaviour, IInteractable
             
             if (isAdded == true)
             {
-                //Kiểm tra loại item
-                Debug.Log($"Nhặt được: {itemData.ItemName} - Loại: {itemData.ItemType}");
-                Debug.Log($"{interactor.name} đã nhặt rác");
                 //Destroy
                 Destroy(gameObject);
             }
