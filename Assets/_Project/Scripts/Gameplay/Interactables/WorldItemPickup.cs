@@ -3,6 +3,7 @@ using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Gameplay.Inventory;
 using UnityEngine;
+using NightShiftJanitor.Gameplay;
 
 public class WorldItemPickup : MonoBehaviour, IInteractable
 {
@@ -15,6 +16,10 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     [Header("Interactions Settings")]
     [SerializeField] private float holdDuration = 0.4f;
+
+    [Header("Action id for mission")]
+    [Tooltip("Id cho hành động để update state cho objective của mission")]
+    [SerializeField] private ObjectiveId objectiveId = ObjectiveId.None;
     
     public string InteractionPrompt => itemData != null 
         ? $"[E] Nhặt {itemData.ItemName}" :
@@ -35,6 +40,10 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
             
             if (isAdded == true)
             {
+                if(objectiveId != ObjectiveId.None)
+                {
+                    MissionEvents.ReportProgress(objectiveId, 1);
+                }
                 Destroy(pickupRoot != null ? pickupRoot : gameObject);
             }
             else
