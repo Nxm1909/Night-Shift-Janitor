@@ -30,9 +30,17 @@ public class PlayerInteraction : MonoBehaviour
             //Check if the hit object has IInteractable interface or not
             if (hit.collider.TryGetComponent<IInteractable>(out var interactable))
             {
+                string prompt = interactable.InteractionPrompt;
+                if (string.IsNullOrEmpty(prompt))
+                {
+                    promptText.gameObject.SetActive(false);
+                    ResetHold();
+                    return;
+                }
+
                 //TODO: If it does, show the text to interact
                 promptText.gameObject.SetActive(true);
-                promptText.text = interactable.InteractionPrompt;
+                promptText.text = prompt;
 
                 //If players holding E button 
                 if (isInteractHeld == true && _hasInteractedThisHeld == false)
@@ -56,11 +64,7 @@ public class PlayerInteraction : MonoBehaviour
                 return;
             }
         }
-        else
-        {
-            promptText.gameObject.SetActive(false);
-        }
-
+        promptText.gameObject.SetActive(false);
         ResetHold();
     }
 

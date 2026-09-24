@@ -20,8 +20,15 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     [Header("Action id for mission")]
     [Tooltip("Id cho hành động để update state cho objective của mission")]
     [SerializeField] private ObjectiveId objectiveId = ObjectiveId.None;
+
+    [Header("Required ItemDataSO to be interacted")]
+    [Tooltip("Item cần thiết để có thể được interact")]
+    [SerializeField] private ItemDataSO requiredItem;
     
-    public string InteractionPrompt => itemData != null 
+    private bool CanInteract => requiredItem == null ||
+        (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem);
+
+    public string InteractionPrompt => !CanInteract ? string.Empty : itemData != null
         ? $"[E] Nhặt {itemData.ItemName}" :
         "[E] để nhặt vật phẩm";
     public float HoldDuration => holdDuration;
@@ -32,6 +39,9 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
         {
             Debug.LogWarning("Item chưa được gắn ItemDataSO", this); 
         }
+
+        //Return if not correct required item
+        if (!CanInteract) return;
 
         if(interactor.TryGetComponent<InventorySystem>(out var inventory))
         {
