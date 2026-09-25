@@ -1,4 +1,4 @@
-using NightShiftJanitor.Gameplay.Items;
+using NightShiftJanitor.Core;
 
 namespace NightShiftJanitor.Gameplay.Inventory
 {

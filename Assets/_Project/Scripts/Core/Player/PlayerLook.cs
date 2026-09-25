@@ -64,8 +64,8 @@ namespace NightShiftJanitor.Core
         {
             if (lookInput == Vector2.zero) return;
 
-            float mouseX = lookInput.x * mouseSensitivityX * Time.deltaTime;
-            float mouseY = lookInput.y * mouseSensitivityY * Time.deltaTime;
+            float mouseX = lookInput.x * mouseSensitivityX ;
+            float mouseY = lookInput.y * mouseSensitivityY ;
 
             if (invertY)
             {

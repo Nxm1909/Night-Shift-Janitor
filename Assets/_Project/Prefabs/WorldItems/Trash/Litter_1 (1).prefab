@@ -100,7 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3000546226121040036}
   - component: {fileID: 8711927482508105683}
-  - component: {fileID: 2335397612294583282}
+  - component: {fileID: 6081479367328763224}
   m_Layer: 6
   m_Name: Litter_1 (1)
   m_TagString: Untagged
@@ -145,7 +145,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.1045742, y: 0.000000048428774, z: 1.1045732}
   m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &2335397612294583282
+--- !u!114 &6081479367328763224
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -154,8 +154,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 8611496347863078333}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
+  m_Script: {fileID: 11500000, guid: cc2e80c27daea66428fe0ea230b3bdfc, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::TrashItem
-  itemData: {fileID: 0}
-  holdDuration: 0.4
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TaskInteractable
+  _interactionPrompt: "[E] Qu\xE9t b\xE3i thu\u1ED1c "
+  _holdDuration: 1
+  _progressAmount: 25
+  requiredItem: {fileID: 11400000, guid: ae42f786cb730f4499cd7b6bcd17ff5f, type: 2}
+  objectiveId: 0
