@@ -22,11 +22,12 @@ MonoBehaviour:
   heldPrefab: {fileID: 6567814940845237292, guid: 922789e5adfebd64983b260cda4a4679, type: 3}
   useSettings:
     kind: 2
-    prompt: "[E] Uống {itemName}"
+    prompt: "[E] U\u1ED1ng {itemName}"
     holdDuration: 0.4
-    unavailableMessage: "Mình cảm thấy chưa nên sử dụng {itemName} lúc này."
+    unavailableMessage: "M\xECnh c\u1EA3m th\u1EA5y ch\u01B0a n\xEAn s\u1EED d\u1EE5ng
+      {itemName} l\xFAc n\xE0y."
     consumesOnSuccess: 1
-    colaSpeedMultiplier: 1.25
+    colaSpeedMultiplier: 10
     colaDurationSeconds: 30
     safeStressTarget: 24
     sleepyDurationSeconds: 10

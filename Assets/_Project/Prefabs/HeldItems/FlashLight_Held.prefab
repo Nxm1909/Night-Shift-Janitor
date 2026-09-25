@@ -240,6 +240,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.FlashlightHeldVisual
   flashlight: {fileID: 2400000203}
   startsOn: 0
+  aimMask:
+    serializedVersion: 2
+    m_Bits: 4294967291
 --- !u!4 &7317720466510897694 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: b37bd7cd58c9c1042a0e13cf9ec2a1c6, type: 3}
@@ -264,3 +267,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.FlashlightHeldVisual
   flashlight: {fileID: 2400000203}
   startsOn: 0
+  aimMask:
+    serializedVersion: 2
+    m_Bits: 123
