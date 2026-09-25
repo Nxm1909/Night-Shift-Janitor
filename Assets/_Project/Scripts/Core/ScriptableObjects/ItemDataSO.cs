@@ -1,5 +1,6 @@
 using UnityEngine;
-namespace NightShiftJanitor.Gameplay.Items
+using NightShiftJanitor.Gameplay.Items;
+namespace NightShiftJanitor.Core
 {
     [CreateAssetMenu(fileName = "Item_", menuName = "ScriptableObjects/Item Data", order = 0)]
     public class ItemDataSO : ScriptableObject

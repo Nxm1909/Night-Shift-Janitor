@@ -10,7 +10,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       propertyPath: m_Name
-      value: Can_1_Crushed Variant
+      value: Can_1_Crushed_Held
       objectReference: {fileID: 0}
     - target: {fileID: 7770227204352311162, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       propertyPath: m_LocalPosition.x
@@ -55,6 +55,7 @@ PrefabInstance:
     m_RemovedComponents:
     - {fileID: 4314488211498854305, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
     - {fileID: -3260017955581616484, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+    - {fileID: 5175474003427620509, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []

@@ -7,8 +7,10 @@ namespace NightShiftJanitor.Gameplay.Inventory
 {
     public class InventorySystem : MonoBehaviour
     {
+        public static InventorySystem Instance { get; private set; }
         [SerializeField] private Transform playerCamera;
         [SerializeField] private Transform handPivot;
+        public ItemDataSO ActiveItemOnHand { get; private set; }
         private GameObject activeItemOnHand = null;
         private PlayerInputs _inputs;
         private InventorySlot[] slots;
@@ -35,6 +37,13 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
         private void Awake()
         {
+            Instance = this;
+        }
+
+        private void Start()
+        {
+            ActiveItemOnHand = null; //ItemDataSO for item on hand
+
             _inputs = GetComponent<PlayerInputs>();
             slots = new InventorySlot[_maxSlots];
             if (playerCamera == null && Camera.main != null)
@@ -121,6 +130,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
         }
         private void HandleHeldItem()
         {
+            ActiveItemOnHand = null;
             if (handPivot == null) return;
             //Destroy current item on hand
             if (activeItemOnHand != null)
@@ -132,13 +142,19 @@ namespace NightShiftJanitor.Gameplay.Inventory
             {
                 Destroy(activeItemOnHand);
                 activeItemOnHand = null;
+                ActiveItemOnHand = null;
                 return;
             }
 
             GameObject itemToSpawn = slots[activeSlotIndex].itemData.HeldPrefab;
+            if (itemToSpawn == null)
+            {
+                Debug.Log("Prefab item khong co");
+            }
             if (itemToSpawn != null)
             {
                 activeItemOnHand = Instantiate(itemToSpawn, handPivot);
+                ActiveItemOnHand = slots[activeSlotIndex].itemData;
             }
 
             return;

@@ -47,6 +47,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
   itemData: {fileID: 11400000, guid: 528d4ea71a6066949908f79a6b703de3, type: 2}
+  pickupRoot: {fileID: 258595422468019721}
   holdDuration: 0.4
 --- !u!65 &6907611242896354782
 BoxCollider:

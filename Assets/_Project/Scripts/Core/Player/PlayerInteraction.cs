@@ -58,13 +58,22 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        bool showingHeldItem = ReferenceEquals(interactable, heldItemUseController);
+        string prompt = showingHeldItem && _feedbackRemaining > 0f && !string.IsNullOrEmpty(_feedbackMessage)
+            ? _feedbackMessage
+            : interactable.InteractionPrompt;
+
+        if (string.IsNullOrEmpty(prompt))
+        {
+            promptText?.gameObject.SetActive(false);
+            ResetHold();
+            return;
+        }
+
         promptText?.gameObject.SetActive(true);
         if (promptText != null)
         {
-            bool showingHeldItem = ReferenceEquals(interactable, heldItemUseController);
-            promptText.text = showingHeldItem && _feedbackRemaining > 0f && !string.IsNullOrEmpty(_feedbackMessage)
-                ? _feedbackMessage
-                : interactable.InteractionPrompt;
+            promptText.text = prompt;
         }
 
         if (!isInteractHeld || _hasInteractedThisHeld)
@@ -112,7 +121,6 @@ public class PlayerInteraction : MonoBehaviour
     {
         _feedbackMessage = message;
         _feedbackRemaining = feedbackDuration;
-        ResetHold();
     }
 
     private void ResetHold()
