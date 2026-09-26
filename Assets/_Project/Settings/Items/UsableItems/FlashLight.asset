@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
+  m_Name: FlashLight
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.ItemDataSO
+  itemId: den-pin
+  itemName: "\u0110\xE8n Pin"
+  itemType: 0
+  icon: {fileID: 21300000, guid: eb7b02b91f1c2b74e9aca30ad3d8c9fa, type: 3}
+  maxStack: 1
+  isDropable: 1
+  worldPrefab: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
+  heldPrefab: {fileID: 7982088635980495012, guid: ae2f55797e84ac340a81046ba84fb7e0, type: 3}
+  useSettings:
+    kind: 1
+    prompt: "[E] Bật/tắt {itemName}"
+    holdDuration: 0
+    unavailableMessage: "Mình cảm thấy chưa nên sử dụng {itemName} lúc này."
+    consumesOnSuccess: 0
+    colaSpeedMultiplier: 1.25
+    colaDurationSeconds: 30
+    safeStressTarget: 24
+    sleepyDurationSeconds: 10
+    sleepyBlurCycleSeconds: 1
+    stressDefinition: {fileID: 0}

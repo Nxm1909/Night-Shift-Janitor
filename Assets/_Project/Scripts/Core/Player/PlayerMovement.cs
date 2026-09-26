@@ -20,9 +20,11 @@ namespace NightShiftJanitor.Core
         private CharacterController _characterController;
         private Vector3 _velocity;
         private Vector3 _currentMoveVelocity;
+        private float _externalSpeedMultiplier = 1f;
 
         public bool IsGrounded => _characterController != null && _characterController.isGrounded;
         public Vector3 CurrentVelocity => _characterController != null ? _characterController.velocity : Vector3.zero;
+        public float ExternalSpeedMultiplier => _externalSpeedMultiplier;
 
         private void Awake()
         {
@@ -40,7 +42,7 @@ namespace NightShiftJanitor.Core
             }
 
             // Target speed calculation
-            float targetSpeed = isSprinting ? sprintSpeed : walkSpeed;
+            float targetSpeed = (isSprinting ? sprintSpeed : walkSpeed) * _externalSpeedMultiplier;
 
             // Direction calculation relative to player orientation
             Vector3 targetDir = (transform.right * moveInput.x + transform.forward * moveInput.y).normalized;
@@ -63,6 +65,11 @@ namespace NightShiftJanitor.Core
 
             // Move CharacterController
             _characterController.Move(finalMove * Time.deltaTime);
+        }
+
+        public void SetExternalSpeedMultiplier(float multiplier)
+        {
+            _externalSpeedMultiplier = Mathf.Max(0.01f, multiplier);
         }
     }
 }

@@ -93,6 +93,9 @@ PrefabInstance:
     - {fileID: 65702495048144492, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5901234567890123459}
     - targetCorrespondingSourceObject: {fileID: 6591596782421332795, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5998624717467743414}
@@ -171,8 +174,39 @@ MonoBehaviour:
   itemData: {fileID: 11400000, guid: 88d9605c0a51213438b7a7869867e31e, type: 2}
   pickupRoot: {fileID: 6285301766642781481}
   holdDuration: 0.4
+  objectiveId: 0
+  requiredItem: {fileID: 0}
 --- !u!1 &6285301766642781481 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: d2a57cbb1edcbe2429ff2ab65d8df68d, type: 3}
   m_PrefabInstance: {fileID: 6627197991691087992}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5901234567890123459
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6285301766642781481}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4c7425c425b4d33a908df4fe43d1e70, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.UsableItemConfig
+  useSettings:
+    kind: 4
+    prompt: "[E] \xD4m {itemName}"
+    holdDuration: 1.5
+    unavailableMessage: "M\xECnh c\u1EA3m th\u1EA5y ch\u01B0a n\xEAn s\u1EED d\u1EE5ng
+      {itemName} l\xFAc n\xE0y."
+    consumesOnSuccess: 1
+    useSfx: {fileID: 8300000, guid: 2cda9d89103e73f4aa1ff3485ad5fa42, type: 3}
+    sfxVolume: 1
+    sfxFadeOutSeconds: 0.25
+    loopSfxWhileUsing: 1
+    colaSpeedMultiplier: 1.25
+    colaDurationSeconds: 30
+    safeStressTarget: 24
+    sleepyDurationSeconds: 10
+    sleepyBlurCycleSeconds: 1
+    stressDefinition: {fileID: 11400000, guid: c523649599984a5a8c99bfb8efc4fdd2, type: 2}
