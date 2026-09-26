@@ -60,6 +60,30 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void SampleSceneWiresStressPresentationAndSeparateGameOverCanvas()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEffectsController"),
+                Is.EqualTo(1));
+            Assert.That(scene, Does.Contain("m_Name: StressAudio"));
+            Assert.That(scene, Does.Contain("breathingAudioSource: {fileID: 3100000102}"));
+            Assert.That(scene, Does.Contain("heartbeatAudioSource: {fileID: 3100000103}"));
+            Assert.That(scene, Does.Contain("stressSystem: {fileID: 1568236650}"));
+            Assert.That(scene, Does.Contain("playerCamera: {fileID: 330585545}"));
+            Assert.That(scene, Does.Contain("playerController: {fileID: 35779171}"));
+            Assert.That(scene, Does.Contain("playerInputs: {fileID: 35779174}"));
+            Assert.That(scene, Does.Contain("m_Name: GameOverCanvas"));
+            Assert.That(scene, Does.Contain("m_Name: BlinkOverlay"));
+            Assert.That(scene, Does.Contain("m_Name: GameOverPanel"));
+            Assert.That(scene, Does.Contain("m_text: GAME OVER"));
+            Assert.That(scene, Does.Contain("m_SortingOrder: 20"));
+            Assert.That(scene, Does.Contain("guid: f1feffb618cb64545be373ec657d3a40, type: 3}"));
+            Assert.That(scene, Does.Contain("guid: 65188c9827f7bb842b2626bd616e4380, type: 3}"));
+        }
+
+        [Test]
         public void SampleSceneClockAnimationUsesPlaneAndConfiguredSlide()
         {
             string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");

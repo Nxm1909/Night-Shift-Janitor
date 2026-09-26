@@ -1,0 +1,563 @@
+using System.Collections;
+using System.Collections.Generic;
+using NightShiftJanitor.Core;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace NightShiftJanitor.Gameplay.Stress
+{
+    [DisallowMultipleComponent]
+    public sealed class StressEffectsController : MonoBehaviour
+    {
+        private static readonly int BlurStrengthId = Shader.PropertyToID("_StressVisionBlurStrength");
+        private static readonly int BlurRadiusId = Shader.PropertyToID("_StressVisionBlurRadiusPixels");
+        private static readonly int DistortionStrengthId = Shader.PropertyToID("_StressVisionDistortionStrength");
+        private static readonly int DistortionAmplitudeId = Shader.PropertyToID("_StressVisionDistortionAmplitude");
+        private static readonly int DistortionTimeId = Shader.PropertyToID("_StressVisionDistortionTime");
+        private static readonly int DistortionSpeedId = Shader.PropertyToID("_StressVisionDistortionSpeed");
+
+        [Header("References")]
+        [SerializeField] private StressSystem stressSystem;
+        [SerializeField] private Camera playerCamera;
+        [SerializeField] private PlayerController playerController;
+        [SerializeField] private PlayerInputs playerInputs;
+        [SerializeField] private AudioSource breathingAudioSource = null;
+        [SerializeField] private AudioSource heartbeatAudioSource = null;
+        [SerializeField] private AudioClip breathingClip = null;
+        [SerializeField] private AudioClip heartbeatClip = null;
+        [SerializeField] private FullScreenPassRendererFeature[] stressVisionFeatures;
+        [SerializeField] private CanvasGroup blinkOverlay = null;
+        [SerializeField] private CanvasGroup gameOverPanel = null;
+
+        [Header("Stress thresholds (effects start strictly above the threshold)")]
+        [SerializeField, Min(0)] private int breathingThreshold = 50;
+        [SerializeField, Min(0)] private int narrowedFovThreshold = 80;
+        [SerializeField, Min(0)] private int stressVisionThreshold = 90;
+        [SerializeField, Min(1)] private int faintedThreshold = 100;
+
+        [Header("Audio")]
+        [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.75f;
+        [SerializeField, Range(0f, 1f)] private float heartbeatVolume = 0.7f;
+        [SerializeField, Min(0f)] private float breathingFadeSeconds = 0.6f;
+        [SerializeField, Min(0f)] private float heartbeatFadeSeconds = 0.4f;
+
+        [Header("Field of view")]
+        [SerializeField, Range(1f, 179f)] private float highStressFieldOfView = 40f;
+        [SerializeField, Min(0f)] private float fieldOfViewTransitionSeconds = 0.8f;
+
+        [Header("Stress vision")]
+        [SerializeField] private bool enableStressBlur = true;
+        [SerializeField] private bool enableStressDistortion = true;
+        [SerializeField, Range(0f, 1f)] private float stressBlurStrength = 0.4f;
+        [SerializeField, Min(0f), Tooltip("Blur radius at full strength, in pixels at 1080p.")]
+        private float stressBlurRadiusPixels = 18f;
+        [SerializeField, Min(0f), Tooltip("Maximum smooth UV warp amount.")]
+        private float distortionAmplitude = 0.012f;
+        [SerializeField, Min(0f)] private float distortionSpeed = 0.7f;
+        [SerializeField, Min(0f)] private float stressVisionFadeSeconds = 0.8f;
+
+        [Header("Game over sequence")]
+        [SerializeField, Min(0f)] private float blinkCloseSeconds = 0.18f;
+        [SerializeField, Min(0f)] private float blinkHoldSeconds = 0.12f;
+        [SerializeField, Min(0f)] private float blinkOpenSeconds = 0.3f;
+        [SerializeField, Min(0f)] private float fallDurationSeconds = 1.2f;
+        [SerializeField, Range(-180f, 180f)] private float faceDownPitch = 85f;
+        [SerializeField, Min(0f)] private float finalFadeSeconds = 0.45f;
+
+        private float _normalFieldOfView;
+        private float _fieldOfViewTransitionStart;
+        private float _fieldOfViewTransitionElapsed;
+        private float _currentBlurStrength;
+        private float _currentDistortionStrength;
+        private float _targetBlurStrength;
+        private float _targetDistortionStrength;
+        private float _breathingCurrentVolume;
+        private float _heartbeatCurrentVolume;
+        private bool _breathingTargetActive;
+        private bool _heartbeatTargetActive;
+        private bool _fovTargetActive;
+        private bool _faintSequenceStarted;
+        private bool _gameOverVisible;
+        private bool _capturedTimeScale;
+        private bool _playerControllerWasEnabled;
+        private bool _playerInputsWereEnabled;
+        private float _previousTimeScale;
+        private Quaternion _cameraRotationBeforeFall;
+        private Coroutine _faintSequence;
+
+        public bool IsBreathingActive => _breathingTargetActive;
+        public bool IsHeartbeatActive => _heartbeatTargetActive;
+        public bool IsFovNarrowed => _fovTargetActive;
+        public bool IsStressVisionActive => _targetBlurStrength > 0f || _targetDistortionStrength > 0f;
+        public bool IsFaintSequenceStarted => _faintSequenceStarted;
+        public bool IsGameOverVisible => _gameOverVisible;
+        public float CurrentBlurStrength => _currentBlurStrength;
+        public float CurrentDistortionStrength => _currentDistortionStrength;
+
+        private void Awake()
+        {
+            stressSystem ??= GetComponent<StressSystem>();
+            playerController ??= GetComponent<PlayerController>();
+            playerInputs ??= GetComponent<PlayerInputs>();
+
+            if (playerCamera == null)
+            {
+                PlayerLook playerLook = GetComponent<PlayerLook>();
+                if (playerLook != null && playerLook.PlayerCamera != null)
+                {
+                    playerCamera = playerLook.PlayerCamera.GetComponent<Camera>();
+                }
+
+                playerCamera ??= GetComponentInChildren<Camera>();
+            }
+
+            if (playerCamera != null)
+            {
+                _normalFieldOfView = playerCamera.fieldOfView;
+                _fieldOfViewTransitionStart = _normalFieldOfView;
+            }
+
+            ConfigureAudioSource(breathingAudioSource, breathingClip);
+            ConfigureAudioSource(heartbeatAudioSource, heartbeatClip);
+            ResolveStressVisionFeaturesIfNeeded();
+            SetStressVisionFeaturesActive(false);
+            SetStressVisionGlobals(0f, 0f);
+            SetCanvasGroup(blinkOverlay, 0f, false);
+            SetCanvasGroup(gameOverPanel, 0f, false);
+            Shader.SetGlobalFloat(BlurRadiusId, stressBlurRadiusPixels);
+            Shader.SetGlobalFloat(DistortionSpeedId, distortionSpeed);
+        }
+
+        private void OnEnable()
+        {
+            if (stressSystem == null)
+            {
+                stressSystem = GetComponent<StressSystem>();
+            }
+
+            if (stressSystem != null)
+            {
+                stressSystem.StressChanged += HandleStressChanged;
+                stressSystem.Fainted += HandleFainted;
+                if (stressSystem.IsReady)
+                {
+                    EvaluateStress(stressSystem.CurrentStress);
+                }
+            }
+        }
+
+        private void Start()
+        {
+            EvaluateStress(stressSystem != null ? stressSystem.CurrentStress : 0);
+        }
+
+        private void Update()
+        {
+            float deltaTime = Time.unscaledDeltaTime;
+            UpdateAudio(breathingAudioSource, _breathingTargetActive, breathingVolume, breathingFadeSeconds, ref _breathingCurrentVolume, deltaTime);
+            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, heartbeatVolume, heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
+            UpdateFieldOfView(deltaTime);
+            UpdateStressVision(deltaTime);
+
+            Shader.SetGlobalFloat(DistortionTimeId, Time.unscaledTime);
+            Shader.SetGlobalFloat(DistortionSpeedId, distortionSpeed);
+        }
+
+        private void OnDisable()
+        {
+            if (stressSystem != null)
+            {
+                stressSystem.StressChanged -= HandleStressChanged;
+                stressSystem.Fainted -= HandleFainted;
+            }
+
+            if (_faintSequence != null)
+            {
+                StopCoroutine(_faintSequence);
+                _faintSequence = null;
+            }
+
+            StopAudio(breathingAudioSource, ref _breathingCurrentVolume);
+            StopAudio(heartbeatAudioSource, ref _heartbeatCurrentVolume);
+            _breathingTargetActive = false;
+            _heartbeatTargetActive = false;
+            _fovTargetActive = false;
+            _fieldOfViewTransitionStart = _normalFieldOfView;
+            _fieldOfViewTransitionElapsed = fieldOfViewTransitionSeconds;
+            _targetBlurStrength = 0f;
+            _targetDistortionStrength = 0f;
+            _currentBlurStrength = 0f;
+            _currentDistortionStrength = 0f;
+
+            if (playerCamera != null)
+            {
+                playerCamera.fieldOfView = _normalFieldOfView;
+                if (_faintSequenceStarted && !_gameOverVisible)
+                {
+                    playerCamera.transform.localRotation = _cameraRotationBeforeFall;
+                }
+            }
+
+            if (_faintSequenceStarted && !_gameOverVisible)
+            {
+                if (playerController != null)
+                {
+                    playerController.enabled = _playerControllerWasEnabled;
+                }
+
+                if (playerInputs != null)
+                {
+                    playerInputs.enabled = _playerInputsWereEnabled;
+                }
+
+                _faintSequenceStarted = false;
+            }
+
+            RestoreTimeScale();
+            SetStressVisionGlobals(0f, 0f);
+            SetStressVisionFeaturesActive(false);
+            SetCanvasGroup(blinkOverlay, 0f, false);
+            if (!_gameOverVisible)
+            {
+                SetCanvasGroup(gameOverPanel, 0f, false);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            RestoreTimeScale();
+        }
+
+        private void OnValidate()
+        {
+            breathingThreshold = Mathf.Max(0, breathingThreshold);
+            narrowedFovThreshold = Mathf.Max(0, narrowedFovThreshold);
+            stressVisionThreshold = Mathf.Max(0, stressVisionThreshold);
+            faintedThreshold = Mathf.Max(1, faintedThreshold);
+            stressBlurRadiusPixels = Mathf.Max(0f, stressBlurRadiusPixels);
+            distortionAmplitude = Mathf.Max(0f, distortionAmplitude);
+            distortionSpeed = Mathf.Max(0f, distortionSpeed);
+        }
+
+        private void HandleStressChanged(StressChange change)
+        {
+            EvaluateStress(change.Current);
+        }
+
+        private void HandleFainted(StressChange _)
+        {
+            BeginFaintSequence();
+        }
+
+        private void EvaluateStress(int stress)
+        {
+            if (_faintSequenceStarted)
+            {
+                return;
+            }
+
+            _breathingTargetActive = stress > breathingThreshold;
+            _heartbeatTargetActive = stress > narrowedFovThreshold;
+            if (_fovTargetActive != _heartbeatTargetActive)
+            {
+                _fovTargetActive = _heartbeatTargetActive;
+                _fieldOfViewTransitionStart = playerCamera != null ? playerCamera.fieldOfView : _normalFieldOfView;
+                _fieldOfViewTransitionElapsed = 0f;
+            }
+
+            bool visionActive = stress > stressVisionThreshold;
+            _targetBlurStrength = visionActive && enableStressBlur ? stressBlurStrength : 0f;
+            _targetDistortionStrength = visionActive && enableStressDistortion ? 1f : 0f;
+
+            if (stress >= faintedThreshold)
+            {
+                BeginFaintSequence();
+            }
+        }
+
+        private void BeginFaintSequence()
+        {
+            if (_faintSequenceStarted)
+            {
+                return;
+            }
+
+            _faintSequenceStarted = true;
+            _previousTimeScale = Time.timeScale;
+            _capturedTimeScale = true;
+            _playerControllerWasEnabled = playerController != null && playerController.enabled;
+            _playerInputsWereEnabled = playerInputs != null && playerInputs.enabled;
+            _cameraRotationBeforeFall = playerCamera != null ? playerCamera.transform.localRotation : Quaternion.identity;
+
+            StopAudio(breathingAudioSource, ref _breathingCurrentVolume);
+            StopAudio(heartbeatAudioSource, ref _heartbeatCurrentVolume);
+            _breathingTargetActive = false;
+            _heartbeatTargetActive = false;
+
+            if (playerController != null)
+            {
+                playerController.enabled = false;
+            }
+
+            if (playerInputs != null)
+            {
+                playerInputs.enabled = false;
+            }
+
+            _faintSequence = StartCoroutine(FaintSequenceRoutine());
+        }
+
+        private IEnumerator FaintSequenceRoutine()
+        {
+            SetCanvasGroup(blinkOverlay, 0f, false);
+            yield return FadeCanvasGroup(blinkOverlay, 1f, blinkCloseSeconds);
+            yield return WaitUnscaled(blinkHoldSeconds);
+            yield return FadeCanvasGroup(blinkOverlay, 0f, blinkOpenSeconds);
+            yield return FallCamera();
+            yield return FadeCanvasGroup(blinkOverlay, 1f, finalFadeSeconds);
+
+            SetCanvasGroup(gameOverPanel, 1f, true);
+            _gameOverVisible = true;
+            Time.timeScale = 0f;
+            _faintSequence = null;
+        }
+
+        private IEnumerator FadeCanvasGroup(CanvasGroup canvasGroup, float target, float duration)
+        {
+            if (canvasGroup == null)
+            {
+                yield break;
+            }
+
+            canvasGroup.gameObject.SetActive(true);
+            canvasGroup.blocksRaycasts = false;
+            canvasGroup.interactable = false;
+            float start = canvasGroup.alpha;
+            if (duration <= 0f)
+            {
+                canvasGroup.alpha = target;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                canvasGroup.alpha = Mathf.Lerp(start, target, Mathf.SmoothStep(0f, 1f, elapsed / duration));
+                yield return null;
+            }
+
+            canvasGroup.alpha = target;
+        }
+
+        private IEnumerator WaitUnscaled(float duration)
+        {
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+
+        private IEnumerator FallCamera()
+        {
+            if (playerCamera == null)
+            {
+                yield break;
+            }
+
+            Transform cameraTransform = playerCamera.transform;
+            Quaternion start = cameraTransform.localRotation;
+            Vector3 startEuler = start.eulerAngles;
+            Quaternion target = Quaternion.Euler(faceDownPitch, startEuler.y, startEuler.z);
+            if (fallDurationSeconds <= 0f)
+            {
+                cameraTransform.localRotation = target;
+                yield break;
+            }
+
+            float elapsed = 0f;
+            while (elapsed < fallDurationSeconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                cameraTransform.localRotation = Quaternion.Slerp(start, target, Mathf.SmoothStep(0f, 1f, elapsed / fallDurationSeconds));
+                yield return null;
+            }
+
+            cameraTransform.localRotation = target;
+        }
+
+        private void UpdateAudio(AudioSource source, bool shouldPlay, float maxVolume, float fadeSeconds, ref float currentVolume, float deltaTime)
+        {
+            if (source == null)
+            {
+                currentVolume = 0f;
+                return;
+            }
+
+            if (shouldPlay && source.clip != null && !source.isPlaying)
+            {
+                source.Play();
+            }
+
+            float targetVolume = shouldPlay ? maxVolume : 0f;
+            float maxDelta = fadeSeconds <= 0f ? Mathf.Abs(targetVolume - currentVolume) : Mathf.Max(maxVolume, currentVolume) * deltaTime / fadeSeconds;
+            currentVolume = Mathf.MoveTowards(currentVolume, targetVolume, maxDelta);
+            source.volume = currentVolume;
+
+            if (!shouldPlay && currentVolume <= 0f && source.isPlaying)
+            {
+                source.Stop();
+            }
+        }
+
+        private void UpdateFieldOfView(float deltaTime)
+        {
+            if (playerCamera == null)
+            {
+                return;
+            }
+
+            float target = _fovTargetActive ? highStressFieldOfView : _normalFieldOfView;
+            if (fieldOfViewTransitionSeconds <= 0f)
+            {
+                playerCamera.fieldOfView = target;
+                return;
+            }
+
+            _fieldOfViewTransitionElapsed = Mathf.Min(
+                fieldOfViewTransitionSeconds,
+                _fieldOfViewTransitionElapsed + deltaTime);
+            float progress = Mathf.SmoothStep(0f, 1f, _fieldOfViewTransitionElapsed / fieldOfViewTransitionSeconds);
+            playerCamera.fieldOfView = Mathf.Lerp(_fieldOfViewTransitionStart, target, progress);
+        }
+
+        private void UpdateStressVision(float deltaTime)
+        {
+            float fadeRate = stressVisionFadeSeconds <= 0f ? float.PositiveInfinity : deltaTime / stressVisionFadeSeconds;
+            _currentBlurStrength = Mathf.MoveTowards(_currentBlurStrength, _targetBlurStrength, fadeRate);
+            _currentDistortionStrength = Mathf.MoveTowards(_currentDistortionStrength, _targetDistortionStrength, fadeRate);
+
+            bool shouldRunPass = _currentBlurStrength > 0f || _currentDistortionStrength > 0f ||
+                                 _targetBlurStrength > 0f || _targetDistortionStrength > 0f;
+            SetStressVisionFeaturesActive(shouldRunPass);
+            SetStressVisionGlobals(_currentBlurStrength, _currentDistortionStrength);
+        }
+
+        private static void ConfigureAudioSource(AudioSource source, AudioClip clip)
+        {
+            if (source == null)
+            {
+                return;
+            }
+
+            if (clip != null)
+            {
+                source.clip = clip;
+            }
+
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.volume = 0f;
+            source.Stop();
+        }
+
+        private static void StopAudio(AudioSource source, ref float currentVolume)
+        {
+            currentVolume = 0f;
+            if (source == null)
+            {
+                return;
+            }
+
+            source.Stop();
+            source.volume = 0f;
+        }
+
+        private static void SetCanvasGroup(CanvasGroup canvasGroup, float alpha, bool blocksRaycasts)
+        {
+            if (canvasGroup == null)
+            {
+                return;
+            }
+
+            canvasGroup.gameObject.SetActive(true);
+            canvasGroup.alpha = alpha;
+            canvasGroup.blocksRaycasts = blocksRaycasts;
+            canvasGroup.interactable = blocksRaycasts;
+        }
+
+        private void SetStressVisionGlobals(float blurStrength, float distortionStrength)
+        {
+            Shader.SetGlobalFloat(BlurStrengthId, blurStrength);
+            Shader.SetGlobalFloat(BlurRadiusId, stressBlurRadiusPixels);
+            Shader.SetGlobalFloat(DistortionStrengthId, distortionStrength);
+            Shader.SetGlobalFloat(DistortionAmplitudeId, distortionAmplitude);
+            Shader.SetGlobalFloat(DistortionSpeedId, distortionSpeed);
+        }
+
+        private void SetStressVisionFeaturesActive(bool active)
+        {
+            if (active && (stressVisionFeatures == null || stressVisionFeatures.Length == 0))
+            {
+                ResolveStressVisionFeaturesIfNeeded();
+            }
+
+            if (stressVisionFeatures == null)
+            {
+                return;
+            }
+
+            foreach (FullScreenPassRendererFeature feature in stressVisionFeatures)
+            {
+                feature?.SetActive(active);
+            }
+        }
+
+        private void ResolveStressVisionFeaturesIfNeeded()
+        {
+            if (stressVisionFeatures != null && stressVisionFeatures.Length > 0)
+            {
+                return;
+            }
+
+            if (GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset pipeline)
+            {
+                return;
+            }
+
+            List<FullScreenPassRendererFeature> discovered = new();
+            foreach (ScriptableRendererData rendererData in pipeline.rendererDataList)
+            {
+                if (rendererData == null)
+                {
+                    continue;
+                }
+
+                foreach (ScriptableRendererFeature feature in rendererData.rendererFeatures)
+                {
+                    if (feature is FullScreenPassRendererFeature fullScreenFeature && fullScreenFeature.name == "StressVision")
+                    {
+                        discovered.Add(fullScreenFeature);
+                    }
+                }
+            }
+
+            stressVisionFeatures = discovered.ToArray();
+        }
+
+        private void RestoreTimeScale()
+        {
+            if (!_capturedTimeScale)
+            {
+                return;
+            }
+
+            Time.timeScale = _previousTimeScale;
+            _capturedTimeScale = false;
+        }
+    }
+}
