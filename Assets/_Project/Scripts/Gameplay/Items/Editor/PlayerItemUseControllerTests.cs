@@ -91,6 +91,31 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator ColaMultiplierShortensInteractionDuration()
+        {
+            yield return new EnterPlayMode();
+
+            _player = new GameObject("InteractionSpeedTestPlayer");
+            _player.AddComponent<CharacterController>();
+            _player.AddComponent<PlayerMovement>();
+            _effects = _player.AddComponent<PlayerEffectManager>();
+            _controller = _player.AddComponent<PlayerItemUseController>();
+            yield return null;
+
+            Assert.That(_controller.GetEffectiveHoldDuration(2f), Is.EqualTo(2f).Within(0.001f));
+
+            _effects.ApplyCola(1.25f, 0.15f);
+            Assert.That(_controller.InteractionSpeedMultiplier, Is.EqualTo(1.25f).Within(0.001f));
+            Assert.That(_controller.GetEffectiveHoldDuration(2f), Is.EqualTo(1.6f).Within(0.001f));
+
+            yield return new WaitForSeconds(0.2f);
+            Assert.That(_controller.InteractionSpeedMultiplier, Is.EqualTo(1f).Within(0.001f));
+            Assert.That(_controller.GetEffectiveHoldDuration(2f), Is.EqualTo(2f).Within(0.001f));
+
+            yield return new ExitPlayMode();
+        }
+
         [Test]
         public void PrefabConfigOverridesLegacyUseSettings()
         {

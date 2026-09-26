@@ -90,7 +90,9 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
-        float holdDuration = Mathf.Max(0f, interactable.HoldDuration);
+        float holdDuration = heldItemUseController != null
+            ? heldItemUseController.GetEffectiveHoldDuration(interactable.HoldDuration)
+            : Mathf.Max(0f, interactable.HoldDuration);
         if (showingHeldItem && _currentHoldTime <= 0f)
         {
             _isHeldUseAudioPlaying = heldItemUseController.BeginUseAudio();

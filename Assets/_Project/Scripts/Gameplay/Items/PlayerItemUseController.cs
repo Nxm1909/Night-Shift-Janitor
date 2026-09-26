@@ -22,6 +22,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private Coroutine _useSfxFadeRoutine;
         private bool _isUseSfxPlaying;
         private float _sourceBaseVolume = 1f;
+        private float _sourceBasePitch = 1f;
 
         public bool CanInteract
         {
@@ -34,6 +35,10 @@ namespace NightShiftJanitor.Gameplay.Items
         }
 
         public ItemDataSO ActiveItem => inventory != null ? inventory.ActiveItemData : null;
+
+        public float InteractionSpeedMultiplier => effects == null
+            ? 1f
+            : Mathf.Max(0.01f, effects.SpeedMultiplier);
 
         public string InteractionPrompt
         {
@@ -53,6 +58,11 @@ namespace NightShiftJanitor.Gameplay.Items
             }
         }
 
+        public float GetEffectiveHoldDuration(float baseDuration)
+        {
+            return Mathf.Max(0f, baseDuration) / InteractionSpeedMultiplier;
+        }
+
         private void Awake()
         {
             inventory ??= GetComponent<InventorySystem>();
@@ -67,6 +77,7 @@ namespace NightShiftJanitor.Gameplay.Items
             }
 
             _sourceBaseVolume = itemUseAudioSource.volume;
+            _sourceBasePitch = itemUseAudioSource.pitch;
         }
 
         public void Interact(GameObject interactor)
@@ -125,6 +136,7 @@ namespace NightShiftJanitor.Gameplay.Items
             itemUseAudioSource.clip = settings.UseSfx;
             itemUseAudioSource.loop = settings.LoopSfxWhileUsing;
             itemUseAudioSource.volume = _sourceBaseVolume * settings.SfxVolume;
+            itemUseAudioSource.pitch = _sourceBasePitch * InteractionSpeedMultiplier;
             itemUseAudioSource.Play();
             _isUseSfxPlaying = true;
             return true;
@@ -272,6 +284,7 @@ namespace NightShiftJanitor.Gameplay.Items
                 itemUseAudioSource.clip = null;
                 itemUseAudioSource.loop = false;
                 itemUseAudioSource.volume = _sourceBaseVolume;
+                itemUseAudioSource.pitch = _sourceBasePitch;
             }
 
             _isUseSfxPlaying = false;

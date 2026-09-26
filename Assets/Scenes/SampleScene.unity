@@ -79352,28 +79352,6 @@ Transform:
   - {fileID: 330585546}
   m_Father: {fileID: 35779170}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &839466899 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 439191182258823757, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
-  m_PrefabInstance: {fileID: 2038155774}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &839466901
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 839466899}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
-  itemData: {fileID: 11400000, guid: d08700e0aa0b20e48b348eeea9ce886f, type: 2}
-  pickupRoot: {fileID: 0}
-  holdDuration: 0.4
-  objectiveId: 0
-  requiredItem: {fileID: 0}
 --- !u!1 &840639565
 GameObject:
   m_ObjectHideFlags: 0
@@ -82812,10 +82790,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1172564747}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
 --- !u!43 &890500104
 Mesh:
@@ -107801,28 +107776,6 @@ Transform:
   - {fileID: 1843659635}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1172564745 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
-  m_PrefabInstance: {fileID: 887384916}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1172564747
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1172564745}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
-  itemData: {fileID: 11400000, guid: e02e305d18a91ed45b42c3fccfb56533, type: 2}
-  pickupRoot: {fileID: 0}
-  holdDuration: 0.4
-  objectiveId: 0
-  requiredItem: {fileID: 0}
 --- !u!1 &1181368031
 GameObject:
   m_ObjectHideFlags: 0
@@ -111458,28 +111411,6 @@ Transform:
   - {fileID: 988920421}
   m_Father: {fileID: 1284202392}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1244105299 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
-  m_PrefabInstance: {fileID: 1269003197}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1244105301
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1244105299}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
-  itemData: {fileID: 11400000, guid: 4d668dd247694aa40a3f87766856fb62, type: 2}
-  pickupRoot: {fileID: 0}
-  holdDuration: 0.4
-  objectiveId: 0
-  requiredItem: {fileID: 0}
 --- !u!1 &1246559593
 GameObject:
   m_ObjectHideFlags: 0
@@ -114467,10 +114398,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1244105301}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
 --- !u!1 &1278163438
 GameObject:
@@ -173389,10 +173317,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 439191182258823757, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 839466901}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
 --- !u!43 &2042869703
 Mesh:

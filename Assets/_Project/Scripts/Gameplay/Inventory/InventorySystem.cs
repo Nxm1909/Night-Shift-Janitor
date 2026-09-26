@@ -38,6 +38,21 @@ namespace NightShiftJanitor.Gameplay.Inventory
         private void Awake()
         {
             Instance = this;
+            EnsureSlotsInitialized();
+        }
+
+        private void EnsureSlotsInitialized()
+        {
+            if (slots != null)
+            {
+                return;
+            }
+
+            slots = new InventorySlot[_maxSlots];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                slots[i] = new InventorySlot();
+            }
         }
 
         private void Start()
@@ -45,14 +60,9 @@ namespace NightShiftJanitor.Gameplay.Inventory
             ActiveItemOnHand = null; //ItemDataSO for item on hand
 
             _inputs = GetComponent<PlayerInputs>();
-            slots = new InventorySlot[_maxSlots];
             if (playerCamera == null && Camera.main != null)
             {
                 playerCamera = Camera.main.transform;
-            }
-            for (int i=0; i<slots.Length; i++)
-            {
-                slots[i] = new InventorySlot(); //Khởi tạo trước các phần tử trong slots
             }
         }
 
@@ -86,6 +96,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
         public bool TryAddItem(ItemDataSO itemData, int amount = 1)
         {
+            EnsureSlotsInitialized();
             for (int i=0; i<slots.Length; i++)
             {
                 if (slots[i].itemData == itemData)
