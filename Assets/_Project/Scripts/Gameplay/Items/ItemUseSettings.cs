@@ -25,6 +25,12 @@ namespace NightShiftJanitor.Gameplay.Items
             "Mình cảm thấy chưa nên sử dụng {itemName} lúc này.";
         [SerializeField] private bool consumesOnSuccess = true;
 
+        [Header("SFX")]
+        [SerializeField] private AudioClip useSfx;
+        [SerializeField, Range(0f, 1f)] private float sfxVolume = 1f;
+        [SerializeField, Min(0f)] private float sfxFadeOutSeconds = 0.25f;
+        [SerializeField] private bool loopSfxWhileUsing = true;
+
         [Header("Cola")]
         [SerializeField, Min(0.01f)] private float colaSpeedMultiplier = 1.25f;
         [SerializeField, Min(0f)] private float colaDurationSeconds = 30f;
@@ -42,6 +48,10 @@ namespace NightShiftJanitor.Gameplay.Items
         public string Prompt => prompt;
         public float HoldDuration => holdDuration;
         public bool ConsumesOnSuccess => consumesOnSuccess;
+        public AudioClip UseSfx => useSfx;
+        public float SfxVolume => sfxVolume;
+        public float SfxFadeOutSeconds => sfxFadeOutSeconds;
+        public bool LoopSfxWhileUsing => loopSfxWhileUsing;
         public float ColaSpeedMultiplier => colaSpeedMultiplier;
         public float ColaDurationSeconds => colaDurationSeconds;
         public int SafeStressTarget => safeStressTarget;
@@ -65,9 +75,11 @@ namespace NightShiftJanitor.Gameplay.Items
                 : unavailableMessage.Replace("{itemName}", itemName);
         }
 
-        private void OnValidate()
+        internal void ClampValues()
         {
             holdDuration = Mathf.Max(0f, holdDuration);
+            sfxVolume = Mathf.Clamp01(sfxVolume);
+            sfxFadeOutSeconds = Mathf.Max(0f, sfxFadeOutSeconds);
             colaSpeedMultiplier = Mathf.Max(0.01f, colaSpeedMultiplier);
             colaDurationSeconds = Mathf.Max(0f, colaDurationSeconds);
             safeStressTarget = Mathf.Max(0, safeStressTarget);

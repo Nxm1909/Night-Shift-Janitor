@@ -67,6 +67,13 @@ namespace NightShiftJanitor.UI
         {
             StopBlurRoutine();
 
+            if (!isActiveAndEnabled)
+            {
+                SetBlurStrength(0f);
+                SetFeaturesActive(false);
+                return;
+            }
+
             if (isSleepy)
             {
                 ResolveRendererFeaturesIfNeeded();

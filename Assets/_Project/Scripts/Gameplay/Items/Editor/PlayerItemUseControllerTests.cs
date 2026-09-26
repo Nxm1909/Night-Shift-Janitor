@@ -83,7 +83,29 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             Assert.That(_stress.CurrentStress, Is.EqualTo(5));
             Assert.That(_inventory.ActiveItemData, Is.Null);
 
+            ItemDataSO flashlight = CreateItem("Flashlight", ItemUseKind.FlashlightToggle, heldPrefab);
+            Assert.That(_inventory.TryAddItem(flashlight), Is.True);
+            Assert.That(_inventory.TrySelectSlot(0), Is.True);
+            Assert.That(_controller.CanInteract, Is.False, "Flashlight must use the primary action, not hold-E.");
+
             yield return new ExitPlayMode();
+        }
+
+        [Test]
+        public void PrefabConfigOverridesLegacyUseSettings()
+        {
+            ItemDataSO item = ScriptableObject.CreateInstance<ItemDataSO>();
+            GameObject worldPrefab = new("UsableWorldPrefab");
+            UsableItemConfig config = worldPrefab.AddComponent<UsableItemConfig>();
+            _owned.Add(item);
+            _owned.Add(worldPrefab);
+
+            SetPrivateField(item.UseSettings, "kind", ItemUseKind.ColaSpeed);
+            SetPrivateField(config.UseSettings, "kind", ItemUseKind.FlashlightToggle);
+            SetPrivateField(item, "worldPrefab", worldPrefab);
+
+            Assert.That(item.UseSettings, Is.SameAs(config.UseSettings));
+            Assert.That(item.UseSettings.Kind, Is.EqualTo(ItemUseKind.FlashlightToggle));
         }
 
         private ItemDataSO CreateItem(string name, ItemUseKind kind, GameObject heldPrefab)

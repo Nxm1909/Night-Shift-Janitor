@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 using NightShiftJanitor.Gameplay.Items;
 namespace NightShiftJanitor.Core
 {
@@ -33,7 +34,8 @@ namespace NightShiftJanitor.Core
         [SerializeField] private GameObject heldPrefab;
 
         [Header("--- Sử dụng ---")]
-        [SerializeField] private ItemUseSettings useSettings = new();
+        [FormerlySerializedAs("useSettings")]
+        [SerializeField, HideInInspector] private ItemUseSettings legacyUseSettings = new();
 
         //Public Getters
         public string ItemId => itemId;
@@ -44,8 +46,21 @@ namespace NightShiftJanitor.Core
         public GameObject HeldPrefab => heldPrefab;
         public GameObject WorldPrefab => worldPrefab;
         public bool IsDropable => isDropable;
-        public ItemUseSettings UseSettings => useSettings;
-        public bool CanUse => useSettings != null && useSettings.Kind != ItemUseKind.None;
+        public ItemUseSettings UseSettings
+        {
+            get
+            {
+                if (worldPrefab != null && worldPrefab.TryGetComponent(out UsableItemConfig config) &&
+                    config.UseSettings != null)
+                {
+                    return config.UseSettings;
+                }
+
+                return legacyUseSettings;
+            }
+        }
+
+        public bool CanUse => UseSettings != null && UseSettings.Kind != ItemUseKind.None;
 
 
         //Nếu như itemId bị để trống thì gắn theo tên file
@@ -55,7 +70,9 @@ namespace NightShiftJanitor.Core
             {
                 itemId = name.ToLower().Replace(" ", "_");
             }
-            
+
+            legacyUseSettings ??= new ItemUseSettings();
+            legacyUseSettings.ClampValues();
         }
 
     }

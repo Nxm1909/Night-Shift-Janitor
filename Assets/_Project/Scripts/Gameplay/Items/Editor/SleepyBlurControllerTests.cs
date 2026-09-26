@@ -36,6 +36,12 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             Assert.That(Shader.GetGlobalFloat("_SleepyBlurStrength"), Is.EqualTo(0f).Within(0.001f));
             Assert.That(controller.CurrentStrength, Is.EqualTo(0f).Within(0.001f));
 
+            effects.StartSleepy(0.35f, 0.1f);
+            yield return null;
+            player.SetActive(false);
+            yield return null;
+            Assert.That(Shader.GetGlobalFloat("_SleepyBlurStrength"), Is.EqualTo(0f).Within(0.001f));
+
             Object.Destroy(player);
             yield return new ExitPlayMode();
         }

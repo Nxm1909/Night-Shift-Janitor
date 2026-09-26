@@ -1,4 +1,5 @@
 using System.Reflection;
+using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
 using NUnit.Framework;
 using UnityEngine;

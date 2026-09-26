@@ -16,6 +16,7 @@ public class PlayerInteraction : MonoBehaviour
 
     private float _currentHoldTime;
     private bool _hasInteractedThisHeld;
+    private bool _isHeldUseAudioPlaying;
     private string _feedbackMessage;
     private float _feedbackRemaining;
     private Ray _debugRay;
@@ -37,13 +38,19 @@ public class PlayerInteraction : MonoBehaviour
         }
     }
 
-    public void ProcessInteraction(bool isInteractHeld)
+    public void ProcessInteraction(bool isInteractHeld, bool isAttackPressed)
     {
         _feedbackRemaining = Mathf.Max(0f, _feedbackRemaining - Time.deltaTime);
+
+        if (isAttackPressed)
+        {
+            heldItemUseController?.TryUsePrimaryAction();
+        }
 
         if (!isInteractHeld)
         {
             _hasInteractedThisHeld = false;
+            StopHeldUseAudio();
             ResetHold();
         }
 
@@ -54,6 +61,7 @@ public class PlayerInteraction : MonoBehaviour
         if (interactable == null)
         {
             promptText?.gameObject.SetActive(false);
+            StopHeldUseAudio();
             ResetHold();
             return;
         }
@@ -66,6 +74,7 @@ public class PlayerInteraction : MonoBehaviour
         if (string.IsNullOrEmpty(prompt))
         {
             promptText?.gameObject.SetActive(false);
+            StopHeldUseAudio();
             ResetHold();
             return;
         }
@@ -82,10 +91,16 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         float holdDuration = Mathf.Max(0f, interactable.HoldDuration);
+        if (showingHeldItem && _currentHoldTime <= 0f)
+        {
+            _isHeldUseAudioPlaying = heldItemUseController.BeginUseAudio();
+        }
+
         if (holdDuration <= 0f)
         {
             interactable.Interact(gameObject);
             _hasInteractedThisHeld = true;
+            _isHeldUseAudioPlaying = false;
             ResetHold();
             return;
         }
@@ -101,6 +116,7 @@ public class PlayerInteraction : MonoBehaviour
             interactable.Interact(gameObject);
             ResetHold();
             _hasInteractedThisHeld = true;
+            _isHeldUseAudioPlaying = false;
         }
     }
 
@@ -129,6 +145,15 @@ public class PlayerInteraction : MonoBehaviour
         if (holdProgressImage != null)
         {
             holdProgressImage.fillAmount = 0f;
+        }
+    }
+
+    private void StopHeldUseAudio()
+    {
+        if (_isHeldUseAudioPlaying)
+        {
+            heldItemUseController?.EndUseAudio();
+            _isHeldUseAudioPlaying = false;
         }
     }
 

@@ -19,6 +19,6 @@ MonoBehaviour:
   maxStack: 1
   isDropable: 1
   worldPrefab: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
-  heldPrefab: {fileID: 7258990593771362908, guid: 8c557b7072762de4e88fd992cd478b3f, type: 3}
+  heldPrefab: {fileID: 7982088635980495012, guid: ae2f55797e84ac340a81046ba84fb7e0, type: 3}
   price: 120000
   description: "\u0110\xE8n bin"
