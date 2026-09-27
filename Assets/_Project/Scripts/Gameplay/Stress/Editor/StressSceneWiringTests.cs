@@ -38,16 +38,32 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void SampleSceneHasAnimationDriversForPrototypeEvents()
+        public void SampleSceneHasDirectorAndPhaseTwoEventWiring()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity").Replace("\r\n", "\n");
 
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver"),
-                Is.EqualTo(3));
+                Is.EqualTo(0));
             Assert.That(
                 Count(scene, "m_MethodName: PlayIfCooldownReady"),
-                Is.GreaterThanOrEqualTo(3));
+                Is.EqualTo(0));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalEventDirector"),
+                Is.EqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalEvent\n"),
+                Is.EqualTo(4));
+            Assert.That(scene, Does.Contain("player: {fileID: 35779171}"));
+            Assert.That(scene, Does.Contain("missionSystem: {fileID: 39880699}"));
+            Assert.That(scene, Does.Contain("shiftTimeManager: {fileID: 942546432}"));
+            Assert.That(scene, Does.Contain("stressSystem: {fileID: 1568236650}"));
+            Assert.That(Count(scene, "m_Name: ActivationPoint"), Is.EqualTo(4));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressTriggerZone"),
+                Is.EqualTo(4));
+            Assert.That(scene, Does.Not.Contain("m_GameObject: {fileID: 1773299013}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {fileID: 11500000, guid: 9889802c8c2b3ee4db4a6c32a6a111ce"));
+            Assert.That(scene, Does.Not.Contain("m_GameObject: {fileID: 1497806421}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {fileID: 11500000, guid: 9889802c8c2b3ee4db4a6c32a6a111ce"));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation"),
                 Is.GreaterThanOrEqualTo(1));
@@ -57,6 +73,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.MovingTableAnimation"),
                 Is.EqualTo(1));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FleetingEntityAnimation"),
+                Is.EqualTo(1));
+            Assert.That(scene, Does.Contain("- {fileID: 3100000303}\n  - {fileID: 3100000304}"));
+            Assert.That(scene, Does.Contain("activationAnchor: {fileID: 843441842}\n  activationRadius: 2\n  requireMissionProgress: 1\n  requiredObjectiveId: 1\n  minimumMissionProgress: 2"));
+            Assert.That(scene, Does.Contain("activationAnchor: {fileID: 797587830}\n  activationRadius: 2\n  requireMissionProgress: 0"));
+            Assert.That(scene, Does.Contain("earliestGameHour: 19\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 25\n  maximumStress: 99"));
         }
 
         [Test]
@@ -84,12 +107,17 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void SampleSceneClockAnimationUsesPlaneAndConfiguredSlide()
+        public void SampleSceneClockAnimationUsesAValidLandingColliderAndConfiguredSlide()
         {
             string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
 
             Assert.That(scene, Does.Contain("visualTarget: {fileID: 15314672}"));
-            Assert.That(scene, Does.Contain("landingSurface: {fileID: 1987343316}"));
+            Match landingSurface = Regex.Match(scene, @"landingSurface: \{fileID: (\d+)\}");
+            Assert.That(landingSurface.Success, Is.True);
+            string landingSurfaceId = Regex.Escape(landingSurface.Groups[1].Value);
+            Assert.That(Regex.IsMatch(scene, $@"--- !u!(64|65|135|136) &{landingSurfaceId}\r?\n"), Is.True);
+            Assert.That(scene, Does.Contain("m_Name: floor"));
+            Assert.That(scene, Does.Not.Contain("landingSurface: {fileID: 1987343316}"));
             Assert.That(scene, Does.Contain("slideDistance: 0.35"));
             Assert.That(scene, Does.Contain("slideDuration: 0.2"));
             Assert.That(scene, Does.Contain("localRotationOffset: {x: -90, y: 0, z: 0}"));
