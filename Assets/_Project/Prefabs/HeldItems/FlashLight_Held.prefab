@@ -244,4 +244,4 @@ MonoBehaviour:
   startsOn: 0
   aimMask:
     serializedVersion: 2
-    m_Bits: 4294967291
+    m_Bits: 123
