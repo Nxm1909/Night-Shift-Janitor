@@ -36,6 +36,14 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0)] private int stressVisionThreshold = 90;
         [SerializeField, Min(1)] private int faintedThreshold = 100;
 
+        [Header("Effect stacking (strict > thresholds; keep tiers ascending: 50 < 80 < 90)")]
+        [SerializeField, Tooltip("At stress > 80, also keep the breathing effect from the > 50 tier.")]
+        private bool includeBreathingAtNarrowedFovTier = true;
+        [SerializeField, Tooltip("At stress > 90, also keep the breathing effect from the > 50 tier.")]
+        private bool includeBreathingAtStressVisionTier = true;
+        [SerializeField, Tooltip("At stress > 90, also keep heartbeat and narrowed FOV from the > 80 tier.")]
+        private bool includeHeartbeatAndFovAtStressVisionTier = true;
+
         [Header("Audio")]
         [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.75f;
         [SerializeField, Range(0f, 1f)] private float heartbeatVolume = 0.7f;
@@ -257,8 +265,15 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
-            _breathingTargetActive = stress > breathingThreshold;
-            _heartbeatTargetActive = stress > narrowedFovThreshold;
+            bool breathingTierActive = stress > breathingThreshold;
+            bool narrowedFovTierActive = stress > narrowedFovThreshold;
+            bool stressVisionTierActive = stress > stressVisionThreshold;
+
+            _breathingTargetActive = breathingTierActive &&
+                                     (!narrowedFovTierActive || includeBreathingAtNarrowedFovTier) &&
+                                     (!stressVisionTierActive || includeBreathingAtStressVisionTier);
+            _heartbeatTargetActive = narrowedFovTierActive &&
+                                     (!stressVisionTierActive || includeHeartbeatAndFovAtStressVisionTier);
             if (_fovTargetActive != _heartbeatTargetActive)
             {
                 _fovTargetActive = _heartbeatTargetActive;
@@ -266,9 +281,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _fieldOfViewTransitionElapsed = 0f;
             }
 
-            bool visionActive = stress > stressVisionThreshold;
-            _targetBlurStrength = visionActive && enableStressBlur ? stressBlurStrength : 0f;
-            _targetDistortionStrength = visionActive && enableStressDistortion ? 1f : 0f;
+            _targetBlurStrength = stressVisionTierActive && enableStressBlur ? stressBlurStrength : 0f;
+            _targetDistortionStrength = stressVisionTierActive && enableStressDistortion ? 1f : 0f;
 
             if (stress >= faintedThreshold)
             {
@@ -294,6 +308,15 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopAudio(heartbeatAudioSource, ref _heartbeatCurrentVolume);
             _breathingTargetActive = false;
             _heartbeatTargetActive = false;
+            if (_fovTargetActive)
+            {
+                _fovTargetActive = false;
+                _fieldOfViewTransitionStart = playerCamera != null ? playerCamera.fieldOfView : _normalFieldOfView;
+                _fieldOfViewTransitionElapsed = 0f;
+            }
+
+            _targetBlurStrength = 0f;
+            _targetDistortionStrength = 0f;
 
             if (playerController != null)
             {

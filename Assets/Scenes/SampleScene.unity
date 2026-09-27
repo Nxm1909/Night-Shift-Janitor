@@ -184860,7 +184860,7 @@ MonoBehaviour:
   playerInputs: {fileID: 35779174}
   breathingAudioSource: {fileID: 3100000102}
   heartbeatAudioSource: {fileID: 3100000103}
-  breathingClip: {fileID: 8300000, guid: f1feffb618cb64545be373ec657d3a40, type: 3}
+  breathingClip: {fileID: 8300000, guid: f194d2a37884d1542bedd06f511f59e8, type: 3}
   heartbeatClip: {fileID: 8300000, guid: 65188c9827f7bb842b2626bd616e4380, type: 3}
   stressVisionFeatures: []
   blinkOverlay: {fileID: 3100000214}
@@ -184869,23 +184869,26 @@ MonoBehaviour:
   narrowedFovThreshold: 80
   stressVisionThreshold: 90
   faintedThreshold: 100
-  breathingVolume: 0.75
-  heartbeatVolume: 0.7
+  includeBreathingAtNarrowedFovTier: 1
+  includeBreathingAtStressVisionTier: 1
+  includeHeartbeatAndFovAtStressVisionTier: 1
+  breathingVolume: 0.12
+  heartbeatVolume: 1
   breathingFadeSeconds: 0.6
   heartbeatFadeSeconds: 0.4
   highStressFieldOfView: 40
   fieldOfViewTransitionSeconds: 0.8
   enableStressBlur: 1
-  enableStressDistortion: 1
-  stressBlurStrength: 0.4
+  enableStressDistortion: 0
+  stressBlurStrength: 0.75
   stressBlurRadiusPixels: 18
   distortionAmplitude: 0.012
   distortionSpeed: 0.7
   stressVisionFadeSeconds: 0.8
   blinkCloseSeconds: 0.18
-  blinkHoldSeconds: 0.12
+  blinkHoldSeconds: 0.5
   blinkOpenSeconds: 0.3
-  fallDurationSeconds: 1.2
+  fallDurationSeconds: 0.8
   faceDownPitch: 85
   finalFadeSeconds: 0.45
 --- !u!1 &3100000200

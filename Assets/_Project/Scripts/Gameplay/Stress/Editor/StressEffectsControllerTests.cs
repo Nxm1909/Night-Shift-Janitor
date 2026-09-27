@@ -129,6 +129,79 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
+        public IEnumerator StressEffectsStackIndependentlyAtEachThreshold()
+        {
+            yield return new EnterPlayMode();
+            CreateHarness(initialStress: 0);
+            yield return null;
+
+            _stressSystem.SetStress(51);
+            Assert.That(_controller.IsBreathingActive, Is.True, "The >50 tier always enables breathing.");
+            Assert.That(_controller.IsHeartbeatActive, Is.False);
+
+            _stressSystem.SetStress(81);
+            Assert.That(_controller.IsBreathingActive, Is.True, "Stacking is enabled by default at >80.");
+            Assert.That(_controller.IsHeartbeatActive, Is.True);
+            Assert.That(_controller.IsFovNarrowed, Is.True);
+
+            _stressSystem.SetStress(91);
+            Assert.That(_controller.IsBreathingActive, Is.True, "Stacking is enabled by default at >90.");
+            Assert.That(_controller.IsHeartbeatActive, Is.True);
+            Assert.That(_controller.IsFovNarrowed, Is.True);
+            Assert.That(_controller.IsStressVisionActive, Is.True);
+
+            SerializedObject stacking = new(_controller);
+            stacking.FindProperty("includeBreathingAtNarrowedFovTier").boolValue = false;
+            stacking.ApplyModifiedPropertiesWithoutUndo();
+            _stressSystem.SetStress(80);
+            _stressSystem.SetStress(81);
+            Assert.That(_controller.IsBreathingActive, Is.False, "Disabling >80 stacking leaves heartbeat/FOV active alone.");
+            Assert.That(_controller.IsHeartbeatActive, Is.True);
+            Assert.That(_controller.IsFovNarrowed, Is.True);
+
+            _stressSystem.SetStress(90);
+            Assert.That(_controller.IsHeartbeatActive, Is.True);
+            stacking.FindProperty("includeBreathingAtStressVisionTier").boolValue = false;
+            stacking.FindProperty("includeHeartbeatAndFovAtStressVisionTier").boolValue = true;
+            stacking.ApplyModifiedPropertiesWithoutUndo();
+            _stressSystem.SetStress(91);
+            Assert.That(_controller.IsBreathingActive, Is.False, "The >90 breathing option is independent from the >80 option.");
+            Assert.That(_controller.IsHeartbeatActive, Is.True);
+            Assert.That(_controller.IsFovNarrowed, Is.True);
+            Assert.That(_controller.IsStressVisionActive, Is.True);
+
+            _stressSystem.SetStress(90);
+            stacking.FindProperty("includeBreathingAtStressVisionTier").boolValue = true;
+            stacking.FindProperty("includeHeartbeatAndFovAtStressVisionTier").boolValue = false;
+            stacking.ApplyModifiedPropertiesWithoutUndo();
+            _stressSystem.SetStress(91);
+            Assert.That(_controller.IsBreathingActive, Is.True, "The >90 tier can keep breathing while suppressing heartbeat/FOV.");
+            Assert.That(_controller.IsHeartbeatActive, Is.False);
+            Assert.That(_controller.IsFovNarrowed, Is.False);
+            Assert.That(_controller.IsStressVisionActive, Is.True);
+
+            _stressSystem.SetStress(90);
+            stacking.FindProperty("includeBreathingAtStressVisionTier").boolValue = false;
+            stacking.ApplyModifiedPropertiesWithoutUndo();
+            _stressSystem.SetStress(91);
+            Assert.That(_controller.IsBreathingActive, Is.False);
+            Assert.That(_controller.IsHeartbeatActive, Is.False);
+            Assert.That(_controller.IsStressVisionActive, Is.True, "The >90 vision effect remains active independently.");
+
+            _stressSystem.SetStress(81);
+            Assert.That(_controller.IsBreathingActive, Is.False);
+            Assert.That(_controller.IsHeartbeatActive, Is.True);
+            _stressSystem.SetStress(51);
+            Assert.That(_controller.IsBreathingActive, Is.True, "Dropping below higher tiers restores the >50 effect.");
+            Assert.That(_controller.IsHeartbeatActive, Is.False);
+            _stressSystem.SetStress(50);
+            Assert.That(_controller.IsBreathingActive, Is.False, "50 remains below the strict threshold.");
+
+            yield return new ExitPlayMode();
+            CleanupHarness();
+        }
+
+        [UnityTest]
         public IEnumerator InitialFaintedStressRunsOneTerminalSequenceAndRestoresTimeScaleOnCleanup()
         {
             yield return new EnterPlayMode();
@@ -141,6 +214,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(_playerController.enabled, Is.False);
             Assert.That(_playerInputs.enabled, Is.False);
             Assert.That(_gameOverPanel.alpha, Is.Zero);
+            Assert.That(_controller.IsBreathingActive, Is.False);
+            Assert.That(_controller.IsHeartbeatActive, Is.False);
+            Assert.That(_controller.IsFovNarrowed, Is.False);
+            Assert.That(_controller.IsStressVisionActive, Is.False);
             Assert.That(Time.timeScale, Is.EqualTo(0.65f).Within(0.001f), "World time remains active during the presentation sequence.");
 
             _stressSystem.SetStress(99);
