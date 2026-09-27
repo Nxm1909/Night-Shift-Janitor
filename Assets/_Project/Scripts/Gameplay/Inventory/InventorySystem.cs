@@ -1,15 +1,16 @@
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
 using System;
-using System.Net.NetworkInformation;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Inventory
 {
     public class InventorySystem : MonoBehaviour
     {
+        public static InventorySystem Instance { get; private set; }
         [SerializeField] private Transform playerCamera;
         [SerializeField] private Transform handPivot;
+        public ItemDataSO ActiveItemOnHand { get; private set; }
         private GameObject activeItemOnHand = null;
         private PlayerInputs _inputs;
         private InventorySlot[] slots;
@@ -19,25 +20,83 @@ namespace NightShiftJanitor.Gameplay.Inventory
         public event Action<int, InventorySlot> OnSlotUpdate; //Fire when item on a slot updated
         public event Action<int> OnActiveSlotChanged; //Fire when change active slot
 
+        public ItemDataSO ActiveItemData
+        {
+            get
+            {
+                if (slots == null || activeSlotIndex < 0 || activeSlotIndex >= slots.Length)
+                {
+                    return null;
+                }
+
+                return slots[activeSlotIndex].IsEmpty ? null : slots[activeSlotIndex].itemData;
+            }
+        }
+
+        public GameObject ActiveHeldVisual => activeItemOnHand;
+
+        private void Awake()
+        {
+            Instance = this;
+            EnsureSlotsInitialized();
+        }
+
+        private void EnsureSlotsInitialized()
+        {
+            if (slots != null)
+            {
+                return;
+            }
+
+            slots = new InventorySlot[_maxSlots];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                slots[i] = new InventorySlot();
+            }
+        }
+
         private void Start()
         {
+            ActiveItemOnHand = null; //ItemDataSO for item on hand
+
             _inputs = GetComponent<PlayerInputs>();
-            slots = new InventorySlot[_maxSlots];
             if (playerCamera == null && Camera.main != null)
             {
                 playerCamera = Camera.main.transform;
             }
-            for (int i=0; i<slots.Length; i++)
+        }
+
+        private void OnEnable()
+        {
+            if (_inputs == null)
             {
-                slots[i] = new InventorySlot(); //Khởi tạo trước các phần tử trong slots
+                _inputs = GetComponent<PlayerInputs>();
             }
+
+            if (_inputs == null)
+            {
+                return;
+            }
+
             //Subs OnSlotSelected event from playerInputs to SelectSlot method
-            _inputs.OnSlotSelected += SelectSlot;
+            _inputs.OnSlotSelected += HandleSlotSelected;
             _inputs.OnDropItemPressed += HandleDropItemPressed;
+        }
+
+        private void OnDisable()
+        {
+            if (_inputs == null)
+            {
+                return;
+            }
+
+            _inputs.OnSlotSelected -= HandleSlotSelected;
+            _inputs.OnDropItemPressed -= HandleDropItemPressed;
         }
 
         public bool TryAddItem(ItemDataSO itemData, int amount = 1)
         {
+            EnsureSlotsInitialized();
             for (int i=0; i<slots.Length; i++)
             {
                 if (slots[i].itemData == itemData)
@@ -57,23 +116,32 @@ namespace NightShiftJanitor.Gameplay.Inventory
             return false;
         }
 
-        private void SelectSlot(int slotIndex)
+        private void HandleSlotSelected(int slotIndex)
+        {
+            TrySelectSlot(slotIndex);
+        }
+
+        public bool TrySelectSlot(int slotIndex)
         {
            //Check if button player pressed is valid in range of [0, maxSlot)
-            if (slotIndex >= 0 && slotIndex < _maxSlots)
+            if (slotIndex < 0 || slotIndex >= _maxSlots)
             {
-                //Nếu như nhấn lại slot đang active thì set inactive không thì set slotIndex
-                activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
-
-                //Spawn held item on hand
-                HandleHeldItem();
-
-                //Fire event
-                OnActiveSlotChanged?.Invoke(activeSlotIndex);
+                return false;
             }
+
+            //Nếu như nhấn lại slot đang active thì set inactive không thì set slotIndex
+            activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
+
+            //Spawn held item on hand
+            HandleHeldItem();
+
+            //Fire event
+            OnActiveSlotChanged?.Invoke(activeSlotIndex);
+            return true;
         }
         private void HandleHeldItem()
         {
+            ActiveItemOnHand = null;
             if (handPivot == null) return;
             //Destroy current item on hand
             if (activeItemOnHand != null)
@@ -85,13 +153,19 @@ namespace NightShiftJanitor.Gameplay.Inventory
             {
                 Destroy(activeItemOnHand);
                 activeItemOnHand = null;
+                ActiveItemOnHand = null;
                 return;
             }
 
             GameObject itemToSpawn = slots[activeSlotIndex].itemData.HeldPrefab;
+            if (itemToSpawn == null)
+            {
+                Debug.Log("Prefab item khong co");
+            }
             if (itemToSpawn != null)
             {
                 activeItemOnHand = Instantiate(itemToSpawn, handPivot);
+                ActiveItemOnHand = slots[activeSlotIndex].itemData;
             }
 
             return;
@@ -121,6 +195,22 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Khi doi qua slot khac Fire event de update UI
             OnSlotUpdate?.Invoke(slotIndex, slot);
             return true;
+        }
+
+        public bool TryConsumeActiveItem(ItemDataSO expectedItem, int amount = 1)
+        {
+            if (expectedItem == null || amount <= 0 || ActiveItemData != expectedItem)
+            {
+                return false;
+            }
+
+            InventorySlot slot = slots[activeSlotIndex];
+            if (slot.quantity < amount)
+            {
+                return false;
+            }
+
+            return RemoveItem(activeSlotIndex, amount);
         }
 
         private void HandleDropItemPressed()

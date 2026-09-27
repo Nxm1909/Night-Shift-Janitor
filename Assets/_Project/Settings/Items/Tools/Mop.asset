@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
+  m_Name: Mop
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.ItemDataSO
+  itemId: Mop
+  itemName: "C\xE2y lau nh\xE0"
+  itemType: 0
+  icon: {fileID: 21300000, guid: a41bb4d263715f941803907c6337560c, type: 3}
+  maxStack: 1
+  isDropable: 1
+  worldPrefab: {fileID: 2374147746569516562, guid: b878462e96ad8e24cab289c0e20f052a, type: 3}
+  heldPrefab: {fileID: 1261662073511258281, guid: 2499c977b848b7240bf1c429c2ece67a, type: 3}

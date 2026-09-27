@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6b518d1f8cec3b44bec6d19765fa1c7, type: 3}
+  m_Name: TeddyBear
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.BuyableItemDataSO
+  itemId: teddybear
+  itemName: Teddy bear
+  itemType: 3
+  icon: {fileID: 21300000, guid: d797a61c7a6f18d4b9f1a2e7cdd715f2, type: 3}
+  maxStack: 1
+  isDropable: 1
+  worldPrefab: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+  heldPrefab: {fileID: 1697409897685678720, guid: c1e4e8b958ef1124a80e9cc89eae749c, type: 3}
+  price: 100000
+  description: day la gau bong hihi

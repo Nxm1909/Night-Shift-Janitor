@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
+  m_Name: Python AZ
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Items.ItemDataSO
+  itemId: giao-trinh-python
+  itemName: "Gi\xE1o Tr\xECnh Python"
+  itemType: 3
+  icon: {fileID: 21300000, guid: 4194b8709e3790c4aa15fbabf09305be, type: 3}
+  maxStack: 1
+  isDropable: 1
+  worldPrefab: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  heldPrefab: {fileID: 5412927853021916753, guid: 793a6e12975613942a46cc946963e826, type: 3}
+  useSettings:
+    kind: 3
+    prompt: "[E] Đọc {itemName}"
+    holdDuration: 0.4
+    unavailableMessage: "Mình cảm thấy chưa nên sử dụng {itemName} lúc này."
+    consumesOnSuccess: 1
+    colaSpeedMultiplier: 1.25
+    colaDurationSeconds: 30
+    safeStressTarget: 24
+    sleepyDurationSeconds: 10
+    sleepyBlurCycleSeconds: 1
+    stressDefinition: {fileID: 0}
