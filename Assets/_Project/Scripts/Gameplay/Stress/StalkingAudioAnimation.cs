@@ -81,6 +81,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             _fadeRoutine = StartCoroutine(FadeVolume(targetAudio.volume, 0f, FadeOutDuration, true));
         }
 
+        public bool CanResetNow() => true;
+
         private IEnumerator FadeVolume(float from, float to, float duration, bool stopWhenComplete)
         {
             float elapsed = 0f;

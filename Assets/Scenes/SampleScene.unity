@@ -39373,6 +39373,7 @@ GameObject:
   - component: {fileID: 248310276}
   - component: {fileID: 248310278}
   - component: {fileID: 3100000302}
+  - component: {fileID: 3100000401}
   m_Layer: 0
   m_Name: ClockFalling-Event
   m_TagString: Untagged
@@ -39439,6 +39440,9 @@ MonoBehaviour:
   localRotationOffset: {x: -90, y: 0, z: 0}
   ease: 5
   slideEase: 6
+  resetOnlyAfterLookAway: 1
+  visionDetector: {fileID: 35779178}
+  playerCamera: {fileID: 330585545}
 --- !u!1 &248817352
 GameObject:
   m_ObjectHideFlags: 0
@@ -93507,6 +93511,7 @@ GameObject:
   - component: {fileID: 619412978}
   - component: {fileID: 619412979}
   - component: {fileID: 3100000304}
+  - component: {fileID: 3100000403}
   m_Layer: 0
   m_Name: FleetingEntity-Event
   m_TagString: Untagged
@@ -155488,6 +155493,7 @@ GameObject:
   - component: {fileID: 1069586608}
   - component: {fileID: 1069586610}
   - component: {fileID: 3100000301}
+  - component: {fileID: 3100000404}
   m_Layer: 0
   m_Name: LightFlicker-Event
   m_TagString: Untagged
@@ -268211,6 +268217,7 @@ GameObject:
   - component: {fileID: 1774668722}
   - component: {fileID: 1774668724}
   - component: {fileID: 3100000303}
+  - component: {fileID: 3100000402}
   m_Layer: 0
   m_Name: MovingTable-Event
   m_TagString: Untagged
@@ -330779,6 +330786,11 @@ MonoBehaviour:
   onDeactivated:
     m_PersistentCalls:
       m_Calls: []
+  eventAudioSource: {fileID: 3100000404}
+  activationSfx: {fileID: 0}
+  sfxVolume: 1
+  loopSfxWhileActive: 0
+  sfxFadeOutSeconds: 0.25
   requirePosition: 1
   activationAnchor: {fileID: 1773299014}
   activationRadius: 2
@@ -330816,6 +330828,11 @@ MonoBehaviour:
   onDeactivated:
     m_PersistentCalls:
       m_Calls: []
+  eventAudioSource: {fileID: 3100000401}
+  activationSfx: {fileID: 0}
+  sfxVolume: 1
+  loopSfxWhileActive: 0
+  sfxFadeOutSeconds: 0.25
   requirePosition: 1
   activationAnchor: {fileID: 1497806422}
   activationRadius: 5
@@ -330853,6 +330870,11 @@ MonoBehaviour:
   onDeactivated:
     m_PersistentCalls:
       m_Calls: []
+  eventAudioSource: {fileID: 3100000402}
+  activationSfx: {fileID: 0}
+  sfxVolume: 1
+  loopSfxWhileActive: 0
+  sfxFadeOutSeconds: 0.25
   requirePosition: 1
   activationAnchor: {fileID: 843441842}
   activationRadius: 2.5
@@ -330890,6 +330912,11 @@ MonoBehaviour:
   onDeactivated:
     m_PersistentCalls:
       m_Calls: []
+  eventAudioSource: {fileID: 3100000403}
+  activationSfx: {fileID: 0}
+  sfxVolume: 1
+  loopSfxWhileActive: 0
+  sfxFadeOutSeconds: 0.25
   requirePosition: 1
   activationAnchor: {fileID: 797587830}
   activationRadius: 2
@@ -330907,6 +330934,118 @@ MonoBehaviour:
   activeDuration: 2
   localCooldown: 0
   maxActivationsPerShift: 2
+--- !u!82 &3100000401
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 248310274}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 1
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+--- !u!82 &3100000402
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1774668720}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 1
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+--- !u!82 &3100000403
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 619412976}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 1
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+--- !u!82 &3100000404
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1069586606}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 1
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

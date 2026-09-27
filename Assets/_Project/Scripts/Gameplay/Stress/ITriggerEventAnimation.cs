@@ -7,5 +7,6 @@ namespace NightShiftJanitor.Gameplay.Stress
     {
         void Play();
         void ResetToInitialState();
+        bool CanResetNow();
     }
 }

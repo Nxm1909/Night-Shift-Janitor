@@ -93,6 +93,18 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("ease"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("slideEase"));
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Reset", EditorStyles.boldLabel);
+            SerializedProperty resetOnlyAfterLookAway = serializedObject.FindProperty("resetOnlyAfterLookAway");
+            EditorGUILayout.PropertyField(
+                resetOnlyAfterLookAway,
+                new GUIContent("Reset Only After Look Away"));
+            if (resetOnlyAfterLookAway.boolValue)
+            {
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("visionDetector"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("playerCamera"));
+            }
+
             serializedObject.ApplyModifiedProperties();
         }
     }

@@ -68,6 +68,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
+        public bool CanResetNow() => true;
+
         private IEnumerator FlickerRoutine()
         {
             SetOff();

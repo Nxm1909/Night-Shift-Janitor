@@ -46,6 +46,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
+        public bool CanResetNow() => true;
+
         private void OnDisable()
         {
             ResetToInitialState();

@@ -1,4 +1,5 @@
 using DG.Tweening;
+using NightShiftJanitor.Gameplay.Detection;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
@@ -21,15 +22,27 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private Ease ease = Ease.InQuad;
         [SerializeField] private Ease slideEase = Ease.OutQuad;
 
+        [Header("Reset")]
+        [SerializeField] private bool resetOnlyAfterLookAway;
+        [SerializeField] private VisionDetector visionDetector;
+        [SerializeField] private Camera playerCamera;
+
         private Vector3 _initialWorldPosition;
         private Quaternion _initialWorldRotation;
         private Renderer[] _renderers;
         private Tween _motionTween;
         private bool _initialized;
+        private bool _wasSeenSincePlay;
+        private bool _visibilityConfigurationErrorReported;
 
         private void Awake()
         {
             ResolveTarget();
+            if (playerCamera == null && Camera.main != null)
+            {
+                playerCamera = Camera.main;
+            }
+
             if (visualTarget != null)
             {
                 _initialWorldPosition = visualTarget.position;
@@ -46,6 +59,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void Play()
         {
+            _wasSeenSincePlay = false;
+
             if (!_initialized)
             {
                 return;
@@ -71,6 +86,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void ResetToInitialState()
         {
+            _wasSeenSincePlay = false;
             _motionTween?.Kill();
             _motionTween = null;
 
@@ -80,6 +96,41 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             visualTarget.SetPositionAndRotation(_initialWorldPosition, _initialWorldRotation);
+        }
+
+        public bool CanResetNow()
+        {
+            if (!resetOnlyAfterLookAway)
+            {
+                return true;
+            }
+
+            if (visualTarget == null || playerCamera == null || visionDetector == null)
+            {
+                if (!_visibilityConfigurationErrorReported)
+                {
+                    _visibilityConfigurationErrorReported = true;
+                    Debug.LogError(
+                        $"[{nameof(FallingClockAnimation)}] '{name}' requires a visual target, Player Camera, and Vision Detector when look-away reset is enabled. Falling back to timed reset.",
+                        this);
+                }
+
+                return true;
+            }
+
+            Vector3 viewportPosition = playerCamera.WorldToViewportPoint(visualTarget.position);
+            bool insideViewport = viewportPosition.z > 0f
+                && viewportPosition.x >= 0f
+                && viewportPosition.x <= 1f
+                && viewportPosition.y >= 0f
+                && viewportPosition.y <= 1f;
+            bool isVisible = insideViewport && visionDetector.IsVisible(visualTarget);
+            if (isVisible)
+            {
+                _wasSeenSincePlay = true;
+            }
+
+            return _wasSeenSincePlay && !isVisible;
         }
 
         private bool TryGetLandingPose(out Vector3 landingPosition, out Quaternion landingRotation)

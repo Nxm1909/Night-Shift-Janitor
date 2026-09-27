@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 using NightShiftJanitor.Core;
@@ -23,6 +24,13 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private MonoBehaviour presentationBehaviour;
         [SerializeField] private UnityEvent onActivated = new();
         [SerializeField] private UnityEvent onDeactivated = new();
+
+        [Header("Event SFX")]
+        [SerializeField] private AudioSource eventAudioSource;
+        [SerializeField] private AudioClip activationSfx;
+        [SerializeField, Range(0f, 1f)] private float sfxVolume = 1f;
+        [SerializeField] private bool loopSfxWhileActive;
+        [SerializeField, Min(0f)] private float sfxFadeOutSeconds = 0.25f;
 
         [Header("Position Condition")]
         [SerializeField] private bool requirePosition = true;
@@ -57,9 +65,28 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _cooldownUntil;
         private int _activationCount;
         private bool _configurationErrorReported;
+        private bool _audioConfigurationErrorReported;
+        private bool _hasAudioSourceState;
+        private float _audioSourceBaseVolume;
+        private AudioClip _audioSourceBaseClip;
+        private bool _audioSourceBaseLoop;
+        private Coroutine _sfxFadeRoutine;
 
         public bool IsActive => _isActive;
-        public bool HasExpired => _isActive && Time.time >= _activeUntil;
+        public bool HasExpired
+        {
+            get
+            {
+                if (!_isActive)
+                {
+                    return false;
+                }
+
+                // Keep visibility state current during the minimum active duration too.
+                bool canReset = _presentation == null || _presentation.CanResetNow();
+                return Time.time >= _activeUntil && canReset;
+            }
+        }
         public float CooldownRemaining => Mathf.Max(0f, _cooldownUntil - Time.time);
         public int ActivationCount => _activationCount;
         public AbnormalTriggerMode TriggerMode => triggerMode;
@@ -68,11 +95,17 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void Awake()
         {
             ResolvePresentation();
+            if (eventAudioSource == null)
+            {
+                eventAudioSource = GetComponent<AudioSource>();
+            }
+
         }
 
         private void OnDisable()
         {
             Stop();
+            StopEventSfxImmediately();
         }
 
         /// <summary>
@@ -235,6 +268,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             _presentation?.Play();
             onActivated?.Invoke();
+            PlayActivationSfx();
             stressEmitter?.Trigger();
             return true;
         }
@@ -250,7 +284,98 @@ namespace NightShiftJanitor.Gameplay.Stress
             stressEmitter?.EndContinuous();
             _presentation?.ResetToInitialState();
             onDeactivated?.Invoke();
+            FadeOutActivationSfx();
             _cooldownUntil = Time.time + Mathf.Max(0f, localCooldown);
+        }
+
+        private void PlayActivationSfx()
+        {
+            if (activationSfx == null)
+            {
+                return;
+            }
+
+            if (eventAudioSource == null)
+            {
+                if (!_audioConfigurationErrorReported)
+                {
+                    _audioConfigurationErrorReported = true;
+                    Debug.LogError($"[{nameof(AbnormalEvent)}] '{name}' has an Activation SFX but no AudioSource.", this);
+                }
+
+                return;
+            }
+
+            StopEventSfxImmediately();
+            _audioSourceBaseVolume = eventAudioSource.volume;
+            _audioSourceBaseClip = eventAudioSource.clip;
+            _audioSourceBaseLoop = eventAudioSource.loop;
+            _hasAudioSourceState = true;
+
+            eventAudioSource.clip = activationSfx;
+            eventAudioSource.loop = loopSfxWhileActive;
+            eventAudioSource.volume = _audioSourceBaseVolume * Mathf.Clamp01(sfxVolume);
+            eventAudioSource.Play();
+        }
+
+        private void FadeOutActivationSfx()
+        {
+            if (!_hasAudioSourceState || eventAudioSource == null)
+            {
+                return;
+            }
+
+            if (!isActiveAndEnabled || sfxFadeOutSeconds <= 0f || !eventAudioSource.isPlaying)
+            {
+                StopEventSfxImmediately();
+                return;
+            }
+
+            if (_sfxFadeRoutine != null)
+            {
+                StopCoroutine(_sfxFadeRoutine);
+            }
+
+            _sfxFadeRoutine = StartCoroutine(FadeOutActivationSfxRoutine(sfxFadeOutSeconds));
+        }
+
+        private IEnumerator FadeOutActivationSfxRoutine(float duration)
+        {
+            float initialVolume = eventAudioSource.volume;
+            float elapsed = 0f;
+            while (elapsed < duration && eventAudioSource != null)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                eventAudioSource.volume = Mathf.Lerp(initialVolume, 0f, Mathf.Clamp01(elapsed / duration));
+                yield return null;
+            }
+
+            _sfxFadeRoutine = null;
+            StopEventSfxImmediately();
+        }
+
+        private void StopEventSfxImmediately()
+        {
+            if (_sfxFadeRoutine != null)
+            {
+                StopCoroutine(_sfxFadeRoutine);
+                _sfxFadeRoutine = null;
+            }
+
+            if (eventAudioSource == null)
+            {
+                _hasAudioSourceState = false;
+                return;
+            }
+
+            eventAudioSource.Stop();
+            if (_hasAudioSourceState)
+            {
+                eventAudioSource.volume = _audioSourceBaseVolume;
+                eventAudioSource.clip = _audioSourceBaseClip;
+                eventAudioSource.loop = _audioSourceBaseLoop;
+                _hasAudioSourceState = false;
+            }
         }
 
         private bool IsWithinTimeWindow(float gameHour)
@@ -318,6 +443,13 @@ namespace NightShiftJanitor.Gameplay.Stress
             activeDuration = Mathf.Max(0.01f, activeDuration);
             localCooldown = Mathf.Max(0f, localCooldown);
             maxActivationsPerShift = Mathf.Max(0, maxActivationsPerShift);
+            sfxVolume = Mathf.Clamp01(sfxVolume);
+            sfxFadeOutSeconds = Mathf.Max(0f, sfxFadeOutSeconds);
+        }
+
+        private void Reset()
+        {
+            eventAudioSource = GetComponent<AudioSource>();
         }
 
         private void OnDrawGizmosSelected()

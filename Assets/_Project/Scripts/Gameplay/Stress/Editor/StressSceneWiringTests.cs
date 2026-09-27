@@ -109,7 +109,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneClockAnimationUsesAValidLandingColliderAndConfiguredSlide()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity").Replace("\r\n", "\n");
 
             Assert.That(scene, Does.Contain("visualTarget: {fileID: 15314672}"));
             Match landingSurface = Regex.Match(scene, @"landingSurface: \{fileID: (\d+)\}");
@@ -121,6 +121,19 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("slideDistance: 0.35"));
             Assert.That(scene, Does.Contain("slideDuration: 0.2"));
             Assert.That(scene, Does.Contain("localRotationOffset: {x: -90, y: 0, z: 0}"));
+            Assert.That(scene, Does.Contain("resetOnlyAfterLookAway: 1\n  visionDetector: {fileID: 35779178}\n  playerCamera: {fileID: 330585545}"));
+            Assert.That(scene, Does.Contain("eventAudioSource: {fileID: 3100000401}"));
+        }
+
+        [Test]
+        public void SampleSceneHasDedicatedAudioSourcesForAllDirectorEvents()
+        {
+            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity").Replace("\r\n", "\n");
+
+            Assert.That(Count(scene, "eventAudioSource: {fileID: 310000040"), Is.EqualTo(4));
+            Assert.That(Count(scene, "--- !u!82 &310000040"), Is.EqualTo(4));
+            Assert.That(Count(scene, "Pan2D: 1"), Is.EqualTo(4));
+            Assert.That(Count(scene, "activationSfx: {fileID: 0}\n  sfxVolume: 1\n  loopSfxWhileActive: 0\n  sfxFadeOutSeconds: 0.25"), Is.EqualTo(4));
         }
 
         [Test]

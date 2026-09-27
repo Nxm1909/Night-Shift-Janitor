@@ -83,6 +83,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             RestoreTransforms(chairParts, _initialChairPositions, _initialChairRotations);
         }
 
+        public bool CanResetNow() => true;
+
         private void ResolveParts()
         {
             if ((deskParts == null || deskParts.Length == 0) && (chairParts == null || chairParts.Length == 0))
