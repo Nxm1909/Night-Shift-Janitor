@@ -11,8 +11,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             serializedObject.Update();
 
             EditorGUILayout.PropertyField(serializedObject.FindProperty("targetAudio"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("leftEarAnchor"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("rightEarAnchor"));
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Audio", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox(
+                "The Stalking clip follows one randomly selected 3D Player ear anchor per activation.",
+                MessageType.Info);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("volume"), "Volume", 0f, 1f);
             StressAnimationTuningInspector.DrawFloatSlider(

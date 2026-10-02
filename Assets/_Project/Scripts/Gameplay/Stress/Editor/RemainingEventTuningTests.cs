@@ -44,6 +44,48 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void StalkingMovesAudioToOneEarAndRestoresItsAuthoredParent()
+        {
+            GameObject audioObject = new("StalkingEarAudioTest");
+            AudioSource source = audioObject.AddComponent<AudioSource>();
+            source.clip = AudioClip.Create("StalkingEarClip", 4410, 1, 44100, false);
+            source.spatialBlend = 0.25f;
+            source.panStereo = 0.4f;
+
+            GameObject anchorRoot = new("EarAnchors");
+            GameObject left = new("LeftEar");
+            GameObject right = new("RightEar");
+            left.transform.SetParent(anchorRoot.transform);
+            right.transform.SetParent(anchorRoot.transform);
+
+            StalkingAudioAnimation animation = audioObject.AddComponent<StalkingAudioAnimation>();
+            SerializedObject settings = new(animation);
+            settings.FindProperty("leftEarAnchor").objectReferenceValue = left.transform;
+            settings.FindProperty("rightEarAnchor").objectReferenceValue = right.transform;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            animation.Play();
+
+            Assert.That(
+                source.transform.parent == left.transform || source.transform.parent == right.transform,
+                Is.True);
+            Assert.That(source.spatialBlend, Is.EqualTo(1f));
+            Assert.That(source.panStereo, Is.Zero);
+
+            animation.ResetToInitialState();
+
+            Assert.That(source.transform.parent, Is.Null);
+            Assert.That(source.transform.localPosition, Is.EqualTo(Vector3.zero));
+            Assert.That(source.transform.localRotation, Is.EqualTo(Quaternion.identity));
+            Assert.That(source.spatialBlend, Is.EqualTo(0.25f).Within(0.001f));
+            Assert.That(source.panStereo, Is.EqualTo(0.4f).Within(0.001f));
+
+            Object.DestroyImmediate(source.clip);
+            Object.DestroyImmediate(audioObject);
+            Object.DestroyImmediate(anchorRoot);
+        }
+
+        [Test]
         public void SampleSceneWiresSceneLocalStalkingAndFleetingControllers()
         {
             string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");

@@ -42,6 +42,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public float ShiftStartHour => shiftConfig != null ? shiftConfig.StartShiftHour : 18f;
         public float ShiftEndHour => shiftConfig != null ? shiftConfig.EndShiftHour : 23f;
+        public float ShiftDuration => shiftConfig != null ? shiftConfig.ShiftDuration : 0f;
 
         public float CurrentGameHour
         {

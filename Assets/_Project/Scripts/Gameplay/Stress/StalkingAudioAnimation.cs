@@ -9,14 +9,28 @@ namespace NightShiftJanitor.Gameplay.Stress
     public sealed class StalkingAudioAnimation : MonoBehaviour, ITriggerEventAnimation
     {
         [SerializeField] private AudioSource targetAudio;
+        [SerializeField] private Transform leftEarAnchor;
+        [SerializeField] private Transform rightEarAnchor;
         [SerializeField, Range(0f, 1f)] private float volume = 1f;
         [SerializeField, Range(-3f, 3f)] private float pitch = 1f;
         [SerializeField, Min(0f)] private float fadeInDuration;
         [SerializeField, Min(0f)] private float fadeOutDuration;
 
         private Coroutine _fadeRoutine;
+        private Transform _originalParent;
+        private Vector3 _originalLocalPosition;
+        private Quaternion _originalLocalRotation;
+        private Vector3 _originalLocalScale;
+        private float _originalSpatialBlend;
+        private float _originalPanStereo;
+        private Transform _activeEarAnchor;
+        private bool _hasOriginalTransform;
+        private bool _hasOriginalAudioState;
+        private bool _earAnchorErrorReported;
 
         public AudioSource TargetAudio => targetAudio;
+        public Transform LeftEarAnchor => leftEarAnchor;
+        public Transform RightEarAnchor => rightEarAnchor;
         public float Volume => Mathf.Clamp01(volume);
         public float Pitch => Mathf.Clamp(pitch, -3f, 3f);
         public float FadeInDuration => Mathf.Max(0f, fadeInDuration);
@@ -34,6 +48,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 targetAudio = GetComponent<AudioSource>();
             }
+
+            CacheOriginalTransform();
         }
 
         private void OnDisable()
@@ -50,6 +66,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             StopFadeRoutine();
+            AttachToRandomEar();
             targetAudio.pitch = Pitch;
             targetAudio.volume = FadeInDuration > 0f ? 0f : Volume;
 
@@ -115,6 +132,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             targetAudio.Stop();
             targetAudio.volume = Volume;
             targetAudio.pitch = Pitch;
+            RestoreOriginalTransform();
         }
 
         private void StopFadeRoutine()
@@ -126,6 +144,72 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             StopCoroutine(_fadeRoutine);
             _fadeRoutine = null;
+        }
+
+        private void CacheOriginalTransform()
+        {
+            if (_hasOriginalTransform || targetAudio == null)
+            {
+                return;
+            }
+
+            Transform audioTransform = targetAudio.transform;
+            _originalParent = audioTransform.parent;
+            _originalLocalPosition = audioTransform.localPosition;
+            _originalLocalRotation = audioTransform.localRotation;
+            _originalLocalScale = audioTransform.localScale;
+            _originalSpatialBlend = targetAudio.spatialBlend;
+            _originalPanStereo = targetAudio.panStereo;
+            _hasOriginalTransform = true;
+            _hasOriginalAudioState = true;
+        }
+
+        private void AttachToRandomEar()
+        {
+            CacheOriginalTransform();
+            RestoreOriginalTransform();
+
+            if (leftEarAnchor == null || rightEarAnchor == null || leftEarAnchor == rightEarAnchor)
+            {
+                if (!_earAnchorErrorReported)
+                {
+                    _earAnchorErrorReported = true;
+                    Debug.LogError(
+                        "StalkingAudioAnimation requires distinct left and right ear anchors. Falling back to the authored AudioSource position.",
+                        this);
+                }
+
+                return;
+            }
+
+            _activeEarAnchor = Random.value < 0.5f ? leftEarAnchor : rightEarAnchor;
+            targetAudio.transform.SetParent(_activeEarAnchor, false);
+            targetAudio.transform.localPosition = Vector3.zero;
+            targetAudio.transform.localRotation = Quaternion.identity;
+            targetAudio.transform.localScale = Vector3.one;
+            targetAudio.spatialBlend = 1f;
+            targetAudio.panStereo = 0f;
+        }
+
+        private void RestoreOriginalTransform()
+        {
+            if (targetAudio == null || !_hasOriginalTransform)
+            {
+                _activeEarAnchor = null;
+                return;
+            }
+
+            Transform audioTransform = targetAudio.transform;
+            audioTransform.SetParent(_originalParent, false);
+            audioTransform.localPosition = _originalLocalPosition;
+            audioTransform.localRotation = _originalLocalRotation;
+            audioTransform.localScale = _originalLocalScale;
+            if (_hasOriginalAudioState)
+            {
+                targetAudio.spatialBlend = _originalSpatialBlend;
+                targetAudio.panStereo = _originalPanStereo;
+            }
+            _activeEarAnchor = null;
         }
     }
 }

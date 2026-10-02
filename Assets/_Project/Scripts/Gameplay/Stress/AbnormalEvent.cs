@@ -92,6 +92,17 @@ namespace NightShiftJanitor.Gameplay.Stress
         public AbnormalTriggerMode TriggerMode => triggerMode;
         public float SelectionWeight => selectionWeight;
 
+        public bool IsWithinActivationRadius(Vector3 position)
+        {
+            if (!requirePosition || activationAnchor == null)
+            {
+                return !requirePosition;
+            }
+
+            float radius = Mathf.Max(0f, activationRadius);
+            return (position - activationAnchor.position).sqrMagnitude <= radius * radius;
+        }
+
         private void Awake()
         {
             ResolvePresentation();

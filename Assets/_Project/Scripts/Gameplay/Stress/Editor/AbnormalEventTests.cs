@@ -64,6 +64,21 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void ActivationRadiusUsesTheAuthoredThreeDimensionalAnchor()
+        {
+            AbnormalEvent abnormalEvent = CreateEvent(out _);
+            Transform anchor = CreateObject("Anchor").transform;
+            anchor.position = new Vector3(3f, 1f, -2f);
+
+            Set(abnormalEvent, "activationAnchor", anchor);
+            Set(abnormalEvent, "activationRadius", 2f);
+
+            Assert.That(abnormalEvent.IsWithinActivationRadius(anchor.position + new Vector3(2f, 0f, 0f)), Is.True);
+            Assert.That(abnormalEvent.IsWithinActivationRadius(anchor.position + new Vector3(0f, 2.01f, 0f)), Is.False);
+            Assert.That(abnormalEvent.IsWithinActivationRadius(anchor.position + new Vector3(0f, 0f, 2.01f)), Is.False);
+        }
+
+        [Test]
         public void ActivationTracksActiveStateLocalCooldownAndPerShiftLimit()
         {
             AbnormalEvent abnormalEvent = CreateEvent(out GameObject eventObject);
