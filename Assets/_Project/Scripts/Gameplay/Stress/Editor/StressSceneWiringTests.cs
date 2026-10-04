@@ -73,11 +73,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(Count(scene, "m_Name: ActivationPoint"), Is.EqualTo(5));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressTriggerZone"),
-                Is.EqualTo(2));
-            Assert.That(scene, Does.Not.Contain("m_GameObject: {fileID: 1773299013}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {fileID: 11500000, guid: 9889802c8c2b3ee4db4a6c32a6a111ce"));
-            Assert.That(scene, Does.Not.Contain("m_GameObject: {fileID: 1497806421}\n  m_Enabled: 1\n  m_EditorHideFlags: 0\n  m_Script: {fileID: 11500000, guid: 9889802c8c2b3ee4db4a6c32a6a111ce"));
-            Assert.That(scene, Does.Not.Contain("--- !u!114 &1114850553"));
-            Assert.That(scene, Does.Not.Contain("--- !u!114 &2143225725"));
+                Is.EqualTo(0));
+            Assert.That(scene, Does.Not.Contain("m_Name: TriggerZone"));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation"),
                 Is.GreaterThanOrEqualTo(1));
@@ -111,6 +108,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("activeDuration: 10\n  localCooldown: 30\n  maxActivationsPerShift: 2"));
             Assert.That(scene, Does.Contain("activeDuration: 2\n  localCooldown: 25\n  maxActivationsPerShift: 2"));
             Assert.That(scene, Does.Contain("activeDuration: 12\n  localCooldown: 30\n  maxActivationsPerShift: 2"));
+            Assert.That(scene, Does.Contain("useControlledVariation: 1\n  singleDripWeight: 1\n  repeatingDripWeight: 1\n  forwardOffsetMinimum: 1\n  forwardOffsetMaximum: 1.8\n  lateralOffsetMinimum: -0.4\n  lateralOffsetMaximum: 0.4\n  dropIntervalMinimum: 1.8\n  dropIntervalMaximum: 2.8"));
         }
 
         [Test]

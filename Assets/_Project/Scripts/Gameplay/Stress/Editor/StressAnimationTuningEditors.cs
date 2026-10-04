@@ -283,6 +283,29 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             }
 
             EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Controlled Variation", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("useControlledVariation"));
+            using (new EditorGUI.DisabledScope(!serializedObject.FindProperty("useControlledVariation").boolValue))
+            {
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("singleDripWeight"), "Single Drip Weight", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("repeatingDripWeight"), "Repeating Drip Weight", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("forwardOffsetMinimum"), "Forward Offset Min", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("forwardOffsetMaximum"), "Forward Offset Max", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("lateralOffsetMinimum"), "Lateral Offset Min", -2f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("lateralOffsetMaximum"), "Lateral Offset Max", -2f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("dropIntervalMinimum"), "Controlled Interval Min", 0.05f, 10f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("dropIntervalMaximum"), "Controlled Interval Max", 0.05f, 10f);
+            }
+
+            EditorGUILayout.Space();
             EditorGUILayout.LabelField("Escalation and overlay", EditorStyles.boldLabel);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("escalationTime"), "Escalation / Overlay Start", 0f, 100f);

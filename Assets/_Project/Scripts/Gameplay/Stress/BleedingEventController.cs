@@ -6,6 +6,12 @@ using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
+    public enum BleedingDripVariant
+    {
+        SingleDrip,
+        RepeatingDrip
+    }
+
     /// <summary>
     /// Owns the bleeding event's local timing, visuals, stress ticks, and HUD fade.
     /// </summary>
@@ -43,6 +49,17 @@ namespace NightShiftJanitor.Gameplay.Stress
         [Tooltip("Seconds between the impact of one drop and the start of the next drop.")]
         [SerializeField, Min(0.05f)] private float dropInterval = 5f;
 
+        [Header("Controlled Variation")]
+        [SerializeField] private bool useControlledVariation = true;
+        [SerializeField, Min(0f)] private float singleDripWeight = 1f;
+        [SerializeField, Min(0f)] private float repeatingDripWeight = 1f;
+        [SerializeField, Min(0f)] private float forwardOffsetMinimum = 1f;
+        [SerializeField, Min(0f)] private float forwardOffsetMaximum = 1.8f;
+        [SerializeField] private float lateralOffsetMinimum = -0.4f;
+        [SerializeField] private float lateralOffsetMaximum = 0.4f;
+        [SerializeField, Min(0.05f)] private float dropIntervalMinimum = 1.8f;
+        [SerializeField, Min(0.05f)] private float dropIntervalMaximum = 2.8f;
+
         [Header("Escalation and overlay")]
         [SerializeField, Min(0f)] private float escalationTime = 15f;
         [SerializeField, Min(0f)] private float fullOverlayTime = 30f;
@@ -64,6 +81,17 @@ namespace NightShiftJanitor.Gameplay.Stress
         private SurfaceRegion _preparedRegion;
         private DropPose _preparedPose;
         private PlayerController _preparedPlayer;
+        private BleedingDripVariant _preparedVariant;
+        private float _preparedForwardOffset;
+        private float _preparedLateralOffset;
+        private float _preparedDropInterval;
+        private System.Random _preparedRandom;
+        private SurfaceRegion _activeRegion;
+        private BleedingDripVariant _activeVariant;
+        private float _activeForwardOffset;
+        private float _activeLateralOffset;
+        private float _activeDropInterval;
+        private System.Random _activeRandom;
 
         public bool IsSessionActive => _sessionActive;
         public float CooldownRemaining => Mathf.Max(0f, _cooldownEndsAt - Time.time);
@@ -77,6 +105,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             && _fadeRoutine == null;
         public bool IsPrepared => _prepared;
         public string PreparedRegionId => _preparedRegion != null ? _preparedRegion.StableId : string.Empty;
+        public BleedingDripVariant PreparedVariant => _preparedVariant;
+        public float PreparedForwardOffset => _preparedForwardOffset;
+        public float PreparedLateralOffset => _preparedLateralOffset;
+        public float PreparedDropInterval => _preparedDropInterval;
 
         [Serializable]
         public sealed class SurfaceRegion
@@ -178,6 +210,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopSessionCoroutines();
             StopFadeRoutine();
             ClearPreparedState();
+            ClearActiveVariationState();
             HideDropVisuals();
             if (screenOverlay != null)
             {
@@ -194,6 +227,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             fullOverlayTime = Mathf.Max(escalationTime, fullOverlayTime);
             exitFadeDuration = Mathf.Max(0.01f, exitFadeDuration);
             cooldownDuration = Mathf.Max(0f, cooldownDuration);
+            singleDripWeight = Mathf.Max(0f, singleDripWeight);
+            repeatingDripWeight = Mathf.Max(0f, repeatingDripWeight);
+            forwardOffsetMinimum = Mathf.Max(0f, forwardOffsetMinimum);
+            forwardOffsetMaximum = Mathf.Max(forwardOffsetMinimum, forwardOffsetMaximum);
+            dropIntervalMinimum = Mathf.Max(0.05f, dropIntervalMinimum);
+            dropIntervalMaximum = Mathf.Max(dropIntervalMinimum, dropIntervalMaximum);
         }
 
         public void Enter(PlayerController player)
@@ -222,6 +261,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _sessionVersion++;
             StopSessionCoroutines();
             ClearPreparedState();
+            ClearActiveVariationState();
             HideDropVisuals();
             FadeOverlayTo(0f, exitFadeDuration);
         }
@@ -277,11 +317,25 @@ namespace NightShiftJanitor.Gameplay.Stress
                 : null;
             if (selected != null)
             {
+                BleedingDripVariant variant = useControlledVariation
+                    ? ChooseVariant(random)
+                    : (repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip);
+                float forwardOffset = useControlledVariation
+                    ? SampleRange(random, forwardOffsetMinimum, forwardOffsetMaximum)
+                    : frontOffset;
+                float lateralOffset = useControlledVariation
+                    ? SampleRange(random, lateralOffsetMinimum, lateralOffsetMaximum)
+                    : 0f;
+                float interval = useControlledVariation
+                    ? SampleRange(random, dropIntervalMinimum, dropIntervalMaximum)
+                    : dropInterval;
                 if (!TryResolveDropPoint(
                         player,
                         selected.CeilingCollider,
                         selected.FloorCollider,
                         selected.AllowedBounds,
+                        forwardOffset,
+                        lateralOffset,
                         out DropPose pose,
                         false))
                 {
@@ -292,6 +346,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _preparedRegion = selected;
                 _preparedPose = pose;
                 _prepared = true;
+                _preparedVariant = variant;
+                _preparedForwardOffset = forwardOffset;
+                _preparedLateralOffset = lateralOffset;
+                _preparedDropInterval = interval;
+                _preparedRandom = random;
                 return true;
             }
 
@@ -300,7 +359,15 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
-            if (!TryResolveDropPoint(player, ceilingSurface, landingSurface, null, out DropPose legacyPose, true))
+            if (!TryResolveDropPoint(
+                    player,
+                    ceilingSurface,
+                    landingSurface,
+                    null,
+                    frontOffset,
+                    0f,
+                    out DropPose legacyPose,
+                    true))
             {
                 return false;
             }
@@ -308,6 +375,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             _preparedPlayer = player;
             _preparedPose = legacyPose;
             _prepared = true;
+            _preparedVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
+            _preparedForwardOffset = frontOffset;
+            _preparedLateralOffset = 0f;
+            _preparedDropInterval = dropInterval;
+            _preparedRandom = null;
             return true;
         }
 
@@ -320,8 +392,14 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             PlayerController player = _preparedPlayer;
             DropPose pose = _preparedPose;
+            SurfaceRegion region = _preparedRegion;
+            BleedingDripVariant variant = _preparedVariant;
+            float forwardOffset = _preparedForwardOffset;
+            float lateralOffset = _preparedLateralOffset;
+            float interval = _preparedDropInterval;
+            System.Random random = _preparedRandom;
             ClearPreparedState();
-            BeginPreparedSession(player, pose, true);
+            BeginPreparedSession(player, pose, region, variant, forwardOffset, lateralOffset, interval, random, true);
             return _sessionActive;
         }
 
@@ -331,6 +409,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             _preparedRegion = null;
             _preparedPlayer = null;
             _preparedPose = default;
+            _preparedVariant = BleedingDripVariant.SingleDrip;
+            _preparedForwardOffset = 0f;
+            _preparedLateralOffset = 0f;
+            _preparedDropInterval = 0f;
+            _preparedRandom = null;
         }
 
         public void SetPaused(bool paused)
@@ -350,6 +433,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _sessionVersion++;
             StopSessionCoroutines();
             HideDropVisuals();
+            ClearActiveVariationState();
             FadeOverlayTo(0f, exitFadeDuration);
             _cooldownEndsAt = Mathf.Max(_cooldownEndsAt, Time.time + Mathf.Max(0f, cooldownDuration));
         }
@@ -407,15 +491,36 @@ namespace NightShiftJanitor.Gameplay.Stress
             _activePlayer = player;
             _sessionStartedAt = Time.time;
             int version = ++_sessionVersion;
+            _activeRegion = null;
+            _activeVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
+            _activeForwardOffset = frontOffset;
+            _activeLateralOffset = 0f;
+            _activeDropInterval = dropInterval;
+            _activeRandom = null;
             _sessionRoutine = StartCoroutine(RunSession(player, version, applyStress, false, default));
         }
 
-        private void BeginPreparedSession(PlayerController player, DropPose pose, bool applyStress)
+        private void BeginPreparedSession(
+            PlayerController player,
+            DropPose pose,
+            SurfaceRegion region,
+            BleedingDripVariant variant,
+            float forwardOffset,
+            float lateralOffset,
+            float interval,
+            System.Random random,
+            bool applyStress)
         {
             ResetTransientState();
             _sessionActive = true;
             _activePlayer = player;
             _sessionStartedAt = Time.time;
+            _activeRegion = region;
+            _activeVariant = variant;
+            _activeForwardOffset = forwardOffset;
+            _activeLateralOffset = lateralOffset;
+            _activeDropInterval = interval;
+            _activeRandom = random;
             int version = ++_sessionVersion;
             _sessionRoutine = StartCoroutine(RunSession(player, version, applyStress, true, pose));
         }
@@ -434,7 +539,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             DropPose pose = preparedPose;
-            if (!usePreparedPose && !TryResolveDropPoint(player, ceilingSurface, landingSurface, null, out pose, true))
+            if (!usePreparedPose
+                && !TryResolveDropPoint(
+                    player,
+                    ceilingSurface,
+                    landingSurface,
+                    null,
+                    _activeForwardOffset,
+                    _activeLateralOffset,
+                    out pose,
+                    true))
             {
                 _sessionActive = false;
                 _activePlayer = null;
@@ -479,7 +593,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             _overlayRoutine = StartCoroutine(OverlayTimeline(version, _sessionStartedAt));
-            if (repeatDrops)
+            if (_activeVariant == BleedingDripVariant.RepeatingDrip)
             {
                 _repeatDropRoutine = StartCoroutine(RepeatDrops(pose, version));
             }
@@ -490,13 +604,21 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             while (IsVersionActive(version))
             {
-                yield return WaitForSecondsOrCancel(Mathf.Max(0.05f, dropInterval), version);
+                yield return WaitForSecondsOrCancel(Mathf.Max(0.05f, _activeDropInterval), version);
                 if (!IsVersionActive(version))
                 {
                     yield break;
                 }
 
-                ShowCeilingAndFalling(pose);
+                DropPose nextPose = pose;
+                if (_activeRegion != null
+                    && !TryResolveRepeatDrop(_activePlayer, _activeRegion, out nextPose))
+                {
+                    // A failed revalidation is a valid skipped drip, never a teleport fallback.
+                    continue;
+                }
+
+                ShowCeilingAndFalling(nextPose);
                 float durationSeconds = Mathf.Max(0.01f, fallDuration);
                 float elapsed = 0f;
                 while (IsVersionActive(version) && elapsed < durationSeconds)
@@ -504,7 +626,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     float normalized = Mathf.Clamp01(elapsed / durationSeconds);
                     if (fallingBlood != null)
                     {
-                        fallingBlood.transform.position = Vector3.Lerp(pose.ceilingPosition, pose.floorPosition, normalized);
+                        fallingBlood.transform.position = Vector3.Lerp(nextPose.ceilingPosition, nextPose.floorPosition, normalized);
                     }
 
                     elapsed += Time.deltaTime;
@@ -519,14 +641,65 @@ namespace NightShiftJanitor.Gameplay.Stress
                 HideFallingVisual();
                 if (fallingBlood != null)
                 {
-                    fallingBlood.transform.position = pose.floorPosition;
+                    fallingBlood.transform.position = nextPose.floorPosition;
                 }
 
                 if (floorStain != null)
                 {
-                    floorStain.ShowAt(pose.floorPosition, pose.floorRotation);
+                    floorStain.ShowAt(nextPose.floorPosition, nextPose.floorRotation);
                 }
             }
+        }
+
+        private bool TryResolveRepeatDrop(PlayerController player, SurfaceRegion region, out DropPose pose)
+        {
+            pose = default;
+            if (player == null || region == null || !IsSurfaceRegionStillValid(player, region))
+            {
+                return false;
+            }
+
+            float forwardOffset = SampleRange(_activeRandom, forwardOffsetMinimum, forwardOffsetMaximum);
+            float lateralOffset = SampleRange(_activeRandom, lateralOffsetMinimum, lateralOffsetMaximum);
+            return TryResolveDropPoint(
+                player,
+                region.CeilingCollider,
+                region.FloorCollider,
+                region.AllowedBounds,
+                forwardOffset,
+                lateralOffset,
+                out pose,
+                false);
+        }
+
+        private bool IsSurfaceRegionStillValid(PlayerController player, SurfaceRegion region)
+        {
+            return region.HasReferences
+                && (region.Area == null || region.Area.Contains(player.transform.position));
+        }
+
+        private BleedingDripVariant ChooseVariant(System.Random random)
+        {
+            float total = Mathf.Max(0f, singleDripWeight) + Mathf.Max(0f, repeatingDripWeight);
+            if (total <= 0f)
+            {
+                return BleedingDripVariant.SingleDrip;
+            }
+
+            float roll = SampleRange(random, 0f, total);
+            return roll < Mathf.Max(0f, singleDripWeight)
+                ? BleedingDripVariant.SingleDrip
+                : BleedingDripVariant.RepeatingDrip;
+        }
+
+        private static float SampleRange(System.Random random, float minimum, float maximum)
+        {
+            if (random == null)
+            {
+                return (minimum + maximum) * 0.5f;
+            }
+
+            return AbnormalRandomSelection.Range(random, minimum, maximum);
         }
 
         private IEnumerator StressTimeline(int version, float sessionStart, float impactAt)
@@ -618,6 +791,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             Collider ceilingCollider,
             Collider floorCollider,
             Bounds? allowedBounds,
+            float forwardOffset,
+            float lateralOffset,
             out DropPose pose,
             bool logErrors)
         {
@@ -656,7 +831,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 horizontalForward = Vector3.forward;
             }
 
-            Vector3 sample = camera.position + horizontalForward.normalized * frontOffset;
+            Vector3 horizontalDirection = horizontalForward.normalized;
+            Vector3 horizontalRight = Vector3.Cross(Vector3.up, horizontalDirection).normalized;
+            Vector3 sample = camera.position
+                + horizontalDirection * forwardOffset
+                + horizontalRight * lateralOffset;
             const float rayHalfLength = 100f;
             if (!floorCollider.Raycast(
                     new Ray(sample + Vector3.up * rayHalfLength, Vector3.down),
@@ -752,6 +931,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopSessionCoroutines();
             HideDropVisuals();
             StopFadeRoutine();
+            ClearActiveVariationState();
             if (screenOverlay != null)
             {
                 screenOverlay.alpha = 0f;
@@ -765,6 +945,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopRoutine(ref _overlayRoutine);
             StopRoutine(ref _visualRoutine);
             StopRoutine(ref _repeatDropRoutine);
+        }
+
+        private void ClearActiveVariationState()
+        {
+            _activeRegion = null;
+            _activeRandom = null;
+            _activeVariant = BleedingDripVariant.SingleDrip;
+            _activeForwardOffset = 0f;
+            _activeLateralOffset = 0f;
+            _activeDropInterval = 0f;
         }
 
         private void FadeOverlayTo(float target, float durationSeconds)
