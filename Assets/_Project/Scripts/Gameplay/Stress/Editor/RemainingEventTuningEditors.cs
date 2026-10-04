@@ -70,8 +70,33 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 serializedObject.FindProperty("appearanceDelay"), "Appearance Delay", 0f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("visibleDuration"), "Visible Duration", 0f, 100f);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Authored Spawn Candidates", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("spawnCandidates"), true);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("playerCamera"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("visibilityObstructionMask"));
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("minimumPlayerClearance"), "Minimum Player Clearance", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentSpawnMultiplier"), "Recent Spawn Multiplier", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("previousVariantMultiplier"), "Previous Variant Multiplier", 0f, 1f);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Candidate Timing", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("candidateDelayMinimum"), "Delay Min", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("candidateDelayMaximum"), "Delay Max", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("peripheralDurationMinimum"), "Peripheral Duration Min", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("peripheralDurationMaximum"), "Peripheral Duration Max", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("occludedDurationMinimum"), "Occluded Duration Min", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("occludedDurationMaximum"), "Occluded Duration Max", 0f, 2f);
             EditorGUILayout.HelpBox(
-                "Visible Duration = 0 keeps the entity visible until the player exits the zone.",
+                "When spawn candidates are authored, the entity uses bounded Peripheral or Partially Occluded glimpses. An empty list keeps the legacy visual-only path.",
                 MessageType.Info);
 
             serializedObject.ApplyModifiedProperties();
