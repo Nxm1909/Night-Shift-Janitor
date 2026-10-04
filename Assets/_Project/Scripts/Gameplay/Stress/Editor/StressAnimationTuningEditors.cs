@@ -123,6 +123,16 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             EditorGUILayout.PropertyField(serializedObject.FindProperty("emissiveRenderer"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("targetLight"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("lightGroups"), true);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Group Selection", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("minimumAffectedLights"), "Minimum Affected Lights", 1, 20);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("maximumAffectedLights"), "Maximum Affected Lights", 1, 20);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("maximumLightDistance"), "Maximum Light Distance", 0f, 100f);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Flicker", EditorStyles.boldLabel);
@@ -130,6 +140,40 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 serializedObject.FindProperty("pulseCount"), "Pulse Count", 1, 100);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("pulseInterval"), "Pulse Interval", 0f, 100f);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("unevenPulseCountMinimum"), "Uneven Pulse Min", 1, 20);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("unevenPulseCountMaximum"), "Uneven Pulse Max", 1, 20);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("unevenIntervalMinimum"), "Uneven Interval Min", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("unevenIntervalMaximum"), "Uneven Interval Max", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cascadeDelayMinimum"), "Cascade Delay Min", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cascadeDelayMaximum"), "Cascade Delay Max", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("blackoutDurationMinimum"), "Blackout Duration Min", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("blackoutDurationMaximum"), "Blackout Duration Max", 0f, 10f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Pattern Weights", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("unevenFlickerWeight"), "Uneven Flicker", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cascadeWeight"), "Cascade", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("blackoutBeatWeight"), "Blackout Beat", 0f, 10f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Anti-Repetition", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentLightMultiplier"), "Recent Light Multiplier", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("previousPatternMultiplier"), "Previous Pattern Multiplier", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("previousGroupMultiplier"), "Previous Group Multiplier", 0f, 1f);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Created Light", EditorStyles.boldLabel);

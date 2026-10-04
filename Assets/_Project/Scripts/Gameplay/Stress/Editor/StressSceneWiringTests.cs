@@ -86,6 +86,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("- {fileID: 3100000303}\n  - {fileID: 3100000304}"));
             Assert.That(scene, Does.Contain("requirePosition: 0\n  activationAnchor: {fileID: 0}\n  activationRadius: 2.5\n  requireMissionProgress: 1\n  requiredObjectiveId: 1\n  minimumMissionProgress: 2"));
             Assert.That(scene, Does.Contain("activationAnchor: {fileID: 797587830}\n  activationRadius: 2\n  requireMissionProgress: 0"));
+            Assert.That(scene, Does.Contain("requirePosition: 0\n  activationAnchor: {fileID: 0}\n  activationRadius: 2\n  requireMissionProgress: 0\n  requiredObjectiveId: 0\n  minimumMissionProgress: 1\n  requireTimeWindow: 1\n  earliestGameHour: 19\n  latestGameHour: 23\n  requireStressRange: 0"));
             Assert.That(scene, Does.Contain("earliestGameHour: 19\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 25\n  maximumStress: 99"));
             Assert.That(scene, Does.Contain("activationRadius: 3.5\n  requireMissionProgress: 0\n  requiredObjectiveId: 0\n  minimumMissionProgress: 1\n  requireTimeWindow: 1\n  earliestGameHour: 19\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 25\n  maximumStress: 99"));
             Assert.That(scene, Does.Contain("requirePosition: 0\n  activationAnchor: {fileID: 0}\n  activationRadius: 2\n  requireMissionProgress: 0\n  requiredObjectiveId: 0\n  minimumMissionProgress: 1\n  requireTimeWindow: 1\n  earliestGameHour: 21.5\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 55\n  maximumStress: 99"));
@@ -98,6 +99,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("stressEmitter: {fileID: 0}\n  presentationBehaviour: {fileID: 1114850556}"));
             Assert.That(scene, Does.Contain("activationRadius: 3.5"));
             Assert.That(scene, Does.Contain("activeDuration: 10\n  localCooldown: 30\n  maxActivationsPerShift: 2"));
+            Assert.That(scene, Does.Contain("activeDuration: 2\n  localCooldown: 25\n  maxActivationsPerShift: 2"));
             Assert.That(scene, Does.Contain("activeDuration: 12\n  localCooldown: 30\n  maxActivationsPerShift: 2"));
         }
 

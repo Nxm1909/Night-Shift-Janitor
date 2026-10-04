@@ -330674,8 +330674,8 @@ MonoBehaviour:
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
-  requirePosition: 1
-  activationAnchor: {fileID: 1773299014}
+   requirePosition: 0
+   activationAnchor: {fileID: 0}
   activationRadius: 2
   requireMissionProgress: 0
   requiredObjectiveId: 0
@@ -330688,7 +330688,7 @@ MonoBehaviour:
   maximumStress: 100
   triggerMode: 1
   selectionWeight: 1
-  activeDuration: 1.2
+   activeDuration: 2
   localCooldown: 25
   maxActivationsPerShift: 2
   preferredObjectiveId: 0
