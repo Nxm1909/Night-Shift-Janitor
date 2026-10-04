@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using NightShiftJanitor.Core;
@@ -58,6 +59,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.01f)] private float activeDuration = 1f;
         [SerializeField, Min(0f)] private float localCooldown;
         [SerializeField, Min(0)] private int maxActivationsPerShift;
+        [SerializeField] private ObjectiveId preferredObjectiveId = ObjectiveId.None;
+        [SerializeField, Min(1f)] private float preferredObjectiveMultiplier = 1.25f;
+        [SerializeField] private string repetitionFamily;
 
         private ITriggerEventAnimation _presentation;
         private bool _isActive;
@@ -91,6 +95,29 @@ namespace NightShiftJanitor.Gameplay.Stress
         public int ActivationCount => _activationCount;
         public AbnormalTriggerMode TriggerMode => triggerMode;
         public float SelectionWeight => selectionWeight;
+        public ObjectiveId PreferredObjectiveId => preferredObjectiveId;
+        public float PreferredObjectiveMultiplier => preferredObjectiveMultiplier;
+        public string RepetitionFamily => repetitionFamily;
+
+        public bool PrefersActiveObjective(IReadOnlyList<MissionObjectiveState> objectiveStates)
+        {
+            if (preferredObjectiveId == ObjectiveId.None || objectiveStates == null)
+            {
+                return false;
+            }
+
+            foreach (MissionObjectiveState state in objectiveStates)
+            {
+                if (state?.Defintion != null
+                    && state.Defintion.ObjectiveId == preferredObjectiveId
+                    && !state.IsCompleted)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public bool IsWithinActivationRadius(Vector3 position)
         {
@@ -454,6 +481,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             activeDuration = Mathf.Max(0.01f, activeDuration);
             localCooldown = Mathf.Max(0f, localCooldown);
             maxActivationsPerShift = Mathf.Max(0, maxActivationsPerShift);
+            preferredObjectiveMultiplier = Mathf.Max(1f, preferredObjectiveMultiplier);
+            repetitionFamily = repetitionFamily == null ? string.Empty : repetitionFamily.Trim();
             sfxVolume = Mathf.Clamp01(sfxVolume);
             sfxFadeOutSeconds = Mathf.Max(0f, sfxFadeOutSeconds);
         }

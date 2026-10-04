@@ -12,6 +12,7 @@ namespace NightShiftJanitor.Gameplay
         public event Action AllObjectivesCompleted;
         public event Action MissionAccepted;
         public bool IsAccepted { get; private set; }
+        public MissionDefinitionSO CurrentMission => missionOnDayOne;
         public IReadOnlyList<MissionObjectiveState> ObjectiveStates => objectiveStates;
         private readonly List<MissionObjectiveState> objectiveStates = new List<MissionObjectiveState>();
         private bool completeReported; //Set true khi thuc hien het toan bo objectives

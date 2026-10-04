@@ -87064,6 +87064,56 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!1 &572450073
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 572450074}
+  - component: {fileID: 572450075}
+  m_Layer: 0
+  m_Name: Area-X10.07
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &572450074
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572450073}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 27.34, y: 2.34, z: 28.23}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1379260822}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &572450075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 572450073}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f4d6a1d4a54c0e95cbcc9ed0d7b9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalArea
+  areaId: X10-01
+  priority: 0
+  bounds:
+  - m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 8.5, y: 2.5, z: 11}
+  protectedBounds: []
 --- !u!1 &573596903
 GameObject:
   m_ObjectHideFlags: 0
@@ -185317,7 +185367,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2143225724}
   - {fileID: 694542413}
   - {fileID: 330213474}
   m_Father: {fileID: 1379260822}
@@ -200645,6 +200694,7 @@ Transform:
   - {fileID: 1472845940}
   - {fileID: 1474339581}
   - {fileID: 619412977}
+  - {fileID: 572450074}
   m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!1 &1380165504
@@ -328478,37 +328528,6 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
---- !u!1 &2143225723
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2143225724}
-  m_Layer: 0
-  m_Name: ActivationPoint
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2143225724
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2143225723}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.31, y: 0.38, z: 11.13}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1281753253}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &2144766581
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -330542,6 +330561,10 @@ MonoBehaviour:
   missionSystem: {fileID: 39880699}
   shiftTimeManager: {fileID: 942546432}
   stressSystem: {fileID: 1568236650}
+  dayBootstrapper: {fileID: 2116133371}
+  playerCamera: {fileID: 330585545}
+  areas:
+  - {fileID: 572450075}
   events:
   - {fileID: 3100000301}
   - {fileID: 3100000302}
@@ -330549,10 +330572,28 @@ MonoBehaviour:
   - {fileID: 3100000304}
   - {fileID: 3100000305}
   - {fileID: 3100000306}
+  dayProfiles:
+  - dayNumber: 1
+    events:
+    - {fileID: 3100000301}
+    - {fileID: 3100000302}
+    - {fileID: 3100000303}
+    - {fileID: 3100000304}
+    - {fileID: 3100000305}
+    - {fileID: 3100000306}
+    areas: []
   evaluationInterval: 0.5
   randomAttemptDelayMin: 8
   randomAttemptDelayMax: 15
   globalGapAfterEvent: 5
+  noEventChance: 0.35
+  useFixedSeed: 0
+  fixedSeed: 12345
+  debugTrace: 0
+  recentEventWindow: 3
+  lastEventMultiplier: 0.2
+  recentEventMultiplier: 0.5
+  sameFamilyMultiplier: 0.5
 --- !u!114 &3100000301
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330595,6 +330636,9 @@ MonoBehaviour:
   activeDuration: 1.2
   localCooldown: 25
   maxActivationsPerShift: 2
+  preferredObjectiveId: 0
+  preferredObjectiveMultiplier: 1.25
+  repetitionFamily: Lighting
 --- !u!114 &3100000302
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330637,6 +330681,9 @@ MonoBehaviour:
   activeDuration: 5
   localCooldown: 0
   maxActivationsPerShift: 1
+  preferredObjectiveId: 1
+  preferredObjectiveMultiplier: 1.25
+  repetitionFamily: Landmark
 --- !u!114 &3100000303
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330679,6 +330726,9 @@ MonoBehaviour:
   activeDuration: 5
   localCooldown: 0
   maxActivationsPerShift: 1
+  preferredObjectiveId: 1
+  preferredObjectiveMultiplier: 1.25
+  repetitionFamily: Furniture
 --- !u!114 &3100000304
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330721,6 +330771,9 @@ MonoBehaviour:
   activeDuration: 2
   localCooldown: 0
   maxActivationsPerShift: 2
+  preferredObjectiveId: 0
+  preferredObjectiveMultiplier: 1.25
+  repetitionFamily: Entity
 --- !u!114 &3100000305
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330763,6 +330816,9 @@ MonoBehaviour:
   activeDuration: 10
   localCooldown: 30
   maxActivationsPerShift: 2
+  preferredObjectiveId: 0
+  preferredObjectiveMultiplier: 1.25
+  repetitionFamily: Lighting
 --- !u!114 &3100000306
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330788,8 +330844,8 @@ MonoBehaviour:
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
-  requirePosition: 1
-  activationAnchor: {fileID: 2143225724}
+  requirePosition: 0
+  activationAnchor: {fileID: 0}
   activationRadius: 2
   requireMissionProgress: 0
   requiredObjectiveId: 0
@@ -330805,6 +330861,9 @@ MonoBehaviour:
   activeDuration: 12
   localCooldown: 30
   maxActivationsPerShift: 2
+  preferredObjectiveId: 0
+  preferredObjectiveMultiplier: 1.25
+  repetitionFamily: Audio
 --- !u!82 &3100000401
 AudioSource:
   m_ObjectHideFlags: 0
@@ -331404,7 +331463,9 @@ MonoBehaviour:
   shiftEventChannel: {fileID: 11400000, guid: aff140947d813484c8016861707b3aab, type: 2}
   player: {fileID: 35779171}
   darknessEvent: {fileID: 3100000305}
-  baselineStressPerShift: 100
+  baselineStressPercentPerShift: 40
+  highStressThreshold: 70
+  highStressRateMultiplier: 0.75
   darknessGraceSeconds: 3
   darknessExtraRate: 0.25
 --- !u!1 &3100000501

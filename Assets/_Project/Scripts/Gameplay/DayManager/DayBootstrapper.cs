@@ -54,6 +54,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         }
 
         public int DevCurrentDay => GetCurrentDay();
+        public int CurrentDay => GetCurrentDay();
         public int DevMaxDay => registry != null ? registry.MaxDay : 1;
 
         public void DevSetDayAndReload(int targetDay)
