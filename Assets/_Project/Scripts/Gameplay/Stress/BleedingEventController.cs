@@ -443,8 +443,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// </summary>
         public void PlayVisualOnly()
         {
+            PlayVisualOnly(FindFirstObjectByType<PlayerController>());
+        }
+
+        public void PlayVisualOnly(PlayerController player)
+        {
             ResetTransientState();
-            PlayerController player = FindFirstObjectByType<PlayerController>();
             _activeVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
             _activeForwardOffset = frontOffset;
             _activeLateralOffset = 0f;

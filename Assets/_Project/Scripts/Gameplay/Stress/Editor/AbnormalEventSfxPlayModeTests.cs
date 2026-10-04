@@ -29,7 +29,12 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(_source.spatialBlend, Is.EqualTo(0.25f));
 
             _event.Stop();
-            yield return new WaitForSecondsRealtime(0.1f);
+            float cleanupDeadline = Time.realtimeSinceStartup + 1f;
+            while ((_source.isPlaying || _source.clip != _originalClip)
+                   && Time.realtimeSinceStartup < cleanupDeadline)
+            {
+                yield return null;
+            }
 
             Assert.That(_source.isPlaying, Is.False);
             Assert.That(_source.clip, Is.SameAs(_originalClip));
@@ -53,7 +58,12 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(_source.loop, Is.True);
 
             _event.Stop();
-            yield return new WaitForSecondsRealtime(0.1f);
+            float cleanupDeadline = Time.realtimeSinceStartup + 1f;
+            while ((_source.isPlaying || _source.clip != _originalClip)
+                   && Time.realtimeSinceStartup < cleanupDeadline)
+            {
+                yield return null;
+            }
 
             Assert.That(_source.isPlaying, Is.False);
             Assert.That(_source.volume, Is.EqualTo(0.8f).Within(0.001f));

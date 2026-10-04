@@ -41,9 +41,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return null;
             Assert.That(_stressSystem.CurrentStress, Is.Zero, "Stress must wait for the floor impact.");
 
-            yield return WaitForFrames(12);
+            float impactDeadline = Time.realtimeSinceStartup + 1f;
+            while (!_floorStain.IsVisible && Time.realtimeSinceStartup < impactDeadline)
+            {
+                yield return null;
+            }
+
+            Assert.That(_floorStain.IsVisible, Is.True, "The drop should reach the assigned floor before its first stress tick.");
             Assert.That(_stressSystem.CurrentStress, Is.EqualTo(2));
-            Assert.That(_floorStain.IsVisible, Is.True);
             Assert.That(_floorStain.transform.position.y, Is.EqualTo(_floorCollider.bounds.max.y + 0.01f).Within(0.01f));
 
             yield return WaitForFrames(20);
@@ -75,8 +80,12 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
             yield return null;
 
-            _controller.PlayVisualOnly();
-            yield return WaitForFrames(20);
+            _controller.PlayVisualOnly(_player);
+            float impactDeadline = Time.realtimeSinceStartup + 1f;
+            while (!_floorStain.IsVisible && Time.realtimeSinceStartup < impactDeadline)
+            {
+                yield return null;
+            }
 
             Assert.That(_floorStain.IsVisible, Is.True);
             Assert.That(_floorStain.transform.position.x, Is.EqualTo(0f).Within(0.02f));
