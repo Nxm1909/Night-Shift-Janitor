@@ -6,7 +6,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     /// <summary>
     /// Scene-local audio response for the Stalking trigger.
     /// </summary>
-    public sealed class StalkingAudioAnimation : MonoBehaviour, ITriggerEventAnimation
+    public sealed class StalkingAudioAnimation : MonoBehaviour, ITriggerEventAnimation, IAbnormalPreparedPresentation
     {
         [SerializeField] private AudioSource targetAudio;
         [SerializeField] private Transform leftEarAnchor;
@@ -27,6 +27,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _hasOriginalTransform;
         private bool _hasOriginalAudioState;
         private bool _earAnchorErrorReported;
+        private bool _prepared;
 
         public AudioSource TargetAudio => targetAudio;
         public Transform LeftEarAnchor => leftEarAnchor;
@@ -99,6 +100,31 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
 
         public bool CanResetNow() => true;
+        public bool IsResetComplete => _fadeRoutine == null;
+
+        public bool HasCandidates(in AbnormalContext context) => targetAudio != null;
+
+        public bool TryPrepare(in AbnormalContext context, System.Random random)
+        {
+            _prepared = HasCandidates(context);
+            return _prepared;
+        }
+
+        public bool TryPlayPrepared()
+        {
+            if (!_prepared)
+            {
+                return false;
+            }
+
+            _prepared = false;
+            Play();
+            return targetAudio != null;
+        }
+
+        public void ClearPreparedState() => _prepared = false;
+
+        public void SetPaused(bool paused) { }
 
         private IEnumerator FadeVolume(float from, float to, float duration, bool stopWhenComplete)
         {

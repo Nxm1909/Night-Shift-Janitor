@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
-    public sealed class LightFlickerAnimation : MonoBehaviour, ITriggerEventAnimation
+    public sealed class LightFlickerAnimation : MonoBehaviour, ITriggerEventAnimation, IAbnormalPreparedPresentation
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
@@ -22,6 +22,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _initialLightEnabled;
         private float _initialLightIntensity;
         private bool _initialized;
+        private bool _prepared;
 
         private void Awake()
         {
@@ -69,6 +70,31 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
 
         public bool CanResetNow() => true;
+        public bool IsResetComplete => _flickerRoutine == null;
+
+        public bool HasCandidates(in AbnormalContext context) => _initialized;
+
+        public bool TryPrepare(in AbnormalContext context, System.Random random)
+        {
+            _prepared = HasCandidates(context);
+            return _prepared;
+        }
+
+        public bool TryPlayPrepared()
+        {
+            if (!_prepared)
+            {
+                return false;
+            }
+
+            _prepared = false;
+            Play();
+            return true;
+        }
+
+        public void ClearPreparedState() => _prepared = false;
+
+        public void SetPaused(bool paused) { }
 
         private IEnumerator FlickerRoutine()
         {

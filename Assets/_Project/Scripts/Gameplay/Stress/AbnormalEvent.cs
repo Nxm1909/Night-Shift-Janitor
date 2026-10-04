@@ -75,8 +75,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         private AudioClip _audioSourceBaseClip;
         private bool _audioSourceBaseLoop;
         private Coroutine _sfxFadeRoutine;
+        private IAbnormalPreparedPresentation _preparedPresentation;
 
         public bool IsActive => _isActive;
+        public bool IsResetComplete => !_isActive
+            && (_preparedPresentation == null || _preparedPresentation.IsResetComplete);
         public bool HasExpired
         {
             get
@@ -207,7 +210,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool CanActivate()
         {
-            if (!isActiveAndEnabled || _isActive || CooldownRemaining > 0f)
+            if (!isActiveAndEnabled || _isActive || !IsResetComplete || CooldownRemaining > 0f)
             {
                 return false;
             }
@@ -289,6 +292,23 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool TryActivate(PlayerController player)
         {
+            return TryActivateInternal(player, default, new System.Random(), false);
+        }
+
+        public bool TryActivate(
+            PlayerController player,
+            in AbnormalContext context,
+            System.Random random)
+        {
+            return TryActivateInternal(player, context, random, true);
+        }
+
+        private bool TryActivateInternal(
+            PlayerController player,
+            in AbnormalContext context,
+            System.Random random,
+            bool preparePresentation)
+        {
             if (requirePosition && player == null)
             {
                 ReportConfigurationError("Position-based activation requires a PlayerController.");
@@ -300,11 +320,28 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
+            IAbnormalPreparedPresentation prepared = null;
+            if (preparePresentation)
+            {
+                prepared = ResolvePreparedPresentation();
+                if (!prepared.HasCandidates(context)
+                    || !prepared.TryPrepare(context, random ?? new System.Random())
+                    || !prepared.TryPlayPrepared())
+                {
+                    prepared.ClearPreparedState();
+                    return false;
+                }
+            }
+
             _isActive = true;
             _activeUntil = Time.time + Mathf.Max(0.01f, activeDuration);
             _activationCount++;
 
-            _presentation?.Play();
+            if (!preparePresentation)
+            {
+                _presentation?.Play();
+            }
+
             onActivated?.Invoke();
             PlayActivationSfx();
             stressEmitter?.Trigger();
@@ -322,8 +359,52 @@ namespace NightShiftJanitor.Gameplay.Stress
             stressEmitter?.EndContinuous();
             _presentation?.ResetToInitialState();
             onDeactivated?.Invoke();
+            ResolvePreparedPresentation().ClearPreparedState();
             FadeOutActivationSfx();
             _cooldownUntil = Time.time + Mathf.Max(0f, localCooldown);
+        }
+
+        private IAbnormalPreparedPresentation ResolvePreparedPresentation()
+        {
+            if (_preparedPresentation != null)
+            {
+                return _preparedPresentation;
+            }
+
+            _preparedPresentation = _presentation as IAbnormalPreparedPresentation
+                ?? new LegacyPreparedPresentation(_presentation);
+            return _preparedPresentation;
+        }
+
+        private sealed class LegacyPreparedPresentation : IAbnormalPreparedPresentation
+        {
+            private readonly ITriggerEventAnimation presentation;
+
+            public LegacyPreparedPresentation(ITriggerEventAnimation presentation)
+            {
+                this.presentation = presentation;
+            }
+
+            public bool HasCandidates(in AbnormalContext context) => presentation != null;
+
+            public bool TryPrepare(in AbnormalContext context, System.Random random) => presentation != null;
+
+            public bool TryPlayPrepared()
+            {
+                if (presentation == null)
+                {
+                    return false;
+                }
+
+                presentation.Play();
+                return true;
+            }
+
+            public void ClearPreparedState() { }
+
+            public bool IsResetComplete => presentation == null || presentation.IsResetComplete;
+
+            public void SetPaused(bool paused) { }
         }
 
         private void PlayActivationSfx()

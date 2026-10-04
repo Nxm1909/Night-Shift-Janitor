@@ -100,12 +100,21 @@ namespace NightShiftJanitor.Gameplay.Stress
             float now = Time.time;
             if (_activeEvent != null)
             {
-                if (_activeEvent.IsActive && !_activeEvent.HasExpired)
+                if (_activeEvent.IsActive)
+                {
+                    if (!_activeEvent.HasExpired)
+                    {
+                        return;
+                    }
+
+                    _activeEvent.Stop();
+                }
+
+                if (!_activeEvent.IsResetComplete)
                 {
                     return;
                 }
 
-                _activeEvent.Stop();
                 _activeEvent = null;
                 _globalCooldownUntil = now + Mathf.Max(0f, globalGapAfterEvent);
                 ScheduleRandomAttempt(now);
@@ -306,7 +315,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void TryStartEvent(AbnormalEvent candidate, float now)
         {
-            if (!candidate.TryActivate(player))
+            if (!candidate.TryActivate(player, CurrentContext, _random))
             {
                 TraceAttempt("ActivationFailed", candidate);
                 return;

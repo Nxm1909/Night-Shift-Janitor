@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
-    public sealed class FallingClockAnimation : MonoBehaviour, ITriggerEventAnimation
+    public sealed class FallingClockAnimation : MonoBehaviour, ITriggerEventAnimation, IAbnormalPreparedPresentation
     {
         [SerializeField] private Transform visualTarget;
         [SerializeField] private Collider landingSurface;
@@ -34,6 +34,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _initialized;
         private bool _wasSeenSincePlay;
         private bool _visibilityConfigurationErrorReported;
+        private bool _prepared;
 
         private void Awake()
         {
@@ -132,6 +133,33 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             return _wasSeenSincePlay && !isVisible;
         }
+
+        public bool IsResetComplete => _motionTween == null;
+
+        public bool HasCandidates(in AbnormalContext context) => _initialized && landingSurface != null;
+
+        public bool TryPrepare(in AbnormalContext context, System.Random random)
+        {
+            _prepared = HasCandidates(context)
+                && TryGetLandingPose(out _, out _);
+            return _prepared;
+        }
+
+        public bool TryPlayPrepared()
+        {
+            if (!_prepared)
+            {
+                return false;
+            }
+
+            _prepared = false;
+            Play();
+            return _motionTween != null;
+        }
+
+        public void ClearPreparedState() => _prepared = false;
+
+        public void SetPaused(bool paused) { }
 
         private bool TryGetLandingPose(out Vector3 landingPosition, out Quaternion landingRotation)
         {

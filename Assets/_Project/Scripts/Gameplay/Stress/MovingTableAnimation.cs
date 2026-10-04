@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
-    public sealed class MovingTableAnimation : MonoBehaviour, ITriggerEventAnimation
+    public sealed class MovingTableAnimation : MonoBehaviour, ITriggerEventAnimation, IAbnormalPreparedPresentation
     {
         [SerializeField] private Transform[] deskParts;
         [SerializeField] private Transform[] chairParts;
@@ -24,6 +24,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Vector2 _chairDirection;
         private Sequence _motionSequence;
         private bool _initialized;
+        private bool _prepared;
 
         private void Awake()
         {
@@ -84,6 +85,31 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
 
         public bool CanResetNow() => true;
+        public bool IsResetComplete => _motionSequence == null;
+
+        public bool HasCandidates(in AbnormalContext context) => _initialized;
+
+        public bool TryPrepare(in AbnormalContext context, System.Random random)
+        {
+            _prepared = HasCandidates(context);
+            return _prepared;
+        }
+
+        public bool TryPlayPrepared()
+        {
+            if (!_prepared)
+            {
+                return false;
+            }
+
+            _prepared = false;
+            Play();
+            return true;
+        }
+
+        public void ClearPreparedState() => _prepared = false;
+
+        public void SetPaused(bool paused) { }
 
         private void ResolveParts()
         {
