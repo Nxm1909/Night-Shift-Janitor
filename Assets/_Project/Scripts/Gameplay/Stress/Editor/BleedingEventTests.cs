@@ -202,6 +202,64 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator PreparedBleedingRequiresAnAuthoredValidSurfaceRegion()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+
+            SerializedObject settings = new(_controller);
+            SerializedProperty regions = settings.FindProperty("surfaceRegions");
+            regions.arraySize = 1;
+            SerializedProperty region = regions.GetArrayElementAtIndex(0);
+            region.FindPropertyRelative("stableId").stringValue = "FixtureSurface";
+            region.FindPropertyRelative("ceilingCollider").objectReferenceValue = _ceilingCollider;
+            region.FindPropertyRelative("floorCollider").objectReferenceValue = _floorCollider;
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Center").vector3Value = new Vector3(0f, 0f, 0.5f);
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Extent").vector3Value = new Vector3(5f, 5f, 5f);
+            region.FindPropertyRelative("selectionWeight").floatValue = 1f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            Assert.That(_controller.HasCandidates(default), Is.True);
+            Assert.That(_controller.TryPrepare(default, new System.Random(7)), Is.True);
+            Assert.That(_controller.IsPrepared, Is.True);
+            Assert.That(_controller.PreparedRegionId, Is.EqualTo("FixtureSurface"));
+            Assert.That(_controller.TryPlayPrepared(), Is.True);
+            Assert.That(_controller.IsSessionActive, Is.True);
+
+            _controller.ResetToInitialState();
+            yield return WaitForFrames(5);
+            Assert.That(_controller.IsResetComplete, Is.True);
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator PreparedBleedingAbortsWhenSurfaceBoundsCannotResolveDrop()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+
+            SerializedObject settings = new(_controller);
+            SerializedProperty regions = settings.FindProperty("surfaceRegions");
+            regions.arraySize = 1;
+            SerializedProperty region = regions.GetArrayElementAtIndex(0);
+            region.FindPropertyRelative("ceilingCollider").objectReferenceValue = _ceilingCollider;
+            region.FindPropertyRelative("floorCollider").objectReferenceValue = _floorCollider;
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Center").vector3Value = new Vector3(100f, 100f, 100f);
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Extent").vector3Value = Vector3.one;
+            region.FindPropertyRelative("selectionWeight").floatValue = 1f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            Assert.That(_controller.TryPrepare(default, new System.Random(1)), Is.False);
+            Assert.That(_controller.IsPrepared, Is.False);
+            Assert.That(_controller.IsSessionActive, Is.False);
+            yield return new ExitPlayMode();
+        }
+
         private void CreateFixture(
             float entryDelay,
             float fallDuration,

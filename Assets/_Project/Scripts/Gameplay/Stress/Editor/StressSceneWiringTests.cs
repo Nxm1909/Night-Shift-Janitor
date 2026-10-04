@@ -18,7 +18,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 Is.EqualTo(1));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.BleedingEventZone"),
-                Is.EqualTo(1));
+                Is.EqualTo(0));
+            Assert.That(
+                Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalEvent\n"),
+                Is.EqualTo(7));
         }
 
         [Test]
@@ -58,7 +61,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("darknessEvent: {fileID: 3100000305}"));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalEvent\n"),
-                Is.EqualTo(6));
+                Is.EqualTo(7));
+            Assert.That(scene, Does.Contain("     - {fileID: 2201000003}\n     areas: []"));
+            Assert.That(scene, Does.Contain("surfaceRegions:\n  - stableId: X10.07-Bleeding-Surface"));
+            Assert.That(scene, Does.Contain("earliestGameHour: 20\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 70\n  maximumStress: 99\n  triggerMode: 1\n  selectionWeight: 0.5\n  activeDuration: 35\n  localCooldown: 45\n  maxActivationsPerShift: 1"));
+            Assert.That(scene, Does.Contain("cooldownDuration: 0\n  surfaceRegions:"));
             Assert.That(scene, Does.Contain("player: {fileID: 35779171}"));
             Assert.That(scene, Does.Contain("missionSystem: {fileID: 39880699}"));
             Assert.That(scene, Does.Contain("shiftTimeManager: {fileID: 942546432}"));

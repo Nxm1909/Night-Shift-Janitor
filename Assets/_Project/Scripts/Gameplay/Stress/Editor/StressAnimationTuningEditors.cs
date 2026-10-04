@@ -250,6 +250,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("fallingBlood"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("floorStain"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("screenOverlay"));
+            EditorGUILayout.PropertyField(
+                serializedObject.FindProperty("surfaceRegions"),
+                new GUIContent("Surface Regions"),
+                true);
+            EditorGUILayout.HelpBox(
+                "Director-managed Bleeding prepares a validated drop pose from these authored regions before activation. Legacy ceiling/landing references remain for prototype Enter/Exit and visual preview.",
+                MessageType.Info);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Entry and fall", EditorStyles.boldLabel);
