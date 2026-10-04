@@ -54,7 +54,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.ShiftStressProgression"),
                 Is.EqualTo(1));
-            Assert.That(scene, Does.Contain("baselineStressPerShift: 100\n  darknessGraceSeconds: 3\n  darknessExtraRate: 0.25"));
+            Assert.That(scene, Does.Contain("baselineStressPercentPerShift: 40\n  highStressThreshold: 70\n  highStressRateMultiplier: 0.75\n  darknessGraceSeconds: 3\n  darknessExtraRate: 0.25"));
             Assert.That(scene, Does.Contain("darknessEvent: {fileID: 3100000305}"));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalEvent\n"),
@@ -63,7 +63,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("missionSystem: {fileID: 39880699}"));
             Assert.That(scene, Does.Contain("shiftTimeManager: {fileID: 942546432}"));
             Assert.That(scene, Does.Contain("stressSystem: {fileID: 1568236650}"));
-            Assert.That(Count(scene, "m_Name: ActivationPoint"), Is.EqualTo(6));
+            Assert.That(Count(scene, "m_Name: ActivationPoint"), Is.EqualTo(5));
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressTriggerZone"),
                 Is.EqualTo(2));
@@ -84,11 +84,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FleetingEntityAnimation"),
                 Is.EqualTo(1));
             Assert.That(scene, Does.Contain("- {fileID: 3100000303}\n  - {fileID: 3100000304}"));
-            Assert.That(scene, Does.Contain("activationAnchor: {fileID: 843441842}\n  activationRadius: 2\n  requireMissionProgress: 1\n  requiredObjectiveId: 1\n  minimumMissionProgress: 2"));
+            Assert.That(scene, Does.Contain("requirePosition: 0\n  activationAnchor: {fileID: 0}\n  activationRadius: 2.5\n  requireMissionProgress: 1\n  requiredObjectiveId: 1\n  minimumMissionProgress: 2"));
             Assert.That(scene, Does.Contain("activationAnchor: {fileID: 797587830}\n  activationRadius: 2\n  requireMissionProgress: 0"));
             Assert.That(scene, Does.Contain("earliestGameHour: 19\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 25\n  maximumStress: 99"));
             Assert.That(scene, Does.Contain("activationRadius: 3.5\n  requireMissionProgress: 0\n  requiredObjectiveId: 0\n  minimumMissionProgress: 1\n  requireTimeWindow: 1\n  earliestGameHour: 19\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 25\n  maximumStress: 99"));
-            Assert.That(scene, Does.Contain("activationAnchor: {fileID: 2143225724}\n  activationRadius: 2\n  requireMissionProgress: 0\n  requiredObjectiveId: 0\n  minimumMissionProgress: 1\n  requireTimeWindow: 1\n  earliestGameHour: 21.5\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 55\n  maximumStress: 99"));
+            Assert.That(scene, Does.Contain("requirePosition: 0\n  activationAnchor: {fileID: 0}\n  activationRadius: 2\n  requireMissionProgress: 0\n  requiredObjectiveId: 0\n  minimumMissionProgress: 1\n  requireTimeWindow: 1\n  earliestGameHour: 21.5\n  latestGameHour: 23\n  requireStressRange: 1\n  minimumStress: 55\n  maximumStress: 99"));
+            Assert.That(scene, Does.Not.Contain("--- !u!1 &2143225723"));
+            Assert.That(scene, Does.Not.Contain("fileID: 2143225724"));
             Assert.That(scene, Does.Contain("targetAudio: {fileID: 694542414}\n  leftEarAnchor: {fileID: 3100000502}\n  rightEarAnchor: {fileID: 3100000504}"));
             Assert.That(scene, Does.Contain("m_Name: LeftEarAudioPoint"));
             Assert.That(scene, Does.Contain("m_Name: RightEarAudioPoint"));

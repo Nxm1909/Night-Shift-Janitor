@@ -184020,6 +184020,16 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+--- !u!4 &1270287236 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -9214655224661232967, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
+  m_PrefabInstance: {fileID: 1881557636}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1270287237 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -1892439541732923407, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
+  m_PrefabInstance: {fileID: 1881557636}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1271534700
 GameObject:
   m_ObjectHideFlags: 0
@@ -244560,6 +244570,16 @@ MonoBehaviour:
   m_SelectedFaces: 
   m_SelectedEdges: []
   m_SelectedVertices: 
+--- !u!4 &1615442757 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8285443070274026686, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
+  m_PrefabInstance: {fileID: 1881557636}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1615442758 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9100341401877898106, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
+  m_PrefabInstance: {fileID: 1881557636}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1616367918
 GameObject:
   m_ObjectHideFlags: 0
@@ -268199,6 +268219,41 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.MovingTableAnimation
   deskParts: []
   chairParts: []
+  furnitureGroups:
+  - stableId: X10.07-Room-1
+    area: {fileID: 572450075}
+    selectionWeight: 1
+    members:
+    - target: {fileID: 1615442758}
+      isDesk: 0
+      criticalMissionObject: 0
+      allowSlide: 1
+      allowRotate: 1
+      weight: 0
+    - target: {fileID: 1615442757}
+      isDesk: 0
+      criticalMissionObject: 0
+      allowSlide: 1
+      allowRotate: 1
+      weight: 1
+    - target: {fileID: 1270287237}
+      isDesk: 1
+      criticalMissionObject: 0
+      allowSlide: 1
+      allowRotate: 1
+      weight: 1
+    - target: {fileID: 1270287236}
+      isDesk: 1
+      criticalMissionObject: 0
+      allowSlide: 1
+      allowRotate: 1
+      weight: 1
+    slideDirections:
+    - {x: 1, y: 0, z: 0}
+    minimumSlideDistance: 0
+    maximumSlideDistance: 0
+    minimumYaw: 0
+    maximumYaw: 0
   deskDistance: 1.2
   chairDistance: 0.9
   duration: 0.35
@@ -330709,8 +330764,8 @@ MonoBehaviour:
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
-  requirePosition: 1
-  activationAnchor: {fileID: 843441842}
+  requirePosition: 0
+  activationAnchor: {fileID: 0}
   activationRadius: 2.5
   requireMissionProgress: 1
   requiredObjectiveId: 1

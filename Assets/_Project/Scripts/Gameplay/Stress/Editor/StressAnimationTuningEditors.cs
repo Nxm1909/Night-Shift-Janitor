@@ -13,6 +13,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             EditorGUILayout.PropertyField(serializedObject.FindProperty("deskParts"), true);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("chairParts"), true);
+            EditorGUILayout.PropertyField(
+                serializedObject.FindProperty("autoDiscoverSceneFurniture"),
+                new GUIContent("Auto Discover Furniture In Current Area"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("furnitureGroups"), true);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Movement", EditorStyles.boldLabel);
