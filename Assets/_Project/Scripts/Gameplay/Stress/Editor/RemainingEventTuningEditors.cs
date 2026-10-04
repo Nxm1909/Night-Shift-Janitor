@@ -26,6 +26,28 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 serializedObject.FindProperty("fadeInDuration"), "Fade In Duration", 0f, 100f);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("fadeOutDuration"), "Fade Out Duration", 0f, 100f);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Controlled Variation", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("clipPool"), true);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("volumeMinimum"), "Volume Min", 0.85f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("volumeMaximum"), "Volume Max", 0.85f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("pitchMinimum"), "Pitch Min", 0.95f, 1.05f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("pitchMaximum"), "Pitch Max", 0.95f, 1.05f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("playbackDelayMinimum"), "Delay Min", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("playbackDelayMaximum"), "Delay Max", 0f, 2f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentEarMultiplier"), "Recent Ear Weight", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentClipMultiplier"), "Recent Clip Weight", 0f, 1f);
+            EditorGUILayout.HelpBox(
+                "The Director supplies the activation seed. The last ear/clip is down-weighted, not banned; an empty clip pool uses the AudioSource clip.",
+                MessageType.Info);
 
             serializedObject.ApplyModifiedProperties();
 

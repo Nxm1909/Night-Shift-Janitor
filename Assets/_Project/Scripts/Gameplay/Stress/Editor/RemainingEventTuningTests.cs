@@ -92,6 +92,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             Assert.That(scene, Does.Contain("Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StalkingAudioAnimation"));
             Assert.That(scene, Does.Contain("Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FleetingEntityAnimation"));
+            Assert.That(scene, Does.Contain("clipPool:\n  - {fileID: 8300000, guid: 079dad7e40992d744b01c13b38e68e9f, type: 3}"));
+            Assert.That(scene, Does.Contain("recentEarMultiplier: 0.25"));
+            Assert.That(scene, Does.Contain("playbackDelayMinimum: 0.2"));
             Assert.That(scene, Does.Contain("m_MethodName: ResetToInitialState"));
             Assert.That(scene, Does.Not.Contain("m_Target: {fileID: 942363329}\n        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine\n        m_MethodName: SetActive"));
         }

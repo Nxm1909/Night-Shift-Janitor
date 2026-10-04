@@ -185429,6 +185429,16 @@ MonoBehaviour:
   pitch: 1
   fadeInDuration: 0
   fadeOutDuration: 0
+  clipPool:
+  - {fileID: 8300000, guid: 079dad7e40992d744b01c13b38e68e9f, type: 3}
+  volumeMinimum: 0.85
+  volumeMaximum: 1
+  pitchMinimum: 0.95
+  pitchMaximum: 1.05
+  playbackDelayMinimum: 0.2
+  playbackDelayMaximum: 0.8
+  recentEarMultiplier: 0.25
+  recentClipMultiplier: 0.25
 --- !u!1 &1282368262
 GameObject:
   m_ObjectHideFlags: 0
