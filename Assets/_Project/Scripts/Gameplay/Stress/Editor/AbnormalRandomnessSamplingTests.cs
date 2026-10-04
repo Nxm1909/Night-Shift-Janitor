@@ -132,6 +132,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             GameObject target = CreateFurniture("UnsafeTarget", new Vector3(3f, 0f, 0f));
             CreateFurniture("BlockingFurniture", target.transform.position);
             SetFurnitureGroups(animation, target.transform);
+            Physics.SyncTransforms();
 
             for (int seed = 0; seed < 20; seed++)
             {
@@ -344,7 +345,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
         private static void Set(object target, string fieldName, object value)
         {
-            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             Assert.That(field, Is.Not.Null, $"Missing field {fieldName}");
             field.SetValue(target, value);
         }

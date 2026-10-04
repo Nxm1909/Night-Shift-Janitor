@@ -153,7 +153,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
         private static void Set(object target, string fieldName, object value)
         {
-            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             Assert.That(field, Is.Not.Null, $"Missing field {fieldName}");
             field.SetValue(target, value);
         }

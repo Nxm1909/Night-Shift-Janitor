@@ -81,6 +81,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(_floorStain.IsVisible, Is.True);
             Assert.That(_floorStain.transform.position.x, Is.EqualTo(0f).Within(0.02f));
             Assert.That(_floorStain.transform.position.z, Is.EqualTo(0.5f).Within(0.02f));
+            Assert.That(_stressSystem.CurrentStress, Is.Zero, "Visual preview must preserve authored geometry without applying stress.");
 
             _controller.ResetEventForDebug();
             Assert.That(_floorStain.IsVisible, Is.False);

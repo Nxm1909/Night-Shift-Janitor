@@ -44,7 +44,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void SampleSceneUsesInteractionPointsAndDisablesLegacyZoneActivation()
+        public void SampleSceneUsesInteractionPointsWithoutLegacyZoneActivation()
         {
             string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
             string normalizedScene = NormalizeSceneText(scene);
@@ -58,9 +58,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("guid: 93348de5fe228b142aef7d63ab578f37"));
             Assert.That(GameObjectBlock(scene, "3100000001"), Does.Contain("m_Layer: 6"));
             Assert.That(GameObjectBlock(scene, "3100000005"), Does.Contain("m_Layer: 6"));
-            Assert.That(MonoBehaviourBlock(scene, "1515654618"), Does.Contain("m_Enabled: 0"));
-            Assert.That(MonoBehaviourBlock(scene, "193119178"), Does.Contain("m_Enabled: 0"));
-            Assert.That(MonoBehaviourBlock(scene, "193119178"), Does.Contain("m_Calls: []"));
+            Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressTriggerZone"), Is.Zero);
+            Assert.That(MonoBehaviourBlock(scene, "1515654618"), Is.Empty);
+            Assert.That(MonoBehaviourBlock(scene, "193119178"), Is.Empty);
         }
 
         [UnityTest]

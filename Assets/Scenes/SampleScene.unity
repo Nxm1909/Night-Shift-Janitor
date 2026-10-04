@@ -330423,7 +330423,7 @@ MonoBehaviour:
     - {fileID: 3100000304}
     - {fileID: 3100000305}
     - {fileID: 3100000306}
-     - {fileID: 2201000003}
+    - {fileID: 2201000003}
     areas: []
   evaluationInterval: 0.5
   randomAttemptDelayMin: 8
@@ -330462,8 +330462,8 @@ MonoBehaviour:
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
-   requirePosition: 0
-   activationAnchor: {fileID: 0}
+  requirePosition: 0
+  activationAnchor: {fileID: 0}
   activationRadius: 2
   requireMissionProgress: 0
   requiredObjectiveId: 0
@@ -330476,7 +330476,7 @@ MonoBehaviour:
   maximumStress: 100
   triggerMode: 1
   selectionWeight: 1
-   activeDuration: 2
+  activeDuration: 2
   localCooldown: 25
   maxActivationsPerShift: 2
   preferredObjectiveId: 0

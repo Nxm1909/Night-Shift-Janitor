@@ -64,6 +64,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Set(animation, "allowDropAndSlide", false);
             Set(animation, "minimumPlayerClearance", 0.5f);
             root.SetActive(true);
+            // EditMode does not run MonoBehaviour.Awake when the fixture is activated.
+            typeof(FallingClockAnimation).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(animation, null);
+            Physics.SyncTransforms();
 
             Assert.That(animation.TryPrepare(CreateContext(new Vector3(5f, 0f, 5f)), new System.Random(1)), Is.True);
             Assert.That(animation.PreparedLandingVariant, Is.EqualTo(FallingClockAnimation.LandingVariant.DropOnly));

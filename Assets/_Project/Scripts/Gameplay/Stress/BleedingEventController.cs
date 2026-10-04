@@ -445,6 +445,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             ResetTransientState();
             PlayerController player = FindFirstObjectByType<PlayerController>();
+            _activeVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
+            _activeForwardOffset = frontOffset;
+            _activeLateralOffset = 0f;
+            _activeDropInterval = dropInterval;
             int version = ++_sessionVersion;
             _visualRoutine = StartCoroutine(RunSession(player, version, false, false, default));
         }

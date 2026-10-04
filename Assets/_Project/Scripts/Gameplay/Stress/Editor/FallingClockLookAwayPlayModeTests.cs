@@ -135,15 +135,18 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             abnormalEvent.Stop();
             cameraObject.transform.rotation = Quaternion.identity;
             Assert.That(abnormalEvent.TryActivate(null), Is.True);
-            float minimumDurationEnd = Time.time + 0.5f;
-            Set(abnormalEvent, "_activeUntil", minimumDurationEnd);
-            for (int frame = 0; frame < 8; frame++)
+            // Wait for the detector's observable result, not a batch-mode frame count.
+            float visibilityDeadline = Time.realtimeSinceStartup + 1f;
+            while (!detector.IsVisible(_clockRoot.transform) && Time.realtimeSinceStartup < visibilityDeadline)
             {
-                Assert.That(abnormalEvent.HasExpired, Is.False);
                 yield return null;
             }
 
-            Assert.That(detector.IsVisible(_clockRoot.transform), Is.True);
+            Assert.That(detector.IsVisible(_clockRoot.transform), Is.True,
+                $"Clock={_clockRoot.transform.position}, collider={_clockColliderObject.GetComponent<Collider>().bounds.center}, camera={cameraObject.transform.position}, forward={cameraObject.transform.forward}");
+            float minimumDurationEnd = Time.time + 0.5f;
+            Set(abnormalEvent, "_activeUntil", minimumDurationEnd);
+            Assert.That(abnormalEvent.HasExpired, Is.False, "Seeing the clock must not end its minimum active duration.");
             cameraObject.transform.rotation = Quaternion.LookRotation(Vector3.back);
             Assert.That(abnormalEvent.HasExpired, Is.False, "Looking away before the minimum duration must not end the event early.");
             while (Time.time < minimumDurationEnd)

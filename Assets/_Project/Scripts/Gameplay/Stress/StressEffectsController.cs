@@ -270,8 +270,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool stressVisionTierActive = stress > stressVisionThreshold;
 
             _breathingTargetActive = breathingTierActive &&
-                                     (!narrowedFovTierActive || includeBreathingAtNarrowedFovTier) &&
-                                     (!stressVisionTierActive || includeBreathingAtStressVisionTier);
+                                     (stressVisionTierActive ? includeBreathingAtStressVisionTier :
+                                         !narrowedFovTierActive || includeBreathingAtNarrowedFovTier);
             _heartbeatTargetActive = narrowedFovTierActive &&
                                      (!stressVisionTierActive || includeHeartbeatAndFovAtStressVisionTier);
             if (_fovTargetActive != _heartbeatTargetActive)

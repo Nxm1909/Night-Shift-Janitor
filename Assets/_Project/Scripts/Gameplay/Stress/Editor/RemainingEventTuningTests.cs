@@ -95,7 +95,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Contain("clipPool:\n  - {fileID: 8300000, guid: 079dad7e40992d744b01c13b38e68e9f, type: 3}"));
             Assert.That(scene, Does.Contain("recentEarMultiplier: 0.25"));
             Assert.That(scene, Does.Contain("playbackDelayMinimum: 0.2"));
-            Assert.That(scene, Does.Contain("m_MethodName: ResetToInitialState"));
+            Assert.That(scene, Does.Contain("presentationBehaviour: {fileID: 1281753255}"));
+            Assert.That(scene, Does.Contain("presentationBehaviour: {fileID: 619412979}"));
             Assert.That(scene, Does.Not.Contain("m_Target: {fileID: 942363329}\n        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine\n        m_MethodName: SetActive"));
         }
     }
