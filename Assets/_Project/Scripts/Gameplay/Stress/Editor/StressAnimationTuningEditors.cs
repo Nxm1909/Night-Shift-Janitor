@@ -69,6 +69,31 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("groundClearance"), "Ground Clearance", 0f, 100f);
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Controlled Landing Variation", EditorStyles.boldLabel);
+            SerializedProperty controlledVariation = serializedObject.FindProperty("useControlledLandingVariation");
+            EditorGUILayout.PropertyField(controlledVariation, new GUIContent("Use Controlled Variation"));
+            using (new EditorGUI.DisabledScope(!controlledVariation.boolValue))
+            {
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledDelayMinimum"), "Delay Min", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledDelayMaximum"), "Delay Max", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledSlideDistanceMinimum"), "Slide Distance Min", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledSlideDistanceMaximum"), "Slide Distance Max", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledLandingYawMinimum"), "Landing Yaw Min", -45f, 45f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledLandingYawMaximum"), "Landing Yaw Max", -45f, 45f);
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("allowDropOnly"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("allowDropAndSlide"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("authoredSafeSlideDirections"), true);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("minimumPlayerClearance"), "Minimum Player Clearance", 0f, 5f);
+            }
+
             SerializedProperty useRandomSlideDirection = serializedObject.FindProperty("useRandomSlideDirection");
             EditorGUILayout.PropertyField(useRandomSlideDirection, new GUIContent("Use Random Slide Direction"));
             using (new EditorGUI.DisabledScope(useRandomSlideDirection.boolValue))

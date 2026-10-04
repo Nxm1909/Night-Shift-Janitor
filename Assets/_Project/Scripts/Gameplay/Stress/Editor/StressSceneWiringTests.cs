@@ -144,6 +144,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(scene, Does.Not.Contain("landingSurface: {fileID: 1987343316}"));
             Assert.That(scene, Does.Contain("slideDistance: 0.35"));
             Assert.That(scene, Does.Contain("slideDuration: 0.2"));
+            Assert.That(scene, Does.Contain("useControlledLandingVariation: 1\n  controlledDelayMinimum: 0\n  controlledDelayMaximum: 0.3"));
+            Assert.That(scene, Does.Contain("controlledSlideDistanceMinimum: 0.15\n  controlledSlideDistanceMaximum: 0.35"));
+            Assert.That(scene, Does.Contain("authoredSafeSlideDirections:"));
             Assert.That(scene, Does.Contain("localRotationOffset: {x: -90, y: 0, z: 0}"));
             Assert.That(scene, Does.Contain("resetOnlyAfterLookAway: 1\n  visionDetector: {fileID: 35779178}\n  playerCamera: {fileID: 330585545}"));
             Assert.That(scene, Does.Contain("eventAudioSource: {fileID: 3100000401}"));

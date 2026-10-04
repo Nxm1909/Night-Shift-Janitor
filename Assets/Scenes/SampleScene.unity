@@ -39440,6 +39440,19 @@ MonoBehaviour:
   localRotationOffset: {x: -90, y: 0, z: 0}
   ease: 5
   slideEase: 6
+  useControlledLandingVariation: 1
+  controlledDelayMinimum: 0
+  controlledDelayMaximum: 0.3
+  controlledSlideDistanceMinimum: 0.15
+  controlledSlideDistanceMaximum: 0.35
+  controlledLandingYawMinimum: -8
+  controlledLandingYawMaximum: 8
+  allowDropOnly: 1
+  allowDropAndSlide: 1
+  authoredSafeSlideDirections:
+  - {x: 1, y: 0, z: 0}
+  - {x: 0, y: 0, z: 1}
+  minimumPlayerClearance: 0.5
   resetOnlyAfterLookAway: 1
   visionDetector: {fileID: 35779178}
   playerCamera: {fileID: 330585545}

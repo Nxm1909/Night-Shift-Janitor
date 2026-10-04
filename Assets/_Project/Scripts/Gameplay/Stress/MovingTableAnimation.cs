@@ -513,62 +513,12 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private static bool IsSafeDestination(Transform target, in AbnormalContext context, Vector3 offset)
         {
-            if (target == null)
-            {
-                return false;
-            }
-
-            if (context.CurrentArea != null && context.CurrentArea.IsProtected(target.position + offset))
-            {
-                return false;
-            }
-
-            if (Vector3.Distance(target.position + offset, context.PlayerPosition) < 0.5f)
-            {
-                return false;
-            }
-
-            if (!TryGetRendererBounds(target, offset, out Bounds bounds))
-            {
-                return false;
-            }
-            Collider[] overlaps = Physics.OverlapBox(bounds.center, bounds.extents, target.rotation, ~0, QueryTriggerInteraction.Ignore);
-            foreach (Collider overlap in overlaps)
-            {
-                if (overlap != null
-                    && !overlap.transform.IsChildOf(target)
-                    && !target.IsChildOf(overlap.transform)
-                    && overlap.transform != target)
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return AbnormalPlacementValidation.IsSafeDestination(target, context, offset);
         }
 
         private static bool TryGetRendererBounds(Transform target, Vector3 offset, out Bounds bounds)
         {
-            bounds = default;
-            if (target == null)
-            {
-                return false;
-            }
-
-            Renderer[] renderers = target.GetComponentsInChildren<Renderer>(true);
-            if (renderers.Length == 0)
-            {
-                return false;
-            }
-
-            bounds = renderers[0].bounds;
-            for (int index = 1; index < renderers.Length; index++)
-            {
-                bounds.Encapsulate(renderers[index].bounds);
-            }
-
-            bounds.center += offset;
-            return true;
+            return AbnormalPlacementValidation.TryGetRendererBounds(target, offset, out bounds);
         }
 
         private void AppendPreparedGroup(Sequence sequence)
