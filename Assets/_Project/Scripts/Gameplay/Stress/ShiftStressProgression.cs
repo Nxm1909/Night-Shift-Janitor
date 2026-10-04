@@ -5,9 +5,9 @@ using NightShiftJanitor.Gameplay.TimeShift;
 namespace NightShiftJanitor.Gameplay.Stress
 {
     /// <summary>
-    /// Applies the scene-authored baseline stress over one shift and adds a configurable
-    /// rate bonus while the player remains inside the active Darkness event.
-    /// Runtime progress and fractional stress are intentionally not serialized.
+    /// Spends one automatic-stress budget over a shift. Darkness accelerates spending;
+    /// high stress slows it without catch-up. Event and item stress remain independent.
+    /// Runtime progress, budget usage, and fractional stress are not serialized.
     /// </summary>
     public sealed class ShiftStressProgression : MonoBehaviour
     {
@@ -19,21 +19,28 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private AbnormalEvent darknessEvent;
 
         [Header("Baseline Stress")]
-        [SerializeField, Min(0f)] private float baselineStressPerShift = 100f;
+        [SerializeField, Range(0f, 100f)] private float baselineStressPercentPerShift = 40f;
+
+        [Header("High Stress Slowdown")]
+        [SerializeField, Min(0)] private int highStressThreshold = 70;
+        [SerializeField, Range(0f, 1f)] private float highStressRateMultiplier = 0.75f;
 
         [Header("Darkness Stress Bonus")]
         [SerializeField, Min(0f)] private float darknessGraceSeconds = 3f;
         [SerializeField, Min(0f)] private float darknessExtraRate = 0.25f;
 
-        private float _fractionalStress;
+        private double _fractionalStress;
+        private double _automaticStressUsedThisShift;
         private float _darknessExposureSeconds;
         private float _lastProgress;
         private float _highestProcessedProgress;
         private bool _hasProgress;
         private bool _configurationErrorReported;
+        private InsideDarknessAnimation _darknessPresentation;
 
         public float DarknessExposureSeconds => _darknessExposureSeconds;
-        public float FractionalStress => _fractionalStress;
+        public float FractionalStress => (float)_fractionalStress;
+        public float AutomaticStressUsedThisShift => (float)_automaticStressUsedThisShift;
 
         private void OnEnable()
         {
@@ -44,6 +51,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             ResetRuntimeState();
+            _darknessPresentation = darknessEvent != null
+                ? darknessEvent.GetComponentInChildren<InsideDarknessAnimation>(true)
+                : null;
             ValidateConfiguration();
         }
 
@@ -60,12 +70,6 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnPhaseChanged(ShiftPhase phase)
         {
-            if (phase != ShiftPhase.IN_PROGRESS)
-            {
-                ResetRuntimeState();
-                return;
-            }
-
             ResetRuntimeState();
         }
 
@@ -83,6 +87,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             float progress = Mathf.Clamp01(payload.Progress);
+            if (shiftTimeManager.DevPaused || Time.timeScale <= 0f)
+            {
+                // DevSeek can publish even while paused. Consume that position without
+                // charging stress now or replaying the skipped progress after resume.
+                _hasProgress = true;
+                _lastProgress = progress;
+                _highestProcessedProgress = Mathf.Max(_highestProcessedProgress, progress);
+                _darknessExposureSeconds = 0f;
+                return;
+            }
+
             if (!_hasProgress)
             {
                 _hasProgress = true;
@@ -100,7 +115,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
-            float progressDelta = progress - _highestProcessedProgress;
+            double progressDelta = (double)progress - _highestProcessedProgress;
             _lastProgress = progress;
             if (progressDelta <= Mathf.Epsilon)
             {
@@ -111,12 +126,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool isInDarkness = darknessEvent != null
                 && darknessEvent.IsActive
                 && player != null
-                && darknessEvent.IsWithinActivationRadius(player.transform.position);
+                && (_darknessPresentation != null
+                    ? _darknessPresentation.ContainsAffectedPosition(player.transform.position)
+                    : darknessEvent.IsWithinActivationRadius(player.transform.position));
 
             float darknessBonusSeconds = 0f;
             if (isInDarkness && shiftDuration > Mathf.Epsilon)
             {
-                float elapsedShiftSeconds = progressDelta * shiftDuration;
+                float elapsedShiftSeconds = (float)(progressDelta * shiftDuration);
                 float previousExposure = _darknessExposureSeconds;
                 float nextExposure = previousExposure + elapsedShiftSeconds;
                 darknessBonusSeconds = Mathf.Max(0f, nextExposure - darknessGraceSeconds)
@@ -128,28 +145,40 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _darknessExposureSeconds = 0f;
             }
 
-            float stressIncrement = baselineStressPerShift * progressDelta;
+            double budget = stressSystem.MaximumStress * (double)baselineStressPercentPerShift / 100d;
+            double stressIncrement = budget * progressDelta;
             if (darknessBonusSeconds > 0f && shiftDuration > Mathf.Epsilon)
             {
-                stressIncrement += baselineStressPerShift
+                stressIncrement += budget
                     * darknessExtraRate
                     * (darknessBonusSeconds / shiftDuration);
             }
 
-            _fractionalStress += Mathf.Max(0f, stressIncrement);
-            int wholeStress = Mathf.FloorToInt(_fractionalStress);
-            if (wholeStress > 0)
+            if (stressSystem.CurrentStress >= highStressThreshold)
             {
-                _fractionalStress -= wholeStress;
-                stressSystem.SetStress(stressSystem.CurrentStress + wholeStress, this);
+                stressIncrement *= highStressRateMultiplier;
             }
 
+            double remainingBudget = System.Math.Max(0d, budget - _automaticStressUsedThisShift);
+            double acceptedIncrease = System.Math.Min(System.Math.Max(0d, stressIncrement), remainingBudget);
+            _automaticStressUsedThisShift += acceptedIncrease;
+            _fractionalStress += acceptedIncrease;
             _highestProcessedProgress = progress;
+
+            // Double precision preserves small frame deltas. The tiny tolerance avoids
+            // losing a whole point to round-off at an exact integer budget boundary.
+            int wholeStress = (int)System.Math.Floor(_fractionalStress + 1e-9d);
+            if (wholeStress > 0)
+            {
+                _fractionalStress = System.Math.Max(0d, _fractionalStress - wholeStress);
+                stressSystem.SetStress(stressSystem.CurrentStress + wholeStress, this);
+            }
         }
 
         private void ResetRuntimeState()
         {
             _fractionalStress = 0f;
+            _automaticStressUsedThisShift = 0d;
             _darknessExposureSeconds = 0f;
             _lastProgress = 0f;
             _highestProcessedProgress = 0f;
@@ -190,7 +219,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnValidate()
         {
-            baselineStressPerShift = Mathf.Max(0f, baselineStressPerShift);
+            baselineStressPercentPerShift = Mathf.Clamp(baselineStressPercentPerShift, 0f, 100f);
+            highStressThreshold = Mathf.Max(0, highStressThreshold);
+            highStressRateMultiplier = Mathf.Clamp01(highStressRateMultiplier);
             darknessGraceSeconds = Mathf.Max(0f, darknessGraceSeconds);
             darknessExtraRate = Mathf.Max(0f, darknessExtraRate);
         }

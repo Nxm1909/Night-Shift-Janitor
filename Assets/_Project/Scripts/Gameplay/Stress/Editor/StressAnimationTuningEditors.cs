@@ -297,6 +297,41 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
     }
 
+    [CustomEditor(typeof(InsideDarknessAnimation))]
+    [CanEditMultipleObjects]
+    public sealed class InsideDarknessAnimationEditor : UnityEditor.Editor
+    {
+        public override void OnInspectorGUI()
+        {
+            serializedObject.Update();
+
+            EditorGUILayout.LabelField("Darkness Regions", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("darknessRegions"), true);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Ramp and Intensity", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("rampDurationMinimum"), "Ramp Min", 0.01f, 5f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("rampDurationMaximum"), "Ramp Max", 0.01f, 5f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("dimIntensityMinimum"), "Dim Intensity Min", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("dimIntensityMaximum"), "Dim Intensity Max", 0f, 1f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Variant Weights", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("dimHoldWeight"), "Dim Hold", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("partialBlackoutWeight"), "Partial Blackout", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentGroupMultiplier"), "Recent Group Multiplier", 0f, 1f);
+
+            serializedObject.ApplyModifiedProperties();
+        }
+    }
+
     internal static class StressAnimationTuningInspector
     {
         private const float NumberFieldWidth = 64f;

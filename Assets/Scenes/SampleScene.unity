@@ -163239,16 +163239,17 @@ MonoBehaviour:
   m_GameObject: {fileID: 1114850551}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 68c78ff2481e4a40b84e0a6bafa0f15f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation
-  emissiveRenderer: {fileID: 0}
-  targetLight: {fileID: 0}
-  pulseCount: 10
-  pulseInterval: 0.2
-  createdLightIntensity: 1.5
-  createdLightRange: 4
-  createdLightColor: {r: 1, g: 1, b: 1, a: 1}
+  m_Script: {fileID: 11500000, guid: 36517624e3964ef8a4956c3304f311cd, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.InsideDarknessAnimation
+  darknessRegions: []
+  rampDurationMinimum: 0.4
+  rampDurationMaximum: 0.8
+  dimIntensityMinimum: 0.15
+  dimIntensityMaximum: 0.3
+  dimHoldWeight: 1
+  partialBlackoutWeight: 1
+  recentGroupMultiplier: 0.5
 --- !u!1 &1115163005
 GameObject:
   m_ObjectHideFlags: 0
@@ -330854,9 +330855,9 @@ MonoBehaviour:
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
-  requirePosition: 1
-  activationAnchor: {fileID: 1114850552}
-  activationRadius: 3.5
+  requirePosition: 0
+  activationAnchor: {fileID: 0}
+  activationRadius: 0
   requireMissionProgress: 0
   requiredObjectiveId: 0
   minimumMissionProgress: 1
