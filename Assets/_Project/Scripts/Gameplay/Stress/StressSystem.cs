@@ -19,6 +19,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool IsReady => _state != null;
         public int CurrentStress => _state?.Value ?? 0;
+        public int MaximumStress => settings != null ? settings.MaximumStress : 0;
         public float NormalizedStress => settings == null ? 0f : (float)CurrentStress / settings.MaximumStress;
         public StressLevel CurrentLevel => _state?.Level ?? StressLevel.Normal;
         public StressApplyResult LastApplyResult { get; private set; }

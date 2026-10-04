@@ -79,6 +79,27 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void PositionDisabledEventIsEligibleAnywhereButStillRequiresTimeAndStress()
+        {
+            AbnormalEvent abnormalEvent = CreateEvent(out _);
+            Set(abnormalEvent, "requirePosition", false);
+            Set(abnormalEvent, "activationAnchor", null);
+            Set(abnormalEvent, "requireTimeWindow", true);
+            Set(abnormalEvent, "earliestGameHour", 21.5f);
+            Set(abnormalEvent, "latestGameHour", 23f);
+            Set(abnormalEvent, "requireStressRange", true);
+            Set(abnormalEvent, "minimumStress", 55);
+            Set(abnormalEvent, "maximumStress", 99);
+
+            Assert.That(abnormalEvent.AreConditionsMet(new Vector3(-500f, 20f, 730f), null, 21.5f, 55), Is.True);
+            Assert.That(abnormalEvent.AreConditionsMet(new Vector3(900f, -10f, -420f), null, 23f, 99), Is.True);
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, null, 21.49f, 70), Is.False);
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, null, 22f, 54), Is.False);
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, null, 22f, 100), Is.False);
+            Assert.That(abnormalEvent.IsWithinActivationRadius(new Vector3(500f, 500f, 500f)), Is.True);
+        }
+
+        [Test]
         public void ActivationTracksActiveStateLocalCooldownAndPerShiftLimit()
         {
             AbnormalEvent abnormalEvent = CreateEvent(out GameObject eventObject);
