@@ -1,0 +1,134 @@
+using System.Collections.Generic;
+using NightShiftJanitor.Core.Interfaces;
+using UnityEngine;
+
+namespace NightShiftJanitor.Gameplay
+{
+    /// <summary>
+    /// Công tắc tương tác dùng để bật/tắt riêng các nhóm đèn được gán trong Inspector.
+    /// Gắn component này lên cùng GameObject với Collider mà PlayerInteraction raycast tới.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class LightSwitchInteract : MonoBehaviour, IInteractable
+    {
+        [Header("Controlled Lights")]
+        [Tooltip("Kéo các parent của từng dãy đèn vào đây. Mọi Light trong các object con sẽ được điều khiển.")]
+        [SerializeField] private GameObject[] controlledLightGroups = new GameObject[0];
+
+        [Tooltip("Các Light rời không nằm trong nhóm bên trên, nếu có.")]
+        [SerializeField] private Light[] additionalLights = new Light[0];
+
+        [Tooltip("Các object glow/emission chỉ nên hiện khi đèn bật. Không kéo parent của cả dãy đèn vào đây.")]
+        [SerializeField] private GameObject[] visualsEnabledWhileOn = new GameObject[0];
+
+        [Header("Initial State")]
+        [SerializeField] private bool startWithLightsOn = true;
+
+        [Header("Interaction")]
+        [SerializeField] private string turnOffPrompt = "Bấm E để tắt đèn";
+        [SerializeField] private string turnOnPrompt = "Bấm E để bật đèn";
+
+        private readonly List<Light> _controlledLights = new List<Light>();
+        private bool _lightsOn;
+        private bool _warnedMissingLights;
+
+        public string InteractionPrompt => _lightsOn ? turnOffPrompt : turnOnPrompt;
+        public float HoldDuration => 0f;
+        public bool LightsOn => _lightsOn;
+
+        private void Awake()
+        {
+            ResolveControlledLights();
+            SetLights(startWithLightsOn);
+        }
+
+        public void Interact(GameObject interactor)
+        {
+            if (_controlledLights.Count == 0)
+            {
+                WarnMissingLights();
+                return;
+            }
+
+            SetLights(!_lightsOn);
+        }
+
+        /// <summary>
+        /// Cho phép hệ thống khác đặt trạng thái đèn mà không cần giả lập thao tác của người chơi.
+        /// </summary>
+        public void SetLights(bool lightsOn)
+        {
+            _lightsOn = lightsOn;
+
+            for (int i = 0; i < _controlledLights.Count; i++)
+            {
+                Light controlledLight = _controlledLights[i];
+                if (controlledLight != null)
+                {
+                    controlledLight.enabled = lightsOn;
+                }
+            }
+
+            for (int i = 0; i < visualsEnabledWhileOn.Length; i++)
+            {
+                GameObject visual = visualsEnabledWhileOn[i];
+                if (visual != null)
+                {
+                    visual.SetActive(lightsOn);
+                }
+            }
+        }
+
+        private void ResolveControlledLights()
+        {
+            _controlledLights.Clear();
+            HashSet<Light> uniqueLights = new HashSet<Light>();
+
+            for (int i = 0; i < controlledLightGroups.Length; i++)
+            {
+                GameObject lightGroup = controlledLightGroups[i];
+                if (lightGroup == null)
+                {
+                    continue;
+                }
+
+                Light[] groupLights = lightGroup.GetComponentsInChildren<Light>(true);
+                for (int lightIndex = 0; lightIndex < groupLights.Length; lightIndex++)
+                {
+                    AddUniqueLight(groupLights[lightIndex], uniqueLights);
+                }
+            }
+
+            for (int i = 0; i < additionalLights.Length; i++)
+            {
+                AddUniqueLight(additionalLights[i], uniqueLights);
+            }
+
+            if (_controlledLights.Count == 0)
+            {
+                WarnMissingLights();
+            }
+        }
+
+        private void AddUniqueLight(Light lightToAdd, HashSet<Light> uniqueLights)
+        {
+            if (lightToAdd != null && uniqueLights.Add(lightToAdd))
+            {
+                _controlledLights.Add(lightToAdd);
+            }
+        }
+
+        private void WarnMissingLights()
+        {
+            if (_warnedMissingLights)
+            {
+                return;
+            }
+
+            Debug.LogWarning(
+                $"{nameof(LightSwitchInteract)} on '{name}' has no controlled lights assigned.",
+                this);
+            _warnedMissingLights = true;
+        }
+    }
+}
