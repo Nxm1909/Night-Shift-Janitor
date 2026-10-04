@@ -17063,6 +17063,56 @@ MonoBehaviour:
   m_SelectedFaces: 
   m_SelectedEdges: []
   m_SelectedVertices: 
+--- !u!1 &116512910
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 116512911}
+  - component: {fileID: 116512912}
+  m_Layer: 0
+  m_Name: Area-X10.07-Hallway
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &116512911
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 116512910}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 15.13, y: 2.43, z: 37.58}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1379260822}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &116512912
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 116512910}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f4d6a1d4a54c0e95cbcc9ed0d7b9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalArea
+  areaId: Area
+  priority: 0
+  bounds:
+  - m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 3.5, y: 2.5, z: 22}
+  protectedBounds: []
 --- !u!1 &117743444
 GameObject:
   m_ObjectHideFlags: 0
@@ -39341,15 +39391,14 @@ MonoBehaviour:
   useControlledLandingVariation: 1
   controlledDelayMinimum: 0
   controlledDelayMaximum: 0.3
-  controlledSlideDistanceMinimum: 0.15
-  controlledSlideDistanceMaximum: 0.35
+  controlledSlideDistanceMinimum: 0.75
+  controlledSlideDistanceMaximum: 0.75
   controlledLandingYawMinimum: -8
   controlledLandingYawMaximum: 8
-  allowDropOnly: 1
+  allowDropOnly: 0
   allowDropAndSlide: 1
   authoredSafeSlideDirections:
-  - {x: 1, y: 0, z: 0}
-  - {x: 0, y: 0, z: 1}
+  - {x: -1, y: 0, z: 0}
   minimumPlayerClearance: 0.5
   resetOnlyAfterLookAway: 1
   visionDetector: {fileID: 35779178}
@@ -69011,6 +69060,56 @@ MonoBehaviour:
   m_SelectedFaces: 
   m_SelectedEdges: []
   m_SelectedVertices: 
+--- !u!1 &411769669
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 411769670}
+  - component: {fileID: 411769671}
+  m_Layer: 0
+  m_Name: Area-Main-Hallway
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &411769670
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 411769669}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -14.24, y: 2.398, z: 9.98}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1379260822}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &411769671
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 411769669}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f4d6a1d4a54c0e95cbcc9ed0d7b9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalArea
+  areaId: Area
+  priority: 0
+  bounds:
+  - m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 33, y: 2.5, z: 5.5}
+  protectedBounds: []
 --- !u!1 &414960303
 GameObject:
   m_ObjectHideFlags: 0
@@ -93514,6 +93613,20 @@ MonoBehaviour:
   visualTarget: {fileID: 942363329}
   appearanceDelay: 0
   visibleDuration: 0
+  spawnCandidates: []
+  playerCamera: {fileID: 0}
+  visibilityObstructionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  minimumPlayerClearance: 1.5
+  recentSpawnMultiplier: 0.25
+  previousVariantMultiplier: 0.35
+  candidateDelayMinimum: 0
+  candidateDelayMaximum: 0.25
+  peripheralDurationMinimum: 0.25
+  peripheralDurationMaximum: 0.6
+  occludedDurationMinimum: 0.5
+  occludedDurationMaximum: 0.9
 --- !u!1 &619733250
 GameObject:
   m_ObjectHideFlags: 0
@@ -155478,8 +155591,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation
   emissiveRenderer: {fileID: 0}
   targetLight: {fileID: 0}
+  lightGroups: []
+  minimumAffectedLights: 1
+  maximumAffectedLights: 3
+  maximumLightDistance: 12
   pulseCount: 6
   pulseInterval: 0.2
+  unevenPulseCountMinimum: 2
+  unevenPulseCountMaximum: 3
+  unevenIntervalMinimum: 0.35
+  unevenIntervalMaximum: 0.5
+  cascadeDelayMinimum: 0.12
+  cascadeDelayMaximum: 0.2
+  blackoutDurationMinimum: 0.3
+  blackoutDurationMaximum: 0.7
+  unevenFlickerWeight: 1
+  cascadeWeight: 1
+  blackoutBeatWeight: 1
+  recentLightMultiplier: 0.25
+  previousPatternMultiplier: 0.35
+  previousGroupMultiplier: 0.5
   createdLightIntensity: 1.5
   createdLightRange: 4
   createdLightColor: {r: 1, g: 0.92, b: 0.72, a: 1}
@@ -163151,7 +163282,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 36517624e3964ef8a4956c3304f311cd, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.InsideDarknessAnimation
   darknessRegions: []
   rampDurationMinimum: 0.4
@@ -184298,6 +184429,56 @@ MonoBehaviour:
   m_SelectedFaces: 
   m_SelectedEdges: []
   m_SelectedVertices: 
+--- !u!1 &1272239300
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1272239301}
+  - component: {fileID: 1272239302}
+  m_Layer: 0
+  m_Name: Area-Middle-Hallway
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1272239301
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1272239300}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -9.15, y: 2.43, z: 37.58}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1379260822}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1272239302
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1272239300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f4d6a1d4a54c0e95cbcc9ed0d7b9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalArea
+  areaId: Area
+  priority: 0
+  bounds:
+  - m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 5.5, y: 2.5, z: 22}
+  protectedBounds: []
 --- !u!1 &1274053938
 GameObject:
   m_ObjectHideFlags: 0
@@ -200545,6 +200726,11 @@ Transform:
   - {fileID: 1474339581}
   - {fileID: 619412977}
   - {fileID: 572450074}
+  - {fileID: 411769670}
+  - {fileID: 1272239301}
+  - {fileID: 116512911}
+  - {fileID: 1704933408}
+  - {fileID: 1501684701}
   m_Father: {fileID: 2129174259}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!1 &1380165504
@@ -224536,6 +224722,56 @@ MonoBehaviour:
   m_SelectedFaces: 
   m_SelectedEdges: []
   m_SelectedVertices: 
+--- !u!1 &1501684700
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1501684701}
+  - component: {fileID: 1501684702}
+  m_Layer: 0
+  m_Name: Area-Backside-Hallway
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1501684701
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1501684700}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -5.7, y: 2.398, z: 62.35}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1379260822}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1501684702
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1501684700}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f4d6a1d4a54c0e95cbcc9ed0d7b9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalArea
+  areaId: Area
+  priority: 0
+  bounds:
+  - m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 43, y: 2.5, z: 2}
+  protectedBounds: []
 --- !u!43 &1502894320
 Mesh:
   m_ObjectHideFlags: 0
@@ -259015,6 +259251,56 @@ MonoBehaviour:
   m_SelectedFaces: 
   m_SelectedEdges: []
   m_SelectedVertices: 
+--- !u!1 &1704933407
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1704933408}
+  - component: {fileID: 1704933409}
+  m_Layer: 0
+  m_Name: Area-Other-X10-Hallway
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1704933408
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704933407}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -27.07, y: 2.43, z: 37.58}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1379260822}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1704933409
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704933407}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5f4d6a1d4a54c0e95cbcc9ed0d7b9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.AbnormalArea
+  areaId: Area
+  priority: 0
+  bounds:
+  - m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 3.5, y: 2.5, z: 22}
+  protectedBounds: []
 --- !u!1001 &1706524582
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -267965,31 +268251,44 @@ MonoBehaviour:
       criticalMissionObject: 0
       allowSlide: 1
       allowRotate: 1
+      allowLift: 1
       weight: 0
     - target: {fileID: 1615442757}
       isDesk: 0
       criticalMissionObject: 0
       allowSlide: 1
       allowRotate: 1
+      allowLift: 1
       weight: 1
     - target: {fileID: 1270287237}
       isDesk: 1
       criticalMissionObject: 0
       allowSlide: 1
       allowRotate: 1
+      allowLift: 1
       weight: 1
     - target: {fileID: 1270287236}
       isDesk: 1
       criticalMissionObject: 0
       allowSlide: 1
       allowRotate: 1
+      allowLift: 1
       weight: 1
     slideDirections:
     - {x: 1, y: 0, z: 0}
+    minimumTargetCount: 1
+    maximumTargetCount: 3
     minimumSlideDistance: 0
     maximumSlideDistance: 0
     minimumYaw: 0
     maximumYaw: 0
+    minimumLiftHeight: 0.15
+    maximumLiftHeight: 0.35
+    minimumLiftDuration: 0.6
+    maximumLiftDuration: 1
+    minimumBobAmplitude: 0.02
+    maximumBobAmplitude: 0.04
+  autoDiscoverSceneFurniture: 1
   deskDistance: 1.2
   chairDistance: 0.9
   duration: 0.35
@@ -288982,8 +289281,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.LightFlickerAnimation
   emissiveRenderer: {fileID: 0}
   targetLight: {fileID: 1251260996}
+  lightGroups: []
+  minimumAffectedLights: 1
+  maximumAffectedLights: 3
+  maximumLightDistance: 12
   pulseCount: 6
   pulseInterval: 0.2
+  unevenPulseCountMinimum: 2
+  unevenPulseCountMaximum: 3
+  unevenIntervalMinimum: 0.35
+  unevenIntervalMaximum: 0.5
+  cascadeDelayMinimum: 0.12
+  cascadeDelayMaximum: 0.2
+  blackoutDurationMinimum: 0.3
+  blackoutDurationMaximum: 0.7
+  unevenFlickerWeight: 1
+  cascadeWeight: 1
+  blackoutBeatWeight: 1
+  recentLightMultiplier: 0.25
+  previousPatternMultiplier: 0.35
+  previousGroupMultiplier: 0.5
   createdLightIntensity: 1.5
   createdLightRange: 4
   createdLightColor: {r: 1, g: 1, b: 1, a: 1}
@@ -328971,6 +329288,15 @@ MonoBehaviour:
   fallingBlood: {fileID: 2201000008}
   floorStain: {fileID: 2201000012}
   screenOverlay: {fileID: 2201000018}
+  surfaceRegions:
+  - stableId: X10.07-Bleeding-Surface
+    area: {fileID: 572450075}
+    ceilingCollider: {fileID: 89036939}
+    floorCollider: {fileID: 33614533}
+    allowedBounds:
+      m_Center: {x: -142.62, y: 2.34, z: -298.52}
+      m_Extent: {x: 12, y: 4, z: 14}
+    selectionWeight: 1
   entryDelay: 1
   fallDuration: 0.5
   frontOffset: 1.5
@@ -328991,15 +329317,6 @@ MonoBehaviour:
   fullOverlayTime: 30
   exitFadeDuration: 2.5
   cooldownDuration: 0
-  surfaceRegions:
-  - stableId: X10.07-Bleeding-Surface
-    area: {fileID: 572450075}
-    ceilingCollider: {fileID: 89036939}
-    floorCollider: {fileID: 33614533}
-    allowedBounds:
-      m_Center: {x: -142.62, y: 2.34, z: -298.52}
-      m_Extent: {x: 12, y: 4, z: 14}
-    selectionWeight: 1
 --- !u!114 &2201000003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330413,7 +330730,7 @@ MonoBehaviour:
   - {fileID: 3100000304}
   - {fileID: 3100000305}
   - {fileID: 3100000306}
-   - {fileID: 2201000003}
+  - {fileID: 2201000003}
   dayProfiles:
   - dayNumber: 1
     events:

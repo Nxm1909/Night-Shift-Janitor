@@ -9,6 +9,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
     {
         private SerializedProperty bounds;
         private SerializedProperty protectedBounds;
+        private bool editBoundsInScene;
 
         private void OnEnable()
         {
@@ -16,8 +17,31 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             protectedBounds = serializedObject.FindProperty("protectedBounds");
         }
 
+        public override void OnInspectorGUI()
+        {
+            DrawDefaultInspector();
+            EditorGUILayout.Space();
+
+            string label = editBoundsInScene
+                ? "Finish Editing Area Bounds"
+                : "Edit Area Bounds In Scene";
+            bool nextEditState = GUILayout.Toggle(editBoundsInScene, label, "Button");
+            if (nextEditState == editBoundsInScene)
+            {
+                return;
+            }
+
+            editBoundsInScene = nextEditState;
+            SceneView.RepaintAll();
+        }
+
         private void OnSceneGUI()
         {
+            if (!editBoundsInScene)
+            {
+                return;
+            }
+
             serializedObject.Update();
             DrawBoundsHandles(bounds, new Color(0.1f, 0.8f, 1f, 0.9f));
             DrawBoundsHandles(protectedBounds, new Color(1f, 0.35f, 0.1f, 0.9f));
