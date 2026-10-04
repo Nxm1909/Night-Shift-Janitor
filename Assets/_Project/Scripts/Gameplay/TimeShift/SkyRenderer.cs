@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 using NightShiftJanitor.Gameplay.TimeShift; // doi lai cho khop namespace chua enum SkyPreset trong project
 
 /// <summary>
@@ -104,10 +105,11 @@ public sealed class SkyRenderer : MonoBehaviour
             sunLight.transform.eulerAngles = new Vector3(sunRotX, rot.y, rot.z);
         }
 
+        RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = ambient;
         RenderSettings.fogColor = fog;
         RenderSettings.fogDensity = fogDensity;
-
+        
         DynamicGI.UpdateEnvironment();
     }
 }
