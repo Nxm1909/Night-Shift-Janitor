@@ -24,6 +24,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         public readonly IReadOnlyList<MissionObjectiveState> ObjectiveStates;
         public readonly int CurrentStress;
         public readonly AbnormalArea CurrentArea;
+        public readonly bool HasPlacementAnchor;
+        public readonly Vector3 PlacementAnchor;
+        public readonly float PlacementRadius;
+        public readonly float PlacementLookAwayAngle;
+        public readonly bool RequirePlacementBehindCamera;
+        public readonly bool SkipPresentationEntryDelay;
 
         public AbnormalContext(
             int day,
@@ -37,7 +43,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool missionAccepted,
             IReadOnlyList<MissionObjectiveState> objectiveStates,
             int currentStress,
-            AbnormalArea currentArea)
+            AbnormalArea currentArea,
+            Vector3? placementAnchor = null,
+            float placementRadius = 0f,
+            float placementLookAwayAngle = 100f,
+            bool requirePlacementBehindCamera = false,
+            bool skipPresentationEntryDelay = false)
         {
             Day = day;
             ShiftPhase = shiftPhase;
@@ -51,6 +62,39 @@ namespace NightShiftJanitor.Gameplay.Stress
             ObjectiveStates = objectiveStates;
             CurrentStress = currentStress;
             CurrentArea = currentArea;
+            HasPlacementAnchor = placementAnchor.HasValue;
+            PlacementAnchor = placementAnchor.GetValueOrDefault();
+            PlacementRadius = Mathf.Max(0f, placementRadius);
+            PlacementLookAwayAngle = Mathf.Clamp(placementLookAwayAngle, 0f, 180f);
+            RequirePlacementBehindCamera = requirePlacementBehindCamera;
+            SkipPresentationEntryDelay = skipPresentationEntryDelay;
+        }
+
+        public AbnormalContext WithPlacement(
+            Vector3 placementAnchor,
+            float placementRadius,
+            float placementLookAwayAngle,
+            bool requirePlacementBehindCamera,
+            bool skipPresentationEntryDelay)
+        {
+            return new AbnormalContext(
+                Day,
+                ShiftPhase,
+                GameHour,
+                NormalizedProgress,
+                PlayerPosition,
+                CameraPosition,
+                CameraForward,
+                CurrentMission,
+                MissionAccepted,
+                ObjectiveStates,
+                CurrentStress,
+                CurrentArea,
+                placementAnchor,
+                placementRadius,
+                placementLookAwayAngle,
+                requirePlacementBehindCamera,
+                skipPresentationEntryDelay);
         }
     }
 }

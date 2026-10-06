@@ -12,6 +12,7 @@ namespace NightShiftJanitor.Gameplay
         public event Action AllObjectivesCompleted;
         public event Action MissionAccepted;
         public bool IsAccepted { get; private set; }
+        public bool AreAllObjectivesCompleted => completeReported;
         public MissionDefinitionSO CurrentMission => missionOnDayOne;
         public IReadOnlyList<MissionObjectiveState> ObjectiveStates => objectiveStates;
         private readonly List<MissionObjectiveState> objectiveStates = new List<MissionObjectiveState>();
@@ -19,11 +20,10 @@ namespace NightShiftJanitor.Gameplay
 
         private void Awake()
         {
-            if (missionOnDayOne != null)
+            if (missionOnDayOne != null && missionOnDayOne.objectives != null)
             {
-                foreach(MissionObjectiveDefinition objective in missionOnDayOne.objectives)
+                foreach (MissionObjectiveDefinition objective in missionOnDayOne.objectives)
                 {
-                    //Init state of objectives
                     objectiveStates.Add(new MissionObjectiveState(objective));
                 }
             }
@@ -46,20 +46,20 @@ namespace NightShiftJanitor.Gameplay
 
         private void OnProgressReported(ObjectiveProgressEvent progressEvent)
         {
-            if (!IsAccepted) return;
+            if (!IsAccepted || completeReported) return;
 
             MissionObjectiveState state =
                 objectiveStates.Find(
                     state => state.Defintion.ObjectiveId
                     == progressEvent.ObjectiveId);
 
-            if (state == null || state.IsCompleted)
+            if (state == null || !state.IsActive || (progressEvent.Value > 0f && state.IsCompleted))
             {
                 return;
             }
 
             state.AddProgress(progressEvent.Value);
-            if(!completeReported && objectiveStates.Count >0 && objectiveStates.TrueForAll(objective => objective.IsCompleted))
+            if (objectiveStates.Count > 0 && objectiveStates.TrueForAll(objective => objective.IsCompleted))
             {
                 completeReported = true;
                 AllObjectivesCompleted?.Invoke();
@@ -68,14 +68,28 @@ namespace NightShiftJanitor.Gameplay
             OnObjectiveUpdated?.Invoke(state);
         }
 
+        private void OnObjectiveActivationRequested(ObjectiveId objectiveId)
+        {
+            if (!IsAccepted || completeReported || objectiveId == ObjectiveId.None) return;
+
+            MissionObjectiveState state = objectiveStates.Find(
+                candidate => candidate.Defintion.ObjectiveId == objectiveId);
+            if (state != null && state.Activate())
+            {
+                OnObjectiveUpdated?.Invoke(state);
+            }
+        }
+
         private void OnEnable()
         {
             MissionEvents.ProgressReported += OnProgressReported;
+            MissionEvents.ObjectiveActivationRequested += OnObjectiveActivationRequested;
         }
 
         private void OnDisable()
         {
             MissionEvents.ProgressReported -= OnProgressReported;
+            MissionEvents.ObjectiveActivationRequested -= OnObjectiveActivationRequested;
         }
     }
 }

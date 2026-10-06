@@ -100,6 +100,57 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void ObjectiveEncounterCanIgnoreOnlyTimeAndStressConditions()
+        {
+            AbnormalEvent abnormalEvent = CreateEvent(out _);
+            Transform anchor = CreateObject("Anchor").transform;
+            MissionSystem missionSystem = CreateObject("Mission").AddComponent<MissionSystem>();
+            var objective = new MissionObjectiveState(new MissionObjectiveDefinition
+            {
+                ObjectiveId = ObjectiveId.CleanPuddle,
+                TargetAmount = 1
+            });
+            objective.AddProgress(1f);
+            ((List<MissionObjectiveState>)missionSystem.ObjectiveStates).Add(objective);
+
+            Set(abnormalEvent, "requirePosition", true);
+            Set(abnormalEvent, "activationAnchor", anchor);
+            Set(abnormalEvent, "activationRadius", 2f);
+            Set(abnormalEvent, "requireMissionProgress", true);
+            Set(abnormalEvent, "requiredObjectiveId", ObjectiveId.CleanPuddle);
+            Set(abnormalEvent, "minimumMissionProgress", 1f);
+            Set(abnormalEvent, "requireTimeWindow", true);
+            Set(abnormalEvent, "earliestGameHour", 20f);
+            Set(abnormalEvent, "latestGameHour", 23f);
+            Set(abnormalEvent, "requireStressRange", true);
+            Set(abnormalEvent, "minimumStress", 70);
+            Set(abnormalEvent, "maximumStress", 99);
+
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, missionSystem, 10f, 10, true), Is.True);
+            Assert.That(abnormalEvent.AreConditionsMet(new Vector3(2.01f, 0f, 0f), missionSystem, 10f, 10, true), Is.False,
+                "The encounter bypass must preserve position eligibility.");
+
+            objective.AddProgress(-1f);
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, missionSystem, 10f, 10, true), Is.False,
+                "The encounter bypass must preserve mission prerequisites.");
+        }
+
+        [Test]
+        public void RequireAllObjectivesConditionBlocksUntilMissionCompletion()
+        {
+            AbnormalEvent abnormalEvent = CreateEvent(out _);
+            MissionSystem missionSystem = CreateObject("Mission").AddComponent<MissionSystem>();
+            Set(abnormalEvent, "requirePosition", false);
+            Set(abnormalEvent, "requireAllMissionObjectivesCompleted", true);
+
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, null, 22f, 80), Is.False);
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, missionSystem, 22f, 80), Is.False);
+
+            Set(missionSystem, "completeReported", true);
+            Assert.That(abnormalEvent.AreConditionsMet(Vector3.zero, missionSystem, 22f, 80), Is.True);
+        }
+
+        [Test]
         public void ActivationTracksActiveStateLocalCooldownAndPerShiftLimit()
         {
             AbnormalEvent abnormalEvent = CreateEvent(out GameObject eventObject);

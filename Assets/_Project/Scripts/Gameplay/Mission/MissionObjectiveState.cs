@@ -5,20 +5,26 @@ namespace NightShiftJanitor.Gameplay
     {
         public MissionObjectiveDefinition Defintion { get; }
         public float CurrentProgress { get; private set;  }
+        public bool IsActive { get; private set; }
         public bool IsCompleted => CurrentProgress >= Defintion.TargetAmount;
 
         public MissionObjectiveState(MissionObjectiveDefinition _objective)
         {
             Defintion = _objective;
             CurrentProgress = 0;
+            IsActive = _objective != null && !_objective.HiddenUntilActivated;
         }    
 
         public void AddProgress(float amount)
         {
-            CurrentProgress = Mathf.Min(
-                CurrentProgress + amount,
-                Defintion.TargetAmount
-            );
+            CurrentProgress = Mathf.Clamp(CurrentProgress + amount, 0f, Defintion.TargetAmount);
+        }
+
+        public bool Activate()
+        {
+            if (IsActive) return false;
+            IsActive = true;
+            return true;
         }
     }
 }

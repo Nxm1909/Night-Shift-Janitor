@@ -9,6 +9,7 @@ namespace NightShiftJanitor.Gameplay
         public string Description;
         public int TargetAmount;
         public ObjectiveDisplayMode displayMode;
+        public bool HiddenUntilActivated;
     }
 
 }

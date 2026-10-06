@@ -19,3 +19,24 @@ MonoBehaviour:
     Description: "Nh\u1EB7t 3 lon n\u01B0\u1EDBc"
     TargetAmount: 3
     displayMode: 0
+    HiddenUntilActivated: 0
+  - ObjectiveId: 2
+    Description: "Lau s\xE0n n\u01B0\u1EDBc"
+    TargetAmount: 1
+    displayMode: 0
+    HiddenUntilActivated: 0
+  - ObjectiveId: 4
+    Description: "Qu\xE9t r\xE1c"
+    TargetAmount: 3
+    displayMode: 0
+    HiddenUntilActivated: 0
+  - ObjectiveId: 5
+    Description: "T\u1EAFt \u0111i\u1EC7n"
+    TargetAmount: 7
+    displayMode: 0
+    HiddenUntilActivated: 0
+  - ObjectiveId: 6
+    Description: "Lau s\u1EA1ch v\u1EBFt m\xE1u"
+    TargetAmount: 1
+    displayMode: 0
+    HiddenUntilActivated: 1

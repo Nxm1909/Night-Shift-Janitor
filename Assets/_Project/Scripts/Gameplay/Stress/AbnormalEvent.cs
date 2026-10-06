@@ -42,6 +42,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private bool requireMissionProgress;
         [SerializeField] private ObjectiveId requiredObjectiveId = ObjectiveId.None;
         [SerializeField, Min(0f)] private float minimumMissionProgress = 1f;
+        [SerializeField] private bool requireAllMissionObjectivesCompleted;
 
         [Header("Time Condition")]
         [SerializeField] private bool requireTimeWindow;
@@ -78,6 +79,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private IAbnormalPreparedPresentation _preparedPresentation;
 
         public bool IsActive => _isActive;
+        public bool RequiresAllMissionObjectivesCompleted => requireAllMissionObjectivesCompleted;
         public bool IsResetComplete => !_isActive
             && (_preparedPresentation == null || _preparedPresentation.IsResetComplete);
         public bool HasExpired
@@ -152,7 +154,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// <summary>
         /// All enabled conditions must pass. The Director calls this only while the shift is running.
         /// </summary>
-        public bool AreConditionsMet(Vector3 playerPosition, MissionSystem missionSystem, float gameHour, int currentStress)
+        public bool AreConditionsMet(
+            Vector3 playerPosition,
+            MissionSystem missionSystem,
+            float gameHour,
+            int currentStress,
+            bool ignoreTimeAndStress = false)
         {
             if (requirePosition)
             {
@@ -195,12 +202,18 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
             }
 
-            if (requireTimeWindow && !IsWithinTimeWindow(gameHour))
+            if (requireAllMissionObjectivesCompleted
+                && (missionSystem == null || !missionSystem.AreAllObjectivesCompleted))
             {
                 return false;
             }
 
-            if (requireStressRange && (currentStress < minimumStress || currentStress > maximumStress))
+            if (!ignoreTimeAndStress && requireTimeWindow && !IsWithinTimeWindow(gameHour))
+            {
+                return false;
+            }
+
+            if (!ignoreTimeAndStress && requireStressRange && (currentStress < minimumStress || currentStress > maximumStress))
             {
                 return false;
             }

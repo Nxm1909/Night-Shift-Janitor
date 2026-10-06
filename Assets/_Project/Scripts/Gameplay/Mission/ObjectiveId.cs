@@ -5,4 +5,6 @@ public enum ObjectiveId
     CleanPuddle,
     CleanBoard,
     SweepTrash,
+    TurnOffLights,
+    CleanBlood,
 }

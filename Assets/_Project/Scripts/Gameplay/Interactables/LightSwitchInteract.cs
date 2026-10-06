@@ -25,6 +25,7 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private bool startWithLightsOn = true;
 
         [Header("Interaction")]
+        [SerializeField] private ObjectiveId objectiveId = ObjectiveId.None;
         [SerializeField] private string turnOffPrompt = "Bấm E để tắt đèn";
         [SerializeField] private string turnOnPrompt = "Bấm E để bật đèn";
 
@@ -50,7 +51,12 @@ namespace NightShiftJanitor.Gameplay
                 return;
             }
 
-            SetLights(!_lightsOn);
+            bool turningOff = _lightsOn;
+            SetLights(!turningOff);
+            if (objectiveId != ObjectiveId.None)
+            {
+                MissionEvents.ReportProgress(objectiveId, turningOff ? 1f : -1f);
+            }
         }
 
         /// <summary>

@@ -55,6 +55,41 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(context.GameHour, Is.EqualTo(21.5f));
             Assert.That(context.MissionAccepted, Is.True);
             Assert.That(context.CurrentStress, Is.EqualTo(55));
+            Assert.That(context.HasPlacementAnchor, Is.False);
+            Assert.That(context.SkipPresentationEntryDelay, Is.False);
+        }
+
+        [Test]
+        public void PlacementSnapshotCanBeAddedWithoutChangingTheOriginalContext()
+        {
+            var context = new AbnormalContext(
+                1,
+                ShiftPhase.IN_PROGRESS,
+                21f,
+                0.5f,
+                Vector3.zero,
+                Vector3.up,
+                Vector3.forward,
+                null,
+                true,
+                null,
+                70,
+                null);
+
+            AbnormalContext encounter = context.WithPlacement(
+                new Vector3(2f, 0f, -3f),
+                0.75f,
+                100f,
+                true,
+                true);
+
+            Assert.That(context.HasPlacementAnchor, Is.False);
+            Assert.That(encounter.HasPlacementAnchor, Is.True);
+            Assert.That(encounter.PlacementAnchor, Is.EqualTo(new Vector3(2f, 0f, -3f)));
+            Assert.That(encounter.PlacementRadius, Is.EqualTo(0.75f));
+            Assert.That(encounter.PlacementLookAwayAngle, Is.EqualTo(100f));
+            Assert.That(encounter.RequirePlacementBehindCamera, Is.True);
+            Assert.That(encounter.SkipPresentationEntryDelay, Is.True);
         }
 
         [Test]

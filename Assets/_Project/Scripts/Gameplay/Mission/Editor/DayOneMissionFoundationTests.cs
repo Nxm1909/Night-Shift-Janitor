@@ -1,0 +1,408 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay.Stress;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace NightShiftJanitor.Gameplay.Editor
+{
+    public sealed class DayOneMissionFoundationTests
+    {
+        private readonly List<Object> _owned = new();
+        private readonly List<MissionSystem> _enabledMissionSystems = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (MissionSystem system in _enabledMissionSystems)
+            {
+                if (system != null) InvokeLifecycle(system, "OnDisable");
+            }
+
+            _enabledMissionSystems.Clear();
+            foreach (Object item in _owned)
+            {
+                if (item != null) Object.DestroyImmediate(item);
+            }
+
+            _owned.Clear();
+        }
+
+        [Test]
+        public void HiddenBloodObjectiveBlocksCompletionUntilActivatedAndCleaned()
+        {
+            MissionSystem system = CreateMissionSystem();
+            int completedEvents = 0;
+            system.AllObjectivesCompleted += () => completedEvents++;
+            Assert.That(system.AcceptMission(), Is.True);
+
+            MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, 8f);
+            MissionEvents.ReportProgress(ObjectiveId.CollectCan, 3f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+
+            Assert.That(system.AreAllObjectivesCompleted, Is.False);
+            Assert.That(system.ObjectiveStates[4].IsActive, Is.False);
+            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
+            Assert.That(system.AreAllObjectivesCompleted, Is.False, "A hidden objective cannot receive progress before activation.");
+
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+            Assert.That(system.ObjectiveStates[4].IsActive, Is.True);
+            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
+
+            Assert.That(system.AreAllObjectivesCompleted, Is.True);
+            Assert.That(completedEvents, Is.EqualTo(1));
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, -1f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
+            Assert.That(completedEvents, Is.EqualTo(1), "Completion is terminal and reported once.");
+            Assert.That(system.ObjectiveStates[3].CurrentProgress, Is.EqualTo(8f));
+        }
+
+        [Test]
+        public void SwitchObjectiveCanBeReducedBeforeMissionCompletesAndClampsAtZero()
+        {
+            MissionSystem system = CreateMissionSystem();
+            system.AcceptMission();
+
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, 8f);
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, -1f);
+            Assert.That(system.ObjectiveStates[3].CurrentProgress, Is.EqualTo(7f));
+
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, -20f);
+            Assert.That(system.ObjectiveStates[3].CurrentProgress, Is.Zero);
+        }
+
+        [Test]
+        public void SampleSceneWiresDayOneMissionTasksAndSwitches()
+        {
+            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            AssetDatabase.ImportAsset(
+                scenePath,
+                ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            Scene scene = EditorSceneManager.OpenPreviewScene(scenePath);
+            try
+            {
+                MissionDefinitionSO definition = AssetDatabase.LoadAssetAtPath<MissionDefinitionSO>(
+                    "Assets/_Project/Settings/Missions/MissionsDayOne.asset");
+                Assert.That(definition, Is.Not.Null);
+                Assert.That(definition.objectives.Count, Is.EqualTo(5));
+                Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanBlood).HiddenUntilActivated, Is.True);
+                Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanPuddle).TargetAmount, Is.EqualTo(1));
+                Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.SweepTrash).TargetAmount, Is.EqualTo(3));
+                Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).TargetAmount, Is.EqualTo(7));
+
+                GameObject trashItems = FindObject(scene, "TrashItems");
+                Assert.That(trashItems, Is.Not.Null);
+                Assert.That(trashItems.transform.childCount, Is.EqualTo(8));
+                foreach (Transform child in trashItems.transform)
+                {
+                    TaskInteractable[] tasks = child.GetComponents<TaskInteractable>();
+                    Assert.That(tasks.Length, Is.EqualTo(1), child.name);
+                    TaskInteractable task = tasks[0];
+                    Assert.That(task, Is.Not.Null, child.name);
+                    Assert.That(child.GetComponent<WorldItemPickup>(), Is.Null, child.name);
+                    SerializedObject serializedTask = new(task);
+                    Assert.That(serializedTask.FindProperty("objectiveId").intValue,
+                        Is.EqualTo((int)ObjectiveId.SweepTrash), child.name);
+                    Assert.That(serializedTask.FindProperty("requiredItem").objectReferenceValue,
+                        Is.Not.Null, child.name);
+                }
+
+                int wiredSwitches = 0;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (LightSwitchInteract lightSwitch in root.GetComponentsInChildren<LightSwitchInteract>(true))
+                    {
+                        wiredSwitches++;
+                        Assert.That(new SerializedObject(lightSwitch).FindProperty("objectiveId").intValue,
+                            Is.EqualTo((int)ObjectiveId.TurnOffLights), lightSwitch.name);
+                    }
+                }
+                Assert.That(wiredSwitches, Is.EqualTo(8));
+
+                BleedingFloorStain stain = FindObject(scene, "FloorBloodStain").GetComponent<BleedingFloorStain>();
+                Assert.That(stain, Is.Not.Null);
+                Assert.That(stain.GetComponent<BoxCollider>().enabled, Is.False);
+                TaskInteractable bloodTask = stain.GetComponent<TaskInteractable>();
+                Assert.That(bloodTask, Is.Not.Null);
+                SerializedObject serializedBlood = new(bloodTask);
+                Assert.That(serializedBlood.FindProperty("objectiveId").intValue, Is.EqualTo((int)ObjectiveId.CleanBlood));
+                Assert.That(serializedBlood.FindProperty("destroyOnComplete").boolValue, Is.False);
+                Assert.That(serializedBlood.FindProperty("requiredItem").objectReferenceValue, Is.Not.Null);
+                SerializedProperty completionCalls = serializedBlood.FindProperty("onCompleted")
+                    .FindPropertyRelative("m_PersistentCalls")
+                    .FindPropertyRelative("m_Calls");
+                Assert.That(completionCalls.arraySize, Is.EqualTo(1));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [Test]
+        public void SampleSceneArmsBleedingFromTheCompletedPuddleAndUsesItsX1007Surface()
+        {
+            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            AssetDatabase.ImportAsset(
+                scenePath,
+                ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            Scene scene = EditorSceneManager.OpenPreviewScene(scenePath);
+            try
+            {
+                GameObject eventsObject = FindObject(scene, "Events");
+                Assert.That(eventsObject, Is.Not.Null);
+                AbnormalEventDirector director = eventsObject.GetComponent<AbnormalEventDirector>();
+                Assert.That(director, Is.Not.Null);
+
+                TaskInteractable puddle = FindObject(scene, "PuddleColor").GetComponent<TaskInteractable>();
+                Assert.That(puddle, Is.Not.Null);
+                SerializedProperty calls = new SerializedObject(puddle)
+                    .FindProperty("onCompleted")
+                    .FindPropertyRelative("m_PersistentCalls")
+                    .FindPropertyRelative("m_Calls");
+                Assert.That(calls.arraySize, Is.EqualTo(1));
+                SerializedProperty listener = calls.GetArrayElementAtIndex(0);
+                Assert.That(listener.FindPropertyRelative("m_Target").objectReferenceValue, Is.EqualTo(director));
+                Assert.That(listener.FindPropertyRelative("m_MethodName").stringValue, Is.EqualTo("ArmObjectiveEncounter"));
+                Assert.That(listener.FindPropertyRelative("m_Mode").intValue, Is.EqualTo(2), "The persistent callback must pass a UnityEngine.Object argument.");
+                Assert.That(listener.FindPropertyRelative("m_Arguments").FindPropertyRelative("m_ObjectArgument").objectReferenceValue,
+                    Is.EqualTo(puddle));
+
+                SerializedObject serializedDirector = new(director);
+                SerializedProperty profiles = serializedDirector.FindProperty("dayProfiles");
+                SerializedProperty dayOne = profiles.GetArrayElementAtIndex(0);
+                SerializedProperty encounters = dayOne.FindPropertyRelative("objectiveEncounters");
+                Assert.That(encounters.arraySize, Is.EqualTo(1));
+                SerializedProperty encounter = encounters.GetArrayElementAtIndex(0);
+                Assert.That(encounter.FindPropertyRelative("objectiveId").intValue, Is.EqualTo((int)ObjectiveId.CleanPuddle));
+                Assert.That(encounter.FindPropertyRelative("suppressIfObjectiveActivated").intValue, Is.EqualTo((int)ObjectiveId.CleanBlood));
+                Assert.That(encounter.FindPropertyRelative("completedTask").objectReferenceValue, Is.EqualTo(puddle));
+                AbnormalEvent bleedingEvent = FindObject(scene, "Bleeding-Event").GetComponent<AbnormalEvent>();
+                Assert.That(encounter.FindPropertyRelative("abnormalEvent").objectReferenceValue, Is.EqualTo(bleedingEvent));
+                Assert.That(encounter.FindPropertyRelative("placementRadius").floatValue, Is.Zero);
+                Assert.That(encounter.FindPropertyRelative("retryInterval").floatValue, Is.EqualTo(1f));
+                Assert.That(encounter.FindPropertyRelative("ignoreTimeAndStress").boolValue, Is.True);
+
+                BleedingEventController controller = bleedingEvent.GetComponent<BleedingEventController>();
+                SerializedObject serializedController = new(controller);
+                SerializedProperty regions = serializedController.FindProperty("surfaceRegions");
+                Assert.That(regions.arraySize, Is.EqualTo(1));
+                SerializedProperty region = regions.GetArrayElementAtIndex(0);
+                AbnormalArea area = FindObject(scene, "Area-X10.07").GetComponent<AbnormalArea>();
+                Assert.That(region.FindPropertyRelative("area").objectReferenceValue, Is.EqualTo(area));
+                Collider ceiling = region.FindPropertyRelative("ceilingCollider").objectReferenceValue as Collider;
+                Collider floor = region.FindPropertyRelative("floorCollider").objectReferenceValue as Collider;
+                Assert.That(ceiling, Is.Not.Null);
+                Assert.That(floor, Is.Not.Null);
+
+                Physics.SyncTransforms();
+                Vector3 taskPosition = puddle.transform.position;
+                Assert.That(area.Contains(taskPosition), Is.True, "The authored X10.07 area must contain the task before it is destroyed.");
+                Assert.That(floor.Raycast(new Ray(taskPosition + Vector3.up * 50f, Vector3.down), out RaycastHit floorHit, 100f), Is.True);
+                Assert.That(ceiling.Raycast(new Ray(taskPosition + Vector3.up * 100f, Vector3.down), out RaycastHit ceilingHit, 200f), Is.True,
+                    "Raycasting down onto the authored downward-facing roof must work without enabling backface queries globally.");
+                Assert.That(ceilingHit.point.y, Is.GreaterThan(floorHit.point.y));
+                Assert.That(region.FindPropertyRelative("allowedBounds").boundsValue.Contains(floorHit.point), Is.True);
+                Assert.That(area.Contains(floorHit.point), Is.True);
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ExistingGameplayBleedingActivationPreventsDuplicatePuddleEncounter()
+        {
+            yield return new EnterPlayMode();
+            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            for (int frame = 0; frame < 3; frame++) yield return null;
+
+            MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();
+            AbnormalEventDirector director = Object.FindFirstObjectByType<AbnormalEventDirector>();
+            TaskInteractable puddle = FindObject(SceneManager.GetActiveScene(), "PuddleColor").GetComponent<TaskInteractable>();
+            AbnormalEvent bleeding = FindObject(SceneManager.GetActiveScene(), "Bleeding-Event").GetComponent<AbnormalEvent>();
+            Assert.That(mission, Is.Not.Null);
+            Assert.That(director, Is.Not.Null);
+            Assert.That(puddle, Is.Not.Null);
+            Assert.That(bleeding, Is.Not.Null);
+
+            Assert.That(mission.AcceptMission(), Is.True);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            FieldInfo activationCount = typeof(AbnormalEvent).GetField("_activationCount", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(activationCount, Is.Not.Null);
+            activationCount.SetValue(bleeding, 1);
+
+            director.ArmObjectiveEncounter(puddle);
+
+            object rule = GetDayOneEncounterRule(director);
+            Assert.That((bool)rule.GetType().GetField("armed", BindingFlags.Instance | BindingFlags.Public).GetValue(rule), Is.False);
+            Assert.That((bool)rule.GetType().GetField("consumed", BindingFlags.Instance | BindingFlags.Public).GetValue(rule), Is.True);
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator AlreadyActivatedCleanBloodObjectivePreventsDuplicatePuddleEncounter()
+        {
+            yield return new EnterPlayMode();
+            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            for (int frame = 0; frame < 3; frame++) yield return null;
+
+            MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();
+            AbnormalEventDirector director = Object.FindFirstObjectByType<AbnormalEventDirector>();
+            TaskInteractable puddle = FindObject(SceneManager.GetActiveScene(), "PuddleColor").GetComponent<TaskInteractable>();
+            Assert.That(mission, Is.Not.Null);
+            Assert.That(director, Is.Not.Null);
+            Assert.That(puddle, Is.Not.Null);
+            Assert.That(mission.AcceptMission(), Is.True);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+
+            director.ArmObjectiveEncounter(puddle);
+
+            object rule = GetDayOneEncounterRule(director);
+            Assert.That((bool)rule.GetType().GetField("armed", BindingFlags.Instance | BindingFlags.Public).GetValue(rule), Is.False);
+            Assert.That((bool)rule.GetType().GetField("consumed", BindingFlags.Instance | BindingFlags.Public).GetValue(rule), Is.True);
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator PuddleBleedingStartsWhileClockStillOwnsTheRandomEventSlot()
+        {
+            yield return new EnterPlayMode();
+            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            for (int frame = 0; frame < 3; frame++) yield return null;
+
+            MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();
+            ShiftTimeManager time = Object.FindFirstObjectByType<ShiftTimeManager>();
+            AbnormalEventDirector director = Object.FindFirstObjectByType<AbnormalEventDirector>();
+            TaskInteractable puddle = FindObject(SceneManager.GetActiveScene(), "PuddleColor").GetComponent<TaskInteractable>();
+            AbnormalEvent clock = FindObject(SceneManager.GetActiveScene(), "ClockFalling-Event").GetComponent<AbnormalEvent>();
+            AbnormalEvent bleeding = FindObject(SceneManager.GetActiveScene(), "Bleeding-Event").GetComponent<AbnormalEvent>();
+            Assert.That(mission, Is.Not.Null);
+            Assert.That(time, Is.Not.Null);
+            Assert.That(director, Is.Not.Null);
+            Assert.That(puddle, Is.Not.Null);
+            Assert.That(clock, Is.Not.Null);
+            Assert.That(bleeding, Is.Not.Null);
+
+            Assert.That(mission.AcceptMission(), Is.True);
+            time.TryStartShift();
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+
+            typeof(AbnormalEvent).GetField("_isActive", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(clock, true);
+            typeof(AbnormalEvent).GetField("_activeUntil", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(clock, Time.time + 60f);
+            typeof(AbnormalEventDirector).GetField("_activeEvent", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(director, clock);
+
+            AbnormalContext placementContext = director.CurrentContext.WithPlacement(
+                puddle.transform.position,
+                0f,
+                0f,
+                false,
+                true);
+            IAbnormalPreparedPresentation prepared = bleeding.GetComponent<IAbnormalPreparedPresentation>();
+            Assert.That(prepared, Is.Not.Null);
+            Assert.That(prepared.HasCandidates(placementContext), Is.True,
+                $"Bleeding must find a surface region for the puddle at {puddle.transform.position}.");
+            Assert.That(prepared.TryPrepare(placementContext, new System.Random(1234)), Is.True,
+                "Bleeding must resolve floor and ceiling surfaces at the puddle point.");
+            prepared.ClearPreparedState();
+            director.ArmObjectiveEncounter(puddle);
+
+            for (int frame = 0; frame < 10 && !bleeding.IsActive; frame++) yield return null;
+
+            Assert.That(clock.IsActive, Is.True, "The existing Clock event should keep its own lifecycle slot.");
+            Assert.That(bleeding.IsActive, Is.True, "Puddle Bleeding must not wait for Clock to reset.");
+            FieldInfo objectiveSlot = typeof(AbnormalEventDirector).GetField(
+                "_activeObjectiveEncounterEvent",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(objectiveSlot?.GetValue(director), Is.EqualTo(bleeding));
+
+            yield return new ExitPlayMode();
+        }
+
+        private MissionSystem CreateMissionSystem()
+        {
+            MissionDefinitionSO definition = ScriptableObject.CreateInstance<MissionDefinitionSO>();
+            _owned.Add(definition);
+            definition.objectives = new List<MissionObjectiveDefinition>
+            {
+                Objective(ObjectiveId.CollectCan, 3),
+                Objective(ObjectiveId.CleanPuddle, 1),
+                Objective(ObjectiveId.SweepTrash, 8),
+                Objective(ObjectiveId.TurnOffLights, 8),
+                Objective(ObjectiveId.CleanBlood, 1, true)
+            };
+
+            GameObject host = new("MissionSystemTest");
+            host.SetActive(false);
+            _owned.Add(host);
+            MissionSystem system = host.AddComponent<MissionSystem>();
+            FieldInfo field = typeof(MissionSystem).GetField("missionOnDayOne", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null);
+            field.SetValue(system, definition);
+            InvokeLifecycle(system, "Awake");
+            InvokeLifecycle(system, "OnEnable");
+            _enabledMissionSystems.Add(system);
+            return system;
+        }
+
+        private static object GetDayOneEncounterRule(AbnormalEventDirector director)
+        {
+            FieldInfo profilesField = typeof(AbnormalEventDirector).GetField("dayProfiles", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(profilesField, Is.Not.Null);
+            IList profiles = (IList)profilesField.GetValue(director);
+            object profile = profiles[0];
+            FieldInfo encountersField = profile.GetType().GetField("objectiveEncounters", BindingFlags.Instance | BindingFlags.Public);
+            Assert.That(encountersField, Is.Not.Null);
+            IList encounters = (IList)encountersField.GetValue(profile);
+            return encounters[0];
+        }
+
+        private static void InvokeLifecycle(MissionSystem system, string methodName)
+        {
+            MethodInfo method = typeof(MissionSystem).GetMethod(
+                methodName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, $"Missing MissionSystem lifecycle method {methodName}");
+            method.Invoke(system, null);
+        }
+
+        private static MissionObjectiveDefinition Objective(ObjectiveId id, int amount, bool hidden = false)
+        {
+            return new MissionObjectiveDefinition
+            {
+                ObjectiveId = id,
+                Description = id.ToString(),
+                TargetAmount = amount,
+                HiddenUntilActivated = hidden
+            };
+        }
+
+        private static GameObject FindObject(Scene scene, string objectName)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform transform in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (transform.name == objectName) return transform.gameObject;
+                }
+            }
+
+            return null;
+        }
+    }
+}

@@ -61,10 +61,11 @@ namespace NightShiftJanitor.UI
 
             foreach (MissionObjectiveState state in missionSystem.ObjectiveStates)
             {
-                TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
-                objectiveText.gameObject.SetActive(true);
-                objectiveTexts.Add(state, objectiveText);
-                UpdateObjective(state);
+                if (state.IsActive)
+                {
+                    CreateObjectiveText(state);
+                    UpdateObjective(state);
+                }
             }
 
             hudPanel.SetActive(true);
@@ -84,6 +85,11 @@ namespace NightShiftJanitor.UI
 
         private void UpdateObjective(MissionObjectiveState state)
         {
+            if (state.IsActive && !objectiveTexts.ContainsKey(state))
+            {
+                CreateObjectiveText(state);
+            }
+
             if (!objectiveTexts.TryGetValue(state, out TMP_Text objectiveText)) return;
 
             var definition = state.Defintion;
@@ -102,6 +108,13 @@ namespace NightShiftJanitor.UI
             objectiveText.text = definition.Description + progress;
             objectiveText.color = state.IsCompleted ? Color.green : objectiveTextTemplate.color;
             objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
+        }
+
+        private void CreateObjectiveText(MissionObjectiveState state)
+        {
+            TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
+            objectiveText.gameObject.SetActive(true);
+            objectiveTexts.Add(state, objectiveText);
         }
     }
 }

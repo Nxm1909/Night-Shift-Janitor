@@ -42,10 +42,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Range(0f, 1f)] private float sameFamilyMultiplier = 0.5f;
 
         private AbnormalEvent _activeEvent;
+        private AbnormalEvent _activeObjectiveEncounterEvent;
         private float _nextEvaluationAt;
         private float _nextRandomAttemptAt;
         private float _globalCooldownUntil;
         private bool _shiftWasRunning;
+        private bool _objectiveEncounterShiftRunning;
         private bool _contextErrorReported;
         private System.Random _random;
         private readonly AbnormalSelectionHistory _selectionHistory = new();
@@ -59,6 +61,25 @@ namespace NightShiftJanitor.Gameplay.Stress
             [Min(1)] public int dayNumber = 1;
             public List<AbnormalEvent> events = new();
             public List<AbnormalArea> areas = new();
+            public List<ObjectiveEncounterRule> objectiveEncounters = new();
+        }
+
+        [System.Serializable]
+        private sealed class ObjectiveEncounterRule
+        {
+            public ObjectiveId objectiveId = ObjectiveId.CleanPuddle;
+            public ObjectiveId suppressIfObjectiveActivated = ObjectiveId.None;
+            public TaskInteractable completedTask = null;
+            public AbnormalEvent abnormalEvent = null;
+            [Min(0f)] public float placementRadius;
+            [Min(0f)] public float retryInterval = 1f;
+            public bool ignoreTimeAndStress = true;
+
+            [System.NonSerialized] public bool armed;
+            [System.NonSerialized] public bool consumed;
+            [System.NonSerialized] public Vector3 placementPosition;
+            [System.NonSerialized] public float retryAt;
+            [System.NonSerialized] public bool issueReported;
         }
 
         private void OnEnable()
@@ -74,7 +95,63 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             _activeEvent?.Stop();
             _activeEvent = null;
+            _activeObjectiveEncounterEvent?.Stop();
+            _activeObjectiveEncounterEvent = null;
             _shiftWasRunning = false;
+        }
+
+        /// <summary>
+        /// Arms a configured objective encounter after its task reports completion.
+        /// The task transform is captured synchronously before TaskInteractable destroys it.
+        /// </summary>
+        public void ArmObjectiveEncounter(TaskInteractable completedTask)
+        {
+            if (completedTask == null || !isActiveAndEnabled || missionSystem == null || !missionSystem.IsAccepted)
+            {
+                return;
+            }
+
+            int day = dayBootstrapper != null ? dayBootstrapper.CurrentDay : 1;
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile?.objectiveEncounters == null)
+            {
+                return;
+            }
+
+            foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+            {
+                if (rule == null || rule.completedTask != completedTask || rule.objectiveId != completedTask.Objective)
+                {
+                    continue;
+                }
+
+                MissionObjectiveState objective = FindObjectiveState(rule.objectiveId);
+                if (objective == null || !objective.IsCompleted || rule.armed || rule.consumed)
+                {
+                    return;
+                }
+
+                if (IsObjectiveActivatedOrCompleted(rule.suppressIfObjectiveActivated))
+                {
+                    rule.consumed = true;
+                    TraceAttempt("ObjectiveEncounterSkippedObjectiveAlreadyActivated", rule.abnormalEvent);
+                    return;
+                }
+
+                if (rule.abnormalEvent != null && rule.abnormalEvent.ActivationCount > 0)
+                {
+                    rule.consumed = true;
+                    TraceAttempt("ObjectiveEncounterSkippedAlreadyActivated", rule.abnormalEvent);
+                    return;
+                }
+
+                rule.placementPosition = completedTask.transform.position;
+                rule.armed = true;
+                rule.retryAt = 0f;
+                rule.issueReported = false;
+                TraceAttempt($"ObjectiveEncounterArmed:{rule.objectiveId}", rule.abnormalEvent);
+                return;
+            }
         }
 
         private void Update()
@@ -83,21 +160,46 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 _activeEvent?.Stop();
                 _activeEvent = null;
+                _activeObjectiveEncounterEvent?.Stop();
+                _activeObjectiveEncounterEvent = null;
                 _shiftWasRunning = false;
                 return;
             }
 
-            if (shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS)
+            if (shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS
+                || stressSystem.CurrentLevel == StressLevel.Fainted)
             {
                 _activeEvent?.Stop();
                 _activeEvent = null;
+                _activeObjectiveEncounterEvent?.Stop();
+                _activeObjectiveEncounterEvent = null;
                 _shiftWasRunning = false;
+                _objectiveEncounterShiftRunning = false;
+                ResetObjectiveEncounterRuntime();
                 return;
             }
 
             CurrentContext = BuildContext();
 
+            if (!_objectiveEncounterShiftRunning)
+            {
+                _objectiveEncounterShiftRunning = true;
+                if (!HasArmedObjectiveEncounter(CurrentContext.Day))
+                {
+                    ResetObjectiveEncounterRuntime();
+                }
+            }
+
+            bool canAdvance = !shiftTimeManager.DevPaused && Time.timeScale > 0f;
             float now = Time.time;
+            UpdateObjectiveEncounterLifecycle();
+
+            IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(CurrentContext.Day);
+            if (canAdvance && _activeObjectiveEncounterEvent == null)
+            {
+                TryAttemptObjectiveEncounter(activeEvents, now);
+            }
+
             if (_activeEvent != null)
             {
                 if (_activeEvent.IsActive)
@@ -121,6 +223,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
+            if (!canAdvance)
+            {
+                return;
+            }
+
             if (now < _nextEvaluationAt)
             {
                 return;
@@ -135,12 +242,16 @@ namespace NightShiftJanitor.Gameplay.Stress
                 ScheduleRandomAttempt(now);
             }
 
+            if (_activeObjectiveEncounterEvent != null || HasArmedObjectiveEncounter(CurrentContext.Day))
+            {
+                return;
+            }
+
             if (now < _globalCooldownUntil)
             {
                 return;
             }
 
-            IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(CurrentContext.Day);
             AbnormalEvent immediate = FindEligibleImmediateEvent(activeEvents);
             if (immediate != null)
             {
@@ -197,7 +308,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             var candidates = new List<AbnormalEvent>();
             foreach (AbnormalEvent candidate in activeEvents)
             {
-                if (IsEligible(candidate)
+                if (!IsReservedForObjectiveEncounter(candidate, CurrentContext.Day)
+                    && IsEligible(candidate)
                     && candidate.TriggerMode == AbnormalTriggerMode.RandomPool
                     && candidate.SelectionWeight > 0f)
                 {
@@ -208,7 +320,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             return candidates;
         }
 
-        private bool IsEligible(AbnormalEvent candidate)
+        private bool IsEligible(AbnormalEvent candidate, bool ignoreTimeAndStress = false)
         {
             return candidate != null
                 && candidate.CanActivate()
@@ -216,7 +328,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                     player.transform.position,
                     missionSystem,
                     shiftTimeManager.CurrentGameHour,
-                    stressSystem.CurrentStress);
+                    stressSystem.CurrentStress,
+                    ignoreTimeAndStress);
         }
 
         private IReadOnlyList<AbnormalEvent> GetActiveEvents(int day)
@@ -226,15 +339,26 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return events;
             }
 
+            AbnormalDayProfile profile = FindDayProfile(day);
+            return profile != null ? profile.events ?? new List<AbnormalEvent>() : System.Array.Empty<AbnormalEvent>();
+        }
+
+        private AbnormalDayProfile FindDayProfile(int day)
+        {
+            if (dayProfiles == null)
+            {
+                return null;
+            }
+
             foreach (AbnormalDayProfile profile in dayProfiles)
             {
                 if (profile != null && profile.dayNumber == day)
                 {
-                    return profile.events ?? new List<AbnormalEvent>();
+                    return profile;
                 }
             }
 
-            return System.Array.Empty<AbnormalEvent>();
+            return null;
         }
 
         private AbnormalContext BuildContext()
@@ -259,15 +383,10 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private IReadOnlyList<AbnormalArea> GetActiveAreas(int day)
         {
-            if (dayProfiles != null)
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile != null && profile.areas != null && profile.areas.Count > 0)
             {
-                foreach (AbnormalDayProfile profile in dayProfiles)
-                {
-                    if (profile != null && profile.dayNumber == day && profile.areas != null && profile.areas.Count > 0)
-                    {
-                        return profile.areas;
-                    }
-                }
+                return profile.areas;
             }
 
             return areas;
@@ -313,18 +432,274 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _random);
         }
 
-        private void TryStartEvent(AbnormalEvent candidate, float now)
+        private bool TryStartEvent(AbnormalEvent candidate, float now)
         {
-            if (!candidate.TryActivate(player, CurrentContext, _random))
+            return TryStartEvent(candidate, now, CurrentContext);
+        }
+
+        private bool TryStartEvent(AbnormalEvent candidate, float now, in AbnormalContext context)
+        {
+            if (!candidate.TryActivate(player, context, _random))
             {
                 TraceAttempt("ActivationFailed", candidate);
-                return;
+                return false;
             }
 
             _activeEvent = candidate;
             _selectionHistory.Record(candidate, recentEventWindow);
             TraceAttempt("Activated", candidate);
             ScheduleRandomAttempt(now);
+            return true;
+        }
+
+        private void UpdateObjectiveEncounterLifecycle()
+        {
+            if (_activeObjectiveEncounterEvent == null)
+            {
+                return;
+            }
+
+            if (_activeObjectiveEncounterEvent.IsActive)
+            {
+                if (!_activeObjectiveEncounterEvent.HasExpired)
+                {
+                    return;
+                }
+
+                _activeObjectiveEncounterEvent.Stop();
+            }
+
+            if (_activeObjectiveEncounterEvent.IsResetComplete)
+            {
+                _activeObjectiveEncounterEvent = null;
+            }
+        }
+
+        private bool TryAttemptObjectiveEncounter(IReadOnlyList<AbnormalEvent> activeEvents, float now)
+        {
+            AbnormalDayProfile profile = FindDayProfile(CurrentContext.Day);
+            if (profile?.objectiveEncounters == null)
+            {
+                return false;
+            }
+
+            foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+            {
+                if (rule == null || !rule.armed)
+                {
+                    continue;
+                }
+
+                if (IsObjectiveActivatedOrCompleted(rule.suppressIfObjectiveActivated))
+                {
+                    rule.armed = false;
+                    rule.consumed = true;
+                    TraceAttempt("ObjectiveEncounterSkippedObjectiveAlreadyActivated", rule.abnormalEvent);
+                    continue;
+                }
+
+                if (now < rule.retryAt)
+                {
+                    continue;
+                }
+
+                AbnormalEvent candidate = rule.abnormalEvent;
+                AbnormalContext encounterContext = CurrentContext.WithPlacement(
+                    rule.placementPosition,
+                    rule.placementRadius,
+                    0f,
+                    false,
+                    true);
+                bool configuredForDay = ContainsEvent(activeEvents, candidate);
+                if (!configuredForDay)
+                {
+                    ScheduleObjectiveEncounterRetry(
+                        rule,
+                        now,
+                        "ObjectiveEncounterNotRegisteredForDay",
+                        candidate,
+                        "its abnormal event is not registered in this day's profile");
+                    return true;
+                }
+
+                if (!IsEligible(candidate, rule.ignoreTimeAndStress))
+                {
+                    ScheduleObjectiveEncounterRetry(
+                        rule,
+                        now,
+                        "ObjectiveEncounterNotEligible",
+                        candidate,
+                        "a required event condition, cooldown, reset, or activation limit is not ready");
+                    return true;
+                }
+
+                if (TryStartObjectiveEncounter(candidate, encounterContext))
+                {
+                    rule.armed = false;
+                    rule.consumed = true;
+                    rule.issueReported = false;
+                    return true;
+                }
+
+                ScheduleObjectiveEncounterRetry(
+                    rule,
+                    now,
+                    "ObjectiveEncounterPreparationFailed",
+                    candidate,
+                    "the presentation could not validate the saved task position; it will retry the same point");
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryStartObjectiveEncounter(AbnormalEvent candidate, in AbnormalContext context)
+        {
+            if (!candidate.TryActivate(player, context, _random))
+            {
+                TraceAttempt("ObjectiveEncounterActivationFailed", candidate);
+                return false;
+            }
+
+            _activeObjectiveEncounterEvent = candidate;
+            _selectionHistory.Record(candidate, recentEventWindow);
+            TraceAttempt("ObjectiveEncounterActivated", candidate);
+            return true;
+        }
+
+        private void ScheduleObjectiveEncounterRetry(
+            ObjectiveEncounterRule rule,
+            float now,
+            string outcome,
+            AbnormalEvent candidate,
+            string reason)
+        {
+            rule.retryAt = now + Mathf.Max(0f, rule.retryInterval);
+            TraceAttempt(outcome, candidate);
+            if (!rule.issueReported)
+            {
+                rule.issueReported = true;
+                Debug.LogWarning(
+                    $"[{nameof(AbnormalEventDirector)}] Day {CurrentContext.Day} objective encounter "
+                    + $"'{rule.objectiveId}' is waiting: {reason}.",
+                    this);
+            }
+        }
+
+        private bool HasArmedObjectiveEncounter(int day)
+        {
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile?.objectiveEncounters == null)
+            {
+                return false;
+            }
+
+            foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+            {
+                if (rule != null && rule.armed)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsReservedForObjectiveEncounter(AbnormalEvent candidate, int day)
+        {
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile?.objectiveEncounters == null)
+            {
+                return false;
+            }
+
+            foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+            {
+                if (rule != null && rule.abnormalEvent == candidate)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsEvent(IReadOnlyList<AbnormalEvent> source, AbnormalEvent candidate)
+        {
+            if (source == null || candidate == null)
+            {
+                return false;
+            }
+
+            for (int index = 0; index < source.Count; index++)
+            {
+                if (source[index] == candidate)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private MissionObjectiveState FindObjectiveState(ObjectiveId objectiveId)
+        {
+            if (missionSystem?.ObjectiveStates == null)
+            {
+                return null;
+            }
+
+            foreach (MissionObjectiveState state in missionSystem.ObjectiveStates)
+            {
+                if (state?.Defintion != null && state.Defintion.ObjectiveId == objectiveId)
+                {
+                    return state;
+                }
+            }
+
+            return null;
+        }
+
+        private bool IsObjectiveActivatedOrCompleted(ObjectiveId objectiveId)
+        {
+            if (objectiveId == ObjectiveId.None)
+            {
+                return false;
+            }
+
+            MissionObjectiveState state = FindObjectiveState(objectiveId);
+            return state != null
+                && (state.IsActive || state.IsCompleted || state.CurrentProgress > 0f);
+        }
+
+        private void ResetObjectiveEncounterRuntime()
+        {
+            if (dayProfiles == null)
+            {
+                return;
+            }
+
+            foreach (AbnormalDayProfile profile in dayProfiles)
+            {
+                if (profile?.objectiveEncounters == null)
+                {
+                    continue;
+                }
+
+                foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                {
+                    if (rule == null)
+                    {
+                        continue;
+                    }
+
+                    rule.armed = false;
+                    rule.consumed = false;
+                    rule.placementPosition = default;
+                    rule.retryAt = 0f;
+                    rule.issueReported = false;
+                }
+            }
         }
 
         private void ScheduleRandomAttempt(float now)
@@ -410,6 +785,22 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (profile == null || profile.dayNumber < 1)
                     {
                         Debug.LogError($"[{nameof(AbnormalEventDirector)}] Day profile has an invalid day number.", this);
+                        continue;
+                    }
+
+                    if (profile.objectiveEncounters == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                    {
+                        if (rule == null || rule.objectiveId == ObjectiveId.None
+                            || rule.completedTask == null || rule.abnormalEvent == null
+                            || profile.events == null || !profile.events.Contains(rule.abnormalEvent))
+                        {
+                            Debug.LogError($"[{nameof(AbnormalEventDirector)}] Day {profile.dayNumber} has an incomplete objective encounter rule.", this);
+                        }
                     }
                 }
             }
@@ -423,6 +814,27 @@ namespace NightShiftJanitor.Gameplay.Stress
             globalGapAfterEvent = Mathf.Max(0f, globalGapAfterEvent);
             noEventChance = Mathf.Clamp01(noEventChance);
             recentEventWindow = Mathf.Max(1, recentEventWindow);
+            if (dayProfiles != null)
+            {
+                foreach (AbnormalDayProfile profile in dayProfiles)
+                {
+                    if (profile?.objectiveEncounters == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                    {
+                        if (rule == null)
+                        {
+                            continue;
+                        }
+
+                        rule.placementRadius = Mathf.Max(0f, rule.placementRadius);
+                        rule.retryInterval = Mathf.Max(0f, rule.retryInterval);
+                    }
+                }
+            }
         }
     }
 }

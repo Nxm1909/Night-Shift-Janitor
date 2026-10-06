@@ -71,6 +71,8 @@ namespace NightShiftJanitor.UI
 
             foreach (var objective in missionDefinition.objectives)
             {
+                if (objective.HiddenUntilActivated) continue;
+
                 TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 objectiveText.text = objective.Description;
                 objectiveText.gameObject.SetActive(true);
