@@ -15,7 +15,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     /// Setup:
     ///   1. Attach a Collider with Is Trigger = true.
     ///   2. Ensure the Player has the tag set in <see cref="playerTag"/>.
-    ///   3. Wire this Elevator into ShiftTimeManager's Inspector field.
+    ///   3. Give this GameObject the "shiftStarter" tag so ShiftTimeManager discovers it.
     /// </summary>
     [AddComponentMenu("Night Shift Janitor/TimeShift/Elevator")]
     [RequireComponent(typeof(Collider))]
