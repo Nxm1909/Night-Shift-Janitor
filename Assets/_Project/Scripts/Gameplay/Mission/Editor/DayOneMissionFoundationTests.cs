@@ -334,6 +334,53 @@ namespace NightShiftJanitor.Gameplay.Editor
             yield return new ExitPlayMode();
         }
 
+        [Test]
+        public void DayOneLightsDefinitionRequiresAllCleanupObjectives()
+        {
+            MissionDefinitionSO definition = AssetDatabase.LoadAssetAtPath<MissionDefinitionSO>(
+                "Assets/_Project/Settings/Missions/MissionsDayOne.asset");
+            Assert.That(definition, Is.Not.Null);
+            Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).ShowAfterObjectivesCompleted,
+                Is.EquivalentTo(new[] { ObjectiveId.CollectCan, ObjectiveId.CleanPuddle, ObjectiveId.SweepTrash, ObjectiveId.CleanBlood }));
+        }
+
+        [Test]
+        public void LightsAppearLastAfterBloodAndOtherCleanupWhilePreservingEarlySwitchProgress()
+        {
+            MissionSystem system = CreateMissionSystem();
+            MissionObjectiveState lights = system.ObjectiveStates[3];
+            lights.Defintion.ShowAfterObjectivesCompleted = new[]
+                { ObjectiveId.CollectCan, ObjectiveId.CleanPuddle, ObjectiveId.SweepTrash, ObjectiveId.CleanBlood };
+            system.AcceptMission();
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, 2f);
+            Assert.That(system.IsObjectiveVisible(lights), Is.False);
+            MissionEvents.ReportProgress(ObjectiveId.CollectCan, 3f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
+            Assert.That(system.IsObjectiveVisible(lights), Is.False);
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+            Assert.That(system.IsObjectiveVisible(lights), Is.False);
+            bool refreshedAfterBlood = false;
+            system.OnObjectiveUpdated += state =>
+            {
+                if (state == lights && system.IsObjectiveVisible(lights)) refreshedAfterBlood = true;
+            };
+            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True);
+            Assert.That(refreshedAfterBlood, Is.True);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(2f));
+
+            GameplayMissionSaveData snapshot = new GameplayMissionSaveData();
+            system.CaptureSaveData(snapshot);
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, 1f);
+            Assert.That(system.RestoreSaveData(snapshot), Is.True);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(2f));
+            snapshot.objectives.Find(item => item.objectiveId == (int)ObjectiveId.CleanBlood).progress = 0f;
+            Assert.That(system.RestoreSaveData(snapshot), Is.True);
+            Assert.That(system.IsObjectiveVisible(lights), Is.False);
+        }
+
         private MissionSystem CreateMissionSystem()
         {
             MissionDefinitionSO definition = ScriptableObject.CreateInstance<MissionDefinitionSO>();

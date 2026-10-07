@@ -27,6 +27,7 @@ namespace NightShiftJanitor.UI
         private bool _isDetailFrameEnabled;
         private BuyableItemDataSO _selectedItem;
         private ShopStation _currentStation;
+        public bool IsOpen => shopUI != null && shopUI.activeSelf;
 
         private void Awake()
         {
@@ -112,6 +113,11 @@ namespace NightShiftJanitor.UI
             ResetDetailFrame();
         }
         private void OnCloseButtonClicked()
+        {
+            CloseForCancel();
+        }
+
+        public void CloseForCancel()
         {
             PlayerInputs.Instance?.SwitchPlayerActionMap();
             shopUI.SetActive(false);

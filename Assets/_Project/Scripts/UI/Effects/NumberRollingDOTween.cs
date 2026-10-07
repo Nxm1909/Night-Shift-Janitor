@@ -28,6 +28,7 @@ namespace NightShiftJanitor.UI.Effects
         private TMP_Text textComponent;
         private int currentDisplayedValue = 0;
         private Tween rollTween;
+        private PlayerDataManager _playerDataManager;
 
         private void Awake()
         {
@@ -37,16 +38,19 @@ namespace NightShiftJanitor.UI.Effects
         private void OnEnable()
         {
             EconomySystem.OnMoneyChanged += AnimateToNewMoney;
+            BindPlayerDataManager();
         }
 
         private void OnDisable()
         {
             EconomySystem.OnMoneyChanged -= AnimateToNewMoney;
+            if (_playerDataManager != null) _playerDataManager.DataChanged -= RefreshFromSave;
             rollTween?.Kill();
         }
 
         private void Start()
         {
+            BindPlayerDataManager();
             if (EconomySystem.Instance != null)
             {
                 currentDisplayedValue = EconomySystem.Instance.CurrentMoney;
@@ -66,6 +70,23 @@ namespace NightShiftJanitor.UI.Effects
             }, targetValue, rollDuration)
             .SetEase(easeType)
             .SetUpdate(true);
+        }
+
+        private void BindPlayerDataManager()
+        {
+            PlayerDataManager liveManager = PlayerDataManager.Instance;
+            if (liveManager == null || liveManager == _playerDataManager) return;
+            if (_playerDataManager != null) _playerDataManager.DataChanged -= RefreshFromSave;
+            _playerDataManager = liveManager;
+            _playerDataManager.DataChanged += RefreshFromSave;
+        }
+
+        private void RefreshFromSave(PlayerSaveData _)
+        {
+            if (EconomySystem.Instance == null || textComponent == null) return;
+            rollTween?.Kill();
+            currentDisplayedValue = EconomySystem.Instance.CurrentMoney;
+            textComponent.text = $"{prefix}{currentDisplayedValue:N0}{suffix}";
         }
     }
 }

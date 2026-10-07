@@ -23,29 +23,46 @@ namespace NightShiftJanitor.UI
         /// <summary>Fade from transparent to black (use before a scene load).</summary>
         public IEnumerator FadeOut()
         {
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
             yield return Fade(0f, 1f);
         }
 
         /// <summary>Fade from black to transparent (use after a scene load).</summary>
         public IEnumerator FadeIn()
         {
+            if (canvasGroup == null) yield break;
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
             canvasGroup.alpha = 1f;
             yield return Fade(1f, 0f);
+            gameObject.SetActive(false);
         }
 
         private IEnumerator Fade(float from, float to)
         {
+            if (canvasGroup == null)
+            {
+                canvasGroup = GetComponent<CanvasGroup>();
+                if (canvasGroup == null) yield break;
+            }
             float elapsed = 0f;
             canvasGroup.alpha = from;
 
             while (elapsed < fadeDuration)
             {
-                elapsed += Time.deltaTime;
+                elapsed += Time.unscaledDeltaTime;
                 canvasGroup.alpha = Mathf.Lerp(from, to, elapsed / fadeDuration);
                 yield return null;
             }
 
             canvasGroup.alpha = to;
+        }
+
+        public void SetImmediate(float alpha)
+        {
+            if (canvasGroup == null)
+                canvasGroup = GetComponent<CanvasGroup>();
+            if (canvasGroup != null)
+                canvasGroup.alpha = Mathf.Clamp01(alpha);
         }
     }
 }

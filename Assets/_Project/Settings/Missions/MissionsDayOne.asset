@@ -35,6 +35,7 @@ MonoBehaviour:
     TargetAmount: 7
     displayMode: 0
     HiddenUntilActivated: 0
+    ShowAfterObjectivesCompleted: 01000000020000000400000006000000
   - ObjectiveId: 6
     Description: "Lau s\u1EA1ch v\u1EBFt m\xE1u"
     TargetAmount: 1

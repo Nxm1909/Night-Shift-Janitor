@@ -10,6 +10,7 @@ namespace NightShiftJanitor.Gameplay
         public int TargetAmount;
         public ObjectiveDisplayMode displayMode;
         public bool HiddenUntilActivated;
+        public ObjectiveId[] ShowAfterObjectivesCompleted = Array.Empty<ObjectiveId>();
     }
 
 }

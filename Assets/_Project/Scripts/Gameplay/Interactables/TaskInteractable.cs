@@ -4,6 +4,7 @@ using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Inventory;
 using UnityEngine.Events;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay
 {
@@ -35,6 +36,7 @@ namespace NightShiftJanitor.Gameplay
                 onCompleted?.Invoke();
                 if (destroyOnComplete)
                 {
+                    PersistentWorldObject.MarkRemoved(gameObject);
                     Destroy(gameObject);
                 }
             }

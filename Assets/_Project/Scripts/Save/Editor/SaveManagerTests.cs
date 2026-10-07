@@ -2,6 +2,15 @@ using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
+using System.Text.RegularExpressions;
+using System.Collections;
+using System.Linq;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using UnityEditor.SceneManagement;
 
 public sealed class SaveManagerTests
 {
@@ -20,8 +29,57 @@ public sealed class SaveManagerTests
         SaveManager.UseDefaultSaveService();
     }
 
+    [UnityTearDown]
+    public IEnumerator LeavePlayMode()
+    {
+        if (Application.isPlaying) yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator PauseReturnAfterNewGameAndDayReloadSkipsDialogAndDoesNotWriteAnotherSave()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        saveService = new FakeSaveService();
+        SaveManager.SetSaveService(saveService);
+        const string scenePath = "Assets/Scenes/SampleScene.unity";
+        SceneManager.LoadScene(scenePath);
+        for (int frame = 0; frame < 3; frame++) yield return null;
+        DayBootstrapper bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
+        Assert.That(bootstrapper.BeginNewGame(out string error), Is.True, error);
+        yield return null;
+
+        for (int cycle = 0; cycle < 2; cycle++)
+        {
+            if (cycle == 1)
+            {
+                Assert.That(bootstrapper.BeginNewGame(out error), Is.True, error);
+                Assert.That(PlayerDataManager.Instance.TrySaveDayCheckpoint(2, false, out error), Is.True, error);
+                DayBootstrapper.ContinueGameplayAfterSceneReload();
+                SceneManager.LoadScene(scenePath);
+                for (int frame = 0; frame < 3; frame++) yield return null;
+                bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
+                Assert.That(bootstrapper.CurrentDay, Is.EqualTo(2));
+            }
+            bootstrapper.PauseGameplay();
+            string[] savesBeforeReturn = SaveManager.GetSaveSlots().Select(slot => slot.SaveId).ToArray();
+            MenuScreenController menu = UnityEngine.Object.FindFirstObjectByType<MenuScreenController>();
+            Transform pause = menu.GetComponentsInChildren<Transform>(true).Single(item => item.name == "PausePanel");
+            Button returnButton = pause.GetComponentsInChildren<Button>(true).Single(button =>
+                button.GetComponentInChildren<Text>().text == "Trở về menu" ||
+                button.GetComponentInChildren<Text>().text == "Return to Menu");
+            returnButton.onClick.Invoke();
+            for (int frame = 0; frame < 3; frame++) yield return null;
+            bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
+            Assert.That(bootstrapper.IsGameplayActive, Is.False, "Return must reach Main Menu instead of opening the choice dialog.");
+            Assert.That(SaveManager.GetSaveSlots().Select(slot => slot.SaveId).ToArray(), Is.EqualTo(savesBeforeReturn),
+                "Direct Return must not write or prune any history entry, even when all three slots are full.");
+        }
+        yield return new ExitPlayMode();
+    }
+
     [Test]
-    public void Load_ReadsSelectedVersionOneSnapshot()
+    public void Load_ReadsSelectedCurrentVersionSnapshot()
     {
         saveService.AddSnapshot("save_day_2", CreateData(2, 35, 70), 100);
 
@@ -31,6 +89,22 @@ public sealed class SaveManagerTests
         Assert.That(data.run.currentDay, Is.EqualTo(2));
         Assert.That(data.stress.currentStress, Is.EqualTo(35));
         Assert.That(data.economy.money, Is.EqualTo(70));
+    }
+
+    [Test]
+    public void Load_MigratesVersionOneValuesToFreshDayCheckpoint()
+    {
+        const string legacy = "{\"savedAtUtcTicks\":100,\"data\":{\"saveVersion\":1,\"run\":{\"currentDay\":3},\"stress\":{\"currentStress\":42},\"economy\":{\"money\":125}}}";
+        saveService.AddJson("save_v1", legacy);
+
+        PlayerSaveData data = SaveManager.Load("save_v1");
+
+        Assert.That(data.saveVersion, Is.EqualTo(2));
+        Assert.That(data.run.currentDay, Is.EqualTo(3));
+        Assert.That(data.stress.currentStress, Is.EqualTo(42));
+        Assert.That(data.economy.money, Is.EqualTo(125));
+        Assert.That(data.gameplay.hasResumeState, Is.False);
+        Assert.That(SaveManager.GetSaveSlots()[0].SourceVersion, Is.EqualTo(1));
     }
 
     [Test]
@@ -48,7 +122,7 @@ public sealed class SaveManagerTests
     [Test]
     public void Load_RejectsFutureVersion()
     {
-        saveService.AddJson("save_future", "{\"savedAtUtcTicks\":100,\"data\":{\"saveVersion\":2}}");
+        saveService.AddJson("save_future", "{\"savedAtUtcTicks\":100,\"data\":{\"saveVersion\":3}}");
 
         Assert.That(SaveManager.Load("save_future"), Is.Null);
     }
@@ -85,10 +159,11 @@ public sealed class SaveManagerTests
 
         Assert.That(saveSlots[0].SaveId, Is.EqualTo("save_new"));
         Assert.That(saveSlots[1].SaveId, Is.EqualTo("save_old"));
+        Assert.That(saveSlots[0].SourceVersion, Is.EqualTo(PlayerSaveData.CurrentSaveVersion));
     }
 
     [Test]
-    public void Save_WritesPrettyVersionOneSnapshot()
+    public void Save_WritesPrettyVersionTwoSnapshot()
     {
         Assert.That(SaveManager.Save(new PlayerSaveData()), Is.True);
 
@@ -97,7 +172,7 @@ public sealed class SaveManagerTests
 
         Assert.That(saveId, Does.Match("^save_\\d{8}_\\d{4}_[a-f0-9]{4}$"));
         Assert.That(json, Does.Contain("\n"));
-        Assert.That(json, Does.Contain("\"saveVersion\": 1"));
+        Assert.That(json, Does.Contain("\"saveVersion\": 2"));
         Assert.That(json, Does.Contain("\"savedAtUtcTicks\":"));
     }
 
@@ -133,6 +208,51 @@ public sealed class SaveManagerTests
         Assert.That(SaveManager.Load(saveSlots[0].SaveId).economy.money, Is.EqualTo(999999));
     }
 
+    [Test]
+    public void SavedSessionIsAvailableForEverySuccessfulSavePath()
+    {
+        GameObject host = new GameObject("SavedSessionTest");
+        host.SetActive(false);
+        try
+        {
+            PlayerDataManager manager = host.AddComponent<PlayerDataManager>();
+            Assert.That(manager.HasSavedSession, Is.False);
+            Assert.That(manager.TryNewGame(out _), Is.True);
+            Assert.That(manager.HasSavedSession, Is.True);
+            Assert.That(manager.TrySaveDayCheckpoint(2, false, out _), Is.True);
+            Assert.That(manager.HasSavedSession, Is.True);
+            manager.Data.economy.money = 20;
+            Assert.That(manager.HasSavedSession, Is.True, "Returning uses the existing save without autosaving later changes.");
+            Assert.That(manager.SaveGame(), Is.True);
+            Assert.That(manager.HasSavedSession, Is.True);
+        }
+        finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    [Test]
+    public void FailedFirstSaveAndCancelledRestoreDoNotEnableDirectReturn()
+    {
+        GameObject host = new GameObject("FailedSessionTest");
+        host.SetActive(false);
+        try
+        {
+            PlayerDataManager manager = host.AddComponent<PlayerDataManager>();
+            saveService.FailWrites = true;
+            LogAssert.Expect(LogType.Error, new Regex("Failed to write save file:"));
+            Assert.That(manager.TryNewGame(out _), Is.False);
+            Assert.That(manager.HasSavedSession, Is.False);
+            saveService.FailWrites = false;
+            saveService.AddSnapshot("saved", CreateData(2, 0, 0), 100);
+            Assert.That(manager.TryLoadGame("saved", out _), Is.True);
+            manager.CancelPendingRestore();
+            Assert.That(manager.HasSavedSession, Is.False);
+            Assert.That(manager.TryLoadGame("saved", out _), Is.True);
+            manager.CompletePendingRestore();
+            Assert.That(manager.HasSavedSession, Is.True);
+        }
+        finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
     private static PlayerSaveData CreateData(int day, int stress, int money)
     {
         return new PlayerSaveData
@@ -145,11 +265,13 @@ public sealed class SaveManagerTests
 
     private sealed class FakeSaveService : ISaveService
     {
+        public bool FailWrites;
         private readonly Dictionary<string, string> jsonBySaveId = new Dictionary<string, string>();
         private readonly Dictionary<string, long> writeTicksBySaveId = new Dictionary<string, long>();
 
         public void Save(string saveId, string json)
         {
+            if (FailWrites) throw new System.IO.IOException("Simulated write failure");
             jsonBySaveId[saveId] = json;
             writeTicksBySaveId[saveId] = DateTime.UtcNow.Ticks;
         }

@@ -42,6 +42,40 @@ namespace NightShiftJanitor.Gameplay.Stress
         public float FractionalStress => (float)_fractionalStress;
         public float AutomaticStressUsedThisShift => (float)_automaticStressUsedThisShift;
 
+        public void CaptureSaveData(StressSaveData data)
+        {
+            if (data == null) return;
+            data.fractionalStress = _fractionalStress;
+            data.automaticStressUsedThisShift = _automaticStressUsedThisShift;
+            data.darknessExposureSeconds = _darknessExposureSeconds;
+            data.lastProgress = _lastProgress;
+            data.highestProcessedProgress = _highestProcessedProgress;
+            data.hasProgress = _hasProgress;
+        }
+
+        public bool RestoreSaveData(StressSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+
+            _fractionalStress = data.fractionalStress;
+            _automaticStressUsedThisShift = data.automaticStressUsedThisShift;
+            _darknessExposureSeconds = data.darknessExposureSeconds;
+            _lastProgress = data.lastProgress;
+            _highestProcessedProgress = data.highestProcessedProgress;
+            _hasProgress = data.hasProgress;
+            return true;
+        }
+
+        public bool CanRestoreSaveData(StressSaveData data)
+        {
+            return data != null && !double.IsNaN(data.fractionalStress) && !double.IsInfinity(data.fractionalStress) &&
+                   !double.IsNaN(data.automaticStressUsedThisShift) && !double.IsInfinity(data.automaticStressUsedThisShift) &&
+                   data.fractionalStress >= 0d && data.automaticStressUsedThisShift >= 0d &&
+                   IsFinite(data.darknessExposureSeconds) && IsFinite(data.lastProgress) && IsFinite(data.highestProcessedProgress) &&
+                   data.darknessExposureSeconds >= 0f && data.lastProgress >= 0f && data.lastProgress <= 1f &&
+                   data.highestProcessedProgress >= 0f && data.highestProcessedProgress <= 1f;
+        }
+
         private void OnEnable()
         {
             if (shiftEventChannel != null)
@@ -225,5 +259,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             darknessGraceSeconds = Mathf.Max(0f, darknessGraceSeconds);
             darknessExtraRate = Mathf.Max(0f, darknessExtraRate);
         }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 }

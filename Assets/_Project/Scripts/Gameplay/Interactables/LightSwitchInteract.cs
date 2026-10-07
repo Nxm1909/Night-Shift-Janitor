@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NightShiftJanitor.Core.Interfaces;
 using UnityEngine;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay
 {
@@ -36,6 +37,9 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => _lightsOn ? turnOffPrompt : turnOnPrompt;
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn;
+        public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
+
+        public void ResetToAuthoredState() => SetLights(startWithLightsOn);
 
         private void Awake()
         {

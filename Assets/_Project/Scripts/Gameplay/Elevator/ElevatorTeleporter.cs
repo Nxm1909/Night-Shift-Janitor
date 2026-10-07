@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
@@ -48,6 +49,40 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 RemoveInvalidOccupants();
                 return occupantColliders.Count;
             }
+        }
+
+        public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
+
+        public void CaptureSaveData(ElevatorTeleporterSaveData data)
+        {
+            if (data == null) return;
+            data.stableId = PersistentId;
+            data.cooldownRemainingSeconds = Mathf.Max(0f, blockedUntil - Time.time);
+        }
+
+        public bool CanRestoreSaveData(ElevatorTeleporterSaveData data)
+        {
+            return data != null && data.stableId == PersistentId &&
+                   !float.IsNaN(data.cooldownRemainingSeconds) && !float.IsInfinity(data.cooldownRemainingSeconds) &&
+                   data.cooldownRemainingSeconds >= 0f;
+        }
+
+        public bool RestoreSaveData(ElevatorTeleporterSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+            blockedUntil = Time.time + data.cooldownRemainingSeconds;
+            return true;
+        }
+
+        public void RefreshOccupantsAfterRestore()
+        {
+            occupantColliders.Clear();
+            colliderRoots.Clear();
+            Collider cabinCollider = GetComponent<Collider>();
+            if (cabinCollider == null || !cabinCollider.enabled) return;
+            Bounds bounds = cabinCollider.bounds;
+            foreach (Collider other in Physics.OverlapBox(bounds.center, bounds.extents, transform.rotation, ~0, QueryTriggerInteraction.Collide))
+                if (other != cabinCollider && other.enabled) RegisterCollider(other);
         }
 
         /// <summary>

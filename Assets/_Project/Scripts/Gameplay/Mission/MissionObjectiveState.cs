@@ -26,6 +26,13 @@ namespace NightShiftJanitor.Gameplay
             IsActive = true;
             return true;
         }
+
+        public void Restore(float progress, bool active)
+        {
+            if (Defintion == null) return;
+            CurrentProgress = Mathf.Clamp(progress, 0f, Defintion.TargetAmount);
+            IsActive = active;
+        }
     }
 }
 

@@ -5,6 +5,7 @@ using UnityEngine.Events;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -98,11 +99,38 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
         public float CooldownRemaining => Mathf.Max(0f, _cooldownUntil - Time.time);
         public int ActivationCount => _activationCount;
+        public bool IsStableForSave => !_isActive && IsResetComplete && _sfxFadeRoutine == null;
         public AbnormalTriggerMode TriggerMode => triggerMode;
         public float SelectionWeight => selectionWeight;
         public ObjectiveId PreferredObjectiveId => preferredObjectiveId;
         public float PreferredObjectiveMultiplier => preferredObjectiveMultiplier;
         public string RepetitionFamily => repetitionFamily;
+        public string StableSaveId => "ab:" + PersistentWorldObject.EnsureIdentity(gameObject).StableId;
+
+        public void CaptureSaveData(AbnormalEventSaveData data)
+        {
+            data.eventId = StableSaveId;
+            data.activationCount = _activationCount;
+            data.cooldownRemainingSeconds = CooldownRemaining;
+        }
+
+        public bool CanRestoreSaveData(AbnormalEventSaveData data)
+        {
+            return data != null && data.eventId == StableSaveId && data.activationCount >= 0
+                && IsFinite(data.cooldownRemainingSeconds) && data.cooldownRemainingSeconds >= 0f;
+        }
+
+        public void RestoreSaveData(AbnormalEventSaveData data)
+        {
+            _isActive = false;
+            _activationCount = data.activationCount;
+            _cooldownUntil = Time.time + data.cooldownRemainingSeconds;
+        }
+
+        public void SetGameplayPaused(bool paused)
+        {
+            ResolvePreparedPresentation().SetPaused(paused);
+        }
 
         public bool PrefersActiveObjective(IReadOnlyList<MissionObjectiveState> objectiveStates)
         {
@@ -580,6 +608,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             sfxVolume = Mathf.Clamp01(sfxVolume);
             sfxFadeOutSeconds = Mathf.Max(0f, sfxFadeOutSeconds);
         }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private void Reset()
         {

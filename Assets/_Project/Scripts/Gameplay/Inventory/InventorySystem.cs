@@ -1,6 +1,8 @@
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
+using NightShiftJanitor.Save;
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Inventory
@@ -8,6 +10,9 @@ namespace NightShiftJanitor.Gameplay.Inventory
     public class InventorySystem : MonoBehaviour
     {
         public static InventorySystem Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSingleton() => Instance = null;
         [SerializeField] private Transform playerCamera;
         [SerializeField] private Transform handPivot;
         public ItemDataSO ActiveItemOnHand { get; private set; }
@@ -34,6 +39,85 @@ namespace NightShiftJanitor.Gameplay.Inventory
         }
 
         public GameObject ActiveHeldVisual => activeItemOnHand;
+        public int ActiveSlotIndex => activeSlotIndex;
+
+        public void CaptureSaveData(GameplayInventorySaveData data)
+        {
+            if (data == null) return;
+            EnsureSlotsInitialized();
+            data.captured = slots.Length == 5;
+            data.activeSlotIndex = activeSlotIndex;
+            FlashlightHeldVisual flashlight = activeItemOnHand != null ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
+            data.flashlightOn = flashlight != null && flashlight.IsOn;
+            data.slots.Clear();
+            foreach (InventorySlot slot in slots)
+            {
+                data.slots.Add(new InventoryItemSaveData
+                {
+                    itemId = slot != null && !slot.IsEmpty ? slot.itemData.ItemId : string.Empty,
+                    quantity = slot != null && !slot.IsEmpty ? slot.quantity : 0
+                });
+            }
+        }
+
+        public bool RestoreSaveData(GameplayInventorySaveData data, IReadOnlyList<ItemDataSO> catalog)
+        {
+            if (!TryResolveSaveData(data, catalog, out ItemDataSO[] resolved)) return false;
+
+            if (activeItemOnHand != null) Destroy(activeItemOnHand);
+            activeItemOnHand = null;
+            ActiveItemOnHand = null;
+            for (int i = 0; i < 5; i++)
+            {
+                slots[i].itemData = resolved[i];
+                slots[i].quantity = resolved[i] == null ? 0 : data.slots[i].quantity;
+                OnSlotUpdate?.Invoke(i, slots[i]);
+            }
+            activeSlotIndex = data.activeSlotIndex;
+            HandleHeldItem();
+            FlashlightHeldVisual flashlight = activeItemOnHand != null ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
+            if (flashlight != null) flashlight.SetLit(data.flashlightOn);
+            OnActiveSlotChanged?.Invoke(activeSlotIndex);
+            return true;
+        }
+
+        public bool CanRestoreSaveData(GameplayInventorySaveData data, IReadOnlyList<ItemDataSO> catalog)
+        {
+            return TryResolveSaveData(data, catalog, out _);
+        }
+
+        private bool TryResolveSaveData(GameplayInventorySaveData data, IReadOnlyList<ItemDataSO> catalog, out ItemDataSO[] resolved)
+        {
+            EnsureSlotsInitialized();
+            resolved = null;
+            if (data == null || !data.captured || data.slots == null || data.slots.Count != 5 || slots.Length != 5 ||
+                data.activeSlotIndex < -1 || data.activeSlotIndex >= 5 || catalog == null)
+                return false;
+
+            ItemDataSO[] candidate = new ItemDataSO[5];
+            for (int i = 0; i < 5; i++)
+            {
+                InventoryItemSaveData saved = data.slots[i];
+                if (saved == null || saved.quantity < 0) return false;
+                if (string.IsNullOrEmpty(saved.itemId))
+                {
+                    if (saved.quantity != 0) return false;
+                    continue;
+                }
+                if (saved.quantity <= 0) return false;
+                for (int itemIndex = 0; itemIndex < catalog.Count; itemIndex++)
+                {
+                    if (catalog[itemIndex] != null && string.Equals(catalog[itemIndex].ItemId, saved.itemId, StringComparison.Ordinal))
+                    {
+                        candidate[i] = catalog[itemIndex];
+                        break;
+                    }
+                }
+                if (candidate[i] == null) return false;
+            }
+            resolved = candidate;
+            return true;
+        }
 
         private void Awake()
         {
@@ -234,7 +318,10 @@ namespace NightShiftJanitor.Gameplay.Inventory
             if (slot.itemData.WorldPrefab != null)
             {
                 Vector3 spawnPos = playerCamera.position + playerCamera.forward * 1.2f + Vector3.up * 0.2f;
-                Instantiate(slot.itemData.WorldPrefab, spawnPos, playerCamera.rotation);
+                GameObject spawned = Instantiate(slot.itemData.WorldPrefab, spawnPos, playerCamera.rotation);
+                WorldItemPickup pickup = spawned.GetComponentInChildren<WorldItemPickup>(true);
+                if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
+                else Debug.LogWarning($"Dropped item prefab '{spawned.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawned);
             }
 
             return RemoveItem(slotIndex, amount);

@@ -6,6 +6,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     {
         [SerializeField] private StressSystem stressSystem;
         [SerializeField] private PlayerDataManager playerDataManager;
+        private bool _synchronizationSuspended;
 
         private void OnEnable()
         {
@@ -13,16 +14,30 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 stressSystem.StressChanged += OnStressChanged;
             }
-
+            BindPlayerDataManager();
             if (playerDataManager != null)
-            {
                 playerDataManager.DataChanged += OnPlayerDataChanged;
-            }
         }
 
         private void Start()
         {
+            BindPlayerDataManager();
+            if (playerDataManager != null)
+                playerDataManager.DataChanged -= OnPlayerDataChanged;
+            if (playerDataManager != null)
+                playerDataManager.DataChanged += OnPlayerDataChanged;
             SynchronizeFromSave();
+        }
+
+        public void BindPlayerDataManager()
+        {
+            PlayerDataManager liveManager = PlayerDataManager.Instance;
+            if (liveManager != null && playerDataManager != liveManager)
+            {
+                if (playerDataManager != null)
+                    playerDataManager.DataChanged -= OnPlayerDataChanged;
+                playerDataManager = liveManager;
+            }
         }
 
         private void OnDisable()
@@ -46,9 +61,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
+        public void SetSynchronizationSuspended(bool suspended)
+        {
+            _synchronizationSuspended = suspended;
+        }
+
         private void OnStressChanged(StressChange change)
         {
-            if (playerDataManager == null)
+            if (_synchronizationSuspended || playerDataManager == null)
             {
                 return;
             }
@@ -66,7 +86,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnPlayerDataChanged(PlayerSaveData data)
         {
-            if (data != null && stressSystem != null)
+            if (!_synchronizationSuspended && playerDataManager != null && !playerDataManager.IsRestorePending && data != null && stressSystem != null)
             {
                 stressSystem.SetStress(data.stress.currentStress, this);
             }

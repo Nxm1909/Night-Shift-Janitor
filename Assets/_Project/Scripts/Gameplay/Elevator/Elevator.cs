@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
@@ -28,6 +29,26 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private bool _playerInside;
         private bool _fired;
+
+        public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
+
+        public void CaptureSaveData(ElevatorSaveData data)
+        {
+            if (data == null) return;
+            data.stableId = PersistentId;
+            data.playerInside = _playerInside;
+            data.fired = _fired;
+        }
+
+        public bool CanRestoreSaveData(ElevatorSaveData data) => data != null && data.stableId == PersistentId && (!data.fired || !data.playerInside);
+
+        public bool RestoreSaveData(ElevatorSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+            _playerInside = data.playerInside;
+            _fired = data.fired;
+            return true;
+        }
 
         private void OnTriggerEnter(Collider other)
         {

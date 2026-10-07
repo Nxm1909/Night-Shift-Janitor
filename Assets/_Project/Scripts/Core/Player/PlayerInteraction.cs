@@ -21,6 +21,16 @@ public class PlayerInteraction : MonoBehaviour
     private float _feedbackRemaining;
     private Ray _debugRay;
 
+    public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
+
+    public void CancelCurrentInteraction()
+    {
+        _hasInteractedThisHeld = false;
+        StopHeldUseAudio();
+        ResetHold();
+        if (promptText != null) promptText.gameObject.SetActive(false);
+    }
+
     private void Awake()
     {
         heldItemUseController ??= GetComponent<PlayerItemUseController>();

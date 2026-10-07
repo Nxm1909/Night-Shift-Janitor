@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEngine;
 
@@ -15,8 +16,25 @@ public sealed class JsonFileSaveService : ISaveService
     public void Save(string saveId, string json)
     {
         string path = GetPath(saveId);
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        File.WriteAllText(path, json);
+        string directory = Path.GetDirectoryName(path);
+        Directory.CreateDirectory(directory);
+        string temporaryPath = path + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(json);
+            using (FileStream stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(true);
+            }
+
+            File.Move(temporaryPath, path);
+        }
+        catch
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            throw;
+        }
     }
 
     public string Load(string saveId)

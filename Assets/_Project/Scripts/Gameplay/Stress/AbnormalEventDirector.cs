@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Save;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
@@ -49,11 +50,214 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _shiftWasRunning;
         private bool _objectiveEncounterShiftRunning;
         private bool _contextErrorReported;
+        private bool _gameplayPaused;
         private System.Random _random;
         private readonly AbnormalSelectionHistory _selectionHistory = new();
         private int _attemptIndex;
 
         public AbnormalContext CurrentContext { get; private set; }
+
+        public void SetGameplayPaused(bool paused)
+        {
+            if (_gameplayPaused == paused) return;
+            _gameplayPaused = paused;
+            HashSet<AbnormalEvent> unique = new HashSet<AbnormalEvent>();
+            foreach (AbnormalEvent abnormalEvent in events)
+                if (abnormalEvent != null && unique.Add(abnormalEvent)) abnormalEvent.SetGameplayPaused(paused);
+            foreach (AbnormalEvent abnormalEvent in GetActiveEvents(CurrentContext.Day))
+                if (abnormalEvent != null && unique.Add(abnormalEvent)) abnormalEvent.SetGameplayPaused(paused);
+        }
+        public bool IsStableForSave
+        {
+            get => IsStableForSaveForDay(CurrentContext.Day);
+        }
+
+        public bool IsStableForSaveForDay(int day)
+        {
+            if (_activeEvent != null || _activeObjectiveEncounterEvent != null || HasArmedObjectiveEncounter(day))
+                return false;
+            IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(day);
+            for (int i = 0; i < activeEvents.Count; i++)
+                if (activeEvents[i] != null && !activeEvents[i].IsStableForSave) return false;
+            return true;
+        }
+
+        public bool TryCaptureSaveData(GameplayAbnormalSaveData data, int day, out string error)
+        {
+            if (data == null || !IsStableForSaveForDay(day))
+            {
+                error = "The abnormal-event scheduler is not in a stable state.";
+                return false;
+            }
+
+            data.captured = false;
+            data.events.Clear();
+            data.recentEventIds.Clear();
+            data.consumedEncounterIds.Clear();
+            IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(day);
+            HashSet<string> eventIds = new HashSet<string>(System.StringComparer.Ordinal);
+            for (int i = 0; i < activeEvents.Count; i++)
+            {
+                AbnormalEvent item = activeEvents[i];
+                if (item == null) continue;
+                if (!eventIds.Add(item.StableSaveId))
+                {
+                    error = "The abnormal-event list contains duplicate save identities.";
+                    return false;
+                }
+                AbnormalEventSaveData saved = new AbnormalEventSaveData();
+                item.CaptureSaveData(saved);
+                data.events.Add(saved);
+            }
+
+            if (!_selectionHistory.CaptureIds(data.recentEventIds, item => item.StableSaveId))
+            {
+                error = "The abnormal-event history could not be captured.";
+                return false;
+            }
+
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile?.objectiveEncounters != null)
+            {
+                foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                {
+                    if (rule != null && rule.consumed)
+                        data.consumedEncounterIds.Add(GetObjectiveEncounterSaveId(day, rule));
+                }
+            }
+
+            data.nextEvaluationRemainingSeconds = Mathf.Max(0f, _nextEvaluationAt - Time.time);
+            data.nextRandomAttemptRemainingSeconds = Mathf.Max(0f, _nextRandomAttemptAt - Time.time);
+            data.globalCooldownRemainingSeconds = Mathf.Max(0f, _globalCooldownUntil - Time.time);
+            data.shiftWasRunning = shiftTimeManager != null && shiftTimeManager.CurrentPhase == ShiftPhase.IN_PROGRESS;
+            data.objectiveEncounterShiftRunning = _objectiveEncounterShiftRunning || data.shiftWasRunning;
+            data.attemptIndex = Mathf.Max(0, _attemptIndex);
+            data.captured = true;
+            error = null;
+            return true;
+        }
+
+        public bool CanRestoreSaveData(GameplayAbnormalSaveData data, int day, out string error)
+        {
+            error = "The abnormal-event state is missing or invalid.";
+            if (data == null || !data.captured || data.events == null || data.recentEventIds == null || data.consumedEncounterIds == null ||
+                !IsFinite(data.nextEvaluationRemainingSeconds) || data.nextEvaluationRemainingSeconds < 0f ||
+                !IsFinite(data.nextRandomAttemptRemainingSeconds) || data.nextRandomAttemptRemainingSeconds < 0f ||
+                !IsFinite(data.globalCooldownRemainingSeconds) || data.globalCooldownRemainingSeconds < 0f ||
+                data.attemptIndex < 0 || data.recentEventIds.Count > Mathf.Max(1, recentEventWindow))
+                return false;
+
+            Dictionary<string, AbnormalEvent> available = BuildSaveEventMap(day, out error);
+            if (available == null || available.Count != data.events.Count) return false;
+            HashSet<string> restoredIds = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (AbnormalEventSaveData saved in data.events)
+            {
+                if (saved == null || string.IsNullOrWhiteSpace(saved.eventId) || !restoredIds.Add(saved.eventId) ||
+                    !available.TryGetValue(saved.eventId, out AbnormalEvent item) || !item.CanRestoreSaveData(saved))
+                {
+                    error = "An abnormal-event save entry does not match this scene.";
+                    return false;
+                }
+            }
+
+            foreach (string id in data.recentEventIds)
+            {
+                if (string.IsNullOrWhiteSpace(id) || !available.ContainsKey(id))
+                {
+                    error = "The abnormal-event history does not match this scene.";
+                    return false;
+                }
+            }
+
+            HashSet<string> knownEncounters = GetObjectiveEncounterSaveIds(day);
+            HashSet<string> consumed = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (string id in data.consumedEncounterIds)
+            {
+                if (string.IsNullOrWhiteSpace(id) || !consumed.Add(id) || !knownEncounters.Contains(id))
+                {
+                    error = "A completed abnormal encounter does not match this scene.";
+                    return false;
+                }
+            }
+
+            error = null;
+            return true;
+        }
+
+        public bool RestoreSaveData(GameplayAbnormalSaveData data, int day)
+        {
+            if (!CanRestoreSaveData(data, day, out _)) return false;
+            Dictionary<string, AbnormalEvent> available = BuildSaveEventMap(day, out _);
+            foreach (AbnormalEventSaveData saved in data.events)
+                available[saved.eventId].RestoreSaveData(saved);
+
+            if (!_selectionHistory.RestoreIds(data.recentEventIds, id => available.TryGetValue(id, out AbnormalEvent item) ? item : null))
+                return false;
+
+            HashSet<string> consumed = new HashSet<string>(data.consumedEncounterIds, System.StringComparer.Ordinal);
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile?.objectiveEncounters != null)
+            {
+                foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                {
+                    if (rule == null) continue;
+                    rule.armed = false;
+                    rule.consumed = consumed.Contains(GetObjectiveEncounterSaveId(day, rule));
+                    rule.placementPosition = default;
+                    rule.retryAt = 0f;
+                    rule.issueReported = false;
+                }
+            }
+
+            _activeEvent = null;
+            _activeObjectiveEncounterEvent = null;
+            _nextEvaluationAt = Time.time + data.nextEvaluationRemainingSeconds;
+            _nextRandomAttemptAt = Time.time + data.nextRandomAttemptRemainingSeconds;
+            _globalCooldownUntil = Time.time + data.globalCooldownRemainingSeconds;
+            _attemptIndex = data.attemptIndex;
+            _shiftWasRunning = data.shiftWasRunning;
+            _objectiveEncounterShiftRunning = data.objectiveEncounterShiftRunning;
+            _random = useFixedSeed ? new System.Random(fixedSeed) : new System.Random();
+            CurrentContext = BuildContext();
+            return true;
+        }
+
+        private Dictionary<string, AbnormalEvent> BuildSaveEventMap(int day, out string error)
+        {
+            Dictionary<string, AbnormalEvent> result = new Dictionary<string, AbnormalEvent>(System.StringComparer.Ordinal);
+            foreach (AbnormalEvent item in GetActiveEvents(day))
+            {
+                if (item == null) continue;
+                string id = item.StableSaveId;
+                if (result.ContainsKey(id))
+                {
+                    error = "The abnormal-event list contains duplicate save identities.";
+                    return null;
+                }
+                result.Add(id, item);
+            }
+            error = null;
+            return result;
+        }
+
+        private HashSet<string> GetObjectiveEncounterSaveIds(int day)
+        {
+            HashSet<string> result = new HashSet<string>(System.StringComparer.Ordinal);
+            AbnormalDayProfile profile = FindDayProfile(day);
+            if (profile?.objectiveEncounters == null) return result;
+            foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                if (rule != null) result.Add(GetObjectiveEncounterSaveId(day, rule));
+            return result;
+        }
+
+        private static string GetObjectiveEncounterSaveId(int day, ObjectiveEncounterRule rule)
+        {
+            string taskId = rule.completedTask != null
+                ? PersistentWorldObject.EnsureIdentity(rule.completedTask.gameObject).StableId
+                : string.Empty;
+            string eventId = rule.abnormalEvent != null ? rule.abnormalEvent.StableSaveId : string.Empty;
+            return $"enc:{day}:{(int)rule.objectiveId}:{taskId}:{eventId}";
+        }
 
         [System.Serializable]
         private sealed class AbnormalDayProfile
@@ -156,6 +360,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Update()
         {
+            if (_gameplayPaused || (dayBootstrapper != null && !dayBootstrapper.IsGameplayActive)) return;
             if (!HasRequiredContext())
             {
                 _activeEvent?.Stop();
@@ -641,6 +846,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             return false;
         }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private MissionObjectiveState FindObjectiveState(ObjectiveId objectiveId)
         {

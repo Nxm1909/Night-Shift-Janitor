@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.TimeShift;
@@ -21,6 +22,7 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Button endShiftButton;
 
         private readonly List<TMP_Text> objectiveTexts = new List<TMP_Text>();
+        public bool IsOpen => previewPanel != null && previewPanel.activeSelf;
 
         private void Awake()
         {
@@ -47,11 +49,24 @@ namespace NightShiftJanitor.UI
         }
         private void OnEnable()
         {
+            if (missionSystem == null) return;
             missionSystem.AllObjectivesCompleted += ShowEndShiftButton;
+            missionSystem.OnObjectiveUpdated += RefreshOpenObjectives;
+            missionSystem.StateRestored += RefreshOpenObjectives;
         }
         private void OnDisable()
         {
+            if (missionSystem == null) return;
             missionSystem.AllObjectivesCompleted -= ShowEndShiftButton;
+            missionSystem.OnObjectiveUpdated -= RefreshOpenObjectives;
+            missionSystem.StateRestored -= RefreshOpenObjectives;
+        }
+
+        private void RefreshOpenObjectives(MissionObjectiveState state) => RefreshOpenObjectives();
+
+        private void RefreshOpenObjectives()
+        {
+            if (IsOpen) RefreshObjectiveTexts();
         }
 
         public void Open()
@@ -65,13 +80,31 @@ namespace NightShiftJanitor.UI
 
             missionNameText.text = missionDefinition.missionName;
 
+            RefreshObjectiveTexts();
+            previewPanel.SetActive(true);
+            PlayerInputs.Instance?.SwitchUIActionMap();
+        }
+
+        private void RefreshObjectiveTexts()
+        {
+
             foreach (TMP_Text objectiveText in objectiveTexts)
                 Destroy(objectiveText.gameObject);
             objectiveTexts.Clear();
 
-            foreach (var objective in missionDefinition.objectives)
+            foreach (var objective in missionDefinition.objectives.OrderBy(
+                item => item.ShowAfterObjectivesCompleted?.Length > 0))
             {
-                if (objective.HiddenUntilActivated) continue;
+                if (missionSystem != null && missionSystem.IsAccepted)
+                {
+                    bool visible = false;
+                    foreach (MissionObjectiveState state in missionSystem.ObjectiveStates)
+                        if (state.Defintion.ObjectiveId == objective.ObjectiveId)
+                            visible = missionSystem.IsObjectiveVisible(state);
+                    if (!visible) continue;
+                }
+                else if (objective.HiddenUntilActivated ||
+                    (objective.ShowAfterObjectivesCompleted != null && objective.ShowAfterObjectivesCompleted.Length > 0)) continue;
 
                 TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 objectiveText.text = objective.Description;
@@ -79,8 +112,6 @@ namespace NightShiftJanitor.UI
                 objectiveTexts.Add(objectiveText);
             }
 
-            previewPanel.SetActive(true);
-            PlayerInputs.Instance?.SwitchUIActionMap();
         }
 
         public void Close()

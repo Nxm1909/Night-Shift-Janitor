@@ -7,6 +7,9 @@ namespace NightShiftJanitor.Core
     /// </summary>
     public class PlayerLook : MonoBehaviour
     {
+        public const float MinimumSensitivityMultiplier = 0.01f;
+        public const float MaximumSensitivityMultiplier = 10f;
+        public static PlayerLook Instance { get; private set; }
         [Header("References")]
         [Tooltip("The camera transform to rotate vertically. If not assigned, will attempt to find Main Camera or child Camera.")]
         [SerializeField] private Transform playerCamera;
@@ -24,11 +27,37 @@ namespace NightShiftJanitor.Core
         [SerializeField] private bool lockCursorOnStart = true;
 
         private float _cameraPitch = 0f;
+        private float _authoredSensitivityX;
+        private float _authoredSensitivityY;
+        private float _sensitivityMultiplier = 1f;
 
         public Transform PlayerCamera => playerCamera;
+        public float SensitivityMultiplier => _sensitivityMultiplier;
+        public float CameraPitch => _cameraPitch;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSingleton() => Instance = null;
+
+        public void SetSensitivityMultiplier(float multiplier)
+        {
+            _sensitivityMultiplier = float.IsNaN(multiplier) || float.IsInfinity(multiplier)
+                ? 1f : Mathf.Clamp(multiplier, MinimumSensitivityMultiplier, MaximumSensitivityMultiplier);
+            mouseSensitivityX = _authoredSensitivityX * _sensitivityMultiplier;
+            mouseSensitivityY = _authoredSensitivityY * _sensitivityMultiplier;
+        }
+
+        public void RestoreCameraPitch(float pitch)
+        {
+            _cameraPitch = Mathf.Clamp(pitch > 180f ? pitch - 360f : pitch, minPitchAngle, maxPitchAngle);
+            if (playerCamera != null)
+                playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
+        }
 
         private void Awake()
         {
+            Instance = this;
+            _authoredSensitivityX = mouseSensitivityX;
+            _authoredSensitivityY = mouseSensitivityY;
             if (playerCamera == null)
             {
                 if (Camera.main != null && Camera.main.transform.IsChildOf(transform))
@@ -46,9 +75,15 @@ namespace NightShiftJanitor.Core
             }
         }
 
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
         private void Start()
         {
-            if (lockCursorOnStart)
+            SetSensitivityMultiplier(PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f));
+            if (lockCursorOnStart && !PlayerInputs.MenuEntryRequested)
             {
                 SetCursorState(true);
             }

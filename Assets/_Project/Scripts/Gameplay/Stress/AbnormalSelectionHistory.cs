@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
@@ -9,6 +10,34 @@ namespace NightShiftJanitor.Gameplay.Stress
         private readonly List<AbnormalEvent> recentEvents = new();
 
         public AbnormalEvent LastEvent => recentEvents.Count == 0 ? null : recentEvents[0];
+
+        public bool CaptureIds(List<string> target, Func<AbnormalEvent, string> getId)
+        {
+            if (target == null || getId == null) return false;
+            target.Clear();
+            foreach (AbnormalEvent item in recentEvents)
+            {
+                string id = getId(item);
+                if (string.IsNullOrWhiteSpace(id)) return false;
+                target.Add(id);
+            }
+            return true;
+        }
+
+        public bool RestoreIds(IReadOnlyList<string> ids, Func<string, AbnormalEvent> resolve)
+        {
+            if (ids == null || resolve == null) return false;
+            List<AbnormalEvent> restored = new List<AbnormalEvent>(ids.Count);
+            foreach (string id in ids)
+            {
+                AbnormalEvent item = resolve(id);
+                if (item == null) return false;
+                restored.Add(item);
+            }
+            recentEvents.Clear();
+            recentEvents.AddRange(restored);
+            return true;
+        }
 
         public void Clear() => recentEvents.Clear();
 

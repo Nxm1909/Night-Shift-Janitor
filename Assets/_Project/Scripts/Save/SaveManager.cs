@@ -27,12 +27,15 @@ public static class SaveManager
         try
         {
             ImportLegacySaveIfNeeded();
-            Normalize(data);
+            PlayerSaveData candidate = JsonUtility.FromJson<PlayerSaveData>(JsonUtility.ToJson(data));
+            if (candidate == null) throw new InvalidOperationException("Save data could not be copied.");
+            Normalize(candidate);
             BeforeSave?.Invoke();
             SaveSnapshot snapshot = new SaveSnapshot
             {
-                savedAtUtcTicks = DateTime.UtcNow.Ticks,
-                data = data
+                savedAtUtcTicks = GetNextTimestamp(),
+                sourceVersion = PlayerSaveData.CurrentSaveVersion,
+                data = candidate
             };
 
             saveService.Save(CreateSaveId(), JsonUtility.ToJson(snapshot, true));
@@ -102,7 +105,7 @@ public static class SaveManager
             {
                 if (TryLoadSnapshot(saveId, out SaveSnapshot snapshot))
                 {
-                    saveSlots.Add(new SaveSlotInfo(saveId, snapshot.savedAtUtcTicks));
+                    saveSlots.Add(new SaveSlotInfo(saveId, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion));
                 }
             }
 
@@ -120,6 +123,30 @@ public static class SaveManager
         {
             Debug.LogError($"Failed to list save files: {exception.Message}");
             return new SaveSlotInfo[0];
+        }
+    }
+
+    public static bool TryGetSaveSlots(out SaveSlotInfo[] slots, out string error)
+    {
+        try
+        {
+            ImportLegacySaveIfNeeded();
+            List<SaveSlotInfo> result = new List<SaveSlotInfo>();
+            foreach (string id in saveService.ListSaveIds())
+            {
+                if (TryLoadSnapshot(id, out SaveSnapshot snapshot))
+                    result.Add(new SaveSlotInfo(id, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion));
+            }
+            result.Sort((left, right) => right.SavedAtUtcTicks.CompareTo(left.SavedAtUtcTicks));
+            slots = result.ToArray();
+            error = null;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            slots = Array.Empty<SaveSlotInfo>();
+            error = exception.Message;
+            return false;
         }
     }
 
@@ -157,7 +184,25 @@ public static class SaveManager
         data.saveVersion = PlayerSaveData.CurrentSaveVersion;
         data.run ??= new RunSaveData();
         data.stress ??= new StressSaveData();
+        data.stress.cooldowns ??= new List<StressCooldownSaveData>();
         data.economy ??= new EconomySaveData();
+        data.gameplay ??= new GameplaySaveData();
+        data.gameplay.player ??= new PlayerRuntimeSaveData();
+        data.gameplay.clock ??= new GameplayClockSaveData();
+        data.gameplay.inventory ??= new GameplayInventorySaveData();
+        data.gameplay.mission ??= new GameplayMissionSaveData();
+        data.gameplay.effects ??= new GameplayEffectSaveData();
+        data.gameplay.abnormal ??= new GameplayAbnormalSaveData();
+        data.gameplay.world ??= new GameplayWorldSaveData();
+        data.gameplay.abnormal.events ??= new List<AbnormalEventSaveData>();
+        data.gameplay.abnormal.recentEventIds ??= new List<string>();
+        data.gameplay.abnormal.consumedEncounterIds ??= new List<string>();
+        data.gameplay.world.removedObjectIds ??= new List<string>();
+        data.gameplay.world.lightSwitches ??= new List<WorldSwitchSaveData>();
+        data.gameplay.world.runtimeItems ??= new List<RuntimeWorldItemSaveData>();
+        data.gameplay.world.stains ??= new List<BleedingStainSaveData>();
+        data.gameplay.world.elevators ??= new List<ElevatorSaveData>();
+        data.gameplay.world.teleporters ??= new List<ElevatorTeleporterSaveData>();
     }
 
     private static void ImportLegacySaveIfNeeded()
@@ -172,6 +217,7 @@ public static class SaveManager
             string json = saveService.Load(JsonFileSaveService.LegacySaveId);
             PlayerSaveData data = JsonUtility.FromJson<PlayerSaveData>(json);
 
+            int sourceVersion = data != null ? data.saveVersion : 0;
             if (data == null || !Migrate(data))
             {
                 Debug.LogWarning("Legacy save.json is empty, corrupt, or has an unsupported save version. It was not imported.");
@@ -183,6 +229,7 @@ public static class SaveManager
             SaveSnapshot snapshot = new SaveSnapshot
             {
                 savedAtUtcTicks = savedAtUtcTicks,
+                sourceVersion = sourceVersion,
                 data = data
             };
 
@@ -218,10 +265,13 @@ public static class SaveManager
                 return false;
             }
 
+            int sourceVersion = snapshot.sourceVersion > 0 ? snapshot.sourceVersion : snapshot.data.saveVersion;
             if (!Migrate(snapshot.data))
             {
                 return false;
             }
+
+            snapshot.sourceVersion = sourceVersion;
 
             Normalize(snapshot.data);
             return true;
@@ -260,8 +310,39 @@ public static class SaveManager
             return false;
         }
 
+        if (data.saveVersion == 1)
+        {
+            data.gameplay = new GameplaySaveData();
+            data.run ??= new RunSaveData();
+            data.stress ??= new StressSaveData();
+            data.economy ??= new EconomySaveData();
+            data.saveVersion = PlayerSaveData.CurrentSaveVersion;
+            return true;
+        }
+
         Debug.LogWarning($"No migration is available from save version {data.saveVersion}.");
         return false;
+    }
+
+    private static long GetNextTimestamp()
+    {
+        long latest = 0;
+        foreach (string id in saveService.ListSaveIds())
+        {
+            try
+            {
+                if (TryLoadSnapshot(id, out SaveSnapshot snapshot))
+                {
+                    latest = Math.Max(latest, snapshot.savedAtUtcTicks);
+                }
+            }
+            catch
+            {
+                // A malformed or unreadable old slot does not prevent a new snapshot.
+            }
+        }
+
+        return Math.Max(DateTime.UtcNow.Ticks, latest + 1);
     }
 
     private static void TrimHistory()

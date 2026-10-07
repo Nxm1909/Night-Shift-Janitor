@@ -2,6 +2,7 @@ using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Gameplay.Economy;
 using System;
+using NightShiftJanitor.Save;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay
@@ -44,6 +45,9 @@ namespace NightShiftJanitor.Gameplay
             }
 
             GameObject spawnedItem = Instantiate(itemDataSO.WorldPrefab, spawnPosition, _tableTransform.rotation);
+            WorldItemPickup pickup = spawnedItem.GetComponentInChildren<WorldItemPickup>(true);
+            if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
+            else Debug.LogWarning($"Purchased item prefab '{spawnedItem.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawnedItem);
             Collider itemCollider = spawnedItem.GetComponentInChildren<Collider>();
             if (itemCollider != null)
             {

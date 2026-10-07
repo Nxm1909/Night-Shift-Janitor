@@ -19,6 +19,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public bool  IsRunning => _running;
         public float Elapsed   => _elapsed;
+        public float Duration => _duration;
+
+        public void Restore(float elapsed, bool running)
+        {
+            _elapsed = Mathf.Clamp(elapsed, 0f, _duration);
+            _running = running;
+        }
 
         /// <summary>Reset to zero and begin counting.</summary>
         public void Start()

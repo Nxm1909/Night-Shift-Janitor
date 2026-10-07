@@ -11,12 +11,87 @@ namespace NightShiftJanitor.Gameplay
         public event Action<MissionObjectiveState> OnObjectiveUpdated;
         public event Action AllObjectivesCompleted;
         public event Action MissionAccepted;
+        public event Action StateRestored;
         public bool IsAccepted { get; private set; }
         public bool AreAllObjectivesCompleted => completeReported;
         public MissionDefinitionSO CurrentMission => missionOnDayOne;
         public IReadOnlyList<MissionObjectiveState> ObjectiveStates => objectiveStates;
         private readonly List<MissionObjectiveState> objectiveStates = new List<MissionObjectiveState>();
         private bool completeReported; //Set true khi thuc hien het toan bo objectives
+
+        public bool IsObjectiveVisible(MissionObjectiveState state)
+        {
+            if (state == null || !state.IsActive) return false;
+            ObjectiveId[] prerequisites = state.Defintion.ShowAfterObjectivesCompleted;
+            if (prerequisites == null) return true;
+            foreach (ObjectiveId id in prerequisites)
+            {
+                MissionObjectiveState prerequisite = objectiveStates.Find(item => item.Defintion.ObjectiveId == id);
+                if (prerequisite == null || !prerequisite.IsCompleted) return false;
+            }
+            return true;
+        }
+
+        private void RefreshObjectives()
+        {
+            foreach (MissionObjectiveState state in objectiveStates)
+                OnObjectiveUpdated?.Invoke(state);
+        }
+
+        public void CaptureSaveData(GameplayMissionSaveData data)
+        {
+            if (data == null) return;
+            data.captured = true;
+            data.accepted = IsAccepted;
+            data.completed = completeReported;
+            data.objectives.Clear();
+            foreach (MissionObjectiveState state in objectiveStates)
+            {
+                data.objectives.Add(new MissionObjectiveSaveData
+                {
+                    objectiveId = (int)state.Defintion.ObjectiveId,
+                    progress = state.CurrentProgress,
+                    active = state.IsActive
+                });
+            }
+        }
+
+        public bool RestoreSaveData(GameplayMissionSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+            IsAccepted = data.accepted;
+            completeReported = data.completed;
+            foreach (MissionObjectiveState state in objectiveStates)
+            {
+                MissionObjectiveSaveData saved = data.objectives.Find(item => item != null && item.objectiveId == (int)state.Defintion.ObjectiveId);
+                state.Restore(saved.progress, saved.active);
+            }
+            RefreshObjectives();
+            StateRestored?.Invoke();
+            return true;
+        }
+
+        public bool CanRestoreSaveData(GameplayMissionSaveData data)
+        {
+            if (data == null || !data.captured || data.objectives == null || data.objectives.Count != objectiveStates.Count)
+                return false;
+            HashSet<int> ids = new HashSet<int>();
+            for (int i = 0; i < data.objectives.Count; i++)
+            {
+                MissionObjectiveSaveData saved = data.objectives[i];
+                if (saved == null || !ids.Add(saved.objectiveId) || float.IsNaN(saved.progress) || float.IsInfinity(saved.progress))
+                    return false;
+            }
+            for (int i = 0; i < objectiveStates.Count; i++)
+            {
+                MissionObjectiveState state = objectiveStates[i];
+                MissionObjectiveSaveData saved = data.objectives.Find(item => item.objectiveId == (int)state.Defintion.ObjectiveId);
+                if (saved == null || saved.progress < 0f || saved.progress > state.Defintion.TargetAmount ||
+                    (!saved.active && saved.progress > 0f))
+                    return false;
+            }
+            return !data.completed || data.accepted;
+        }
 
         private void Awake()
         {
@@ -65,7 +140,7 @@ namespace NightShiftJanitor.Gameplay
                 AllObjectivesCompleted?.Invoke();
             }
             Debug.Log($"{state.Defintion.ObjectiveId} : {state.CurrentProgress} / {state.Defintion.TargetAmount}");
-            OnObjectiveUpdated?.Invoke(state);
+            RefreshObjectives();
         }
 
         private void OnObjectiveActivationRequested(ObjectiveId objectiveId)

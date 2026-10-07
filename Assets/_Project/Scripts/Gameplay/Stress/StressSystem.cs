@@ -169,6 +169,70 @@ namespace NightShiftJanitor.Gameplay.Stress
             _cooldownEnds.Clear();
         }
 
+        public void CaptureSaveData(StressSaveData data)
+        {
+            if (data == null) return;
+            data.currentStress = CurrentStress;
+            data.cooldowns ??= new List<StressCooldownSaveData>();
+            data.cooldowns.Clear();
+            foreach (KeyValuePair<StressCooldownGroup, float> pair in _cooldownEnds)
+            {
+                if (pair.Key == null) continue;
+                float remaining = Mathf.Max(0f, pair.Value - Time.time);
+                if (remaining > 0f)
+                    data.cooldowns.Add(new StressCooldownSaveData { groupId = pair.Key.SaveId, remainingSeconds = remaining });
+            }
+        }
+
+        public bool RestoreSaveData(StressSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+            Dictionary<string, StressCooldownGroup> groups = new Dictionary<string, StressCooldownGroup>(StringComparer.Ordinal);
+            foreach (StressCooldownGroup group in Resources.FindObjectsOfTypeAll<StressCooldownGroup>())
+            {
+                if (group == null || string.IsNullOrWhiteSpace(group.SaveId)) continue;
+                if (groups.ContainsKey(group.SaveId)) return false;
+                groups.Add(group.SaveId, group);
+            }
+
+            Dictionary<StressCooldownGroup, float> restored = new Dictionary<StressCooldownGroup, float>();
+            foreach (StressCooldownSaveData saved in data.cooldowns)
+            {
+                if (saved == null || string.IsNullOrWhiteSpace(saved.groupId) || float.IsNaN(saved.remainingSeconds) ||
+                    float.IsInfinity(saved.remainingSeconds) || saved.remainingSeconds < 0f ||
+                    !groups.TryGetValue(saved.groupId, out StressCooldownGroup group))
+                    return false;
+                if (saved.remainingSeconds > 0f)
+                    restored[group] = Time.time + saved.remainingSeconds;
+            }
+
+            _cooldownEnds.Clear();
+            foreach (KeyValuePair<StressCooldownGroup, float> pair in restored)
+                _cooldownEnds.Add(pair.Key, pair.Value);
+            return true;
+        }
+
+        public bool CanRestoreSaveData(StressSaveData data)
+        {
+            if (data == null || data.cooldowns == null || data.currentStress < 0 || data.currentStress > MaximumStress)
+                return false;
+            Dictionary<string, StressCooldownGroup> groups = new Dictionary<string, StressCooldownGroup>(StringComparer.Ordinal);
+            foreach (StressCooldownGroup group in Resources.FindObjectsOfTypeAll<StressCooldownGroup>())
+            {
+                if (group == null || string.IsNullOrWhiteSpace(group.SaveId)) continue;
+                if (groups.ContainsKey(group.SaveId)) return false;
+                groups.Add(group.SaveId, group);
+            }
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (StressCooldownSaveData saved in data.cooldowns)
+            {
+                if (saved == null || string.IsNullOrWhiteSpace(saved.groupId) || !seen.Add(saved.groupId) ||
+                    float.IsNaN(saved.remainingSeconds) || float.IsInfinity(saved.remainingSeconds) || saved.remainingSeconds < 0f ||
+                    !groups.ContainsKey(saved.groupId)) return false;
+            }
+            return true;
+        }
+
         public void ResetCooldown(StressCooldownGroup group)
         {
             if (group != null)

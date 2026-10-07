@@ -54,6 +54,47 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         }
 
         public float NormalizedProgress => _clock != null ? _clock.GetNormalizedTime() : 0f;
+        public float ElapsedShiftSeconds => _clock != null ? _clock.Elapsed : 0f;
+
+        public void CaptureState(GameplayClockSaveData data)
+        {
+            if (data == null || _clock == null) return;
+            data.captured = true;
+            data.elapsedSeconds = _clock.Elapsed;
+            data.shiftDurationSeconds = _clock.Duration;
+            data.startHour = ShiftStartHour;
+            data.endHour = ShiftEndHour;
+            data.phase = (int)_phase;
+        }
+
+        public bool RestoreState(GameplayClockSaveData data)
+        {
+            if (!CanRestoreState(data)) return false;
+
+            ShiftPhase restoredPhase = (ShiftPhase)data.phase;
+
+            _clock.Restore(data.elapsedSeconds, restoredPhase == ShiftPhase.IN_PROGRESS);
+            _phase = restoredPhase;
+            eventChannel.PublishPhaseChanged(_phase);
+            BroadcastProgress();
+            return true;
+        }
+
+        public bool CanRestoreState(GameplayClockSaveData data)
+        {
+            if (data == null || !data.captured || _clock == null ||
+                !IsFinite(data.elapsedSeconds) || !IsFinite(data.shiftDurationSeconds) ||
+                !IsFinite(data.startHour) || !IsFinite(data.endHour) ||
+                Mathf.Abs(data.shiftDurationSeconds - _clock.Duration) > .01f ||
+                data.elapsedSeconds < 0f || data.elapsedSeconds > data.shiftDurationSeconds ||
+                Mathf.Abs(data.startHour - ShiftStartHour) > .01f || Mathf.Abs(data.endHour - ShiftEndHour) > .01f)
+                return false;
+
+            ShiftPhase restoredPhase = (ShiftPhase)data.phase;
+            return restoredPhase == ShiftPhase.PREPARING || restoredPhase == ShiftPhase.IN_PROGRESS;
+        }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         public void DevSeekToHour(float hour)
         {

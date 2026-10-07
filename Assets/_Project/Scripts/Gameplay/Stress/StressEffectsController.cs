@@ -86,6 +86,13 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _heartbeatTargetActive;
         private bool _fovTargetActive;
         private bool _faintSequenceStarted;
+        private bool _gameplayPaused;
+        private float _distortionTime;
+
+        public void SetGameplayPaused(bool paused)
+        {
+            _gameplayPaused = paused;
+        }
         private bool _gameOverVisible;
         private bool _capturedTimeScale;
         private bool _playerControllerWasEnabled;
@@ -162,13 +169,16 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Update()
         {
+            if (_gameplayPaused)
+                return;
             float deltaTime = Time.unscaledDeltaTime;
             UpdateAudio(breathingAudioSource, _breathingTargetActive, breathingVolume, breathingFadeSeconds, ref _breathingCurrentVolume, deltaTime);
             UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, heartbeatVolume, heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
             UpdateFieldOfView(deltaTime);
             UpdateStressVision(deltaTime);
 
-            Shader.SetGlobalFloat(DistortionTimeId, Time.unscaledTime);
+            _distortionTime += deltaTime;
+            Shader.SetGlobalFloat(DistortionTimeId, _distortionTime);
             Shader.SetGlobalFloat(DistortionSpeedId, distortionSpeed);
         }
 

@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace NightShiftJanitor.Core
 {
@@ -21,6 +22,16 @@ namespace NightShiftJanitor.Core
 
         public event Action<int> OnSlotSelected;
         public event Action OnDropItemPressed;
+        public event Action OnCancelPressed;
+        public static bool MenuEntryRequested { get; set; }
+        private bool _uiModeRequested;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            MenuEntryRequested = false;
+        }
 
         private void Awake()
         {
@@ -31,25 +42,27 @@ namespace NightShiftJanitor.Core
             }
             Instance = this;
             _inputActions = new InputSystem_Actions();
+            _uiModeRequested = MenuEntryRequested;
         }
         public void SwitchUIActionMap()
         {
+            _uiModeRequested = true;
+            ClearBufferedInputs();
             _inputActions.Player.Disable();
             _inputActions.UI.Enable();
 
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            MoveInput = Vector2.zero;
-            LookInput = Vector2.zero;
-            SprintHeld = false;
-
         }
 
         public void SwitchPlayerActionMap()
         {
+            _uiModeRequested = false;
+            ClearBufferedInputs();
             _inputActions.UI.Disable();
             _inputActions.Player.Enable();
+            _inputActions.UI.Cancel.Enable();
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -62,7 +75,13 @@ namespace NightShiftJanitor.Core
                 _inputActions = new InputSystem_Actions();
             }
 
-            _inputActions.Player.Enable();
+            if (_uiModeRequested)
+                _inputActions.UI.Enable();
+            else
+            {
+                _inputActions.Player.Enable();
+                _inputActions.UI.Cancel.Enable();
+            }
 
             _inputActions.Player.Move.performed += OnMovePerformed;
             _inputActions.Player.Move.canceled += OnMoveCanceled;
@@ -88,6 +107,7 @@ namespace NightShiftJanitor.Core
 
             //--Drop item
             _inputActions.Player.DropItem.performed += OnItemDropPerformed;
+            _inputActions.UI.Cancel.performed += OnCancel;
         }
 
         private void OnDisable()
@@ -117,16 +137,45 @@ namespace NightShiftJanitor.Core
 
                 //--Drop item
                 _inputActions.Player.DropItem.performed -= OnItemDropPerformed;
+                _inputActions.UI.Cancel.performed -= OnCancel;
 
 
                 _inputActions.Player.Disable();
+                _inputActions.UI.Disable();
+                ClearBufferedInputs();
             }
         }
 
         private void OnDestroy()
         {
+            if (Instance == this)
+                Instance = null;
             _inputActions?.Dispose();
         }
+
+        public void ClearBufferedInputs()
+        {
+            MoveInput = Vector2.zero;
+            LookInput = Vector2.zero;
+            JumpPressed = false;
+            AttackPressed = false;
+            SprintHeld = false;
+            IsInteractHeld = false;
+        }
+
+        public static bool HasAnyPhysicalButtonPressed()
+        {
+            foreach (InputDevice device in InputSystem.devices)
+            {
+                foreach (InputControl control in device.allControls)
+                {
+                    if (control is ButtonControl button && button.isPressed) return true;
+                }
+            }
+            return false;
+        }
+
+        private void OnCancel(InputAction.CallbackContext context) => OnCancelPressed?.Invoke();
 
         private void OnMovePerformed(InputAction.CallbackContext ctx) => MoveInput = ctx.ReadValue<Vector2>();
         private void OnMoveCanceled(InputAction.CallbackContext ctx) => MoveInput = Vector2.zero;
