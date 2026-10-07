@@ -20,7 +20,7 @@ namespace NightShiftJanitor.UI
         [SerializeField, Min(0f), Tooltip("Blur radius at full strength, in pixels at 1080p.")]
         private float maxBlurRadiusPixels = 24f;
 
-        private Coroutine _blurRoutinegit add Assets/_Project;
+        private Coroutine _blurRoutine;
         private float _currentStrength;
 
         public float CurrentStrength => _currentStrength;
