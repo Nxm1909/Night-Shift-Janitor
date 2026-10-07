@@ -6,8 +6,10 @@ namespace NightShiftJanitor.Gameplay.Stress
     public sealed class StressCooldownGroup : ScriptableObject
     {
         [SerializeField, Min(0f)] private float cooldownSeconds = 10f;
+        [SerializeField] private string saveId;
 
         public float CooldownSeconds => cooldownSeconds;
+        public string SaveId => string.IsNullOrWhiteSpace(saveId) ? name : saveId;
 
         private void OnValidate()
         {

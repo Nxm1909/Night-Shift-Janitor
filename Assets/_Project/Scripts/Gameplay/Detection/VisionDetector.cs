@@ -43,6 +43,27 @@ namespace NightShiftJanitor.Gameplay.Detection
         public event Action<Transform> TargetEntered;
         public event Action<Transform> TargetExited;
 
+        public bool IsVisible(Transform target)
+        {
+            if (target == null)
+            {
+                return false;
+            }
+
+            foreach (Transform visibleTarget in _visibleTargets)
+            {
+                if (visibleTarget != null
+                    && (visibleTarget == target
+                    || visibleTarget.IsChildOf(target)
+                    || target.IsChildOf(visibleTarget)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private Transform ViewOrigin => viewOrigin != null ? viewOrigin : transform;
 
         private void OnEnable()

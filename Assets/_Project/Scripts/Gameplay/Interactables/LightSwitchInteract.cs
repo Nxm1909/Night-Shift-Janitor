@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NightShiftJanitor.Core.Interfaces;
 using UnityEngine;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay
 {
@@ -25,6 +26,7 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private bool startWithLightsOn = true;
 
         [Header("Interaction")]
+        [SerializeField] private ObjectiveId objectiveId = ObjectiveId.None;
         [SerializeField] private string turnOffPrompt = "Bấm E để tắt đèn";
         [SerializeField] private string turnOnPrompt = "Bấm E để bật đèn";
 
@@ -35,6 +37,9 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => _lightsOn ? turnOffPrompt : turnOnPrompt;
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn;
+        public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
+
+        public void ResetToAuthoredState() => SetLights(startWithLightsOn);
 
         private void Awake()
         {
@@ -50,7 +55,12 @@ namespace NightShiftJanitor.Gameplay
                 return;
             }
 
-            SetLights(!_lightsOn);
+            bool turningOff = _lightsOn;
+            SetLights(!turningOff);
+            if (objectiveId != ObjectiveId.None)
+            {
+                MissionEvents.ReportProgress(objectiveId, turningOff ? 1f : -1f);
+            }
         }
 
         /// <summary>

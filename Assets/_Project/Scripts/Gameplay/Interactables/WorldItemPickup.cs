@@ -2,6 +2,7 @@ using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Gameplay.Inventory;
+using NightShiftJanitor.Save;
 using UnityEngine;
 using NightShiftJanitor.Gameplay;
 
@@ -10,6 +11,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     [Header("ItemData")]
     [Tooltip("Scriptable object chứa data của item")]
     [SerializeField] private ItemDataSO itemData;
+    [SerializeField, HideInInspector] private string runtimeSaveId;
 
     [Tooltip("Object gốc cần xóa sau khi nhặt. Để trống sẽ xóa GameObject đang gắn script này.")]
     [SerializeField] private GameObject pickupRoot;
@@ -28,6 +30,17 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     private bool CanInteract => requiredItem == null ||
         (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem);
 
+    public ItemDataSO ItemData => itemData;
+    public string RuntimeSaveId => runtimeSaveId;
+    public GameObject PersistenceRoot => pickupRoot != null ? pickupRoot : gameObject;
+    public string PersistentId => PersistentWorldObject.EnsureIdentity(PersistenceRoot).StableId;
+
+    public void AssignRuntimeSaveId(string runtimeId)
+    {
+        runtimeSaveId = runtimeId;
+        PersistentWorldObject.EnsureIdentity(PersistenceRoot).SetRuntimeId(runtimeId);
+    }
+
     public string InteractionPrompt => !CanInteract ? string.Empty : itemData != null
         ? $"[E] Nhặt {itemData.ItemName}" :
         "[E] để nhặt vật phẩm";
@@ -37,7 +50,8 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     {
         if (itemData == null)
         {
-            Debug.LogWarning("Item chưa được gắn ItemDataSO", this); 
+            Debug.LogWarning("Item chưa được gắn ItemDataSO", this);
+            return;
         }
 
         //Return if not correct required item
@@ -54,6 +68,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
                 {
                     MissionEvents.ReportProgress(objectiveId, 1);
                 }
+                PersistentWorldObject.MarkRemoved(PersistenceRoot);
                 Destroy(pickupRoot != null ? pickupRoot : gameObject);
             }
             else

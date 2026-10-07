@@ -26,6 +26,12 @@ namespace NightShiftJanitor.Core
         public Vector3 CurrentVelocity => _characterController != null ? _characterController.velocity : Vector3.zero;
         public float ExternalSpeedMultiplier => _externalSpeedMultiplier;
 
+        public void RestoreVelocity(Vector3 velocity)
+        {
+            _currentMoveVelocity = new Vector3(velocity.x, 0f, velocity.z);
+            _velocity.y = velocity.y;
+        }
+
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();

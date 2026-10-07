@@ -13,6 +13,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             EditorGUILayout.PropertyField(serializedObject.FindProperty("deskParts"), true);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("chairParts"), true);
+            EditorGUILayout.PropertyField(
+                serializedObject.FindProperty("autoDiscoverSceneFurniture"),
+                new GUIContent("Auto Discover Furniture In Current Area"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("furnitureGroups"), true);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Movement", EditorStyles.boldLabel);
@@ -65,6 +69,31 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("groundClearance"), "Ground Clearance", 0f, 100f);
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Controlled Landing Variation", EditorStyles.boldLabel);
+            SerializedProperty controlledVariation = serializedObject.FindProperty("useControlledLandingVariation");
+            EditorGUILayout.PropertyField(controlledVariation, new GUIContent("Use Controlled Variation"));
+            using (new EditorGUI.DisabledScope(!controlledVariation.boolValue))
+            {
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledDelayMinimum"), "Delay Min", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledDelayMaximum"), "Delay Max", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledSlideDistanceMinimum"), "Slide Distance Min", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledSlideDistanceMaximum"), "Slide Distance Max", 0f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledLandingYawMinimum"), "Landing Yaw Min", -45f, 45f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("controlledLandingYawMaximum"), "Landing Yaw Max", -45f, 45f);
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("allowDropOnly"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("allowDropAndSlide"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("authoredSafeSlideDirections"), true);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("minimumPlayerClearance"), "Minimum Player Clearance", 0f, 5f);
+            }
+
             SerializedProperty useRandomSlideDirection = serializedObject.FindProperty("useRandomSlideDirection");
             EditorGUILayout.PropertyField(useRandomSlideDirection, new GUIContent("Use Random Slide Direction"));
             using (new EditorGUI.DisabledScope(useRandomSlideDirection.boolValue))
@@ -93,6 +122,18 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("ease"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("slideEase"));
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Reset", EditorStyles.boldLabel);
+            SerializedProperty resetOnlyAfterLookAway = serializedObject.FindProperty("resetOnlyAfterLookAway");
+            EditorGUILayout.PropertyField(
+                resetOnlyAfterLookAway,
+                new GUIContent("Reset Only After Look Away"));
+            if (resetOnlyAfterLookAway.boolValue)
+            {
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("visionDetector"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("playerCamera"));
+            }
+
             serializedObject.ApplyModifiedProperties();
         }
     }
@@ -107,6 +148,16 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             EditorGUILayout.PropertyField(serializedObject.FindProperty("emissiveRenderer"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("targetLight"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("lightGroups"), true);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Group Selection", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("minimumAffectedLights"), "Minimum Affected Lights", 1, 20);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("maximumAffectedLights"), "Maximum Affected Lights", 1, 20);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("maximumLightDistance"), "Maximum Light Distance", 0f, 100f);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Flicker", EditorStyles.boldLabel);
@@ -114,6 +165,40 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 serializedObject.FindProperty("pulseCount"), "Pulse Count", 1, 100);
             StressAnimationTuningInspector.DrawFloatSlider(
                 serializedObject.FindProperty("pulseInterval"), "Pulse Interval", 0f, 100f);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("unevenPulseCountMinimum"), "Uneven Pulse Min", 1, 20);
+            StressAnimationTuningInspector.DrawIntSlider(
+                serializedObject.FindProperty("unevenPulseCountMaximum"), "Uneven Pulse Max", 1, 20);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("unevenIntervalMinimum"), "Uneven Interval Min", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("unevenIntervalMaximum"), "Uneven Interval Max", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cascadeDelayMinimum"), "Cascade Delay Min", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cascadeDelayMaximum"), "Cascade Delay Max", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("blackoutDurationMinimum"), "Blackout Duration Min", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("blackoutDurationMaximum"), "Blackout Duration Max", 0f, 10f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Pattern Weights", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("unevenFlickerWeight"), "Uneven Flicker", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("cascadeWeight"), "Cascade", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("blackoutBeatWeight"), "Blackout Beat", 0f, 10f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Anti-Repetition", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentLightMultiplier"), "Recent Light Multiplier", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("previousPatternMultiplier"), "Previous Pattern Multiplier", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("previousGroupMultiplier"), "Previous Group Multiplier", 0f, 1f);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Created Light", EditorStyles.boldLabel);
@@ -165,6 +250,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("fallingBlood"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("floorStain"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("screenOverlay"));
+            EditorGUILayout.PropertyField(
+                serializedObject.FindProperty("surfaceRegions"),
+                new GUIContent("Surface Regions"),
+                true);
+            EditorGUILayout.HelpBox(
+                "Director-managed Bleeding prepares a validated drop pose from these authored regions before activation. Legacy ceiling/landing references remain for prototype Enter/Exit and visual preview.",
+                MessageType.Info);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Entry and fall", EditorStyles.boldLabel);
@@ -188,6 +280,29 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             {
                 StressAnimationTuningInspector.DrawFloatSlider(
                     serializedObject.FindProperty("dropInterval"), "Drop Interval", 0f, 100f);
+            }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Controlled Variation", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("useControlledVariation"));
+            using (new EditorGUI.DisabledScope(!serializedObject.FindProperty("useControlledVariation").boolValue))
+            {
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("singleDripWeight"), "Single Drip Weight", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("repeatingDripWeight"), "Repeating Drip Weight", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("forwardOffsetMinimum"), "Forward Offset Min", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("forwardOffsetMaximum"), "Forward Offset Max", 0f, 5f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("lateralOffsetMinimum"), "Lateral Offset Min", -2f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("lateralOffsetMaximum"), "Lateral Offset Max", -2f, 2f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("dropIntervalMinimum"), "Controlled Interval Min", 0.05f, 10f);
+                StressAnimationTuningInspector.DrawFloatSlider(
+                    serializedObject.FindProperty("dropIntervalMaximum"), "Controlled Interval Max", 0.05f, 10f);
             }
 
             EditorGUILayout.Space();
@@ -234,6 +349,41 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             {
                 EditorGUILayout.HelpBox("Enter Play Mode to use the debug controls.", MessageType.Info);
             }
+        }
+    }
+
+    [CustomEditor(typeof(InsideDarknessAnimation))]
+    [CanEditMultipleObjects]
+    public sealed class InsideDarknessAnimationEditor : UnityEditor.Editor
+    {
+        public override void OnInspectorGUI()
+        {
+            serializedObject.Update();
+
+            EditorGUILayout.LabelField("Darkness Regions", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("darknessRegions"), true);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Ramp and Intensity", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("rampDurationMinimum"), "Ramp Min", 0.01f, 5f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("rampDurationMaximum"), "Ramp Max", 0.01f, 5f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("dimIntensityMinimum"), "Dim Intensity Min", 0f, 1f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("dimIntensityMaximum"), "Dim Intensity Max", 0f, 1f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Variant Weights", EditorStyles.boldLabel);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("dimHoldWeight"), "Dim Hold", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("partialBlackoutWeight"), "Partial Blackout", 0f, 10f);
+            StressAnimationTuningInspector.DrawFloatSlider(
+                serializedObject.FindProperty("recentGroupMultiplier"), "Recent Group Multiplier", 0f, 1f);
+
+            serializedObject.ApplyModifiedProperties();
         }
     }
 

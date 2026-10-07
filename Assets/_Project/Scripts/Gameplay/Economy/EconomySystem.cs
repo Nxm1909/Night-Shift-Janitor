@@ -12,6 +12,15 @@ namespace NightShiftJanitor.Gameplay.Economy
         public static event Action<int, string> OnMoneySubtracted;    // Số tiền vừa trừ + lý do
         public static event Action<int> OnMoneyChanged;             // Tổng số tiền mới sau khi thay đổi
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            OnMoneyAdded = null;
+            OnMoneySubtracted = null;
+            OnMoneyChanged = null;
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)

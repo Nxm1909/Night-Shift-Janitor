@@ -262,10 +262,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             GameObject clockRoot = GameObject.Find("ClockFalling-Event");
             GameObject tableRoot = GameObject.Find("MovingTable-Event");
-            GameObject plane = GameObject.Find("Plane");
+            GameObject floor = GameObject.Find("floor");
             Assert.That(clockRoot, Is.Not.Null);
             Assert.That(tableRoot, Is.Not.Null);
-            Assert.That(plane, Is.Not.Null);
+            Assert.That(floor, Is.Not.Null);
 
             Transform clock = FindChild(clockRoot.transform, "clock");
             Transform desk = FindChild(tableRoot.transform, "DeskWood_L");
@@ -277,16 +277,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Renderer[] clockRenderers = clock.GetComponentsInChildren<Renderer>(true);
             Renderer[] deskRenderers = GetGroupRenderers(tableRoot.transform, "DeskWood_L", "DeskMetal_L");
             Renderer[] chairRenderers = GetGroupRenderers(tableRoot.transform, "ChairWood_L", "ChairMetal_L");
-            Collider planeCollider = plane.GetComponent<Collider>();
+            Collider floorCollider = floor.GetComponent<Collider>();
             Assert.That(clockRenderers.Length, Is.GreaterThan(0));
             Assert.That(deskRenderers.Length, Is.GreaterThan(0));
             Assert.That(chairRenderers.Length, Is.GreaterThan(0));
-            Assert.That(planeCollider, Is.Not.Null);
+            Assert.That(floorCollider, Is.Not.Null);
 
             FallingClockAnimation clockAnimation = clockRoot.GetComponent<FallingClockAnimation>();
             MovingTableAnimation tableAnimation = tableRoot.GetComponent<MovingTableAnimation>();
-            StressEventAnimationDriver clockDriver = clockRoot.GetComponent<StressEventAnimationDriver>();
-            StressEventAnimationDriver tableDriver = tableRoot.GetComponent<StressEventAnimationDriver>();
 
             var clockSettings = new SerializedObject(clockAnimation);
             clockSettings.FindProperty("duration").floatValue = 0.02f;
@@ -315,8 +313,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Bounds initialDeskBounds = GetAggregateBounds(deskRenderers);
             Bounds initialChairBounds = GetAggregateBounds(chairRenderers);
 
-            clockDriver.PlayVisualOnly();
-            tableDriver.PlayVisualOnly();
+            clockAnimation.Play();
+            tableAnimation.Play();
 
             bool observedClockGroundedBeforeSlide = false;
             for (int frame = 0; frame < 240; frame++)
@@ -326,7 +324,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 float clockHorizontalTravel = Vector2.Distance(
                     new Vector2(clock.position.x, clock.position.z),
                     new Vector2(initialClockPosition.x, initialClockPosition.z));
-                if (Mathf.Abs(clockBounds.min.y - (planeCollider.bounds.max.y + groundClearance)) < 0.03f
+                if (Mathf.Abs(clockBounds.min.y - (floorCollider.bounds.max.y + groundClearance)) < 0.03f
                     && clockHorizontalTravel < 0.18f)
                 {
                     observedClockGroundedBeforeSlide = true;
@@ -335,7 +333,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             Bounds finalClockBounds = GetAggregateBounds(clockRenderers);
             Assert.That(observedClockGroundedBeforeSlide, Is.True);
-            Assert.That(finalClockBounds.min.y, Is.EqualTo(planeCollider.bounds.max.y + groundClearance).Within(0.03f));
+            Assert.That(finalClockBounds.min.y, Is.EqualTo(floorCollider.bounds.max.y + groundClearance).Within(0.03f));
             Assert.That(Vector3.Dot(clock.forward, Vector3.up), Is.GreaterThan(0.99f));
             Assert.That(
                 Vector2.Distance(

@@ -22,6 +22,50 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         private SpriteRenderer _ceilingBlood;
         private bool _previousQueriesHitBackfaces;
 
+        [Test]
+        public void BloodStainActivatesMissionOnlyForGameplayAndCannotReturnAfterCleaning()
+        {
+            GameObject stainObject = new("MissionBloodStain");
+            _owned.Add(stainObject);
+            stainObject.AddComponent<SpriteRenderer>();
+            BoxCollider interactionCollider = stainObject.AddComponent<BoxCollider>();
+            interactionCollider.enabled = false;
+            BleedingFloorStain stain = stainObject.AddComponent<BleedingFloorStain>();
+            int activations = 0;
+            System.Action<ObjectiveId> listener = id =>
+            {
+                if (id == ObjectiveId.CleanBlood) activations++;
+            };
+            MissionEvents.ObjectiveActivationRequested += listener;
+            try
+            {
+                stain.BeginActivation(false);
+                stain.ShowAt(Vector3.zero, Quaternion.identity);
+                Assert.That(activations, Is.Zero, "Inspector visual preview must not activate the mission objective.");
+
+                stain.BeginActivation(true);
+                stain.ShowAt(Vector3.one, Quaternion.identity);
+                Assert.That(activations, Is.EqualTo(1));
+                Assert.That(stain.IsVisible, Is.True);
+                Assert.That(interactionCollider.enabled, Is.True);
+
+                stain.CleanByPlayer();
+                stain.ShowAt(Vector3.right, Quaternion.identity);
+                Assert.That(stain.IsVisible, Is.False);
+                Assert.That(interactionCollider.enabled, Is.False);
+                Assert.That(activations, Is.EqualTo(1));
+
+                stain.BeginActivation(true);
+                stain.ShowAt(Vector3.zero, Quaternion.identity);
+                Assert.That(stain.IsVisible, Is.True, "A new activation permits a fresh stain.");
+                Assert.That(activations, Is.EqualTo(2));
+            }
+            finally
+            {
+                MissionEvents.ObjectiveActivationRequested -= listener;
+            }
+        }
+
         [UnityTest]
         public IEnumerator BleedingTimelineStartsAtImpactEscalatesAndHonorsCooldown()
         {
@@ -41,9 +85,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return null;
             Assert.That(_stressSystem.CurrentStress, Is.Zero, "Stress must wait for the floor impact.");
 
-            yield return WaitForFrames(12);
+            float impactDeadline = Time.realtimeSinceStartup + 1f;
+            while (!_floorStain.IsVisible && Time.realtimeSinceStartup < impactDeadline)
+            {
+                yield return null;
+            }
+
+            Assert.That(_floorStain.IsVisible, Is.True, "The drop should reach the assigned floor before its first stress tick.");
             Assert.That(_stressSystem.CurrentStress, Is.EqualTo(2));
-            Assert.That(_floorStain.IsVisible, Is.True);
             Assert.That(_floorStain.transform.position.y, Is.EqualTo(_floorCollider.bounds.max.y + 0.01f).Within(0.01f));
 
             yield return WaitForFrames(20);
@@ -75,12 +124,17 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
             yield return null;
 
-            _controller.PlayVisualOnly();
-            yield return WaitForFrames(20);
+            _controller.PlayVisualOnly(_player);
+            float impactDeadline = Time.realtimeSinceStartup + 1f;
+            while (!_floorStain.IsVisible && Time.realtimeSinceStartup < impactDeadline)
+            {
+                yield return null;
+            }
 
             Assert.That(_floorStain.IsVisible, Is.True);
             Assert.That(_floorStain.transform.position.x, Is.EqualTo(0f).Within(0.02f));
             Assert.That(_floorStain.transform.position.z, Is.EqualTo(0.5f).Within(0.02f));
+            Assert.That(_stressSystem.CurrentStress, Is.Zero, "Visual preview must preserve authored geometry without applying stress.");
 
             _controller.ResetEventForDebug();
             Assert.That(_floorStain.IsVisible, Is.False);
@@ -202,6 +256,190 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator PreparedBleedingRequiresAnAuthoredValidSurfaceRegion()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+
+            SerializedObject settings = new(_controller);
+            SerializedProperty regions = settings.FindProperty("surfaceRegions");
+            regions.arraySize = 1;
+            SerializedProperty region = regions.GetArrayElementAtIndex(0);
+            region.FindPropertyRelative("stableId").stringValue = "FixtureSurface";
+            region.FindPropertyRelative("ceilingCollider").objectReferenceValue = _ceilingCollider;
+            region.FindPropertyRelative("floorCollider").objectReferenceValue = _floorCollider;
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Center").vector3Value = new Vector3(0f, 0f, 0.5f);
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Extent").vector3Value = new Vector3(5f, 5f, 5f);
+            region.FindPropertyRelative("selectionWeight").floatValue = 1f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            Assert.That(_controller.HasCandidates(default), Is.True);
+            Assert.That(_controller.TryPrepare(default, new System.Random(7)), Is.True);
+            Assert.That(_controller.IsPrepared, Is.True);
+            Assert.That(_controller.PreparedRegionId, Is.EqualTo("FixtureSurface"));
+            Assert.That(_controller.TryPlayPrepared(), Is.True);
+            Assert.That(_controller.IsSessionActive, Is.True);
+
+            _controller.ResetToInitialState();
+            yield return WaitForFrames(5);
+            Assert.That(_controller.IsResetComplete, Is.True);
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator PreparedBleedingAbortsWhenSurfaceBoundsCannotResolveDrop()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+
+            SerializedObject settings = new(_controller);
+            SerializedProperty regions = settings.FindProperty("surfaceRegions");
+            regions.arraySize = 1;
+            SerializedProperty region = regions.GetArrayElementAtIndex(0);
+            region.FindPropertyRelative("ceilingCollider").objectReferenceValue = _ceilingCollider;
+            region.FindPropertyRelative("floorCollider").objectReferenceValue = _floorCollider;
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Center").vector3Value = new Vector3(100f, 100f, 100f);
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Extent").vector3Value = Vector3.one;
+            region.FindPropertyRelative("selectionWeight").floatValue = 1f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            Assert.That(_controller.TryPrepare(default, new System.Random(1)), Is.False);
+            Assert.That(_controller.IsPrepared, Is.False);
+            Assert.That(_controller.IsSessionActive, Is.False);
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator TaskPlacementUsesTheExactPuddlePointAndStartsWhileVisible()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            _previousQueriesHitBackfaces = Physics.queriesHitBackfaces;
+            Physics.queriesHitBackfaces = false;
+            CreateFixture(
+                entryDelay: 10f,
+                fallDuration: 0.04f,
+                escalationTime: 5f,
+                fullOverlayTime: 6f,
+                useDownwardCeilingNormal: true);
+
+            GameObject areaObject = new("TaskBleedingArea");
+            _owned.Add(areaObject);
+            AbnormalArea area = areaObject.AddComponent<AbnormalArea>();
+            SerializedObject serializedArea = new(area);
+            SerializedProperty areaBounds = serializedArea.FindProperty("bounds");
+            areaBounds.arraySize = 1;
+            areaBounds.GetArrayElementAtIndex(0).FindPropertyRelative("m_Center").vector3Value = Vector3.zero;
+            areaBounds.GetArrayElementAtIndex(0).FindPropertyRelative("m_Extent").vector3Value = new Vector3(5f, 3f, 5f);
+            serializedArea.ApplyModifiedPropertiesWithoutUndo();
+
+            SerializedObject settings = new(_controller);
+            SerializedProperty regions = settings.FindProperty("surfaceRegions");
+            regions.arraySize = 1;
+            SerializedProperty region = regions.GetArrayElementAtIndex(0);
+            region.FindPropertyRelative("stableId").stringValue = "TaskAreaSurface";
+            region.FindPropertyRelative("area").objectReferenceValue = area;
+            region.FindPropertyRelative("ceilingCollider").objectReferenceValue = _ceilingCollider;
+            region.FindPropertyRelative("floorCollider").objectReferenceValue = _floorCollider;
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Center").vector3Value = new Vector3(0f, 1f, 0f);
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Extent").vector3Value = new Vector3(5f, 3f, 5f);
+            region.FindPropertyRelative("selectionWeight").floatValue = 1f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform camera = _player.GetComponentInChildren<Camera>().transform;
+            camera.rotation = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+            Vector3 taskPosition = new(0f, 0f, 1.5f);
+            _player.transform.position = taskPosition;
+            AbnormalContext context = new(
+                1,
+                NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.IN_PROGRESS,
+                21f,
+                0.5f,
+                _player.transform.position,
+                camera.position,
+                camera.forward,
+                null,
+                true,
+                null,
+                70,
+                area,
+                taskPosition,
+                0f,
+                0f,
+                false,
+                true);
+
+            yield return null;
+            Assert.That(_controller.TryPrepare(context, new System.Random(1)), Is.True,
+                "The authored puddle point should resolve directly against its floor and ceiling.");
+            Vector3 selected = _controller.PreparedFloorPosition;
+            Assert.That(selected.x, Is.EqualTo(taskPosition.x).Within(0.001f));
+            Assert.That(selected.z, Is.EqualTo(taskPosition.z).Within(0.001f));
+            Assert.That(area.Contains(selected), Is.True);
+            Assert.That(Vector2.Distance(new Vector2(selected.x, selected.z),
+                new Vector2(_player.transform.position.x, _player.transform.position.z)), Is.LessThan(0.001f));
+            Assert.That(_controller.TryPlayPrepared(), Is.True);
+            Assert.That(_ceilingBlood.enabled, Is.True,
+                "The objective encounter skips entryDelay and begins its validated visual immediately.");
+
+            _controller.ResetToInitialState();
+            yield return WaitForFrames(5);
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator ControlledDripVariationStaysBoundedAndSelectsBothVariants()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            CreateFixture(entryDelay: 0f, fallDuration: 0.04f, escalationTime: 5f, fullOverlayTime: 6f);
+
+            SerializedObject settings = new(_controller);
+            SerializedProperty regions = settings.FindProperty("surfaceRegions");
+            regions.arraySize = 1;
+            SerializedProperty region = regions.GetArrayElementAtIndex(0);
+            region.FindPropertyRelative("stableId").stringValue = "VariationSurface";
+            region.FindPropertyRelative("ceilingCollider").objectReferenceValue = _ceilingCollider;
+            region.FindPropertyRelative("floorCollider").objectReferenceValue = _floorCollider;
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Center").vector3Value = new Vector3(0f, 0f, 0.5f);
+            region.FindPropertyRelative("allowedBounds").FindPropertyRelative("m_Extent").vector3Value = new Vector3(5f, 5f, 5f);
+            region.FindPropertyRelative("selectionWeight").floatValue = 1f;
+            settings.FindProperty("useControlledVariation").boolValue = true;
+            settings.FindProperty("singleDripWeight").floatValue = 1f;
+            settings.FindProperty("repeatingDripWeight").floatValue = 1f;
+            settings.FindProperty("forwardOffsetMinimum").floatValue = 1f;
+            settings.FindProperty("forwardOffsetMaximum").floatValue = 1.8f;
+            settings.FindProperty("lateralOffsetMinimum").floatValue = -0.4f;
+            settings.FindProperty("lateralOffsetMaximum").floatValue = 0.4f;
+            settings.FindProperty("dropIntervalMinimum").floatValue = 1.8f;
+            settings.FindProperty("dropIntervalMaximum").floatValue = 2.8f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            yield return null;
+
+            bool sawSingle = false;
+            bool sawRepeating = false;
+            for (int seed = 1; seed <= 64; seed++)
+            {
+                _controller.ResetEventForDebug();
+                Assert.That(_controller.TryPrepare(default, new System.Random(seed)), Is.True);
+                Assert.That(_controller.PreparedForwardOffset, Is.InRange(1f, 1.8f));
+                Assert.That(_controller.PreparedLateralOffset, Is.InRange(-0.4f, 0.4f));
+                Assert.That(_controller.PreparedDropInterval, Is.InRange(1.8f, 2.8f));
+                sawSingle |= _controller.PreparedVariant == BleedingDripVariant.SingleDrip;
+                sawRepeating |= _controller.PreparedVariant == BleedingDripVariant.RepeatingDrip;
+                _controller.ClearPreparedState();
+            }
+
+            Assert.That(sawSingle, Is.True, "The bounded weighted sampler should select SingleDrip.");
+            Assert.That(sawRepeating, Is.True, "The bounded weighted sampler should select RepeatingDrip.");
+            yield return new ExitPlayMode();
+        }
+
         private void CreateFixture(
             float entryDelay,
             float fallDuration,
@@ -209,7 +447,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             float fullOverlayTime,
             float exitFadeDuration = 0.05f,
             float cooldownDuration = 0.2f,
-            bool useDownwardFloorNormal = false)
+            bool useDownwardFloorNormal = false,
+            bool useDownwardCeilingNormal = false)
         {
             StressSettings settings = ScriptableObject.CreateInstance<StressSettings>();
             _owned.Add(settings);
@@ -257,9 +496,31 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             GameObject ceilingObject = new("BleedingCeiling");
             _owned.Add(ceilingObject);
             ceilingObject.transform.position = new Vector3(0f, 2.5f, 0f);
-            BoxCollider ceilingCollider = ceilingObject.AddComponent<BoxCollider>();
-            ceilingCollider.size = new Vector3(10f, 0.1f, 10f);
-            _ceilingCollider = ceilingCollider;
+            if (useDownwardCeilingNormal)
+            {
+                Mesh ceilingMesh = new()
+                {
+                    vertices = new[]
+                    {
+                        new Vector3(-5f, 0f, -5f),
+                        new Vector3(5f, 0f, -5f),
+                        new Vector3(-5f, 0f, 5f),
+                        new Vector3(5f, 0f, 5f)
+                    },
+                    triangles = new[] { 0, 1, 2, 2, 1, 3 }
+                };
+                ceilingMesh.RecalculateBounds();
+                _owned.Add(ceilingMesh);
+                MeshCollider meshCollider = ceilingObject.AddComponent<MeshCollider>();
+                meshCollider.sharedMesh = ceilingMesh;
+                _ceilingCollider = meshCollider;
+            }
+            else
+            {
+                BoxCollider ceilingCollider = ceilingObject.AddComponent<BoxCollider>();
+                ceilingCollider.size = new Vector3(10f, 0.1f, 10f);
+                _ceilingCollider = ceilingCollider;
+            }
 
             GameObject root = new("BleedingEventTest");
             _owned.Add(root);
@@ -299,7 +560,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             serialized.FindProperty("stressSystem").objectReferenceValue = _stressSystem;
             serialized.FindProperty("initialStressDefinition").objectReferenceValue = initial;
             serialized.FindProperty("escalatedStressDefinition").objectReferenceValue = escalated;
-            serialized.FindProperty("ceilingSurface").objectReferenceValue = ceilingCollider;
+            serialized.FindProperty("ceilingSurface").objectReferenceValue = _ceilingCollider;
             serialized.FindProperty("landingSurface").objectReferenceValue = _floorCollider;
             serialized.FindProperty("ceilingBlood").objectReferenceValue = _ceilingBlood;
             serialized.FindProperty("fallingBlood").objectReferenceValue = fallingBlood;

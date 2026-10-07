@@ -15,12 +15,46 @@ namespace NightShiftJanitor.Gameplay.Items
         private float _speedMultiplier = 1f;
         private bool _isSleepy;
         private float _sleepyBlurCycleSeconds = 1f;
+        private float _colaEndsAt;
+        private float _sleepyEndsAt;
 
         public event Action<bool> VisionStateChanged;
 
         public float SpeedMultiplier => _speedMultiplier;
         public bool IsSleepy => _isSleepy;
         public float SleepyBlurCycleSeconds => _sleepyBlurCycleSeconds;
+
+        public void CaptureSaveData(GameplayEffectSaveData data)
+        {
+            if (data == null) return;
+            data.captured = true;
+            data.speedMultiplier = _speedMultiplier;
+            data.colaRemainingSeconds = _colaRoutine != null ? Mathf.Max(0f, _colaEndsAt - Time.time) : 0f;
+            data.sleepy = _isSleepy;
+            data.sleepyRemainingSeconds = _sleepyRoutine != null ? Mathf.Max(0f, _sleepyEndsAt - Time.time) : 0f;
+            data.sleepyBlurCycleSeconds = _sleepyBlurCycleSeconds;
+        }
+
+        public bool RestoreSaveData(GameplayEffectSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+
+            ResetEffects();
+            if (data.colaRemainingSeconds > 0f)
+                ApplyCola(data.speedMultiplier, data.colaRemainingSeconds);
+            if (data.sleepy && data.sleepyRemainingSeconds > 0f)
+                StartSleepy(data.sleepyRemainingSeconds, data.sleepyBlurCycleSeconds);
+            return true;
+        }
+
+        public bool CanRestoreSaveData(GameplayEffectSaveData data)
+        {
+            return data != null && data.captured && IsFinite(data.speedMultiplier) &&
+                   IsFinite(data.colaRemainingSeconds) && IsFinite(data.sleepyRemainingSeconds) &&
+                   IsFinite(data.sleepyBlurCycleSeconds) && data.speedMultiplier >= 0.01f &&
+                   data.colaRemainingSeconds >= 0f && data.sleepyRemainingSeconds >= 0f &&
+                   data.sleepyBlurCycleSeconds > 0f;
+        }
 
         private void Awake()
         {
@@ -43,6 +77,7 @@ namespace NightShiftJanitor.Gameplay.Items
                 return;
             }
 
+            _colaEndsAt = Time.time + durationSeconds;
             _colaRoutine = StartCoroutine(ClearColaAfter(durationSeconds));
         }
 
@@ -62,6 +97,7 @@ namespace NightShiftJanitor.Gameplay.Items
                 return;
             }
 
+            _sleepyEndsAt = Time.time + durationSeconds;
             _sleepyRoutine = StartCoroutine(ClearSleepyAfter(durationSeconds));
         }
 
@@ -100,6 +136,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private void ClearCola()
         {
             _speedMultiplier = 1f;
+            _colaEndsAt = 0f;
             movement?.SetExternalSpeedMultiplier(1f);
         }
 
@@ -111,8 +148,11 @@ namespace NightShiftJanitor.Gameplay.Items
             }
 
             _isSleepy = value;
+            if (!value) _sleepyEndsAt = 0f;
             VisionStateChanged?.Invoke(value);
         }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         private void OnDisable()
         {

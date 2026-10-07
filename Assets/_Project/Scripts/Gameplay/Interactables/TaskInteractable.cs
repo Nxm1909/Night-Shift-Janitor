@@ -3,6 +3,8 @@ using System;
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Inventory;
+using UnityEngine.Events;
+using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay
 {
@@ -20,6 +22,10 @@ namespace NightShiftJanitor.Gameplay
 
 
         [SerializeField] private ObjectiveId objectiveId = ObjectiveId.None;
+        [SerializeField] private bool destroyOnComplete = true;
+        [SerializeField] private UnityEvent onCompleted;
+        public ObjectiveId Objective => objectiveId;
+
         public void Interact(GameObject interactor)
         {
             if(!CanInteract) return;
@@ -27,7 +33,12 @@ namespace NightShiftJanitor.Gameplay
             if(objectiveId != ObjectiveId.None)
             {
                 MissionEvents.ReportProgress(objectiveId, _progressAmount);
-                Destroy(gameObject);
+                onCompleted?.Invoke();
+                if (destroyOnComplete)
+                {
+                    PersistentWorldObject.MarkRemoved(gameObject);
+                    Destroy(gameObject);
+                }
             }
         }
     }

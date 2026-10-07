@@ -1,13 +1,21 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using NightShiftJanitor.Core;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
+    public enum BleedingDripVariant
+    {
+        SingleDrip,
+        RepeatingDrip
+    }
+
     /// <summary>
     /// Owns the bleeding event's local timing, visuals, stress ticks, and HUD fade.
     /// </summary>
-    public sealed class BleedingEventController : MonoBehaviour
+    public sealed class BleedingEventController : MonoBehaviour, ITriggerEventAnimation, IAbnormalPreparedPresentation
     {
         private static readonly Color SurfaceGizmoColor = new(0.7f, 0.3f, 1f, 0.8f);
         private static readonly Color LandingGizmoColor = new(0.2f, 1f, 0.35f, 0.8f);
@@ -24,6 +32,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private BleedingFloorStain floorStain;
         [SerializeField] private CanvasGroup screenOverlay;
 
+        [Header("Prepared Surface Regions")]
+        [SerializeField] private List<SurfaceRegion> surfaceRegions = new();
+
         [Header("Entry and fall")]
         [SerializeField, Min(0f)] private float entryDelay = 1f;
         [SerializeField, Min(0.01f)] private float fallDuration = 0.5f;
@@ -33,10 +44,21 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private float ceilingClearance = 0.01f;
         [Tooltip("Signed world-Y offset: positive moves above the floor, negative moves below it.")]
         [SerializeField] private float floorClearance = 0.01f;
-        [Tooltip("When enabled, visual blood drops repeat while the player remains inside the zone.")]
+        [Tooltip("When enabled, visual blood drops repeat while the event session remains active.")]
         [SerializeField] private bool repeatDrops;
         [Tooltip("Seconds between the impact of one drop and the start of the next drop.")]
         [SerializeField, Min(0.05f)] private float dropInterval = 5f;
+
+        [Header("Controlled Variation")]
+        [SerializeField] private bool useControlledVariation = true;
+        [SerializeField, Min(0f)] private float singleDripWeight = 1f;
+        [SerializeField, Min(0f)] private float repeatingDripWeight = 1f;
+        [SerializeField, Min(0f)] private float forwardOffsetMinimum = 1f;
+        [SerializeField, Min(0f)] private float forwardOffsetMaximum = 1.8f;
+        [SerializeField] private float lateralOffsetMinimum = -0.4f;
+        [SerializeField] private float lateralOffsetMaximum = 0.4f;
+        [SerializeField, Min(0.05f)] private float dropIntervalMinimum = 1.8f;
+        [SerializeField, Min(0.05f)] private float dropIntervalMaximum = 2.8f;
 
         [Header("Escalation and overlay")]
         [SerializeField, Min(0f)] private float escalationTime = 15f;
@@ -55,10 +77,61 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _sessionStartedAt;
         private float _cooldownEndsAt;
         private bool _sessionActive;
+        private bool _prepared;
+        private SurfaceRegion _preparedRegion;
+        private DropPose _preparedPose;
+        private PlayerController _preparedPlayer;
+        private BleedingDripVariant _preparedVariant;
+        private float _preparedForwardOffset;
+        private float _preparedLateralOffset;
+        private float _preparedDropInterval;
+        private System.Random _preparedRandom;
+        private AbnormalContext _preparedContext;
+        private SurfaceRegion _activeRegion;
+        private BleedingDripVariant _activeVariant;
+        private float _activeForwardOffset;
+        private float _activeLateralOffset;
+        private float _activeDropInterval;
+        private System.Random _activeRandom;
+        private AbnormalContext _activeContext;
 
         public bool IsSessionActive => _sessionActive;
         public float CooldownRemaining => Mathf.Max(0f, _cooldownEndsAt - Time.time);
         public float OverlayAlpha => screenOverlay != null ? screenOverlay.alpha : 0f;
+        public bool IsResetComplete => !_sessionActive
+            && _sessionRoutine == null
+            && _stressRoutine == null
+            && _overlayRoutine == null
+            && _visualRoutine == null
+            && _repeatDropRoutine == null
+            && _fadeRoutine == null;
+        public bool IsPrepared => _prepared;
+        public string PreparedRegionId => _preparedRegion != null ? _preparedRegion.StableId : string.Empty;
+        public BleedingDripVariant PreparedVariant => _preparedVariant;
+        public float PreparedForwardOffset => _preparedForwardOffset;
+        public float PreparedLateralOffset => _preparedLateralOffset;
+        public float PreparedDropInterval => _preparedDropInterval;
+        public Vector3 PreparedFloorPosition => _preparedPose.floorPosition;
+
+        [Serializable]
+        public sealed class SurfaceRegion
+        {
+            [SerializeField] private string stableId = "BleedingSurface";
+            [SerializeField] private AbnormalArea area;
+            [SerializeField] private Collider ceilingCollider;
+            [SerializeField] private Collider floorCollider;
+            [SerializeField] private Bounds allowedBounds;
+            [SerializeField, Min(0f)] private float selectionWeight = 1f;
+
+            public string StableId => stableId;
+            public AbnormalArea Area => area;
+            public Collider CeilingCollider => ceilingCollider;
+            public Collider FloorCollider => floorCollider;
+            public Bounds AllowedBounds => allowedBounds;
+            public float SelectionWeight => selectionWeight;
+
+            public bool HasReferences => ceilingCollider != null && floorCollider != null && selectionWeight > 0f;
+        }
 
         private void OnDrawGizmosSelected()
         {
@@ -67,6 +140,20 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             DrawColliderGizmo(ceilingSurface, SurfaceGizmoColor);
             DrawColliderGizmo(landingSurface, LandingGizmoColor);
+
+            if (surfaceRegions != null)
+            {
+                Gizmos.color = new Color(0.85f, 0.2f, 1f, 0.65f);
+                foreach (SurfaceRegion region in surfaceRegions)
+                {
+                    if (region == null || region.AllowedBounds.size.sqrMagnitude < 0.0001f)
+                    {
+                        continue;
+                    }
+
+                    Gizmos.DrawWireCube(region.AllowedBounds.center, region.AllowedBounds.size);
+                }
+            }
 
             Vector3 origin = transform.position;
             Vector3 direction = transform.forward;
@@ -125,6 +212,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             _sessionVersion++;
             StopSessionCoroutines();
             StopFadeRoutine();
+            ClearPreparedState();
+            ClearActiveVariationState();
             HideDropVisuals();
             if (screenOverlay != null)
             {
@@ -141,6 +230,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             fullOverlayTime = Mathf.Max(escalationTime, fullOverlayTime);
             exitFadeDuration = Mathf.Max(0.01f, exitFadeDuration);
             cooldownDuration = Mathf.Max(0f, cooldownDuration);
+            singleDripWeight = Mathf.Max(0f, singleDripWeight);
+            repeatingDripWeight = Mathf.Max(0f, repeatingDripWeight);
+            forwardOffsetMinimum = Mathf.Max(0f, forwardOffsetMinimum);
+            forwardOffsetMaximum = Mathf.Max(forwardOffsetMinimum, forwardOffsetMaximum);
+            dropIntervalMinimum = Mathf.Max(0.05f, dropIntervalMinimum);
+            dropIntervalMaximum = Mathf.Max(dropIntervalMinimum, dropIntervalMaximum);
         }
 
         public void Enter(PlayerController player)
@@ -151,6 +246,207 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             BeginSession(player, true, true);
+        }
+
+        public void Play()
+        {
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            if (player != null)
+            {
+                BeginSession(player, true, true);
+            }
+        }
+
+        public void ResetToInitialState()
+        {
+            _sessionActive = false;
+            _activePlayer = null;
+            _sessionVersion++;
+            StopSessionCoroutines();
+            ClearPreparedState();
+            ClearActiveVariationState();
+            HideDropVisuals();
+            FadeOverlayTo(0f, exitFadeDuration);
+        }
+
+        public bool CanResetNow() => true;
+
+        public bool HasCandidates(in AbnormalContext context)
+        {
+            if (_sessionActive || CooldownRemaining > 0f)
+            {
+                return false;
+            }
+
+            if (surfaceRegions != null && surfaceRegions.Count > 0)
+            {
+                foreach (SurfaceRegion region in surfaceRegions)
+                {
+                    if (IsRegionEligible(region, context))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            return ceilingSurface != null && landingSurface != null;
+        }
+
+        public bool TryPrepare(in AbnormalContext context, System.Random random)
+        {
+            ClearPreparedState();
+            PlayerController player = FindFirstObjectByType<PlayerController>();
+            if (player == null || random == null)
+            {
+                return false;
+            }
+
+            List<SurfaceRegion> candidates = new();
+            if (surfaceRegions != null && surfaceRegions.Count > 0)
+            {
+                foreach (SurfaceRegion region in surfaceRegions)
+                {
+                    if (IsRegionEligible(region, context))
+                    {
+                        candidates.Add(region);
+                    }
+                }
+            }
+
+            SurfaceRegion selected = candidates.Count > 0
+                ? AbnormalRandomSelection.ChooseWeighted(candidates, region => region.SelectionWeight, random)
+                : null;
+            if (selected != null)
+            {
+                BleedingDripVariant variant = useControlledVariation
+                    ? ChooseVariant(random)
+                    : (repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip);
+                float forwardOffset = useControlledVariation
+                    ? SampleRange(random, forwardOffsetMinimum, forwardOffsetMaximum)
+                    : frontOffset;
+                float lateralOffset = useControlledVariation
+                    ? SampleRange(random, lateralOffsetMinimum, lateralOffsetMaximum)
+                    : 0f;
+                float interval = useControlledVariation
+                    ? SampleRange(random, dropIntervalMinimum, dropIntervalMaximum)
+                    : dropInterval;
+                DropPose pose;
+                bool resolved = context.HasPlacementAnchor
+                    ? TryResolveTaskPlacement(player, selected, context, random, out pose)
+                    : TryResolveDropPoint(
+                        player,
+                        selected.CeilingCollider,
+                        selected.FloorCollider,
+                        selected.AllowedBounds,
+                        forwardOffset,
+                        lateralOffset,
+                        out pose,
+                        false);
+                if (!resolved)
+                {
+                    return false;
+                }
+
+                _preparedPlayer = player;
+                _preparedRegion = selected;
+                _preparedPose = pose;
+                _prepared = true;
+                _preparedVariant = variant;
+                _preparedForwardOffset = forwardOffset;
+                _preparedLateralOffset = lateralOffset;
+                _preparedDropInterval = interval;
+                _preparedRandom = random;
+                _preparedContext = context;
+                return true;
+            }
+
+            if (surfaceRegions != null && surfaceRegions.Count > 0)
+            {
+                return false;
+            }
+
+            if (!TryResolveDropPoint(
+                    player,
+                    ceilingSurface,
+                    landingSurface,
+                    null,
+                    frontOffset,
+                    0f,
+                    out DropPose legacyPose,
+                    true))
+            {
+                return false;
+            }
+
+            _preparedPlayer = player;
+            _preparedPose = legacyPose;
+            _prepared = true;
+            _preparedVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
+            _preparedForwardOffset = frontOffset;
+            _preparedLateralOffset = 0f;
+            _preparedDropInterval = dropInterval;
+            _preparedRandom = null;
+            _preparedContext = context;
+            return true;
+        }
+
+        public bool TryPlayPrepared()
+        {
+            if (!_prepared || _preparedPlayer == null)
+            {
+                return false;
+            }
+
+            PlayerController player = _preparedPlayer;
+            DropPose pose = _preparedPose;
+            SurfaceRegion region = _preparedRegion;
+            BleedingDripVariant variant = _preparedVariant;
+            float forwardOffset = _preparedForwardOffset;
+            float lateralOffset = _preparedLateralOffset;
+            float interval = _preparedDropInterval;
+            System.Random random = _preparedRandom;
+            AbnormalContext context = _preparedContext;
+            if (context.HasPlacementAnchor
+                && (region == null
+                    || !TryResolveDropPointAtSample(
+                        player,
+                        region.CeilingCollider,
+                        region.FloorCollider,
+                        region.AllowedBounds,
+                        pose.floorPosition,
+                        region.Area,
+                        context,
+                        out pose,
+                        false)))
+            {
+                ClearPreparedState();
+                return false;
+            }
+
+            ClearPreparedState();
+            BeginPreparedSession(player, pose, region, variant, forwardOffset, lateralOffset, interval, random, true, context);
+            return _sessionActive;
+        }
+
+        public void ClearPreparedState()
+        {
+            _prepared = false;
+            _preparedRegion = null;
+            _preparedPlayer = null;
+            _preparedPose = default;
+            _preparedVariant = BleedingDripVariant.SingleDrip;
+            _preparedForwardOffset = 0f;
+            _preparedLateralOffset = 0f;
+            _preparedDropInterval = 0f;
+            _preparedRandom = null;
+            _preparedContext = default;
+        }
+
+        public void SetPaused(bool paused)
+        {
+            // Bleeding timelines use scaled time and therefore pause with the shift clock.
         }
 
         public void Exit()
@@ -165,6 +461,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _sessionVersion++;
             StopSessionCoroutines();
             HideDropVisuals();
+            ClearActiveVariationState();
             FadeOverlayTo(0f, exitFadeDuration);
             _cooldownEndsAt = Mathf.Max(_cooldownEndsAt, Time.time + Mathf.Max(0f, cooldownDuration));
         }
@@ -174,10 +471,19 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// </summary>
         public void PlayVisualOnly()
         {
+            PlayVisualOnly(FindFirstObjectByType<PlayerController>());
+        }
+
+        public void PlayVisualOnly(PlayerController player)
+        {
             ResetTransientState();
-            PlayerController player = FindFirstObjectByType<PlayerController>();
+            floorStain?.BeginActivation(false);
+            _activeVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
+            _activeForwardOffset = frontOffset;
+            _activeLateralOffset = 0f;
+            _activeDropInterval = dropInterval;
             int version = ++_sessionVersion;
-            _visualRoutine = StartCoroutine(RunSession(player, version, false));
+            _visualRoutine = StartCoroutine(RunSession(player, version, false, false, default, entryDelay));
         }
 
         /// <summary>
@@ -202,6 +508,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void ResetEventForDebug()
         {
             ResetTransientState();
+            ClearPreparedState();
             _cooldownEndsAt = 0f;
             if (floorStain != null)
             {
@@ -217,22 +524,78 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             ResetTransientState();
+            floorStain?.BeginActivation(applyStress);
             _sessionActive = true;
             _activePlayer = player;
             _sessionStartedAt = Time.time;
             int version = ++_sessionVersion;
-            _sessionRoutine = StartCoroutine(RunSession(player, version, applyStress));
+            _activeRegion = null;
+            _activeVariant = repeatDrops ? BleedingDripVariant.RepeatingDrip : BleedingDripVariant.SingleDrip;
+            _activeForwardOffset = frontOffset;
+            _activeLateralOffset = 0f;
+            _activeDropInterval = dropInterval;
+            _activeRandom = null;
+            _activeContext = default;
+            _sessionRoutine = StartCoroutine(RunSession(player, version, applyStress, false, default, entryDelay));
         }
 
-        private IEnumerator RunSession(PlayerController player, int version, bool applyStress)
+        private void BeginPreparedSession(
+            PlayerController player,
+            DropPose pose,
+            SurfaceRegion region,
+            BleedingDripVariant variant,
+            float forwardOffset,
+            float lateralOffset,
+            float interval,
+            System.Random random,
+            bool applyStress,
+            in AbnormalContext context)
         {
-            yield return WaitForSecondsOrCancel(entryDelay, version);
+            ResetTransientState();
+            floorStain?.BeginActivation(applyStress);
+            _sessionActive = true;
+            _activePlayer = player;
+            _sessionStartedAt = Time.time;
+            _activeRegion = region;
+            _activeVariant = variant;
+            _activeForwardOffset = forwardOffset;
+            _activeLateralOffset = lateralOffset;
+            _activeDropInterval = interval;
+            _activeRandom = random;
+            _activeContext = context;
+            int version = ++_sessionVersion;
+            float startDelay = context.SkipPresentationEntryDelay ? 0f : entryDelay;
+            _sessionRoutine = StartCoroutine(RunSession(player, version, applyStress, true, pose, startDelay));
+        }
+
+        private IEnumerator RunSession(
+            PlayerController player,
+            int version,
+            bool applyStress,
+            bool usePreparedPose,
+            DropPose preparedPose,
+            float startDelay)
+        {
+            if (startDelay > 0f)
+            {
+                yield return WaitForSecondsOrCancel(startDelay, version);
+            }
             if (!IsVersionActive(version))
             {
                 yield break;
             }
 
-            if (!TryResolveDropPoint(player, out DropPose pose))
+            DropPose pose = preparedPose;
+            if (!usePreparedPose
+                && !TryResolveDropPoint(
+                    player,
+                    ceilingSurface,
+                    landingSurface,
+                    null,
+                    _activeForwardOffset,
+                    _activeLateralOffset,
+                    out pose,
+                    true))
             {
                 _sessionActive = false;
                 _activePlayer = null;
@@ -277,7 +640,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             _overlayRoutine = StartCoroutine(OverlayTimeline(version, _sessionStartedAt));
-            if (repeatDrops)
+            if (_activeVariant == BleedingDripVariant.RepeatingDrip)
             {
                 _repeatDropRoutine = StartCoroutine(RepeatDrops(pose, version));
             }
@@ -288,13 +651,27 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             while (IsVersionActive(version))
             {
-                yield return WaitForSecondsOrCancel(Mathf.Max(0.05f, dropInterval), version);
+                yield return WaitForSecondsOrCancel(Mathf.Max(0.05f, _activeDropInterval), version);
                 if (!IsVersionActive(version))
                 {
                     yield break;
                 }
 
-                ShowCeilingAndFalling(pose);
+                if (floorStain != null && floorStain.IsCleanedThisActivation)
+                {
+                    _repeatDropRoutine = null;
+                    yield break;
+                }
+
+                DropPose nextPose = pose;
+                if (_activeRegion != null
+                    && !TryResolveRepeatDrop(_activePlayer, _activeRegion, out nextPose))
+                {
+                    // A failed revalidation is a valid skipped drip, never a teleport fallback.
+                    continue;
+                }
+
+                ShowCeilingAndFalling(nextPose);
                 float durationSeconds = Mathf.Max(0.01f, fallDuration);
                 float elapsed = 0f;
                 while (IsVersionActive(version) && elapsed < durationSeconds)
@@ -302,7 +679,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     float normalized = Mathf.Clamp01(elapsed / durationSeconds);
                     if (fallingBlood != null)
                     {
-                        fallingBlood.transform.position = Vector3.Lerp(pose.ceilingPosition, pose.floorPosition, normalized);
+                        fallingBlood.transform.position = Vector3.Lerp(nextPose.ceilingPosition, nextPose.floorPosition, normalized);
                     }
 
                     elapsed += Time.deltaTime;
@@ -317,14 +694,81 @@ namespace NightShiftJanitor.Gameplay.Stress
                 HideFallingVisual();
                 if (fallingBlood != null)
                 {
-                    fallingBlood.transform.position = pose.floorPosition;
+                    fallingBlood.transform.position = nextPose.floorPosition;
                 }
 
                 if (floorStain != null)
                 {
-                    floorStain.ShowAt(pose.floorPosition, pose.floorRotation);
+                    floorStain.ShowAt(nextPose.floorPosition, nextPose.floorRotation);
+                }
+
+                if (floorStain != null && !floorStain.IsVisible)
+                {
+                    // Cleaning ends repeated visible drops for this activation.
+                    _repeatDropRoutine = null;
+                    yield break;
                 }
             }
+        }
+
+        private bool TryResolveRepeatDrop(PlayerController player, SurfaceRegion region, out DropPose pose)
+        {
+            pose = default;
+            if (player == null || region == null || !IsSurfaceRegionStillValid(player, region))
+            {
+                return false;
+            }
+
+            if (_activeContext.HasPlacementAnchor)
+            {
+                return TryResolveTaskPlacement(player, region, _activeContext, _activeRandom, out pose);
+            }
+
+            float forwardOffset = SampleRange(_activeRandom, forwardOffsetMinimum, forwardOffsetMaximum);
+            float lateralOffset = SampleRange(_activeRandom, lateralOffsetMinimum, lateralOffsetMaximum);
+            return TryResolveDropPoint(
+                player,
+                region.CeilingCollider,
+                region.FloorCollider,
+                region.AllowedBounds,
+                forwardOffset,
+                lateralOffset,
+                out pose,
+                false);
+        }
+
+        private bool IsSurfaceRegionStillValid(PlayerController player, SurfaceRegion region)
+        {
+            return region.HasReferences
+                && (_activeContext.HasPlacementAnchor
+                    ? region.Area != null
+                        ? region.Area.Contains(_activeContext.PlacementAnchor)
+                        : region.AllowedBounds.Contains(_activeContext.PlacementAnchor)
+                    : region.Area == null || region.Area.Contains(player.transform.position));
+        }
+
+        private BleedingDripVariant ChooseVariant(System.Random random)
+        {
+            float total = Mathf.Max(0f, singleDripWeight) + Mathf.Max(0f, repeatingDripWeight);
+            if (total <= 0f)
+            {
+                return BleedingDripVariant.SingleDrip;
+            }
+
+            float roll = SampleRange(random, 0f, total);
+            return roll < Mathf.Max(0f, singleDripWeight)
+                ? BleedingDripVariant.SingleDrip
+                : BleedingDripVariant.RepeatingDrip;
+        }
+
+        private static float SampleRange(System.Random random, float minimum, float maximum)
+        {
+            if (random == null)
+            {
+                return (minimum + maximum) * 0.5f;
+            }
+
+            return AbnormalRandomSelection.Range(random, minimum, maximum);
         }
 
         private IEnumerator StressTimeline(int version, float sessionStart, float impactAt)
@@ -404,19 +848,92 @@ namespace NightShiftJanitor.Gameplay.Stress
             _overlayRoutine = null;
         }
 
-        private bool TryResolveDropPoint(PlayerController player, out DropPose pose)
+        private bool IsRegionEligible(SurfaceRegion region, in AbnormalContext context)
+        {
+            if (region == null || !region.HasReferences)
+            {
+                return false;
+            }
+
+            if (!context.HasPlacementAnchor)
+            {
+                return region.Area == null || region.Area == context.CurrentArea;
+            }
+
+            return region.Area != null
+                ? region.Area.Contains(context.PlacementAnchor)
+                : region.AllowedBounds.size.sqrMagnitude > 0.0001f
+                    && region.AllowedBounds.Contains(context.PlacementAnchor);
+        }
+
+        private bool TryResolveTaskPlacement(
+            PlayerController player,
+            SurfaceRegion region,
+            in AbnormalContext context,
+            System.Random random,
+            out DropPose pose)
         {
             pose = default;
-            if (ceilingSurface == null || landingSurface == null)
+            if (player == null || region == null || random == null || !context.HasPlacementAnchor
+                || ResolveCamera(player) == null)
             {
-                Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' requires assigned ceiling and landing colliders.", this);
+                return false;
+            }
+
+            float radius = Mathf.Max(0f, context.PlacementRadius);
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                float angle = SampleRange(random, 0f, Mathf.PI * 2f);
+                float distance = Mathf.Sqrt(SampleRange(random, 0f, 1f)) * radius;
+                Vector3 sample = context.PlacementAnchor
+                    + new Vector3(Mathf.Cos(angle) * distance, 0f, Mathf.Sin(angle) * distance);
+                if (TryResolveDropPointAtSample(
+                        player,
+                        region.CeilingCollider,
+                        region.FloorCollider,
+                        region.AllowedBounds,
+                        sample,
+                        region.Area,
+                        context,
+                        out pose,
+                        false))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool TryResolveDropPoint(
+            PlayerController player,
+            Collider ceilingCollider,
+            Collider floorCollider,
+            Bounds? allowedBounds,
+            float forwardOffset,
+            float lateralOffset,
+            out DropPose pose,
+            bool logErrors)
+        {
+            pose = default;
+            if (ceilingCollider == null || floorCollider == null)
+            {
+                if (logErrors)
+                {
+                    Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' requires assigned ceiling and landing colliders.", this);
+                }
+
                 return false;
             }
 
             Transform camera = ResolveCamera(player);
             if (camera == null)
             {
-                Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' could not resolve the player camera.", this);
+                if (logErrors)
+                {
+                    Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' could not resolve the player camera.", this);
+                }
+
                 return false;
             }
 
@@ -433,25 +950,119 @@ namespace NightShiftJanitor.Gameplay.Stress
                 horizontalForward = Vector3.forward;
             }
 
-            Vector3 sample = camera.position + horizontalForward.normalized * frontOffset;
+            Vector3 horizontalDirection = horizontalForward.normalized;
+            Vector3 horizontalRight = Vector3.Cross(Vector3.up, horizontalDirection).normalized;
+            Vector3 sample = camera.position
+                + horizontalDirection * forwardOffset
+                + horizontalRight * lateralOffset;
+            return TryResolveDropPointAtSample(
+                player,
+                ceilingCollider,
+                floorCollider,
+                allowedBounds,
+                sample,
+                null,
+                default,
+                out pose,
+                logErrors);
+        }
+
+        private bool TryResolveDropPointAtSample(
+            PlayerController player,
+            Collider ceilingCollider,
+            Collider floorCollider,
+            Bounds? allowedBounds,
+            Vector3 sample,
+            AbnormalArea area,
+            in AbnormalContext context,
+            out DropPose pose,
+            bool logErrors)
+        {
+            pose = default;
+            Transform camera = ResolveCamera(player);
+            if (player == null || camera == null || ceilingCollider == null || floorCollider == null)
+            {
+                return false;
+            }
+
             const float rayHalfLength = 100f;
-            if (!landingSurface.Raycast(
+            if (!floorCollider.Raycast(
                     new Ray(sample + Vector3.up * rayHalfLength, Vector3.down),
                     out RaycastHit floorHit,
                     rayHalfLength * 2f))
             {
-                Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' could not raycast the assigned landing surface in front of the player.", this);
+                if (logErrors)
+                {
+                    Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' could not raycast the assigned landing surface in front of the player.", this);
+                }
+
                 return false;
             }
 
-            Vector3 ceilingRayOrigin = floorHit.point + Vector3.up * 0.01f;
-            if (!ceilingSurface.Raycast(
-                    new Ray(ceilingRayOrigin, Vector3.up),
-                    out RaycastHit ceilingHit,
-                    rayHalfLength * 2f)
-                || ceilingHit.point.y <= floorHit.point.y)
+            if (allowedBounds.HasValue
+                && allowedBounds.Value.size.sqrMagnitude > 0.0001f
+                && !allowedBounds.Value.Contains(floorHit.point))
             {
-                Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' could not raycast an assigned ceiling above the landing point.", this);
+                return false;
+            }
+
+            if (context.HasPlacementAnchor)
+            {
+                Vector3 fromAnchor = floorHit.point - context.PlacementAnchor;
+                fromAnchor.y = 0f;
+                // MeshCollider.Raycast can return an X/Z value a few floating-point units
+                // away from the vertical ray origin. Keep an exact authored encounter local
+                // while allowing that harmless contact-point precision difference.
+                float placementTolerance = Mathf.Max(context.PlacementRadius, 0.01f);
+                Vector3 fromPlayer = floorHit.point - player.transform.position;
+                fromPlayer.y = 0f;
+                Vector3 toDrop = floorHit.point - camera.position;
+                toDrop.y = 0f;
+                Vector3 horizontalForward = camera.forward;
+                horizontalForward.y = 0f;
+                float lookAwayThreshold = Mathf.Cos(context.PlacementLookAwayAngle * Mathf.Deg2Rad);
+                if (area == null
+                    || fromAnchor.sqrMagnitude > placementTolerance * placementTolerance
+                    // A zero-radius objective encounter is an authored exact task point.
+                    // Its blood visual has no collision, so it may start where the player just cleaned.
+                    || (context.PlacementRadius > 0f && fromPlayer.sqrMagnitude < 0.25f)
+                    || !area.Contains(floorHit.point)
+                    || area.IsProtected(floorHit.point)
+                    || (context.RequirePlacementBehindCamera
+                        && (toDrop.sqrMagnitude < 0.0001f
+                            || horizontalForward.sqrMagnitude < 0.0001f
+                            || Vector3.Dot(toDrop.normalized, horizontalForward.normalized) > lookAwayThreshold)))
+                {
+                    return false;
+                }
+            }
+
+            Vector3 ceilingRayOrigin = floorHit.point + Vector3.up * 0.01f;
+            bool foundCeiling = ceilingCollider.Raycast(
+                new Ray(ceilingRayOrigin, Vector3.up),
+                out RaycastHit ceilingHit,
+                rayHalfLength * 2f)
+                && ceilingHit.point.y > floorHit.point.y;
+
+            // Some authored roof MeshColliders face down into the room. A ray from below
+            // then hits their back face when Physics.queriesHitBackfaces is disabled.
+            // Retry from above so the same prepared surface works with normal physics settings.
+            if (!foundCeiling)
+            {
+                foundCeiling = ceilingCollider.Raycast(
+                    new Ray(floorHit.point + Vector3.up * rayHalfLength, Vector3.down),
+                    out ceilingHit,
+                    rayHalfLength * 2f)
+                    && ceilingHit.point.y > floorHit.point.y;
+            }
+
+            if (!foundCeiling)
+            {
+                if (logErrors)
+                {
+                    Debug.LogError($"[{nameof(BleedingEventController)}] '{name}' could not raycast an assigned ceiling above the landing point.", this);
+                }
+
                 return false;
             }
 
@@ -514,6 +1125,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopSessionCoroutines();
             HideDropVisuals();
             StopFadeRoutine();
+            ClearActiveVariationState();
             if (screenOverlay != null)
             {
                 screenOverlay.alpha = 0f;
@@ -529,6 +1141,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopRoutine(ref _repeatDropRoutine);
         }
 
+        private void ClearActiveVariationState()
+        {
+            _activeRegion = null;
+            _activeRandom = null;
+            _activeVariant = BleedingDripVariant.SingleDrip;
+            _activeForwardOffset = 0f;
+            _activeLateralOffset = 0f;
+            _activeDropInterval = 0f;
+            _activeContext = default;
+        }
+
         private void FadeOverlayTo(float target, float durationSeconds)
         {
             if (screenOverlay == null)
@@ -537,6 +1160,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             StopFadeRoutine();
+            if (!isActiveAndEnabled || !gameObject.activeInHierarchy)
+            {
+                screenOverlay.alpha = Mathf.Clamp01(target);
+                return;
+            }
+
             _fadeRoutine = StartCoroutine(FadeOverlay(screenOverlay.alpha, Mathf.Clamp01(target), durationSeconds));
         }
 

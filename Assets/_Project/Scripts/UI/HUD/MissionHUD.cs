@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NightShiftJanitor.Gameplay;
 using TMPro;
 using UnityEngine;
@@ -33,9 +34,9 @@ namespace NightShiftJanitor.UI
             missionSystem.MissionAccepted += Show;
             missionSystem.OnObjectiveUpdated += UpdateObjective;
             missionSystem.AllObjectivesCompleted += HandleAllObjectivesCompleted;
+            missionSystem.StateRestored += RefreshFromState;
 
-            if (missionSystem.IsAccepted)
-                Show();
+            RefreshFromState();
         }
 
         private void OnDisable()
@@ -45,6 +46,19 @@ namespace NightShiftJanitor.UI
             missionSystem.MissionAccepted -= Show;
             missionSystem.OnObjectiveUpdated -= UpdateObjective;
             missionSystem.AllObjectivesCompleted -= HandleAllObjectivesCompleted;
+            missionSystem.StateRestored -= RefreshFromState;
+        }
+
+        private void RefreshFromState()
+        {
+            if (missionSystem == null || hudPanel == null) return;
+            if (!missionSystem.IsAccepted)
+            {
+                hudPanel.SetActive(false);
+                return;
+            }
+            Show();
+            if (missionSystem.AreAllObjectivesCompleted) HandleAllObjectivesCompleted();
         }
 
         private void Show()
@@ -59,12 +73,14 @@ namespace NightShiftJanitor.UI
                 Destroy(objectiveText.gameObject);
             objectiveTexts.Clear();
 
-            foreach (MissionObjectiveState state in missionSystem.ObjectiveStates)
+            foreach (MissionObjectiveState state in missionSystem.ObjectiveStates.OrderBy(
+                item => item.Defintion.ShowAfterObjectivesCompleted?.Length > 0))
             {
-                TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
-                objectiveText.gameObject.SetActive(true);
-                objectiveTexts.Add(state, objectiveText);
-                UpdateObjective(state);
+                if (missionSystem.IsObjectiveVisible(state))
+                {
+                    CreateObjectiveText(state);
+                    UpdateObjective(state);
+                }
             }
 
             hudPanel.SetActive(true);
@@ -84,7 +100,15 @@ namespace NightShiftJanitor.UI
 
         private void UpdateObjective(MissionObjectiveState state)
         {
+            bool visible = missionSystem.IsObjectiveVisible(state);
+            if (visible && !objectiveTexts.ContainsKey(state))
+            {
+                CreateObjectiveText(state);
+            }
+
             if (!objectiveTexts.TryGetValue(state, out TMP_Text objectiveText)) return;
+            objectiveText.gameObject.SetActive(visible);
+            if (!visible) return;
 
             var definition = state.Defintion;
             string progress = "";
@@ -102,6 +126,13 @@ namespace NightShiftJanitor.UI
             objectiveText.text = definition.Description + progress;
             objectiveText.color = state.IsCompleted ? Color.green : objectiveTextTemplate.color;
             objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
+        }
+
+        private void CreateObjectiveText(MissionObjectiveState state)
+        {
+            TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
+            objectiveText.gameObject.SetActive(true);
+            objectiveTexts.Add(state, objectiveText);
         }
     }
 }
