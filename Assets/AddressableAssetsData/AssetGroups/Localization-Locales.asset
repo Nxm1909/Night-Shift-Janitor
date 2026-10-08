@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Localization-Locales
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Localization-Locales
+  m_GUID: d6d77cc78995d0f46b1012874dadfaf4
+  m_SerializeEntries:
+  - m_GUID: 827fbf55cd9463045a671cc71a2fc25e
+    m_Address: Locale-en
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: c74bd1d02451d3d40a5b89cc043e87e9
+    m_Address: Locale-vi
+    m_ReadOnly: 1
+    m_SerializedLabels:
+    - Locale
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 1
+  m_Settings: {fileID: 11400000, guid: 6a0776a14095d6d459ddb7d174910576, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 5a61599bce4ae8e40ab532cfb2274fc1, type: 2}
+    - {fileID: 11400000, guid: 86f447b120ea9e2419e3b2313c341f9d, type: 2}
+    - {fileID: 11400000, guid: e51d6fd2b71b0864f9433f9559373846, type: 2}

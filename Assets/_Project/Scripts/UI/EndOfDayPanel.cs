@@ -35,6 +35,7 @@ namespace NightShiftJanitor.UI
 
         private void Awake()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed += RefreshLanguage;
             _canvasGroup = GetComponent<CanvasGroup>();
             HideImmediate(); // start hidden, but GameObject stays active
 
@@ -45,6 +46,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
             if (eventChannel != null)
                 eventChannel.OnShiftEnded -= Show;
         }
@@ -61,28 +63,37 @@ namespace NightShiftJanitor.UI
 
         private void Show()
         {
+            RefreshLabels();
+            _canvasGroup.alpha = 1f;
+            _canvasGroup.blocksRaycasts = true;
+            _canvasGroup.interactable = true;
+        }
+
+        private void RefreshLanguage()
+        {
+            if (_canvasGroup != null && _canvasGroup.alpha > 0f) RefreshLabels();
+        }
+
+        private void RefreshLabels()
+        {
             PlayerSaveData data = PlayerDataManager.Instance != null
                 ? PlayerDataManager.Instance.Data
                 : null;
 
             if (dayText != null)
                 dayText.text = data != null
-                    ? $"Day {data.run.currentDay} Complete"
-                    : "Day Complete";
+                    ? NightShiftJanitor.Localization.GameLocalization.Format("Hoàn thành ngày {0}", data.run.currentDay)
+                    : NightShiftJanitor.Localization.GameLocalization.Text("Hoàn thành ngày");
 
             if (stressText != null)
                 stressText.text = data != null
-                    ? $"Stress: {data.stress.currentStress}"
-                    : "Stress: --";
+                    ? NightShiftJanitor.Localization.GameLocalization.Format("Căng thẳng: {0}", data.stress.currentStress)
+                    : NightShiftJanitor.Localization.GameLocalization.Format("Căng thẳng: {0}", "--");
 
             if (moneyText != null)
                 moneyText.text = data != null
-                    ? $"Earned: ${data.economy.money}"
-                    : "Earned: --";
-
-            _canvasGroup.alpha          = 1f;
-            _canvasGroup.blocksRaycasts = true;
-            _canvasGroup.interactable   = true;
+                    ? NightShiftJanitor.Localization.GameLocalization.Format("Thu nhập: ${0}", data.economy.money)
+                    : NightShiftJanitor.Localization.GameLocalization.Format("Thu nhập: ${0}", "--");
         }
 
         private void HideImmediate()

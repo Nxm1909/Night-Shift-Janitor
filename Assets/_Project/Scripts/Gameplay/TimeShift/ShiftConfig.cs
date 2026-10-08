@@ -59,6 +59,24 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             return preShiftSky;
         }
 
+        /// <summary>Continuous blend between threshold hours; holds the last preset after its threshold.</summary>
+        public void GetSkyBlendForHour(float hour, out SkyPreset from, out SkyPreset to, out float blend)
+        {
+            from = GetSkyPresetForHour(hour);
+            to = from;
+            blend = 0f;
+            for (int i = 0; i < skyThresholds.Count - 1; i++)
+            {
+                if (hour >= skyThresholds[i].hour && hour < skyThresholds[i + 1].hour)
+                {
+                    from = skyThresholds[i].preset;
+                    to = skyThresholds[i + 1].preset;
+                    blend = Mathf.InverseLerp(skyThresholds[i].hour, skyThresholds[i + 1].hour, hour);
+                    return;
+                }
+            }
+        }
+
         private void OnValidate()
         {
             if (endShiftHour <= startShiftHour)

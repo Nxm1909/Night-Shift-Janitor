@@ -42,8 +42,8 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     }
 
     public string InteractionPrompt => !CanInteract ? string.Empty : itemData != null
-        ? $"[E] Nhặt {itemData.ItemName}" :
-        "[E] để nhặt vật phẩm";
+        ? NightShiftJanitor.Localization.GameLocalization.Format("[E] Nhặt {0}", itemData.ItemName) :
+        NightShiftJanitor.Localization.GameLocalization.Text("[E] để nhặt vật phẩm");
     public float HoldDuration => holdDuration;
 
     public void Interact(GameObject interactor)

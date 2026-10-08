@@ -39,7 +39,7 @@ namespace NightShiftJanitor.Core
 
         //Public Getters
         public string ItemId => itemId;
-        public string ItemName => itemName;
+        public string ItemName => NightShiftJanitor.Localization.GameLocalization.Text(itemName);
         public ItemType ItemType => itemType;
         public int MaxStack => maxStack;
         public Sprite Icon => icon;

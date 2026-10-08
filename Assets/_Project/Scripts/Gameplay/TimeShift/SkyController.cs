@@ -21,6 +21,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     {
         [Header("Data")]
         [SerializeField] private ShiftConfig shiftConfig;
+        [SerializeField] private SkyRenderer skyRenderer;
 
         [Header("Events - Input")]
         [SerializeField] private ShiftEventChannel eventChannel;
@@ -33,6 +34,19 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private bool      _initialised;
 
         public SkyPreset CurrentPreset { get { return _current; } }
+
+        private void Awake()
+        {
+            if (skyRenderer != null) return;
+            skyRenderer = GetComponent<SkyRenderer>();
+            if (skyRenderer == null && onSkyPresetChanged != null)
+                for (int i = 0; i < onSkyPresetChanged.GetPersistentEventCount(); i++)
+                    if (onSkyPresetChanged.GetPersistentTarget(i) is SkyRenderer target)
+                    {
+                        skyRenderer = target;
+                        break;
+                    }
+        }
 
         private void OnEnable()
         {
@@ -58,8 +72,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (shiftConfig == null) return;
             SkyPreset target = shiftConfig.GetSkyPresetForHour(payload.GameHour);
-            if (_initialised && target == _current) return;
-            ApplyPreset(target);
+            if (!_initialised || target != _current) ApplyPreset(target);
+            if (skyRenderer != null)
+            {
+                shiftConfig.GetSkyBlendForHour(payload.GameHour, out var from, out var to, out float blend);
+                skyRenderer.ApplyTimeBlend(from, to, blend);
+            }
         }
 
         private void ApplyPreset(SkyPreset preset)
