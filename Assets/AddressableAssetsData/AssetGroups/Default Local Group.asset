@@ -14,7 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: Default Local Group
   m_GUID: 1d700a1ac7742ec4f8c36536a89341d0
-  m_SerializeEntries: []
+  m_SerializeEntries:
+  - m_GUID: f0b0f5047cfc854428722ee834ad8433
+    m_Address: Assets/LowlyPoly/Free Stylized Textures/Materials/vol_2_3_Wood_Base_Color.mat
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 6a0776a14095d6d459ddb7d174910576, type: 2}
   m_SchemaSet:

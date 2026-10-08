@@ -20,15 +20,23 @@ public sealed class DayGuidance : MonoBehaviour
         foreach (var target in GuidanceTarget.Targets) target.SetHighlighted(false);
     }
     private void Awake() { if (elevator != null) _cabin = elevator.GetComponent<Collider>(); }
-    private void OnTravelled() => _stage = 4;
+    private void OnTravelled()
+    {
+        if (mission != null && mission.IsAccepted && _stage == 3) _stage = 4;
+    }
     private void Update()
     {
         if (Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + 0.15f;
         if (mission == null) return;
-        if (_stage == 1 && cart != null && cart.IsPushing) _stage = 2;
-        if (_stage == 2 && cart != null && !cart.IsPushing && _cabin != null && _cabin.bounds.Contains(cart.transform.position)) _stage = 3;
-        if (_stage == 4 && door != null && door.IsOpen) _stage = 5;
+        if (mission.IsAccepted)
+        {
+            if (_stage == 1 && cart != null && cart.IsPushing) _stage = 2;
+            if (_stage == 2 && cart != null && !cart.IsPushing && _cabin != null && _cabin.bounds.Contains(cart.Center)) _stage = 3;
+            // Taking the cart out again returns guidance to the cabin, not its button.
+            if (_stage == 3 && cart != null && (cart.IsPushing || _cabin == null || !_cabin.bounds.Contains(cart.Center))) _stage = 2;
+            if (_stage == 4 && door != null && door.IsOpen) _stage = 5;
+        }
         foreach (var target in GuidanceTarget.Targets)
         {
             bool show = !mission.AreAllObjectivesCompleted && target.IsAvailable;
@@ -41,6 +49,13 @@ public sealed class DayGuidance : MonoBehaviour
                 foreach (var state in mission.ObjectiveStates)
                     if (state.Defintion.ObjectiveId == target.Objective && !state.IsCompleted && mission.IsObjectiveVisible(state)) active = true;
                 show &= active;
+            }
+            if (target.Role == GuidanceRole.Elevator)
+                show &= elevator != null && target.GetComponentInChildren<ElevatorTeleporter>(true) == elevator;
+            if (target.Role == GuidanceRole.ElevatorButton)
+            {
+                var button = target.GetComponent<ElevatorButtonInteract>();
+                show &= button != null && button.isActiveAndEnabled && button.ControlledElevator == elevator;
             }
             target.SetHighlighted(show);
         }

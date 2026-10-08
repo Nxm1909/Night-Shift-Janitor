@@ -17,7 +17,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private AudioSource _buttonAudioSource;
 
-        public string InteractionPrompt => elevator != null && elevator.CanTravel
+        public ElevatorTeleporter ControlledElevator => elevator;
+        public string InteractionPrompt => isActiveAndEnabled && elevator != null && elevator.CanTravel
             ? NightShiftJanitor.Localization.GameLocalization.Text(interactionPrompt)
             : string.Empty;
 
@@ -34,6 +35,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void Interact(GameObject interactor)
         {
+            if (!isActiveAndEnabled || elevator == null || !elevator.CanTravel) return;
             if (elevator == null)
             {
                 Debug.LogWarning("[ElevatorButtonInteract] Elevator is not assigned.", this);

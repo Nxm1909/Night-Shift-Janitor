@@ -7,8 +7,58 @@ using UnityEngine.TestTools;
 
 public sealed class CartCollisionTests
 {
+    [Test]
+    public void SupportProbe_RemainsSafeAfterStoredToolColliderIsDestroyed()
+    {
+        var root = new GameObject("CartDestroyedToolProbe");
+        try
+        {
+            root.transform.position = new Vector3(10000,10001,10000);
+            root.AddComponent<BoxCollider>();
+            var tool = new GameObject("StoredToolProbe");
+            tool.transform.SetParent(root.transform,false);
+            var toolCollider = tool.AddComponent<BoxCollider>();
+            toolCollider.isTrigger = true;
+            var cart = root.AddComponent<PushableCart>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(PushableCart).GetMethod("Awake", flags).Invoke(cart,null);
+            Object.DestroyImmediate(tool);
+            object[] args = { root.transform.position, root.transform.rotation, .85f, 0f };
+            Assert.DoesNotThrow(()=>typeof(PushableCart).GetMethod("TryFindSupport",flags).Invoke(cart,args));
+        }
+        finally { Object.DestroyImmediate(root); Physics.SyncTransforms(); }
+    }
+    [Test]
+    public void PoseProbe_RejectsPlayerEvenWhenItIsThePushingPlayer()
+    {
+        var root = new GameObject("CartPlayerProbe");
+        var player = new GameObject("PlayerProbe");
+        try
+        {
+            root.transform.position = new Vector3(10000, 10001, 10000);
+            root.AddComponent<BoxCollider>();
+            var cart = root.AddComponent<PushableCart>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(PushableCart).GetMethod("Awake", flags).Invoke(cart, null);
+            player.transform.position = root.transform.position + Vector3.forward * 1.2f;
+            player.AddComponent<CharacterController>();
+            typeof(PushableCart).GetField("_player", flags).SetValue(cart, player.transform);
+            Physics.SyncTransforms();
+            bool clear = (bool)typeof(PushableCart).GetMethod("PoseIsClear", flags).Invoke(cart,
+                new object[] { player.transform.position, Quaternion.identity, Vector3.forward * 1.2f, Quaternion.identity });
+            Assert.That(clear, Is.False, "Cart must stop before the player, not rely on PhysX to push them aside.");
+            object[] args = { root.transform.position, root.transform.position + Vector3.forward * .14f, Quaternion.identity, Vector3.zero };
+            bool climb = (bool)typeof(PushableCart).GetMethod("TryStep", flags).Invoke(cart, args);
+            Assert.That(climb, Is.False, "Player is not a stair or a support surface.");
+        }
+        finally
+        {
+            Object.DestroyImmediate(root); Object.DestroyImmediate(player); Physics.SyncTransforms();
+        }
+    }
     [TestCase(.2f, false, true)]
-    [TestCase(.8f, false, false)]
+    [TestCase(.6f, false, true)]
+    [TestCase(1.5f, false, false)]
     [TestCase(.2f, true, false)]
     public void StepProbe_ClimbsLowStaticStep_ButRejectsWallsAndLooseProps(float height, bool dynamic, bool expected)
     {
