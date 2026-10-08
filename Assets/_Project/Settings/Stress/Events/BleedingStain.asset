@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c7e29a86872c8424b9ba2169bddf6e9c, type: 3}
   m_Name: BleedingStain
   m_EditorClassIdentifier: 
-  stressDelta: 2
+  stressDelta: 1
   mode: 1
   activationDelay: 0
   tickInterval: 2
