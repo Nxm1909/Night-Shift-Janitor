@@ -23,7 +23,7 @@ namespace NightShiftJanitor.Gameplay.Interactables
         private bool _isBusy;
         private bool _isCooldownLocked;
 
-        public string InteractionPrompt => interactionPrompt;
+        public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(interactionPrompt);
         public float HoldDuration => Mathf.Max(0.01f, holdDuration);
         public bool IsBusy => _isBusy;
         public bool IsCooldownLocked => _isCooldownLocked;

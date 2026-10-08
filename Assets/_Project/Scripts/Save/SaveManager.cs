@@ -204,6 +204,7 @@ public static class SaveManager
         data.gameplay.world.elevators ??= new List<ElevatorSaveData>();
         data.gameplay.world.teleporters ??= new List<ElevatorTeleporterSaveData>();
         data.gameplay.world.smillyEncounters ??= new List<SmillyEncounterSaveData>();
+        data.gameplay.world.marceGames ??= new List<MarceGameSaveData>();
     }
 
     private static void ImportLegacySaveIfNeeded()

@@ -12,7 +12,7 @@ namespace NightShiftJanitor.Gameplay
     {
         [SerializeField] private string _interactionPrompt;
         public string InteractionPrompt => !CanInteract ? string.Empty :
-            _interactionPrompt == "" ? "[E] để tương tác" : _interactionPrompt;
+            NightShiftJanitor.Localization.GameLocalization.Text(_interactionPrompt == "" ? "[E] để tương tác" : _interactionPrompt);
         [SerializeField] private float _holdDuration;
         public float HoldDuration => _holdDuration;
         [SerializeField] private float _progressAmount = 25f;

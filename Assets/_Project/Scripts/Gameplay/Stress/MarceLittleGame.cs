@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using NightShiftJanitor.Gameplay.TimeShift;
+using UnityEngine;
+using UnityEngine.Video;
+
+namespace NightShiftJanitor.Gameplay.Stress
+{
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(AudioSource))]
+    public sealed class MarceLittleGame : MonoBehaviour
+    {
+        [SerializeField] private string encounterId = "marce-classroom-game";
+        [Tooltip("Index zero is the one-time guide and first angry spawn. Indices 1-6 are subsequent normal positions.")]
+        [SerializeField] private GameObject[] characters = new GameObject[7];
+        [SerializeField] private LightSwitchInteract classroomSwitch;
+        [SerializeField] private ShiftTimeManager shift;
+        [SerializeField] private DayBootstrapper bootstrapper;
+        [SerializeField] private StressSystem stress;
+        [SerializeField] private AudioSource sfxSource;
+        [SerializeField] private AudioClip chuckleSfx;
+        [SerializeField] private AudioClip angrySfx;
+        [SerializeField] private AudioClip gruntingSfx;
+        [SerializeField] private VideoClip deathVideo;
+        [SerializeField] private Material deathVideoMaterial;
+        [SerializeField, Min(0.1f)] private float angrySpawnDelay = 2.2f;
+        [SerializeField] private Vector2 spawnDelay = new Vector2(4f, 6f);
+        [SerializeField, Min(0.1f)] private float searchSeconds = 4f;
+        [SerializeField] private Transform player;
+        [SerializeField, Min(0.1f)] private float tutorialDistance = 3f;
+
+        private string _notification;
+        private float _notificationRemaining;
+        public bool CanShowNotification => CanPlay;
+        public string NotificationText
+        {
+            get
+            {
+                if (!_state.angry && _state.successes == 0 && _state.misses == 0 &&
+                    _state.visibleIndices.Contains(0) && player != null &&
+                    Vector3.Distance(player.position, characters[0].transform.position) <= tutorialDistance)
+                    return "hãy nói chuyện với cô ấy";
+                return _notificationRemaining > 0f ? _notification : string.Empty;
+            }
+        }
+
+        private MarceGameSaveData _state = new MarceGameSaveData();
+        public string EncounterId => encounterId;
+        public bool IsAngry => _state.angry;
+        public bool IsComplete => _state.completed;
+        public int SuccessCount => _state.successes;
+        public int MissCount => _state.misses;
+        public int VisibleCount => _state.visibleIndices.Count;
+        private bool CanPlay => isActiveAndEnabled && shift != null &&
+            shift.CurrentPhase == ShiftPhase.IN_PROGRESS &&
+            (bootstrapper == null || bootstrapper.IsGameplayActive) && Time.timeScale > 0f &&
+            stress != null && stress.IsReady && stress.CurrentLevel != StressLevel.Fainted;
+
+        private void Awake()
+        {
+            if (sfxSource == null) sfxSource = GetComponent<AudioSource>();
+            sfxSource.playOnAwake = false;
+            sfxSource.loop = false;
+            ResetEncounter();
+        }
+
+        private void OnEnable()
+        {
+            if (classroomSwitch != null) classroomSwitch.LightsChanged += OnLightsChanged;
+        }
+
+        private void OnDisable()
+        {
+            if (classroomSwitch != null) classroomSwitch.LightsChanged -= OnLightsChanged;
+            if (sfxSource != null) sfxSource.Stop();
+        }
+
+        private void Start()
+        {
+            if (player == null)
+            {
+                var controller = FindAnyObjectByType<NightShiftJanitor.Core.PlayerController>();
+                if (controller != null) player = controller.transform;
+            }
+            var unique = new HashSet<GameObject>(characters);
+            if (characters.Length != 7 || unique.Count != 7 || unique.Contains(null) ||
+                classroomSwitch == null || shift == null || stress == null || chuckleSfx == null || angrySfx == null || gruntingSfx == null)
+            {
+                Debug.LogError("[Marce] Assign seven distinct characters, classroom switch, shift, stress and both SFX.", this);
+                enabled = false;
+            }
+        }
+
+        private void OnLightsChanged(bool on)
+        {
+            if (on && shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS)
+                _state.lightsUnlocked = true;
+        }
+
+        private void Update()
+        {
+            if (shift != null && shift.CurrentPhase == ShiftPhase.ENDED)
+            {
+                HideAll();
+                if (sfxSource != null) sfxSource.Stop();
+                return;
+            }
+            if (!CanPlay) return;
+            if (classroomSwitch != null && classroomSwitch.LightsOn) _state.lightsUnlocked = true;
+            Advance(Time.deltaTime);
+        }
+
+        // Called only with gameplay time: pause, menus and pre-shift never consume timers.
+        private void Advance(float seconds)
+        {
+            if (!_state.lightsUnlocked || seconds <= 0f) return;
+            _notificationRemaining = Mathf.Max(0f, _notificationRemaining - seconds);
+            if (_state.completed) return;
+            if (!_state.started)
+            {
+                _state.started = true;
+                ScheduleSpawn();
+                return;
+            }
+            if (!_state.angry && _state.visibleIndices.Count == 1)
+            {
+                _state.searchRemaining = Mathf.Max(0f, _state.searchRemaining - seconds);
+                if (_state.searchRemaining > 0f) return;
+                Vector3 missedPosition = characters[_state.visibleIndices[0]].transform.position;
+                HideAll();
+                _state.visibleIndices.Clear();
+                _state.misses++;
+                Notify($"Bạn vừa bỏ lỡ điều gì đó ({_state.misses}/3)");
+                if (_state.misses >= 3)
+                {
+                    _state.angry = true;
+                    Play(angrySfx, missedPosition);
+                }
+                ScheduleSpawn();
+                return;
+            }
+            _state.spawnRemaining = Mathf.Max(0f, _state.spawnRemaining - seconds);
+            if (_state.spawnRemaining <= 0f) Spawn();
+        }
+
+        private void ScheduleSpawn()
+        {
+            _state.spawnRemaining = _state.angry ? angrySpawnDelay : UnityEngine.Random.Range(spawnDelay.x, spawnDelay.y);
+        }
+
+        private void Spawn()
+        {
+            var available = new List<int>();
+            int limit = _state.angry ? characters.Length : Math.Min(7, characters.Length);
+            for (int i = _state.hasSpawned && !_state.angry ? 1 : 0; i < limit; i++)
+                if (characters[i] != null && !_state.visibleIndices.Contains(i)) available.Add(i);
+            if (available.Count == 0) return;
+            int index = (!_state.hasSpawned || (_state.angry && _state.visibleIndices.Count == 0)) && available.Contains(0)
+                ? 0 : available[UnityEngine.Random.Range(0, available.Count)];
+            _state.hasSpawned = true;
+            _state.visibleIndices.Add(index);
+            characters[index].SetActive(true);
+            SetInteraction(index, !_state.angry);
+            _state.searchRemaining = searchSeconds;
+            Play(_state.angry ? gruntingSfx : chuckleSfx, characters[index].transform.position);
+            Notify(_state.angry ? "Marce đã giận" : "có gì đó vừa xuất hiện", 2f);
+            // Commit presentation/state before SetStress, which can trigger game-over immediately.
+            if (_state.angry) ScheduleSpawn();
+            if (_state.angry && _state.visibleIndices.Count >= 7)
+            {
+                _state.completed = true;
+                var effects = FindAnyObjectByType<StressEffectsController>();
+                if (effects == null || !effects.PlayMarcileDeath(deathVideo, deathVideoMaterial))
+                    Debug.LogError("[Marcile] Assign the death video, green-screen material and stress effects controller.", this);
+            }
+            else stress.SetStress(stress.CurrentStress + 5, this);
+        }
+
+        public bool CanInteract(int index) => CanPlay && !_state.angry && !_state.completed &&
+            _state.visibleIndices.Contains(index);
+
+        public bool TryDismiss(int index)
+        {
+            if (!CanInteract(index)) return false;
+            _state.visibleIndices.Remove(index);
+            characters[index].SetActive(false);
+            _state.successes++;
+            _state.searchRemaining = 0f;
+            _state.completed = _state.successes >= 5;
+            _notificationRemaining = 0f;
+            if (sfxSource != null) sfxSource.Stop();
+            if (!_state.completed) ScheduleSpawn();
+            stress.SetStress(stress.CurrentStress - 5, this);
+            return true;
+        }
+
+        private void SetInteraction(int index, bool interactable)
+        {
+            foreach (MarceInteractable target in characters[index].GetComponentsInChildren<MarceInteractable>(true))
+            {
+                target.enabled = interactable;
+                if (target.TryGetComponent<Collider>(out var collider)) collider.enabled = interactable;
+            }
+        }
+
+        private void HideAll()
+        {
+            foreach (GameObject character in characters)
+                if (character != null) character.SetActive(false);
+        }
+
+        private void Notify(string message, float duration = 5f)
+        {
+            _notification = message;
+            _notificationRemaining = duration;
+        }
+
+        private void Play(AudioClip clip, Vector3 position)
+        {
+            if (sfxSource == null || clip == null) return;
+            // A dedicated child source can follow the spawn without moving the character group.
+            if (sfxSource.transform != transform) sfxSource.transform.position = position;
+            sfxSource.PlayOneShot(clip);
+        }
+
+        public void ResetEncounter()
+        {
+            _state = new MarceGameSaveData { encounterId = encounterId };
+            _notification = string.Empty;
+            _notificationRemaining = 0f;
+            HideAll();
+            if (sfxSource != null) sfxSource.Stop();
+        }
+
+        public MarceGameSaveData CaptureSaveData() => new MarceGameSaveData
+        {
+            encounterId = encounterId, lightsUnlocked = _state.lightsUnlocked, started = _state.started,
+            hasSpawned = _state.hasSpawned,
+            angry = _state.angry, completed = _state.completed, successes = _state.successes,
+            misses = _state.misses, spawnRemaining = _state.spawnRemaining,
+            searchRemaining = _state.searchRemaining, visibleIndices = new List<int>(_state.visibleIndices)
+        };
+
+        public bool CanRestoreSaveData(MarceGameSaveData data)
+        {
+            if (data == null || data.encounterId != encounterId || data.visibleIndices == null ||
+                data.successes < 0 || data.successes > 5 || data.misses < 0 || data.misses > 3 ||
+                data.angry != (data.misses == 3) || (data.angry && data.successes >= 5) ||
+                !FiniteTimer(data.spawnRemaining) || !FiniteTimer(data.searchRemaining) ||
+                (!data.angry && data.visibleIndices.Count > 1) ||
+                (data.started && !data.lightsUnlocked) ||
+                (!data.started && (data.visibleIndices.Count > 0 || data.successes > 0 || data.misses > 0)) ||
+                data.completed != (data.successes == 5 || (data.angry && data.visibleIndices.Count == 7))) return false;
+            var indices = new HashSet<int>();
+            foreach (int index in data.visibleIndices)
+                if (index < 0 || index >= characters.Length || (!data.angry && index >= 7) ||
+                    characters[index] == null || !indices.Add(index)) return false;
+            return true;
+        }
+
+        private static bool FiniteTimer(float timer) => !float.IsNaN(timer) && !float.IsInfinity(timer) && timer >= 0f;
+
+        public bool RestoreSaveData(MarceGameSaveData data)
+        {
+            if (!CanRestoreSaveData(data)) return false;
+            ResetEncounter();
+            _state = new MarceGameSaveData
+            {
+                encounterId = encounterId, lightsUnlocked = data.lightsUnlocked, started = data.started,
+                hasSpawned = data.hasSpawned || data.successes > 0 || data.misses > 0 || data.visibleIndices.Count > 0,
+                angry = data.angry, completed = data.completed, successes = data.successes, misses = data.misses,
+                spawnRemaining = data.spawnRemaining, searchRemaining = data.searchRemaining,
+                visibleIndices = new List<int>(data.visibleIndices)
+            };
+            foreach (int index in _state.visibleIndices)
+            {
+                characters[index].SetActive(true);
+                SetInteraction(index, !_state.angry);
+            }
+            // Stress is restored independently by GameplaySaveBridge; never add it or replay SFX here.
+            return true;
+        }
+    }
+}

@@ -37,6 +37,7 @@ namespace NightShiftJanitor.Save
         private readonly Dictionary<string, Elevator> _elevators = new Dictionary<string, Elevator>(StringComparer.Ordinal);
         private readonly Dictionary<string, ElevatorTeleporter> _teleporters = new Dictionary<string, ElevatorTeleporter>(StringComparer.Ordinal);
         private readonly Dictionary<string, SmillyFirstEntryEncounter> _smillyEncounters = new Dictionary<string, SmillyFirstEntryEncounter>(StringComparer.Ordinal);
+        private readonly Dictionary<string, MarceLittleGame> _marceGames = new Dictionary<string, MarceLittleGame>(StringComparer.Ordinal);
         private string _scenePath;
 
         public void Initialize(DayBootstrapper bootstrapper)
@@ -73,6 +74,8 @@ namespace NightShiftJanitor.Save
                 reason = "Saving is unavailable during a faint or Game Over sequence.";
             else if (FindAnyObjectByType<RushJumpscareOverlay>()?.IsPlaying == true)
                 reason = "Saving is unavailable during a jumpscare.";
+            else if (FindAnyObjectByType<SmillyChaseEncounter>()?.IsActive == true)
+                reason = "Saving is unavailable during the Smilly chase.";
             else if (_abnormalDirector != null && !_abnormalDirector.IsStableForSaveForDay(
                 PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data.run.currentDay : 1))
                 reason = "Saving is unavailable while an abnormal event is active or resetting.";
@@ -186,6 +189,10 @@ namespace NightShiftJanitor.Save
                 lightSwitch.ResetToAuthoredState();
             foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
                 encounter.ResetEncounter();
+            foreach (MarceLittleGame encounter in FindSceneObjects<MarceLittleGame>())
+                encounter.ResetEncounter();
+            foreach (SmillyChaseEncounter encounter in FindSceneObjects<SmillyChaseEncounter>())
+                encounter.ResetEncounter();
             foreach (WorldItemPickup pickup in FindSceneObjects<WorldItemPickup>())
             {
                 if (!string.IsNullOrEmpty(pickup.RuntimeSaveId)) Destroy(pickup.PersistenceRoot);
@@ -243,6 +250,10 @@ namespace NightShiftJanitor.Save
             data.smillyEncounters.Clear();
             foreach (SmillyFirstEntryEncounter encounter in _smillyEncounters.Values)
                 if (encounter != null) data.smillyEncounters.Add(encounter.CaptureSaveData());
+            data.marceGames ??= new List<MarceGameSaveData>();
+            data.marceGames.Clear();
+            foreach (MarceLittleGame encounter in _marceGames.Values)
+                if (encounter != null) data.marceGames.Add(encounter.CaptureSaveData());
             data.removedObjectIds.AddRange(PersistentWorldObject.CaptureRemovedIds());
 
             foreach (KeyValuePair<string, LightSwitchInteract> pair in _switches)
@@ -332,6 +343,15 @@ namespace NightShiftJanitor.Save
             }
 
             if (data.stains == null || data.stains.Count != _stains.Count) return false;
+            if (data.marceGames != null && data.marceGames.Count > 0)
+            {
+                if (data.marceGames.Count != _marceGames.Count) return false;
+                var marceIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (MarceGameSaveData saved in data.marceGames)
+                    if (saved == null || string.IsNullOrWhiteSpace(saved.encounterId) || !marceIds.Add(saved.encounterId) ||
+                        !_marceGames.TryGetValue(saved.encounterId, out MarceLittleGame encounter) ||
+                        !encounter.CanRestoreSaveData(saved)) return false;
+            }
             HashSet<string> stainIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (BleedingStainSaveData item in data.stains)
                 if (item == null || !stainIds.Add(item.stableId) || !_stains.TryGetValue(item.stableId, out BleedingFloorStain stain) || !stain.CanRestoreSaveData(item)) return false;
@@ -381,6 +401,14 @@ namespace NightShiftJanitor.Save
                     if (!_smillyEncounters[saved.encounterId].RestoreSaveData(saved))
                     {
                         error = "The Smilly classroom encounter could not be restored.";
+                        return false;
+                    }
+            foreach (MarceLittleGame encounter in _marceGames.Values) encounter.ResetEncounter();
+            if (data.marceGames != null)
+                foreach (MarceGameSaveData saved in data.marceGames)
+                    if (!_marceGames[saved.encounterId].RestoreSaveData(saved))
+                    {
+                        error = "The Marce classroom game could not be restored.";
                         return false;
                     }
             foreach (BleedingStainSaveData saved in data.stains)
@@ -457,6 +485,9 @@ namespace NightShiftJanitor.Save
             _sceneObjects.Clear();
             _switches.Clear();
             _smillyEncounters.Clear();
+            _marceGames.Clear();
+            foreach (MarceLittleGame encounter in FindSceneObjects<MarceLittleGame>())
+                _marceGames[encounter.EncounterId] = encounter;
             foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
                 _smillyEncounters[encounter.EncounterId] = encounter;
             foreach (WorldItemPickup pickup in FindSceneObjects<WorldItemPickup>())
@@ -503,6 +534,12 @@ namespace NightShiftJanitor.Save
                 return false;
             }
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (MarceLittleGame encounter in FindSceneObjects<MarceLittleGame>())
+                if (string.IsNullOrWhiteSpace(encounter.EncounterId) || !ids.Add(encounter.EncounterId))
+                {
+                    error = "Duplicate or missing Marce encounter identity detected.";
+                    return false;
+                }
             foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
                 if (string.IsNullOrWhiteSpace(encounter.EncounterId) || !ids.Add(encounter.EncounterId))
                 {

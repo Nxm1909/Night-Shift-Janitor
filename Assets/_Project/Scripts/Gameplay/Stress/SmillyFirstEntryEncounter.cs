@@ -1,5 +1,7 @@
 using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay.TimeShift;
 using UnityEngine;
+using NightShiftJanitor.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -13,9 +15,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private LightSwitchInteract classroomSwitch;
         [SerializeField] private AudioSource sfxSource;
         [SerializeField] private AudioClip entrySfx;
+        [SerializeField] private ShiftTimeManager shift;
+        [SerializeField] private DayBootstrapper bootstrapper;
 
         private bool _hasEntered;
         private bool _visible;
+        private PlayerDialogueUI _dialogue;
 
         public string EncounterId => encounterId;
         public bool HasEntered => _hasEntered;
@@ -43,6 +48,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            if (_dialogue != null) _dialogue.Clear();
             if (classroomSwitch != null) classroomSwitch.LightsChanged -= OnLightsChanged;
             Hide();
         }
@@ -53,9 +59,19 @@ namespace NightShiftJanitor.Gameplay.Stress
             TryEnterClassroom();
         }
 
+        private void OnTriggerStay(Collider other)
+        {
+            // Entering during the menu/pre-shift must not consume the first encounter.
+            if (!_hasEntered && other != null && other.GetComponentInParent<PlayerController>() != null)
+                TryEnterClassroom();
+        }
+
         public bool TryEnterClassroom()
         {
             if (_hasEntered || classroomSwitch == null || smilly == null || entrySfx == null) return false;
+            if (Application.isPlaying && (Time.timeScale <= 0f ||
+                (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
+                (bootstrapper != null && !bootstrapper.IsGameplayActive))) return false;
             // Run state survives day checkpoints, which reset scene-local world data.
             RunSaveData run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
             if (run != null && run.smillyClassroomVisited)
@@ -71,6 +87,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visible = true;
             smilly.SetActive(true);
             sfxSource.PlayOneShot(entrySfx);
+            if (Application.isPlaying)
+                _dialogue = PlayerDialogueUI.Show("gì vậy nhỉ?", "mình nên bật đèn lên để kiểm tra");
             return true;
         }
 
@@ -88,6 +106,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void ResetEncounter()
         {
+            if (_dialogue != null) _dialogue.Clear();
             _hasEntered = false;
             Hide();
         }

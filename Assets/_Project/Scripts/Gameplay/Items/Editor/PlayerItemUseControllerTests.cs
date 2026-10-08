@@ -22,7 +22,12 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
         [UnityTest]
         public IEnumerator PythonAndTeddyRespectRefusalThresholds()
         {
+            UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
             yield return new EnterPlayMode();
+            yield return null;
+            yield return null;
+            UnityEditor.EditorApplication.isPaused = false;
+            Application.runInBackground = true;
 
             _player = new GameObject("ItemUseTestPlayer");
             _player.SetActive(false);
@@ -63,7 +68,7 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             Assert.That(_inventory.ActiveItemData, Is.Null);
             Assert.That(_effects.IsSleepy, Is.True);
 
-            yield return new WaitForSeconds(0.1f);
+            yield return WaitGameTime(.1f);
             Assert.That(_effects.IsSleepy, Is.False);
 
             StressEventDefinition relief = ScriptableObject.CreateInstance<StressEventDefinition>();
@@ -94,7 +99,12 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
         [UnityTest]
         public IEnumerator ColaMultiplierShortensInteractionDuration()
         {
+            UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
             yield return new EnterPlayMode();
+            yield return null;
+            yield return null;
+            UnityEditor.EditorApplication.isPaused = false;
+            Application.runInBackground = true;
 
             _player = new GameObject("InteractionSpeedTestPlayer");
             _player.AddComponent<CharacterController>();
@@ -109,7 +119,7 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             Assert.That(_controller.InteractionSpeedMultiplier, Is.EqualTo(1.25f).Within(0.001f));
             Assert.That(_controller.GetEffectiveHoldDuration(2f), Is.EqualTo(1.6f).Within(0.001f));
 
-            yield return new WaitForSeconds(0.2f);
+            yield return WaitGameTime(.2f);
             Assert.That(_controller.InteractionSpeedMultiplier, Is.EqualTo(1f).Within(0.001f));
             Assert.That(_controller.GetEffectiveHoldDuration(2f), Is.EqualTo(2f).Within(0.001f));
 
@@ -141,6 +151,14 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             SetPrivateField(item, "heldPrefab", heldPrefab);
             SetPrivateField(item.UseSettings, "kind", kind);
             return item;
+        }
+
+        private static IEnumerator WaitGameTime(float seconds)
+        {
+            float until = Time.time + seconds;
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (Time.time < until && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(Time.time, Is.GreaterThanOrEqualTo(until), "The test requires running game time, not a paused menu scene.");
         }
 
         private static void SetPrivateField(object target, string fieldName, object value)

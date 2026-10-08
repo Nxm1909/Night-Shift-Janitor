@@ -34,7 +34,7 @@ namespace NightShiftJanitor.Gameplay
         private bool _lightsOn;
         private bool _warnedMissingLights;
 
-        public string InteractionPrompt => _lightsOn ? turnOffPrompt : turnOnPrompt;
+        public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn ? turnOffPrompt : turnOnPrompt);
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn;
         public event System.Action<bool> LightsChanged;

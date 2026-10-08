@@ -15,7 +15,7 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private float holdDuration = 0f;
         [SerializeField] private string promptInteractShop = "";
         public float HoldDuration => holdDuration;
-        public string InteractionPrompt => promptInteractShop == "" ? "Open shop" : promptInteractShop;
+        public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(promptInteractShop == "" ? "Open shop" : promptInteractShop);
 
         public static event Action<ShopStation> OnShopOpened;
         public void Interact(GameObject interactor)

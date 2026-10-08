@@ -4,6 +4,8 @@ using NightShiftJanitor.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.Video;
+using NightShiftJanitor.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -99,6 +101,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _playerInputsWereEnabled;
         private float _previousTimeScale;
         private Quaternion _cameraRotationBeforeFall;
+        private Vector3 _cameraPositionBeforeFall;
         private Coroutine _faintSequence;
 
         public bool IsBreathingActive => _breathingTargetActive;
@@ -184,6 +187,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            DeathVideoUI.Stop();
+            if (_videoFall != null) { StopCoroutine(_videoFall); _videoFall = null; }
             if (stressSystem != null)
             {
                 stressSystem.StressChanged -= HandleStressChanged;
@@ -214,6 +219,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (_faintSequenceStarted && !_gameOverVisible)
                 {
                     playerCamera.transform.localRotation = _cameraRotationBeforeFall;
+                    playerCamera.transform.localPosition = _cameraPositionBeforeFall;
                 }
             }
 
@@ -300,7 +306,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
-        private void BeginFaintSequence()
+        public bool PlayMarcileDeath(VideoClip clip, Material greenScreen)
+        {
+            if (_faintSequenceStarted || clip == null || greenScreen == null) return false;
+            BeginFaintSequence(clip, greenScreen);
+            return true;
+        }
+
+        private void BeginFaintSequence(VideoClip deathClip = null, Material greenScreen = null)
         {
             if (_faintSequenceStarted)
             {
@@ -313,6 +326,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _playerControllerWasEnabled = playerController != null && playerController.enabled;
             _playerInputsWereEnabled = playerInputs != null && playerInputs.enabled;
             _cameraRotationBeforeFall = playerCamera != null ? playerCamera.transform.localRotation : Quaternion.identity;
+            _cameraPositionBeforeFall = playerCamera != null ? playerCamera.transform.localPosition : Vector3.zero;
 
             StopAudio(breathingAudioSource, ref _breathingCurrentVolume);
             StopAudio(heartbeatAudioSource, ref _heartbeatCurrentVolume);
@@ -338,7 +352,24 @@ namespace NightShiftJanitor.Gameplay.Stress
                 playerInputs.enabled = false;
             }
 
-            _faintSequence = StartCoroutine(FaintSequenceRoutine());
+            _faintSequence = StartCoroutine(deathClip != null ? VideoDeathRoutine(deathClip, greenScreen) : FaintSequenceRoutine());
+        }
+
+        private Coroutine _videoFall;
+
+        private IEnumerator VideoDeathRoutine(VideoClip clip, Material greenScreen)
+        {
+            SetCanvasGroup(blinkOverlay, 0f, false);
+            yield return DeathVideoUI.Play(clip, greenScreen, () => _videoFall = StartCoroutine(FallCamera()));
+            // If decoding fails before the cue, still use the existing fall before game over.
+            if (_videoFall != null) yield return _videoFall;
+            else yield return FallCamera();
+            _videoFall = null;
+            yield return FadeCanvasGroup(blinkOverlay, 1f, finalFadeSeconds);
+            SetCanvasGroup(gameOverPanel, 1f, true);
+            _gameOverVisible = true;
+            Time.timeScale = 0f;
+            _faintSequence = null;
         }
 
         private IEnumerator FaintSequenceRoutine()
@@ -403,11 +434,28 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             Transform cameraTransform = playerCamera.transform;
             Quaternion start = cameraTransform.localRotation;
+            Vector3 startPosition = cameraTransform.localPosition;
             Vector3 startEuler = start.eulerAngles;
-            Quaternion target = Quaternion.Euler(faceDownPitch, startEuler.y, startEuler.z);
+            // A first-person collapse lowers the viewpoint to the floor and rolls it onto its side.
+            float floorY = playerController != null ? playerController.transform.position.y : cameraTransform.position.y - 1.6f;
+            var body = playerController != null ? playerController.GetComponent<CharacterController>() : null;
+            if (body != null) floorY = body.bounds.min.y;
+            float closest = float.PositiveInfinity;
+            foreach (var hit in Physics.RaycastAll(cameraTransform.position, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (playerController != null && hit.transform.IsChildOf(playerController.transform)) continue;
+                if (hit.normal.y < 0.5f || hit.distance >= closest) continue;
+                closest = hit.distance;
+                floorY = hit.point.y;
+            }
+            Vector3 landing = cameraTransform.position;
+            landing.y = Mathf.Min(landing.y, floorY + 0.4f);
+            Vector3 targetPosition = cameraTransform.parent != null ? cameraTransform.parent.InverseTransformPoint(landing) : landing;
+            Quaternion target = Quaternion.Euler(Mathf.Min(faceDownPitch, 20f), startEuler.y, 78f);
             if (fallDurationSeconds <= 0f)
             {
                 cameraTransform.localRotation = target;
+                cameraTransform.localPosition = targetPosition;
                 yield break;
             }
 
@@ -415,11 +463,15 @@ namespace NightShiftJanitor.Gameplay.Stress
             while (elapsed < fallDurationSeconds)
             {
                 elapsed += Time.unscaledDeltaTime;
-                cameraTransform.localRotation = Quaternion.Slerp(start, target, Mathf.SmoothStep(0f, 1f, elapsed / fallDurationSeconds));
+                float progress = Mathf.Clamp01(elapsed / fallDurationSeconds);
+                float drop = progress * progress;
+                cameraTransform.localPosition = Vector3.Lerp(startPosition, targetPosition, drop);
+                cameraTransform.localRotation = Quaternion.Slerp(start, target, Mathf.SmoothStep(0f, 1f, progress));
                 yield return null;
             }
 
             cameraTransform.localRotation = target;
+            cameraTransform.localPosition = targetPosition;
         }
 
         private void UpdateAudio(AudioSource source, bool shouldPlay, float maxVolume, float fadeSeconds, ref float currentVolume, float deltaTime)

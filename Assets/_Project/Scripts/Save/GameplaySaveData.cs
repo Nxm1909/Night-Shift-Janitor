@@ -106,6 +106,23 @@ public sealed class GameplayWorldSaveData
     public List<ElevatorSaveData> elevators = new List<ElevatorSaveData>();
     public List<ElevatorTeleporterSaveData> teleporters = new List<ElevatorTeleporterSaveData>();
     public List<SmillyEncounterSaveData> smillyEncounters = new List<SmillyEncounterSaveData>();
+    public List<MarceGameSaveData> marceGames = new List<MarceGameSaveData>();
+}
+
+[Serializable]
+public sealed class MarceGameSaveData
+{
+    public string encounterId;
+    public bool hasSpawned;
+    public bool lightsUnlocked;
+    public bool started;
+    public bool angry;
+    public bool completed;
+    public int successes;
+    public int misses;
+    public float spawnRemaining;
+    public float searchRemaining;
+    public List<int> visibleIndices = new List<int>();
 }
 
 [Serializable]
