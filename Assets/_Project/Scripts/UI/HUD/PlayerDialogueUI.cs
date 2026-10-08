@@ -2,6 +2,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using NightShiftJanitor.Localization;
 
 namespace NightShiftJanitor.UI
 {
@@ -11,6 +12,18 @@ namespace NightShiftJanitor.UI
         private CanvasGroup _group;
         private TextMeshProUGUI _text;
         private Coroutine _sequence;
+        private string _currentLine = string.Empty;
+
+        private void LateUpdate()
+        {
+            if (_text == null) return;
+            _text.text = _currentLine switch
+            {
+                "gì vậy nhỉ?" => GameLocalization.Pair(_currentLine, "What was that?"),
+                "mình nên bật đèn lên để kiểm tra" => GameLocalization.Pair(_currentLine, "I should turn on the lights and check."),
+                _ => GameLocalization.Text(_currentLine)
+            };
+        }
 
         public static PlayerDialogueUI Show(params string[] lines)
         {
@@ -66,12 +79,14 @@ namespace NightShiftJanitor.UI
         {
             foreach (string line in lines)
             {
-                _text.text = line;
+                _currentLine = line;
+                LateUpdate();
                 _group.alpha = 1;
                 yield return new WaitForSeconds(2f);
             }
             _group.alpha = 0;
             _text.text = string.Empty;
+            _currentLine = string.Empty;
             _sequence = null;
         }
 
@@ -79,6 +94,7 @@ namespace NightShiftJanitor.UI
         {
             if (_sequence != null) StopCoroutine(_sequence);
             _sequence = null;
+            _currentLine = string.Empty;
             if (_group != null) _group.alpha = 0;
             if (_text != null) _text.text = string.Empty;
         }
