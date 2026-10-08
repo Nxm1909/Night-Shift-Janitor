@@ -88,3 +88,11 @@ PROJECT_STRUCTURE.md
 PRE_CODE_WORKFLOW.md
 /plans/
 .agents/
+
+# Local trailer pre-production footage, reports, tools, and caches
+/Trailer_PreProduction/
+
+# Local Remotion caches and one-off subtitle helper
+/.cache/
+/.remotion/
+/gen_srt.py
