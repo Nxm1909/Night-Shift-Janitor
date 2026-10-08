@@ -105,6 +105,15 @@ public sealed class GameplayWorldSaveData
     public List<BleedingStainSaveData> stains = new List<BleedingStainSaveData>();
     public List<ElevatorSaveData> elevators = new List<ElevatorSaveData>();
     public List<ElevatorTeleporterSaveData> teleporters = new List<ElevatorTeleporterSaveData>();
+    public List<SmillyEncounterSaveData> smillyEncounters = new List<SmillyEncounterSaveData>();
+}
+
+[Serializable]
+public sealed class SmillyEncounterSaveData
+{
+    public string encounterId;
+    public bool hasEntered;
+    public bool visible;
 }
 
 [Serializable]

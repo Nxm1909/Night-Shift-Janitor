@@ -37,6 +37,7 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => _lightsOn ? turnOffPrompt : turnOnPrompt;
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn;
+        public event System.Action<bool> LightsChanged;
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
 
         public void ResetToAuthoredState() => SetLights(startWithLightsOn);
@@ -68,6 +69,7 @@ namespace NightShiftJanitor.Gameplay
         /// </summary>
         public void SetLights(bool lightsOn)
         {
+            bool changed = _lightsOn != lightsOn;
             _lightsOn = lightsOn;
 
             for (int i = 0; i < _controlledLights.Count; i++)
@@ -87,6 +89,8 @@ namespace NightShiftJanitor.Gameplay
                     visual.SetActive(lightsOn);
                 }
             }
+
+            if (changed) LightsChanged?.Invoke(lightsOn);
         }
 
         private void ResolveControlledLights()

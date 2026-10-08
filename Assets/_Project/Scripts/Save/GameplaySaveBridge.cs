@@ -36,6 +36,7 @@ namespace NightShiftJanitor.Save
         private readonly Dictionary<string, BleedingFloorStain> _stains = new Dictionary<string, BleedingFloorStain>(StringComparer.Ordinal);
         private readonly Dictionary<string, Elevator> _elevators = new Dictionary<string, Elevator>(StringComparer.Ordinal);
         private readonly Dictionary<string, ElevatorTeleporter> _teleporters = new Dictionary<string, ElevatorTeleporter>(StringComparer.Ordinal);
+        private readonly Dictionary<string, SmillyFirstEntryEncounter> _smillyEncounters = new Dictionary<string, SmillyFirstEntryEncounter>(StringComparer.Ordinal);
         private string _scenePath;
 
         public void Initialize(DayBootstrapper bootstrapper)
@@ -183,6 +184,8 @@ namespace NightShiftJanitor.Save
             PersistentWorldObject.ClearRemovedIds();
             foreach (LightSwitchInteract lightSwitch in FindSceneObjects<LightSwitchInteract>())
                 lightSwitch.ResetToAuthoredState();
+            foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
+                encounter.ResetEncounter();
             foreach (WorldItemPickup pickup in FindSceneObjects<WorldItemPickup>())
             {
                 if (!string.IsNullOrEmpty(pickup.RuntimeSaveId)) Destroy(pickup.PersistenceRoot);
@@ -236,6 +239,10 @@ namespace NightShiftJanitor.Save
             data.stains.Clear();
             data.elevators.Clear();
             data.teleporters.Clear();
+            data.smillyEncounters ??= new List<SmillyEncounterSaveData>();
+            data.smillyEncounters.Clear();
+            foreach (SmillyFirstEntryEncounter encounter in _smillyEncounters.Values)
+                if (encounter != null) data.smillyEncounters.Add(encounter.CaptureSaveData());
             data.removedObjectIds.AddRange(PersistentWorldObject.CaptureRemovedIds());
 
             foreach (KeyValuePair<string, LightSwitchInteract> pair in _switches)
@@ -313,6 +320,17 @@ namespace NightShiftJanitor.Save
             foreach (WorldSwitchSaveData item in data.lightSwitches)
                 if (item == null || string.IsNullOrWhiteSpace(item.stableId) || !switchIds.Add(item.stableId) || !_switches.ContainsKey(item.stableId)) return false;
 
+            // Saves created before this encounter was added have no entries.
+            if (data.smillyEncounters != null && data.smillyEncounters.Count > 0)
+            {
+                if (data.smillyEncounters.Count != _smillyEncounters.Count) return false;
+                HashSet<string> encounterIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (SmillyEncounterSaveData item in data.smillyEncounters)
+                    if (item == null || string.IsNullOrWhiteSpace(item.encounterId) || !encounterIds.Add(item.encounterId) ||
+                        !_smillyEncounters.TryGetValue(item.encounterId, out SmillyFirstEntryEncounter encounter) ||
+                        !encounter.CanRestoreSaveData(item)) return false;
+            }
+
             if (data.stains == null || data.stains.Count != _stains.Count) return false;
             HashSet<string> stainIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (BleedingStainSaveData item in data.stains)
@@ -356,6 +374,15 @@ namespace NightShiftJanitor.Save
             }
             foreach (WorldSwitchSaveData saved in data.lightSwitches)
                 _switches[saved.stableId].SetLights(saved.lightsOn);
+            foreach (SmillyFirstEntryEncounter encounter in _smillyEncounters.Values)
+                encounter.ResetEncounter();
+            if (data.smillyEncounters != null)
+                foreach (SmillyEncounterSaveData saved in data.smillyEncounters)
+                    if (!_smillyEncounters[saved.encounterId].RestoreSaveData(saved))
+                    {
+                        error = "The Smilly classroom encounter could not be restored.";
+                        return false;
+                    }
             foreach (BleedingStainSaveData saved in data.stains)
                 if (!_stains[saved.stableId].RestoreSaveData(saved))
                 {
@@ -429,6 +456,9 @@ namespace NightShiftJanitor.Save
         {
             _sceneObjects.Clear();
             _switches.Clear();
+            _smillyEncounters.Clear();
+            foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
+                _smillyEncounters[encounter.EncounterId] = encounter;
             foreach (WorldItemPickup pickup in FindSceneObjects<WorldItemPickup>())
                 RegisterSceneObject(pickup.PersistenceRoot);
             foreach (TaskInteractable task in FindSceneObjects<TaskInteractable>())
@@ -473,6 +503,12 @@ namespace NightShiftJanitor.Save
                 return false;
             }
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
+                if (string.IsNullOrWhiteSpace(encounter.EncounterId) || !ids.Add(encounter.EncounterId))
+                {
+                    error = "Duplicate or missing Smilly encounter identity detected.";
+                    return false;
+                }
             foreach (WorldItemPickup pickup in FindSceneObjects<WorldItemPickup>())
             {
                 if (!string.IsNullOrEmpty(pickup.RuntimeSaveId)) continue;

@@ -203,6 +203,7 @@ public static class SaveManager
         data.gameplay.world.stains ??= new List<BleedingStainSaveData>();
         data.gameplay.world.elevators ??= new List<ElevatorSaveData>();
         data.gameplay.world.teleporters ??= new List<ElevatorTeleporterSaveData>();
+        data.gameplay.world.smillyEncounters ??= new List<SmillyEncounterSaveData>();
     }
 
     private static void ImportLegacySaveIfNeeded()
