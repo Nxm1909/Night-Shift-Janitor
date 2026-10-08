@@ -162,3 +162,7 @@ MonoBehaviour:
   _progressAmount: 25
   requiredItem: {fileID: 11400000, guid: ae42f786cb730f4499cd7b6bcd17ff5f, type: 2}
   objectiveId: 0
+  destroyOnComplete: 1
+  onCompleted:
+    m_PersistentCalls:
+      m_Calls: []

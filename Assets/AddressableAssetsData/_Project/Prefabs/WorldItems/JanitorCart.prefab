@@ -221,6 +221,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PushableCart
   pushDistance: 1.5
+  facingOffset: 180
+  clearance: 0.05
+  turnSpeed: 120
+  followSpeed: 7
+  maxStepHeight: 0.75
+  groundSnapDistance: 0.85
+  minimumGroundNormal: 0.65
+  rollingClip: {fileID: 8300000, guid: bf6689932993c8846a19ab4ff7d7a849, type: 3}
+  rollingVolume: 0.55
 --- !u!114 &6197511778888816969
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -303,6 +312,10 @@ PrefabInstance:
     - target: {fileID: 3150683998936738984, guid: b878462e96ad8e24cab289c0e20f052a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3335094248129833759, guid: b878462e96ad8e24cab289c0e20f052a, type: 3}
+      propertyPath: m_IsTrigger
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7115866783593933462, guid: b878462e96ad8e24cab289c0e20f052a, type: 3}
       propertyPath: m_UseGravity
@@ -502,6 +515,10 @@ PrefabInstance:
     - target: {fileID: 981610071732928352, guid: 7bacdadd1a3a69c4786e74188d539646, type: 3}
       propertyPath: m_Name
       value: broom World (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 4763478685827754791, guid: 7bacdadd1a3a69c4786e74188d539646, type: 3}
+      propertyPath: m_IsTrigger
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8599819654243012266, guid: 7bacdadd1a3a69c4786e74188d539646, type: 3}
       propertyPath: m_UseGravity

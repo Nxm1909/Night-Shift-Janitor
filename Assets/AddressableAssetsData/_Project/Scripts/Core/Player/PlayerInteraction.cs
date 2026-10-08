@@ -207,9 +207,14 @@ public class PlayerInteraction : MonoBehaviour
 
     private IInteractable ResolveInteractable(Ray ray)
     {
-        if (Physics.Raycast(ray, out RaycastHit hit, interactionDistance, interactableLayer) &&
+        if (Physics.Raycast(ray, out RaycastHit hit, interactionDistance, interactableLayer, QueryTriggerInteraction.Collide) &&
             hit.collider.GetComponentInParent<IInteractable>() is IInteractable worldInteractable)
         {
+            if (worldInteractable is CartToolSlot && string.IsNullOrEmpty(worldInteractable.InteractionPrompt))
+            {
+                var cart = hit.collider.GetComponentInParent<PushableCart>();
+                if (cart != null) return cart;
+            }
             return worldInteractable;
         }
 

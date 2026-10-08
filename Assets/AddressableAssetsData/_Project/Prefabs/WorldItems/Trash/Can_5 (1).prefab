@@ -137,8 +137,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
   itemData: {fileID: 11400000, guid: 528d4ea71a6066949908f79a6b703de3, type: 2}
+  runtimeSaveId: 
   pickupRoot: {fileID: 8674007109692860670}
   holdDuration: 0.4
+  objectiveId: 0
+  requiredItem: {fileID: 0}
 --- !u!65 &8597539078359363752
 BoxCollider:
   m_ObjectHideFlags: 0

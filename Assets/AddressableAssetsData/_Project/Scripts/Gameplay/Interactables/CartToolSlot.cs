@@ -11,31 +11,44 @@ public sealed class CartToolSlot : MonoBehaviour, IInteractable
     [SerializeField] private GameObject storedTool;
     [SerializeField] private Vector3 storedLocalScale = Vector3.one;
     private bool Occupied => storedTool != null && storedTool.activeInHierarchy;
+    public bool CanReturn(InventorySystem inventory) => !Occupied && item != null && inventory != null && inventory.ActiveItemData == item;
+    private void Awake() { if (storedTool != null) PrepareStoredTool(storedTool); }
+    private void PrepareStoredTool(GameObject tool)
+    {
+        foreach (var collider in tool.GetComponentsInChildren<Collider>(true)) collider.isTrigger = true;
+        foreach (var body in tool.GetComponentsInChildren<Rigidbody>(true)) { body.isKinematic = true; body.detectCollisions = false; Destroy(body); }
+        var pickup = tool.GetComponentInChildren<WorldItemPickup>(true);
+        if (pickup != null) pickup.SetPickupRoot(tool);
+    }
     public void BindStoredTool(GameObject tool)
     {
         storedTool = tool;
         tool.transform.SetParent(socket, true);
-        foreach (var body in tool.GetComponentsInChildren<Rigidbody>()) Destroy(body);
+        PrepareStoredTool(tool);
     }
     public float HoldDuration => 0f;
-    public string InteractionPrompt => !Occupied && InventorySystem.Instance != null &&
-        InventorySystem.Instance.ActiveItemData == item
+    public string InteractionPrompt => CanReturn(InventorySystem.Instance)
         ? GameLocalization.Pair("[E] Trả dụng cụ lên xe", "[E] Return tool to cart") : string.Empty;
     public void Interact(GameObject interactor)
     {
+        TryReturnTool(interactor);
+    }
+    public bool TryReturnTool(GameObject interactor)
+    {
         if (Occupied || socket == null || item == null || item.WorldPrefab == null ||
             interactor == null || !interactor.TryGetComponent<InventorySystem>(out var inventory) ||
-            !inventory.TryConsumeActiveItem(item)) return;
+            !inventory.TryConsumeActiveItem(item)) return false;
         storedTool = Instantiate(item.WorldPrefab, socket.position, socket.rotation, socket);
         storedTool.transform.localPosition = Vector3.zero;
         storedTool.transform.localRotation = Quaternion.identity;
         storedTool.transform.localScale = storedLocalScale;
-        foreach (var body in storedTool.GetComponentsInChildren<Rigidbody>()) Destroy(body);
+        PrepareStoredTool(storedTool);
         var pickup = storedTool.GetComponentInChildren<WorldItemPickup>();
         if (pickup != null)
         {
             pickup.SetPickupRoot(storedTool);
             pickup.AssignRuntimeSaveId(System.Guid.NewGuid().ToString("N"));
         }
+        return true;
     }
 }

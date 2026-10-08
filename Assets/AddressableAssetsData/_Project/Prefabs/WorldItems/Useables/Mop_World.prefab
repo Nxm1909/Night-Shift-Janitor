@@ -10,15 +10,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 6d97ede91b533fb409bbdfa94fd4e8df, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.06
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 6d97ede91b533fb409bbdfa94fd4e8df, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.06
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 6d97ede91b533fb409bbdfa94fd4e8df, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.06
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 6d97ede91b533fb409bbdfa94fd4e8df, type: 3}
       propertyPath: m_LocalPosition.x
@@ -792,6 +792,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
   itemData: {fileID: 11400000, guid: ce881373d1ae5af4382a0d32152d5a5f, type: 2}
+  runtimeSaveId: 
   pickupRoot: {fileID: 0}
   holdDuration: 0.4
   objectiveId: 0

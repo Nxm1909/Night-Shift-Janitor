@@ -197,6 +197,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
   itemData: {fileID: 11400000, guid: b0bc9fb64050b0742aa1612027407e38, type: 2}
+  runtimeSaveId: 
   pickupRoot: {fileID: 439191182258823757}
   holdDuration: 0.4
   objectiveId: 0

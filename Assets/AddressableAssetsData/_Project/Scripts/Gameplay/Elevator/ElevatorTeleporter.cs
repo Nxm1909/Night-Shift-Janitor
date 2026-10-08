@@ -40,7 +40,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private float blockedUntil;
 
-        public bool CanTravel => destinationElevator != null &&
+        public bool CanTravel => isActiveAndEnabled && destinationElevator != null &&
                                  destinationElevator != this &&
                                  Time.time >= blockedUntil &&
                                  HasOccupants();
@@ -93,6 +93,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// </summary>
         public bool TryTravel()
         {
+            if (!isActiveAndEnabled) return false;
             if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
             if (destinationElevator == null || destinationElevator == this)
             {

@@ -11,19 +11,40 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     [SerializeField, Min(1f)] private float turnSpeed = 120f;
     [SerializeField, Min(.1f)] private float followSpeed = 7f;
     [Header("Stairs")]
-    [SerializeField, Min(0f)] private float maxStepHeight = .4f;
-    [SerializeField, Min(.01f)] private float groundSnapDistance = .5f;
+    [SerializeField, Min(0f)] private float maxStepHeight = .75f;
+    [SerializeField, Min(.01f)] private float groundSnapDistance = .85f;
     [SerializeField, Range(0f, 1f)] private float minimumGroundNormal = .65f;
+    [Header("Rolling audio")]
+    [SerializeField] private AudioClip rollingClip;
+    [SerializeField, Range(0f, 1f)] private float rollingVolume = .55f;
+    private AudioSource _rollingSource;
+    private Vector3 _lastAudioPosition;
+    private Quaternion _lastAudioRotation;
+    private float _rollingUntil;
     private Rigidbody _body;
     private Transform _player;
     private Transform _view;
     private Collider[] _colliders;
+    private CartToolSlot[] _toolSlots;
+    private Vector3 _centerOffset;
+    private float _keepStepHeightUntil;
     private readonly Collider[] _overlaps = new Collider[64];
     private readonly RaycastHit[] _hits = new RaycastHit[64];
     public static PushableCart Active { get; private set; }
     public bool IsPushing => _player != null;
+    public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
     public float HoldDuration => 0f;
-    public string InteractionPrompt => GameLocalization.Pair("[E] Đẩy xe", "[E] Push cart");
+    public string InteractionPrompt
+    {
+        get
+        {
+            if (_toolSlots != null)
+                foreach (var slot in _toolSlots)
+                    if (slot.CanReturn(NightShiftJanitor.Gameplay.Inventory.InventorySystem.Instance))
+                        return GameLocalization.Pair("[E] Trả dụng cụ lên xe", "[E] Return tool to cart");
+            return GameLocalization.Pair("[E] Đẩy xe", "[E] Push cart");
+        }
+    }
     public static string StopPrompt => GameLocalization.Pair("Nhấn E để dừng đẩy xe", "Press E to stop pushing the cart");
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Active = null;
@@ -34,10 +55,39 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         _body.useGravity = false;
         _body.interpolation = RigidbodyInterpolation.Interpolate;
         _colliders = GetComponentsInChildren<Collider>(true);
+        _toolSlots = GetComponentsInChildren<CartToolSlot>(true);
+        bool hasBounds = false;
+        Bounds cartBounds = default;
+        foreach (var collider in _colliders)
+        {
+            if (collider.isTrigger || !collider.enabled || collider.attachedRigidbody != _body || collider.GetComponentInParent<CartToolSlot>() != null) continue;
+            if (!hasBounds) { cartBounds = collider.bounds; hasBounds = true; } else cartBounds.Encapsulate(collider.bounds);
+        }
+        if (hasBounds) _centerOffset = Quaternion.Inverse(_body.rotation) * Vector3.ProjectOnPlane(cartBounds.center - _body.position, Vector3.up);
+        if (rollingClip != null)
+        {
+            var audioObject = new GameObject("Cart rolling audio");
+            audioObject.transform.SetParent(transform, false);
+            _rollingSource = audioObject.AddComponent<AudioSource>();
+            _rollingSource.clip = rollingClip;
+            _rollingSource.loop = true;
+            _rollingSource.playOnAwake = false;
+            _rollingSource.spatialBlend = 1f;
+            _rollingSource.rolloffMode = AudioRolloffMode.Linear;
+            _rollingSource.minDistance = 1.5f;
+            _rollingSource.maxDistance = 12f;
+            _rollingSource.dopplerLevel = 0f;
+            _rollingSource.volume = 0f;
+        }
+        _lastAudioPosition = _body.position;
+        _lastAudioRotation = _body.rotation;
     }
     public void Interact(GameObject interactor)
     {
         if (interactor == null || Active != null) return;
+        if (_toolSlots != null)
+            foreach (var slot in _toolSlots)
+                if (slot.TryReturnTool(interactor)) return;
         _player = interactor.transform;
         var camera = interactor.GetComponentInChildren<Camera>();
         _view = camera != null ? camera.transform : _player;
@@ -48,18 +98,38 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         _player = null;
         _view = null;
         if (Active == this) Active = null;
+        _rollingUntil = 0f;
+        if (_rollingSource != null) { _rollingSource.Stop(); _rollingSource.volume = 0f; }
+    }
+    private void Update()
+    {
+        if (_rollingSource == null) return;
+        float speed = Vector3.Distance(_body.position, _lastAudioPosition) / Mathf.Max(Time.deltaTime, .0001f);
+        float turning = Quaternion.Angle(_body.rotation, _lastAudioRotation) / Mathf.Max(Time.deltaTime, .0001f);
+        _lastAudioPosition = _body.position;
+        _lastAudioRotation = _body.rotation;
+        if (IsPushing && speed < 15f && (speed > .03f || turning > 2f))
+            _rollingUntil = Time.unscaledTime + .1f; // Render frames between physics ticks are not stops.
+        bool rolling = IsPushing && Time.timeScale > 0f && Time.unscaledTime < _rollingUntil;
+        float desiredVolume = rolling ? rollingVolume : 0f;
+        _rollingSource.volume = Mathf.MoveTowards(_rollingSource.volume, desiredVolume, Time.unscaledDeltaTime * 4f);
+        if (rolling && !_rollingSource.isPlaying) _rollingSource.Play();
+        if (!rolling && _rollingSource.volume <= .001f) _rollingSource.Stop();
     }
     private void FixedUpdate()
     {
         if (_player == null) return;
         Vector3 forward = Vector3.ProjectOnPlane(_view.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .001f) forward = _player.forward;
+        Quaternion facing = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0, facingOffset, 0);
+        // The authored pivot is the holding anchor. Center is only used by elevator guidance;
+        // subtracting it here brings the handle back into the player's capsule.
         Vector3 target = _player.position + forward * pushDistance;
         // Height follows the cart's own support, not the player's position behind it.
         target.y = _body.position.y;
         Vector3 delta = target - _body.position;
         if (delta.magnitude > 5f) { Release(); return; }
-        MoveSafely(target, Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0, facingOffset, 0));
+        MoveSafely(target, facing);
     }
 
     public void MoveSafely(Vector3 target, Quaternion rotation)
@@ -76,14 +146,20 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
             Quaternion nextRotation = Quaternion.Slerp(_body.rotation, rotation, (float)i / steps);
             if (!PoseIsClear(next, nextRotation, next - position, current))
             {
+                // A blocked turn must not also block translation out of a narrow cabin.
+                if (PoseIsClear(next, current, next - position, current)) { position = next; continue; }
                 // Lift first; moving diagonally across the riser would still hit the stair.
-                if (i == 1 && TryStep(position, next, current, out Vector3 lifted)) position = lifted;
+                if (TryStep(position, next, current, out Vector3 lifted))
+                {
+                    position = lifted;
+                    _keepStepHeightUntil = Time.time + .3f;
+                }
                 break;
             }
             position = next;
             current = nextRotation;
         }
-        if (position.y <= _body.position.y + .001f &&
+        if (Time.time >= _keepStepHeightUntil && position.y <= _body.position.y + .001f &&
             TryFindSupport(position, current, groundSnapDistance, out float drop) && drop > .001f)
         {
             Vector3 grounded = position + Vector3.down * drop;
@@ -99,7 +175,8 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         if (maxStepHeight <= 0f || Vector3.ProjectOnPlane(next - position, Vector3.up).sqrMagnitude < .000001f)
             return false;
         Vector3 raised = position + Vector3.up * (maxStepHeight + clearance);
-        Vector3 across = next + Vector3.up * (maxStepHeight + clearance);
+        Vector3 direction = Vector3.ProjectOnPlane(next - position, Vector3.up).normalized;
+        Vector3 across = next + direction * (clearance * 2f + .1f) + Vector3.up * (maxStepHeight + clearance);
         if (!PoseIsClear(raised, rotation, raised - position, rotation) ||
             !PoseIsClear(across, rotation, across - raised, rotation) ||
             !TryFindSupport(across, rotation, maxStepHeight + clearance, out float drop)) return false;
@@ -116,7 +193,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         Quaternion change = rotation * Quaternion.Inverse(_body.rotation);
         foreach (var collider in _colliders)
         {
-            if (!(collider is BoxCollider box) || !box.enabled || box.isTrigger || box.attachedRigidbody != _body) continue;
+            if (collider == null || !(collider is BoxCollider box) || !box.enabled || box.isTrigger || box.attachedRigidbody != _body) continue;
             Vector3 half = Vector3.Scale(box.size * .5f, Abs(box.transform.lossyScale));
             Vector3 center = position + change * (box.transform.TransformPoint(box.center) - _body.position);
             int count = Physics.BoxCastNonAlloc(center, half, Vector3.down, _hits,
@@ -127,7 +204,9 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
                 var hit = _hits[j];
                 if (!IsObstacle(hit.collider) || hit.normal.y < minimumGroundNormal) continue;
                 // Do not climb onto loose physics props, which a kinematic cart could launch.
-                if (hit.rigidbody != null && !hit.rigidbody.isKinematic) return false;
+                if (hit.collider is CharacterController ||
+                    (_player != null && hit.collider.transform.IsChildOf(_player)) ||
+                    (hit.rigidbody != null && !hit.rigidbody.isKinematic)) return false;
                 drop = Mathf.Min(drop, Mathf.Max(0f, hit.distance - clearance));
                 supported = true;
             }
@@ -139,7 +218,6 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     {
         return other != null && other.enabled && !other.isTrigger &&
                !other.transform.IsChildOf(transform) &&
-               (_player == null || !other.transform.IsChildOf(_player)) &&
                !Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer);
     }
 
@@ -165,14 +243,8 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
             {
                 Vector3 half = Vector3.Scale(box.size * .5f, Abs(box.transform.lossyScale));
                 Vector3 boxCenter = position + change * (box.transform.TransformPoint(box.center) - _body.position);
-                Vector3 padded = half + Vector3.one * clearance;
-                count = Physics.OverlapBoxNonAlloc(boxCenter, padded, _overlaps, colliderRotation, ~0, QueryTriggerInteraction.Ignore);
-                if (count == _overlaps.Length) return false;
-                for (int j = 0; j < count; j++)
-                    if (IsObstacle(_overlaps[j]) && _overlaps[j].bounds.max.y >
-                        boxCenter.y - (Mathf.Abs((colliderRotation * Vector3.right).y) * half.x +
-                        Mathf.Abs((colliderRotation * Vector3.up).y) * half.y +
-                        Mathf.Abs((colliderRotation * Vector3.forward).y) * half.z) + clearance * 2f) return false;
+                // Exact penetration above + swept clearance below. An elevator's combined mesh
+                // can have tall bounds even when only its floor touches the cart.
                 if (movement.sqrMagnitude > .000001f)
                 {
                     Quaternion oldChange = previousRotation * Quaternion.Inverse(_body.rotation);
