@@ -12,11 +12,19 @@ public class PlayerInteraction : MonoBehaviour
     [SerializeField] private Image holdProgressImage;
     [SerializeField] private TMP_Text promptText;
     [SerializeField] private PlayerItemUseController heldItemUseController;
+    [Header("Cleaning SFX")]
+    [Tooltip("The looping clip played while sweeping a task.")]
+    [SerializeField] private AudioClip broomSweepSfx;
+    [Tooltip("The looping clip played while mopping a task.")]
+    [SerializeField] private AudioClip mopCleaningSfx;
+    [SerializeField] private AudioSource cleaningAudioSource;
     [SerializeField, Min(0f)] private float feedbackDuration = 2.5f;
 
     private float _currentHoldTime;
     private bool _hasInteractedThisHeld;
     private bool _isHeldUseAudioPlaying;
+    private IInteractable _currentHoldTarget;
+    private IHoldInteractionAudio _activeHoldAudio;
     private string _feedbackMessage;
     private float _feedbackRemaining;
     private Ray _debugRay;
@@ -27,6 +35,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         _hasInteractedThisHeld = false;
         StopHeldUseAudio();
+        StopTaskHoldAudio();
         ResetHold();
         if (promptText != null) promptText.gameObject.SetActive(false);
     }
@@ -34,6 +43,13 @@ public class PlayerInteraction : MonoBehaviour
     private void Awake()
     {
         heldItemUseController ??= GetComponent<PlayerItemUseController>();
+        if (cleaningAudioSource != null)
+        {
+            cleaningAudioSource.playOnAwake = false;
+            cleaningAudioSource.loop = true;
+            cleaningAudioSource.spatialBlend = 0f;
+            cleaningAudioSource.Stop();
+        }
         if (heldItemUseController != null)
         {
             heldItemUseController.FeedbackRequested += HandleFeedbackRequested;
@@ -61,6 +77,7 @@ public class PlayerInteraction : MonoBehaviour
         {
             _hasInteractedThisHeld = false;
             StopHeldUseAudio();
+            StopTaskHoldAudio();
             ResetHold();
         }
 
@@ -72,6 +89,7 @@ public class PlayerInteraction : MonoBehaviour
         {
             promptText?.gameObject.SetActive(false);
             StopHeldUseAudio();
+            StopTaskHoldAudio();
             ResetHold();
             return;
         }
@@ -85,8 +103,17 @@ public class PlayerInteraction : MonoBehaviour
         {
             promptText?.gameObject.SetActive(false);
             StopHeldUseAudio();
+            StopTaskHoldAudio();
             ResetHold();
             return;
+        }
+
+        if (!ReferenceEquals(_currentHoldTarget, interactable))
+        {
+            StopHeldUseAudio();
+            StopTaskHoldAudio();
+            ResetHold();
+            _currentHoldTarget = interactable;
         }
 
         promptText?.gameObject.SetActive(true);
@@ -103,11 +130,6 @@ public class PlayerInteraction : MonoBehaviour
         float holdDuration = heldItemUseController != null
             ? heldItemUseController.GetEffectiveHoldDuration(interactable.HoldDuration)
             : Mathf.Max(0f, interactable.HoldDuration);
-        if (showingHeldItem && _currentHoldTime <= 0f)
-        {
-            _isHeldUseAudioPlaying = heldItemUseController.BeginUseAudio();
-        }
-
         if (holdDuration <= 0f)
         {
             interactable.Interact(gameObject);
@@ -115,6 +137,27 @@ public class PlayerInteraction : MonoBehaviour
             _isHeldUseAudioPlaying = false;
             ResetHold();
             return;
+        }
+
+        if (_currentHoldTime <= 0f)
+        {
+            if (showingHeldItem)
+                _isHeldUseAudioPlaying = heldItemUseController.BeginUseAudio();
+            if (interactable is IHoldInteractionAudio holdAudio && cleaningAudioSource != null)
+            {
+                AudioClip clip = holdAudio.CleaningSound switch
+                {
+                    HoldAudioKind.Sweep => broomSweepSfx,
+                    HoldAudioKind.Mop => mopCleaningSfx,
+                    _ => null
+                };
+                if (clip != null)
+                {
+                    cleaningAudioSource.clip = clip;
+                    cleaningAudioSource.Play();
+                    _activeHoldAudio = holdAudio;
+                }
+            }
         }
 
         _currentHoldTime += Time.deltaTime;
@@ -126,6 +169,7 @@ public class PlayerInteraction : MonoBehaviour
         if (_currentHoldTime >= holdDuration)
         {
             interactable.Interact(gameObject);
+            StopTaskHoldAudio();
             ResetHold();
             _hasInteractedThisHeld = true;
             _isHeldUseAudioPlaying = false;
@@ -154,6 +198,7 @@ public class PlayerInteraction : MonoBehaviour
     private void ResetHold()
     {
         _currentHoldTime = 0f;
+        _currentHoldTarget = null;
         if (holdProgressImage != null)
         {
             holdProgressImage.fillAmount = 0f;
@@ -167,6 +212,20 @@ public class PlayerInteraction : MonoBehaviour
             heldItemUseController?.EndUseAudio();
             _isHeldUseAudioPlaying = false;
         }
+    }
+
+    private void StopTaskHoldAudio()
+    {
+        if (_activeHoldAudio != null && cleaningAudioSource != null)
+            cleaningAudioSource.Stop();
+        _activeHoldAudio = null;
+    }
+
+    private void OnDisable()
+    {
+        StopHeldUseAudio();
+        StopTaskHoldAudio();
+        ResetHold();
     }
 
     private void OnDrawGizmos()

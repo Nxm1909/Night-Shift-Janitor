@@ -61,6 +61,37 @@ namespace NightShiftJanitor.UI
         private Coroutine _resolutionTimer;
         private bool _resolutionConfirmationPending;
         private readonly List<Resolution> _resolutions = new List<Resolution>();
+        private AudioClip _menuAmbientClip;
+        private AudioClip _buttonHoverClip;
+        private AudioClip _buttonClickClip;
+        private AudioSource _menuMusicSource;
+        private AudioSource _menuButtonSource;
+
+        public void ConfigureAudio(AudioClip ambient, AudioClip hover, AudioClip click,
+            AudioSource musicSource, AudioSource buttonSource)
+        {
+            _menuAmbientClip = ambient;
+            _buttonHoverClip = hover;
+            _buttonClickClip = click;
+            _menuMusicSource = musicSource;
+            _menuButtonSource = buttonSource;
+
+            if (_menuMusicSource != null)
+            {
+                _menuMusicSource.Stop();
+                _menuMusicSource.clip = ambient;
+                _menuMusicSource.playOnAwake = false;
+                _menuMusicSource.loop = true;
+                _menuMusicSource.spatialBlend = 0f;
+                _menuMusicSource.ignoreListenerPause = true;
+            }
+            if (_menuButtonSource != null)
+            {
+                _menuButtonSource.playOnAwake = false;
+                _menuButtonSource.spatialBlend = 0f;
+                _menuButtonSource.ignoreListenerPause = true;
+            }
+        }
 
         public void Initialize(DayBootstrapper bootstrapper)
         {
@@ -71,10 +102,13 @@ namespace NightShiftJanitor.UI
             if (PlayerInputs.Instance != null)
                 PlayerInputs.Instance.OnCancelPressed += HandleCancel;
             ShowMain();
+            if (!DayBootstrapper.StartGameplayOnNextLoad && _menuMusicSource != null && _menuAmbientClip != null)
+                _menuMusicSource.Play();
         }
 
         public void SetGameplayVisible(bool visible)
         {
+            if (visible && _menuMusicSource != null) _menuMusicSource.Stop();
             if (_titleBackground != null) _titleBackground.SetActive(!visible);
             if (_mainPanel != null) _mainPanel.SetActive(false);
             if (_loadPanel != null) _loadPanel.SetActive(false);
@@ -86,6 +120,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
+            if (_menuMusicSource != null) _menuMusicSource.Stop();
             if (PlayerInputs.Instance != null)
                 PlayerInputs.Instance.OnCancelPressed -= HandleCancel;
             if (_resolutionTimer != null)
@@ -840,6 +875,20 @@ namespace NightShiftJanitor.UI
             Rect("AccentLine", go.transform, new Vector2(0, 0), new Vector2(0, 1), new Vector2(2, 0), new Vector2(4, 0), Gold).GetComponent<Image>().raycastTarget = false;
             Text text = AddText(go.transform, "Label", label, 20, PrimaryText, new Vector2(.055f, 0), new Vector2(.96f, 1), TextAnchor.MiddleLeft, FontStyle.Normal);
             text.raycastTarget = false;
+            EventTrigger hoverTrigger = go.AddComponent<EventTrigger>();
+            EventTrigger.Entry hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            hoverEntry.callback.AddListener(_ =>
+            {
+                if (button.IsActive() && button.IsInteractable() &&
+                    _menuButtonSource != null && _buttonHoverClip != null)
+                    _menuButtonSource.PlayOneShot(_buttonHoverClip);
+            });
+            hoverTrigger.triggers.Add(hoverEntry);
+            button.onClick.AddListener(() =>
+            {
+                if (_menuButtonSource != null && _buttonClickClip != null)
+                    _menuButtonSource.PlayOneShot(_buttonClickClip);
+            });
             button.onClick.AddListener(() => onClick?.Invoke());
             return button;
         }

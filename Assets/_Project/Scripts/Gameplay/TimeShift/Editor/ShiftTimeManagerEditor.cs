@@ -17,7 +17,7 @@ namespace NightShiftJanitor.Editor
 
         public override void OnInspectorGUI()
         {
-            // Draw default serialized fields (ShiftConfig, EventChannel, Elevator)
+            // Draw default serialized fields (ShiftConfig and EventChannel).
             DrawDefaultInspector();
 
             ShiftTimeManager manager = (ShiftTimeManager)target;
