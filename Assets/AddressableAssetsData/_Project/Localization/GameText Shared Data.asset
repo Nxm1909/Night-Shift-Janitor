@@ -1,0 +1,616 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: GameText Shared Data
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: GameText
+  m_TableCollectionNameGuidString: a0ef555acdc6f864187b41115bab2347
+  m_Entries:
+  - m_Id: 2565906432
+    m_Key: text.55717d14
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2742067200
+    m_Key: text.2364f98c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2750455808
+    m_Key: text.b958a973
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2750455809
+    m_Key: text.1f2aa73c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2750455810
+    m_Key: text.45164375
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650112
+    m_Key: text.cd86acc3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650113
+    m_Key: text.a8540b51
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650114
+    m_Key: text.d2629382
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650115
+    m_Key: text.cada780b
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650116
+    m_Key: text.da17c1ef
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650117
+    m_Key: text.f3f8fb98
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650118
+    m_Key: text.fe289bb3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650119
+    m_Key: text.b7318b64
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650120
+    m_Key: text.502bb376
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650121
+    m_Key: text.27c10e80
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650122
+    m_Key: text.48d4049f
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650123
+    m_Key: text.a031b96c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650124
+    m_Key: text.5daa3877
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650125
+    m_Key: text.68f8ce23
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650126
+    m_Key: text.48710f63
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650127
+    m_Key: text.f0aa941b
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650128
+    m_Key: text.eec17c0a
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650129
+    m_Key: text.791ee9f5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650130
+    m_Key: text.ab1854a0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650131
+    m_Key: text.c7e128e9
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650132
+    m_Key: text.822322e1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650133
+    m_Key: text.a0059791
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650134
+    m_Key: text.a4621a80
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650135
+    m_Key: text.789b916c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650136
+    m_Key: text.c74cd753
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650137
+    m_Key: text.0662be6b
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650138
+    m_Key: text.09aa2e58
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650139
+    m_Key: text.f6547690
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650140
+    m_Key: text.36791ad0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650141
+    m_Key: text.fda0b8f5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650142
+    m_Key: text.f425962a
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650143
+    m_Key: text.5ea1220c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650144
+    m_Key: text.2a9f2752
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650145
+    m_Key: text.9992c219
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650146
+    m_Key: text.8503ae67
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650147
+    m_Key: text.93a9b8cc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2754650148
+    m_Key: text.ef6711db
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844416
+    m_Key: text.69f1c86f
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844417
+    m_Key: text.9487d497
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844418
+    m_Key: text.5b0396a6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844419
+    m_Key: text.e6ed201e
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844420
+    m_Key: text.8631fe9b
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844421
+    m_Key: text.7cf118e3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844422
+    m_Key: text.f1199fcf
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844423
+    m_Key: text.7b5386f7
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844424
+    m_Key: text.f42c6cf1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844425
+    m_Key: text.c04a2979
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844426
+    m_Key: text.df31ca2e
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844427
+    m_Key: text.82290006
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844428
+    m_Key: text.1ab05b06
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844429
+    m_Key: text.2848bfee
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844430
+    m_Key: text.0ab36a40
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844431
+    m_Key: text.3ba22dcb
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844432
+    m_Key: text.e3d81a55
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844433
+    m_Key: text.8f026a60
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844434
+    m_Key: text.e58b14b1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844435
+    m_Key: text.4959cc47
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844436
+    m_Key: text.ca62aed3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844437
+    m_Key: text.3b1e1b6e
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844438
+    m_Key: text.6cb1cb4c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844439
+    m_Key: text.d3d73ada
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844440
+    m_Key: text.9f774c2f
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844441
+    m_Key: text.3707b238
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844442
+    m_Key: text.b53c8ac5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844443
+    m_Key: text.c089c41b
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844444
+    m_Key: text.a2f42177
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844445
+    m_Key: text.e3d01d24
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844446
+    m_Key: text.fe4f0511
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844447
+    m_Key: text.af5f23b8
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844448
+    m_Key: text.e1359226
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844449
+    m_Key: text.6bff0ddc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844450
+    m_Key: text.62e475e3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844451
+    m_Key: text.fa744bfb
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844452
+    m_Key: text.fe25934c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844453
+    m_Key: text.aebb82f3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844454
+    m_Key: text.7abb4065
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844455
+    m_Key: text.17394d30
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2758844456
+    m_Key: text.4023d512
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038720
+    m_Key: text.103bf005
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038721
+    m_Key: text.9b442bc0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038722
+    m_Key: text.8edd9bc9
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038723
+    m_Key: text.bb4ad96a
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038724
+    m_Key: text.63251fc7
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038725
+    m_Key: text.cfa5a8ae
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038726
+    m_Key: text.2f566014
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038727
+    m_Key: text.20a401a1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038728
+    m_Key: text.bc091472
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038729
+    m_Key: text.f4885ef6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038730
+    m_Key: text.6d7db174
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038731
+    m_Key: text.aaa0e814
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038732
+    m_Key: text.1fc76c94
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038733
+    m_Key: text.f0a509a5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038734
+    m_Key: text.0b4565b1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038735
+    m_Key: text.dc6e9f91
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038736
+    m_Key: text.076dd5c8
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038737
+    m_Key: text.6c8fa0b8
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038738
+    m_Key: text.cb62c27d
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038739
+    m_Key: text.8b8277eb
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038740
+    m_Key: text.17712b12
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038741
+    m_Key: text.a729c855
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038742
+    m_Key: text.ef051fe7
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038743
+    m_Key: text.423845d9
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2763038744
+    m_Key: text.d03cc453
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233024
+    m_Key: text.9cd0552f
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233025
+    m_Key: text.4d0ea199
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233026
+    m_Key: text.26b9a2e3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233027
+    m_Key: text.974c9e62
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233028
+    m_Key: text.fe07c1f1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233029
+    m_Key: text.fbedf50c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233030
+    m_Key: text.2fdcb292
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233031
+    m_Key: text.1ab71ab0
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233032
+    m_Key: text.9432df46
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233033
+    m_Key: text.089fd2df
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233034
+    m_Key: text.3f0fa8a5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233035
+    m_Key: text.b938a2a5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233036
+    m_Key: text.3b29e0be
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233037
+    m_Key: text.5337b7ed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233038
+    m_Key: text.3ec1630c
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233039
+    m_Key: text.0f4204a2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233040
+    m_Key: text.3fb7beb6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233041
+    m_Key: text.67ec9102
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233042
+    m_Key: text.f36a701e
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233043
+    m_Key: text.efb5a311
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233044
+    m_Key: text.9107a5ab
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233045
+    m_Key: text.d449836f
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233046
+    m_Key: text.99046bc8
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233047
+    m_Key: text.cd1498ab
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233048
+    m_Key: text.a06e9ea6
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233049
+    m_Key: text.19165b42
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2767233050
+    m_Key: text.93dabba9
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621632
+    m_Key: text.32a6c266
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621633
+    m_Key: text.31185163
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621634
+    m_Key: text.6d2134ab
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621635
+    m_Key: text.3f8f31c3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621636
+    m_Key: text.c5a51088
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621637
+    m_Key: text.25fae93d
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621638
+    m_Key: text.ba4eee68
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621639
+    m_Key: text.c7d32258
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2775621640
+    m_Key: text.a167aff4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41492528799744
+    m_Key: text.035f8492
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41492658823168
+    m_Key: text.c0d39d13
+    m_Metadata:
+      m_Items: []
+  - m_Id: 98985208487936
+    m_Key: text.9977332a
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 34908583431503967
+  references:
+    version: 2
+    RefIds:
+    - rid: 34908583431503967
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1791451884431
