@@ -16211,9 +16211,9 @@ RectTransform:
   - {fileID: 74482346}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 724, y: -75}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &117743446
@@ -35182,6 +35182,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n h\xE0nh lang 1"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n h\xE0nh lang 1"
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1 &215224212
 GameObject:
   m_ObjectHideFlags: 0
@@ -67590,6 +67592,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n tr\xE1i"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n ph\u1EA3i"
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1 &373442958
 GameObject:
   m_ObjectHideFlags: 0
@@ -127776,6 +127780,8 @@ MonoBehaviour:
   dayText: {fileID: 983078171}
   stressText: {fileID: 1583968880}
   moneyText: {fileID: 751589617}
+  transitionSfx: {fileID: 8300000, guid: 5c73136ee3f3a404187ac8d2faa366b9, type: 3}
+  transitionVolume: 0.8
 --- !u!1 &750647047
 GameObject:
   m_ObjectHideFlags: 0
@@ -128164,10 +128170,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 747323328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 100}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 516.25, y: -350.625}
+  m_SizeDelta: {x: 1032.5, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &751589617
 MonoBehaviour:
@@ -136968,6 +136974,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n h\xE0nh lang sau"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n h\xE0nh lang sau"
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1001 &822034932
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -168957,10 +168965,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 747323328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 100}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 516.25, y: -120.625}
+  m_SizeDelta: {x: 1032.5, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &983078171
 MonoBehaviour:
@@ -176091,6 +176099,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n "
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!43 &1036353195
 Mesh:
   m_ObjectHideFlags: 0
@@ -220621,9 +220631,9 @@ RectTransform:
   - {fileID: 1596520838}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 562, y: -75}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1343933661
@@ -237086,6 +237096,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n h\xE0nh lang ngang"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n h\xE0nh lang ngang"
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1 &1402821528
 GameObject:
   m_ObjectHideFlags: 0
@@ -243147,9 +243159,9 @@ RectTransform:
   - {fileID: 1063749897}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 76, y: -75}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1430010071
@@ -271002,6 +271014,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n ph\u1EA3i"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n ph\u1EA3i"
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1 &1581993945
 GameObject:
   m_ObjectHideFlags: 0
@@ -271243,10 +271257,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 747323328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 100}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 516.25, y: -235.625}
+  m_SizeDelta: {x: 1032.5, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1583968880
 MonoBehaviour:
@@ -304258,6 +304272,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n h\xE0nh lang 1"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n h\xE0nh lang 1"
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1001 &1758610621
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -305838,6 +305854,8 @@ MonoBehaviour:
   objectiveId: 5
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n "
+  switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+  switchVolume: 0.8
 --- !u!1 &1773299013
 GameObject:
   m_ObjectHideFlags: 0
@@ -345634,9 +345652,9 @@ RectTransform:
   - {fileID: 1018575685}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 400, y: -75}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1990453663
@@ -346322,9 +346340,9 @@ RectTransform:
   - {fileID: 2060372355}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 238, y: -75}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1998649279
@@ -346991,6 +347009,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.UI.DaySplashUI
   dayLabel: {fileID: 1649283555}
   canvasGroup: {fileID: 2007102919}
+  transitionSfx: {fileID: 8300000, guid: 5c73136ee3f3a404187ac8d2faa366b9, type: 3}
+  transitionVolume: 0.8
   holdDuration: 2
   fadeDuration: 1
 --- !u!225 &2007102919
@@ -369567,9 +369587,9 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 65188c9827f7bb842b2626bd616e4380, type: 3}
+  m_Resource: {fileID: 8300000, guid: 7e4dbf71c122cc4428ef75a27c15db5e, type: 3}
   m_PlayOnAwake: 0
-  m_Volume: 1
+  m_Volume: 0
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -369672,7 +369692,7 @@ MonoBehaviour:
   breathingAudioSource: {fileID: 3100000102}
   heartbeatAudioSource: {fileID: 3100000103}
   breathingClip: {fileID: 8300000, guid: f194d2a37884d1542bedd06f511f59e8, type: 3}
-  heartbeatClip: {fileID: 8300000, guid: 65188c9827f7bb842b2626bd616e4380, type: 3}
+  heartbeatClip: {fileID: 8300000, guid: 7e4dbf71c122cc4428ef75a27c15db5e, type: 3}
   stressVisionFeatures: []
   blinkOverlay: {fileID: 3100000214}
   gameOverPanel: {fileID: 3100000224}
@@ -369685,6 +369705,7 @@ MonoBehaviour:
   includeHeartbeatAndFovAtStressVisionTier: 1
   breathingVolume: 0.12
   heartbeatVolume: 1
+  heartbeatShift: {fileID: 942546432}
   breathingFadeSeconds: 0.6
   heartbeatFadeSeconds: 0.4
   highStressFieldOfView: 40

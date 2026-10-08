@@ -17,6 +17,8 @@ namespace NightShiftJanitor.UI
     {
         [SerializeField] private TMP_Text    dayLabel;
         [SerializeField] private CanvasGroup canvasGroup;
+        [SerializeField] private AudioClip transitionSfx;
+        [SerializeField, Range(0f, 1f)] private float transitionVolume = 0.8f;
 
         [Tooltip("Seconds the splash stays fully visible before fading.")]
         [SerializeField, Min(0f)] private float holdDuration = 2f;
@@ -41,6 +43,7 @@ namespace NightShiftJanitor.UI
             RefreshLanguage();
 
             gameObject.SetActive(true);
+            UITransitionAudio.Play(transitionSfx, transitionVolume);
 
             if (canvasGroup != null)
                 canvasGroup.alpha = 1f;

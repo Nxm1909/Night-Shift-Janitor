@@ -112,6 +112,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_phase != ChasePhase.Idle || !GameplayRunning || Run?.smillyChaseCompleted == true ||
                 mission == null || !mission.IsAccepted || stress == null || stress.NormalizedStress <= 0.8f ||
                 stress.CurrentLevel == StressLevel.Fainted || !OnlyLightsRemain(mission.ObjectiveStates)) return false;
+            if (HasAngryMarce()) return false;
             if (!NavMesh.SamplePosition(_spawnPosition, out var spawn, 3f, NavMesh.AllAreas)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
@@ -268,6 +269,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Finish(ChasePhase.Caught);
                 stress.SetStress(stress.MaximumStress, this);
             }
+        }
+
+        private static bool HasAngryMarce()
+        {
+            foreach (var marce in FindObjectsByType<MarceLittleGame>(FindObjectsSortMode.None))
+                if (marce.isActiveAndEnabled && marce.IsAngry) return true;
+            return false;
         }
 
         private bool HasClearCatchLine()

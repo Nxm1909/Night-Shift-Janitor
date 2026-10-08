@@ -2,6 +2,7 @@ using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.TimeShift;
 using UnityEngine;
 using NightShiftJanitor.UI;
+using System.Collections;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -21,6 +22,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _hasEntered;
         private bool _visible;
         private PlayerDialogueUI _dialogue;
+        private Coroutine _sfxFade;
+        private float _sfxVolume;
 
         public string EncounterId => encounterId;
         public bool HasEntered => _hasEntered;
@@ -31,6 +34,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (sfxSource == null) sfxSource = GetComponent<AudioSource>();
             sfxSource.playOnAwake = false;
             sfxSource.loop = false;
+            _sfxVolume = sfxSource.volume;
             ResetEncounter();
         }
 
@@ -94,14 +98,33 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnLightsChanged(bool lightsOn)
         {
-            if (lightsOn) Hide();
+            if (lightsOn) Hide(true);
         }
 
-        private void Hide()
+        private void Hide(bool fadeSound = false)
         {
             _visible = false;
             if (smilly != null) smilly.SetActive(false);
-            if (sfxSource != null) sfxSource.Stop();
+            if (_sfxFade != null) { StopCoroutine(_sfxFade); _sfxFade = null; }
+            if (sfxSource == null) return;
+            if (fadeSound && Application.isPlaying && isActiveAndEnabled && sfxSource.isPlaying)
+                _sfxFade = StartCoroutine(FadeSound());
+            else { sfxSource.Stop(); sfxSource.volume = _sfxVolume; }
+        }
+
+        private IEnumerator FadeSound()
+        {
+            float startingVolume = sfxSource.volume;
+            float elapsed = 0f;
+            while (elapsed < 0.8f)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                sfxSource.volume = Mathf.Lerp(startingVolume, 0f, elapsed / 0.8f);
+                yield return null;
+            }
+            sfxSource.Stop();
+            sfxSource.volume = _sfxVolume;
+            _sfxFade = null;
         }
 
         public void ResetEncounter()

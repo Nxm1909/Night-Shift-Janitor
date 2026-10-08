@@ -127,7 +127,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _state.searchRemaining = Mathf.Max(0f, _state.searchRemaining - seconds);
                 if (_state.searchRemaining > 0f) return;
                 Vector3 missedPosition = characters[_state.visibleIndices[0]].transform.position;
-                HideAll();
+                foreach (int visibleIndex in _state.visibleIndices)
+                {
+                    SetInteraction(visibleIndex, false);
+                    NightShiftJanitor.Utilities.ModelFadeOut.Hide(characters[visibleIndex]);
+                }
                 _state.visibleIndices.Clear();
                 _state.misses++;
                 Notify($"Bạn vừa bỏ lỡ điều gì đó ({_state.misses}/3)");
@@ -173,7 +177,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (effects == null || !effects.PlayMarcileDeath(deathVideo, deathVideoMaterial))
                     Debug.LogError("[Marcile] Assign the death video, green-screen material and stress effects controller.", this);
             }
-            else stress.SetStress(stress.CurrentStress + 5, this);
+            else if (!_state.angry) stress.SetStress(stress.CurrentStress + 5, this);
         }
 
         public bool CanInteract(int index) => CanPlay && !_state.angry && !_state.completed &&
@@ -183,7 +187,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!CanInteract(index)) return false;
             _state.visibleIndices.Remove(index);
-            characters[index].SetActive(false);
+            SetInteraction(index, false);
+            NightShiftJanitor.Utilities.ModelFadeOut.Hide(characters[index]);
             _state.successes++;
             _state.searchRemaining = 0f;
             _state.completed = _state.successes >= 5;

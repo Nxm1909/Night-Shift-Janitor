@@ -6,6 +6,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Video;
 using NightShiftJanitor.UI;
+using NightShiftJanitor.Gameplay.TimeShift;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -48,7 +49,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         [Header("Audio")]
         [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.75f;
-        [SerializeField, Range(0f, 1f)] private float heartbeatVolume = 0.7f;
+        [SerializeField, Range(0f, 1f)] private float heartbeatVolume = 1f;
+        [SerializeField] private ShiftTimeManager heartbeatShift;
         [SerializeField, Min(0f)] private float breathingFadeSeconds = 0.6f;
         [SerializeField, Min(0f)] private float heartbeatFadeSeconds = 0.4f;
 
@@ -94,6 +96,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void SetGameplayPaused(bool paused)
         {
             _gameplayPaused = paused;
+            if (paused)
+            {
+                _heartbeatTargetActive = false;
+                StopAudio(heartbeatAudioSource, ref _heartbeatCurrentVolume);
+            }
         }
         private bool _gameOverVisible;
         private bool _capturedTimeScale;
@@ -116,6 +123,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void Awake()
         {
             stressSystem ??= GetComponent<StressSystem>();
+            if (heartbeatShift == null) heartbeatShift = FindAnyObjectByType<ShiftTimeManager>();
             playerController ??= GetComponent<PlayerController>();
             playerInputs ??= GetComponent<PlayerInputs>();
 
@@ -175,8 +183,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_gameplayPaused)
                 return;
             float deltaTime = Time.unscaledDeltaTime;
+            _heartbeatTargetActive = !_faintSequenceStarted && heartbeatShift != null &&
+                heartbeatShift.CurrentPhase == ShiftPhase.IN_PROGRESS;
             UpdateAudio(breathingAudioSource, _breathingTargetActive, breathingVolume, breathingFadeSeconds, ref _breathingCurrentVolume, deltaTime);
-            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, heartbeatVolume, heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
+            float stressVolume = Mathf.Lerp(0.1f, heartbeatVolume, stressSystem != null ? stressSystem.NormalizedStress : 0f);
+            if (heartbeatAudioSource != null)
+                heartbeatAudioSource.pitch = Mathf.Lerp(0.5f, 2f,
+                    Mathf.Clamp01((stressSystem != null ? stressSystem.NormalizedStress : 0f) / 0.8f));
+            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, stressVolume, heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
             UpdateFieldOfView(deltaTime);
             UpdateStressVision(deltaTime);
 
@@ -288,11 +302,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             _breathingTargetActive = breathingTierActive &&
                                      (stressVisionTierActive ? includeBreathingAtStressVisionTier :
                                          !narrowedFovTierActive || includeBreathingAtNarrowedFovTier);
-            _heartbeatTargetActive = narrowedFovTierActive &&
+            bool narrowedFovActive = narrowedFovTierActive &&
                                      (!stressVisionTierActive || includeHeartbeatAndFovAtStressVisionTier);
-            if (_fovTargetActive != _heartbeatTargetActive)
+            if (_fovTargetActive != narrowedFovActive)
             {
-                _fovTargetActive = _heartbeatTargetActive;
+                _fovTargetActive = narrowedFovActive;
                 _fieldOfViewTransitionStart = playerCamera != null ? playerCamera.fieldOfView : _normalFieldOfView;
                 _fieldOfViewTransitionElapsed = 0f;
             }
