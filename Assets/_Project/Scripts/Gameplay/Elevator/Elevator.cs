@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
@@ -7,7 +8,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     /// <summary>
     /// Elevator trigger — handles the start-of-shift mechanic:
     ///   Player walks INTO the trigger  → recorded, nothing happens.
-    ///   Player walks BACK OUT          → OnPlayerExited raised once, trigger disables itself.
+    ///   Player walks BACK OUT after accepting the day's mission
+    ///                                  → OnPlayerExited raised once.
     ///
     /// Day transition is now handled automatically by DayTransitionController
     /// via ShiftEventChannel.OnShiftEnded — no elevator interaction required.
@@ -29,6 +31,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private bool _playerInside;
         private bool _fired;
+        private MissionSystem _missionSystem;
 
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
 
@@ -62,6 +65,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (!_playerInside || _fired) return;
 
             _playerInside = false;
+            if (!HasAcceptedMission()) return;
+
             _fired = true;
 
             OnPlayerExited?.Invoke();
@@ -73,11 +78,19 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// </summary>
         public void ActivateExit()
         {
-            if (_fired) return;
+            if (_fired || !HasAcceptedMission()) return;
             _playerInside = false;
             _fired = true;
             OnPlayerExited?.Invoke();
             Debug.Log("[Elevator] ActivateExit() called manually.");
+        }
+
+        private bool HasAcceptedMission()
+        {
+            if (_missionSystem == null)
+                _missionSystem = FindFirstObjectByType<MissionSystem>();
+
+            return _missionSystem != null && _missionSystem.IsAccepted;
         }
 
         private void OnValidate()

@@ -8,7 +8,7 @@ using NightShiftJanitor.Save;
 
 namespace NightShiftJanitor.Gameplay
 {
-    public class TaskInteractable : MonoBehaviour, IInteractable
+    public class TaskInteractable : MonoBehaviour, IInteractable, IHoldInteractionAudio
     {
         [SerializeField] private string _interactionPrompt;
         public string InteractionPrompt => !CanInteract ? string.Empty :
@@ -25,6 +25,13 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private bool destroyOnComplete = true;
         [SerializeField] private UnityEvent onCompleted;
         public ObjectiveId Objective => objectiveId;
+        public HoldAudioKind CleaningSound => objectiveId switch
+        {
+            ObjectiveId.SweepTrash => HoldAudioKind.Sweep,
+            ObjectiveId.CleanPuddle => HoldAudioKind.Mop,
+            ObjectiveId.CleanBlood => HoldAudioKind.Mop,
+            _ => HoldAudioKind.None
+        };
 
         public void Interact(GameObject interactor)
         {
