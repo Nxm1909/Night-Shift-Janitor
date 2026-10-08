@@ -61,18 +61,17 @@ namespace NightShiftJanitor.Gameplay.Items
 
         public string GetPrompt(string itemName)
         {
-            string fallback = $"[E] Sử dụng {itemName}";
-            return string.IsNullOrWhiteSpace(prompt)
-                ? fallback
-                : prompt.Replace("{itemName}", itemName);
+            return NightShiftJanitor.Localization.GameLocalization.Text(
+                string.IsNullOrWhiteSpace(prompt) ? "[E] Sử dụng {itemName}" : prompt)
+                .Replace("{itemName}", itemName);
         }
 
         public string GetUnavailableMessage(string itemName)
         {
-            string fallback = $"Mình cảm thấy chưa nên sử dụng {itemName} lúc này.";
-            return string.IsNullOrWhiteSpace(unavailableMessage)
-                ? fallback
-                : unavailableMessage.Replace("{itemName}", itemName);
+            return NightShiftJanitor.Localization.GameLocalization.Text(
+                string.IsNullOrWhiteSpace(unavailableMessage)
+                    ? "Mình cảm thấy chưa nên sử dụng {itemName} lúc này." : unavailableMessage)
+                .Replace("{itemName}", itemName);
         }
 
         internal void ClampValues()

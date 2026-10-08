@@ -34,6 +34,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private DaySplashUI      daySplashUI;
         [SerializeField] private ScreenFader      screenFader;
 
+        [Header("Menu Audio")]
+        [SerializeField] private AudioClip menuAmbientClip;
+        [SerializeField] private AudioClip menuButtonHoverClip;
+        [SerializeField] private AudioClip menuButtonClickClip;
+        [SerializeField] private AudioSource menuMusicSource;
+        [SerializeField] private AudioSource menuButtonSource;
+
         private MenuScreenController _menu;
         private PlayerController _player;
         private PlayerMovement _movement;
@@ -78,6 +85,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _mission = FindAnyObjectByType<MissionSystem>();
             _menu = new GameObject("MenuScreenUI").AddComponent<MenuScreenController>();
             _menu.transform.SetParent(transform, false);
+            _menu.ConfigureAudio(menuAmbientClip, menuButtonHoverClip, menuButtonClickClip,
+                menuMusicSource, menuButtonSource);
             _menu.Initialize(this);
             GameObject bridgeObject = new GameObject("GameplaySaveBridge");
             bridgeObject.transform.SetParent(transform, false);

@@ -11,4 +11,21 @@ namespace NightShiftJanitor.Core.Interfaces
         // Action to perform when interacting
         void Interact(GameObject interactor);
     }
+
+    public enum HoldAudioKind
+    {
+        None,
+        Sweep,
+        Mop
+    }
+
+    public interface IHoldInteractionAudio
+    {
+        HoldAudioKind CleaningSound { get; }
+    }
+
+    public interface IHoldInteractionProgress
+    {
+        void SetHoldProgress(float normalizedProgress);
+    }
 }

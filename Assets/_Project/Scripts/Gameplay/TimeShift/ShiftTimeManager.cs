@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
@@ -9,18 +10,17 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     /// </summary>
     public sealed class ShiftTimeManager : MonoBehaviour
     {
+        private const string ShiftStarterTag = "shiftStarter";
+
         [Header("Configuration")]
         [SerializeField] private ShiftConfig shiftConfig;
 
         [Header("Event Channel")]
         [SerializeField] private ShiftEventChannel eventChannel;
 
-        [Header("Scene References (optional)")]
-        [Tooltip("Wire the Elevator here — subscribes to OnPlayerExited to start the shift.")]
-        [SerializeField] private Elevator elevator;
-
         private ShiftPhase _phase = ShiftPhase.PREPARING;
         private GameClock  _clock;
+        private readonly List<Elevator> _shiftStarters = new();
 
         public ShiftPhase CurrentPhase { get { return _phase; } }
 
@@ -129,14 +129,51 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnEnable()
         {
-            if (elevator != null)
-                elevator.OnPlayerExited += TryStartShift;
+            SubscribeToShiftStarters();
         }
 
         private void OnDisable()
         {
-            if (elevator != null)
-                elevator.OnPlayerExited -= TryStartShift;
+            UnsubscribeFromShiftStarters();
+        }
+
+        private void SubscribeToShiftStarters()
+        {
+            UnsubscribeFromShiftStarters();
+
+            foreach (GameObject candidate in GameObject.FindGameObjectsWithTag(ShiftStarterTag))
+            {
+                if (!candidate.TryGetComponent(out Elevator shiftStarter))
+                {
+                    Debug.LogWarning(
+                        $"[ShiftTimeManager] Tagged object '{candidate.name}' has no Elevator component.",
+                        candidate);
+                    continue;
+                }
+
+                shiftStarter.OnPlayerExited += TryStartShift;
+                _shiftStarters.Add(shiftStarter);
+            }
+
+            if (_shiftStarters.Count == 0)
+            {
+                Debug.LogWarning(
+                    $"[ShiftTimeManager] No active Elevator objects use the '{ShiftStarterTag}' tag.",
+                    this);
+            }
+        }
+
+        private void UnsubscribeFromShiftStarters()
+        {
+            foreach (Elevator shiftStarter in _shiftStarters)
+            {
+                if (shiftStarter != null)
+                {
+                    shiftStarter.OnPlayerExited -= TryStartShift;
+                }
+            }
+
+            _shiftStarters.Clear();
         }
 
         private void Start()
@@ -149,12 +186,20 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (_phase != ShiftPhase.IN_PROGRESS) return;
             if (_devPaused) return;
+            if (_clock.IsFinished())
+            {
+                _clock.Stop();
+                return;
+            }
 
             _clock.UpdateTime(Time.deltaTime * _devTimeScale);
             BroadcastProgress();
 
             if (_clock.IsFinished())
-                EndShift();
+            {
+                _clock.Stop();
+                Debug.Log("[ShiftTimeManager] Shift clock reached its end time. Waiting for the player to end the shift.");
+            }
         }
 
         /// <summary>
@@ -191,7 +236,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Debug.Log("[ShiftTimeManager] Shift started.");
         }
 
-        /// <summary>Ends the shift. Called internally when clock finishes.</summary>
+        /// <summary>
+        /// Ends the shift after an explicit player or developer action.
+        /// Reaching the clock's end time no longer calls this automatically.
+        /// </summary>
         public void EndShift()
         {
             if (_phase == ShiftPhase.ENDED) return;

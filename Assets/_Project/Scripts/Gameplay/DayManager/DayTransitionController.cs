@@ -8,7 +8,7 @@ using NightShiftJanitor.Save;
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
     /// <summary>
-    /// Orchestrates the automatic day-transition sequence when a shift ends:
+    /// Orchestrates the day-transition sequence after the player ends a shift:
     ///   1. EndOfDayPanel shows immediately (via its own OnShiftEnded subscription).
     ///   2. Wait <see cref="delayBeforeFade"/> seconds (player reads results).
     ///   3. Fade screen to black.
@@ -16,7 +16,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     ///   5a. If more days remain → reload the same scene into the next shift.
     ///   5b. If all days complete → return to the menu with a completion notice.
     ///
-    /// No elevator interaction is required to end a day — transition is fully automatic.
+    /// Reaching the shift's end time does not invoke this controller automatically;
+    /// ShiftTimeManager must receive an explicit EndShift request first.
     /// </summary>
     [AddComponentMenu("Night Shift Janitor/TimeShift/Day Transition Controller")]
     public sealed class DayTransitionController : MonoBehaviour

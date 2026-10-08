@@ -61,9 +61,42 @@ namespace NightShiftJanitor.UI
         private Coroutine _resolutionTimer;
         private bool _resolutionConfirmationPending;
         private readonly List<Resolution> _resolutions = new List<Resolution>();
+        private AudioClip _menuAmbientClip;
+        private AudioClip _buttonHoverClip;
+        private AudioClip _buttonClickClip;
+        private AudioSource _menuMusicSource;
+        private AudioSource _menuButtonSource;
+
+        public void ConfigureAudio(AudioClip ambient, AudioClip hover, AudioClip click,
+            AudioSource musicSource, AudioSource buttonSource)
+        {
+            _menuAmbientClip = ambient;
+            _buttonHoverClip = hover;
+            _buttonClickClip = click;
+            _menuMusicSource = musicSource;
+            _menuButtonSource = buttonSource;
+
+            if (_menuMusicSource != null)
+            {
+                _menuMusicSource.Stop();
+                _menuMusicSource.clip = ambient;
+                _menuMusicSource.playOnAwake = false;
+                _menuMusicSource.loop = true;
+                _menuMusicSource.spatialBlend = 0f;
+                _menuMusicSource.ignoreListenerPause = true;
+            }
+            if (_menuButtonSource != null)
+            {
+                _menuButtonSource.playOnAwake = false;
+                _menuButtonSource.spatialBlend = 0f;
+                _menuButtonSource.ignoreListenerPause = true;
+            }
+        }
 
         public void Initialize(DayBootstrapper bootstrapper)
         {
+            NightShiftJanitor.Localization.GameLocalization.SetLanguage(PlayerPrefs.GetInt("NSJ.Settings.Language", 0));
+            NightShiftJanitor.Localization.GameLocalization.Changed += RefreshLanguage;
             _bootstrapper = bootstrapper;
             AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100f) / 100f);
             ApplySavedResolution();
@@ -71,10 +104,13 @@ namespace NightShiftJanitor.UI
             if (PlayerInputs.Instance != null)
                 PlayerInputs.Instance.OnCancelPressed += HandleCancel;
             ShowMain();
+            if (!DayBootstrapper.StartGameplayOnNextLoad && _menuMusicSource != null && _menuAmbientClip != null)
+                _menuMusicSource.Play();
         }
 
         public void SetGameplayVisible(bool visible)
         {
+            if (visible && _menuMusicSource != null) _menuMusicSource.Stop();
             if (_titleBackground != null) _titleBackground.SetActive(!visible);
             if (_mainPanel != null) _mainPanel.SetActive(false);
             if (_loadPanel != null) _loadPanel.SetActive(false);
@@ -86,6 +122,8 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
+            if (_menuMusicSource != null) _menuMusicSource.Stop();
             if (PlayerInputs.Instance != null)
                 PlayerInputs.Instance.OnCancelPressed -= HandleCancel;
             if (_resolutionTimer != null)
@@ -94,8 +132,31 @@ namespace NightShiftJanitor.UI
                 RevertResolution();
         }
 
-        private int Language => _settingsEditing ? _draftLanguage : PlayerPrefs.GetInt("NSJ.Settings.Language", 0);
-        private string L(string vietnamese, string english) => Language == 0 ? vietnamese : english;
+        private int Language => NightShiftJanitor.Localization.GameLocalization.Language;
+        private string L(string vietnamese, string english) => NightShiftJanitor.Localization.GameLocalization.Pair(vietnamese, english);
+
+        private void RefreshLanguage()
+        {
+            // Never reopen the title screen when changing language during gameplay.
+            if (_canvasRoot == null) return;
+            bool load = _loadPanel != null && _loadPanel.activeSelf;
+            bool gameOver = _gameOverPanel != null && _gameOverPanel.activeSelf;
+            bool visible = load || gameOver || (_mainPanel != null && _mainPanel.activeSelf) ||
+                (_pausePanel != null && _pausePanel.activeSelf) || (_settingsPanel != null && _settingsPanel.activeSelf);
+            if (!visible) { BuildHiddenLanguage(); return; }
+            RebuildKeepingMode();
+            if (load) OpenLoad();
+            if (gameOver) ShowGameOver();
+        }
+
+        private void BuildHiddenLanguage()
+        {
+            _canvasRoot.SetActive(false);
+            Destroy(_canvasRoot);
+            _gameOverPanel = null;
+            Build();
+            SetGameplayVisible(true);
+        }
 
         private void Build()
         {
@@ -258,17 +319,18 @@ namespace NightShiftJanitor.UI
             });
             AddText(_settingsPanel.transform, "SensitivityRange", "0.01 – 10", 16, SecondaryText,
                 new Vector2(.12f, .58f), new Vector2(.46f, .625f), TextAnchor.MiddleLeft);
-            AddText(_settingsPanel.transform, "GraphicsLabel", L("Đồ họa  •  Sắp có", "Graphics  •  Coming soon"), 21, SecondaryText, new Vector2(.12f, .51f), new Vector2(.43f, .58f), TextAnchor.MiddleLeft);
+            AddText(_settingsPanel.transform, "GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"), 21, SecondaryText, new Vector2(.12f, .51f), new Vector2(.43f, .58f), TextAnchor.MiddleLeft);
             Slider graphics = AddSlider(_settingsPanel.transform, new Vector2(.12f, .45f), new Vector2(.43f, .50f), 0, 2, 1, true);
             graphics.interactable = false;
-            AddText(_settingsPanel.transform, "BrightnessLabel", L("Độ sáng  •  Sắp có", "Brightness  •  Coming soon"), 21, SecondaryText, new Vector2(.12f, .33f), new Vector2(.43f, .40f), TextAnchor.MiddleLeft);
+            AddText(_settingsPanel.transform, "BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"), 21, SecondaryText, new Vector2(.12f, .33f), new Vector2(.43f, .40f), TextAnchor.MiddleLeft);
             Slider brightness = AddSlider(_settingsPanel.transform, new Vector2(.12f, .27f), new Vector2(.43f, .32f), 0, 100, 50, true);
             brightness.interactable = false;
 
             AddText(_settingsPanel.transform, "SoundLabel", L("Âm lượng", "Sound"), 21, PrimaryText, new Vector2(.57f, .69f), new Vector2(.88f, .76f), TextAnchor.MiddleLeft);
             _soundSlider = AddSlider(_settingsPanel.transform, new Vector2(.57f, .63f), new Vector2(.88f, .68f), 0, 100,
                 _settingsEditing ? _draftVolume : PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100), true);
-            _soundSlider.onValueChanged.AddListener(value => { _draftVolume = value; AudioListener.volume = value / 100f; });
+            _soundSlider.gameObject.name = "VolumeSlider";
+            _soundSlider.onValueChanged.AddListener(value => { if (!_settingsEditing) return; _draftVolume = value; AudioListener.volume = value / 100f; });
 
             AddText(_settingsPanel.transform, "ResolutionLabel", L("Độ phân giải", "Resolution"), 21, PrimaryText, new Vector2(.57f, .51f), new Vector2(.88f, .58f), TextAnchor.MiddleLeft);
             _resolutionDropdown = AddDropdown(_settingsPanel.transform, new Vector2(.57f, .43f), new Vector2(.88f, .50f));
@@ -282,7 +344,7 @@ namespace NightShiftJanitor.UI
             {
                 _draftLanguage = value;
                 _settingsEditing = true;
-                RebuildKeepingMode();
+                NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
             });
 
             AddButton(_settingsPanel.transform, L("Mặc định", "Defaults"), new Vector2(.08f, .06f), new Vector2(.28f, .15f), Vector2.zero, Vector2.zero, ResetSettings);
@@ -319,6 +381,8 @@ namespace NightShiftJanitor.UI
                 _canvasRoot.SetActive(false);
                 Destroy(_canvasRoot);
             }
+            _gameOverPanel = null;
+            _dialog = null;
             Build();
             if (wasSettings)
             {
@@ -355,10 +419,10 @@ namespace NightShiftJanitor.UI
         {
             _settingsFromPause = fromPause;
             _settingsEditing = true;
-            _committedSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f),
+            _committedSensitivity = Mathf.Clamp(PlayerLook.Instance != null ? PlayerLook.Instance.SensitivityMultiplier : PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f),
                 PlayerLook.MinimumSensitivityMultiplier, PlayerLook.MaximumSensitivityMultiplier);
-            _committedVolume = Mathf.Clamp(PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100f), 0f, 100f);
-            _committedLanguage = Mathf.Clamp(PlayerPrefs.GetInt("NSJ.Settings.Language", 0), 0, 1);
+            _committedVolume = Mathf.Clamp(AudioListener.volume * 100f, 0f, 100f);
+            _committedLanguage = Language;
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
             _draftLanguage = _committedLanguage;
@@ -411,6 +475,7 @@ namespace NightShiftJanitor.UI
             _draftVolume = _committedVolume;
             _draftLanguage = _committedLanguage;
             _settingsEditing = false;
+            NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
             AudioListener.volume = _committedVolume / 100f;
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(_committedSensitivity);
             RebuildKeepingMode();
@@ -479,6 +544,7 @@ namespace NightShiftJanitor.UI
             _committedVolume = _draftVolume;
             _committedLanguage = _draftLanguage;
             _settingsEditing = false;
+            NightShiftJanitor.Localization.GameLocalization.SetLanguage(_draftLanguage);
             AudioListener.volume = _draftVolume / 100f;
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(_draftSensitivity);
             if (_settingsPanel != null && _settingsPanel.activeSelf) RebuildKeepingMode();
@@ -489,8 +555,10 @@ namespace NightShiftJanitor.UI
             _settingsEditing = true;
             _draftSensitivity = 1f;
             _draftVolume = 100f;
-            _draftLanguage = 0;
-            _draftResolution = FindCurrentResolution();
+            // Defaults reset gameplay preferences, not the player's chosen language.
+            _draftLanguage = Language;
+            _draftResolution = _resolutions.FindIndex(r => r.width == Screen.currentResolution.width && r.height == Screen.currentResolution.height);
+            if (_draftResolution < 0) _draftResolution = FindCurrentResolution();
             AudioListener.volume = 1f;
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(1f);
             RebuildKeepingMode();
@@ -659,6 +727,8 @@ namespace NightShiftJanitor.UI
 
         private void PopulateResolutions(Dropdown dropdown)
         {
+            Resolution? selected = _settingsEditing && _draftResolution >= 0 && _draftResolution < _resolutions.Count
+                ? _resolutions[_draftResolution] : (Resolution?)null;
             _resolutions.Clear();
             foreach (Resolution resolution in Screen.resolutions)
             {
@@ -666,20 +736,36 @@ namespace NightShiftJanitor.UI
                 if (!exists) _resolutions.Add(resolution);
             }
             if (_resolutions.Count == 0) _resolutions.Add(Screen.currentResolution);
+            // Windowed/borderless rendering supports lower sizes even when the monitor reports one mode.
+            int maxWidth = Mathf.Max(Screen.currentResolution.width, Screen.width);
+            int maxHeight = Mathf.Max(Screen.currentResolution.height, Screen.height);
+            int[,] common = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 720 }, { 1366, 768 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1440 }, { 3840, 2160 } };
+            if (Screen.fullScreenMode != FullScreenMode.ExclusiveFullScreen || Application.isEditor)
+                for (int i = 0; i < common.GetLength(0); i++)
+                    if (common[i, 0] <= maxWidth && common[i, 1] <= maxHeight) AddResolution(common[i, 0], common[i, 1]);
+            AddResolution(Screen.width, Screen.height);
+            _resolutions.Sort((a, b) => a.width != b.width ? a.width.CompareTo(b.width) : a.height.CompareTo(b.height));
             dropdown.options.Clear();
             for (int i = 0; i < _resolutions.Count; i++)
                 dropdown.options.Add(new Dropdown.OptionData(_resolutions[i].width + " × " + _resolutions[i].height));
-            int current = _resolutions.FindIndex(item => item.width == Screen.width && item.height == Screen.height);
+            int current = selected.HasValue ? _resolutions.FindIndex(item => item.width == selected.Value.width && item.height == selected.Value.height) : FindCurrentResolution();
             _draftResolution = Mathf.Max(0, current);
             dropdown.SetValueWithoutNotify(_draftResolution);
+            dropdown.RefreshShownValue();
             dropdown.onValueChanged.AddListener(index => _draftResolution = index);
+        }
+
+        private void AddResolution(int width, int height)
+        {
+            if (width > 0 && height > 0 && !_resolutions.Exists(r => r.width == width && r.height == height))
+                _resolutions.Add(new Resolution { width = width, height = height });
         }
 
         private void StartResolutionConfirmation()
         {
             if (_resolutions.Count == 0) return;
             Resolution target = _resolutions[Mathf.Clamp(_draftResolution, 0, _resolutions.Count - 1)];
-            Screen.SetResolution(target.width, target.height, Screen.fullScreenMode);
+            SettingsResolution.Set(target.width, target.height);
             _resolutionConfirmationPending = true;
             if (_resolutionTimer != null) StopCoroutine(_resolutionTimer);
             _resolutionTimer = StartCoroutine(ConfirmResolution(target.width, target.height));
@@ -688,6 +774,10 @@ namespace NightShiftJanitor.UI
         private IEnumerator ConfirmResolution(int width, int height)
         {
             yield return null;
+            // Both the native player and Editor Game View resize asynchronously.
+            float resizeDeadline = Time.realtimeSinceStartup + 3f;
+            while ((Screen.width != width || Screen.height != height) && Time.realtimeSinceStartup < resizeDeadline)
+                yield return null;
             if (Screen.width != width || Screen.height != height)
             {
                 RevertResolution();
@@ -710,7 +800,9 @@ namespace NightShiftJanitor.UI
         private void RevertResolution()
         {
             _resolutionConfirmationPending = false;
-            Screen.SetResolution(_previousWidth, _previousHeight, Screen.fullScreenMode);
+            SettingsResolution.Set(_previousWidth, _previousHeight);
+            _draftResolution = _resolutions.FindIndex(r => r.width == _previousWidth && r.height == _previousHeight);
+            if (_resolutionDropdown != null) _resolutionDropdown.SetValueWithoutNotify(Mathf.Max(0, _draftResolution));
         }
 
         private int FindCurrentResolution()
@@ -789,7 +881,8 @@ namespace NightShiftJanitor.UI
                     break;
                 }
             }
-            if (supported) Screen.SetResolution(width, height, Screen.fullScreenMode);
+            supported |= Screen.fullScreenMode != FullScreenMode.ExclusiveFullScreen && width <= Screen.currentResolution.width && height <= Screen.currentResolution.height;
+            if (supported) SettingsResolution.Set(width, height);
         }
 
         private static GameObject Rect(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax,
@@ -840,6 +933,20 @@ namespace NightShiftJanitor.UI
             Rect("AccentLine", go.transform, new Vector2(0, 0), new Vector2(0, 1), new Vector2(2, 0), new Vector2(4, 0), Gold).GetComponent<Image>().raycastTarget = false;
             Text text = AddText(go.transform, "Label", label, 20, PrimaryText, new Vector2(.055f, 0), new Vector2(.96f, 1), TextAnchor.MiddleLeft, FontStyle.Normal);
             text.raycastTarget = false;
+            EventTrigger hoverTrigger = go.AddComponent<EventTrigger>();
+            EventTrigger.Entry hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            hoverEntry.callback.AddListener(_ =>
+            {
+                if (button.IsActive() && button.IsInteractable() &&
+                    _menuButtonSource != null && _buttonHoverClip != null)
+                    _menuButtonSource.PlayOneShot(_buttonHoverClip);
+            });
+            hoverTrigger.triggers.Add(hoverEntry);
+            button.onClick.AddListener(() =>
+            {
+                if (_menuButtonSource != null && _buttonClickClip != null)
+                    _menuButtonSource.PlayOneShot(_buttonClickClip);
+            });
             button.onClick.AddListener(() => onClick?.Invoke());
             return button;
         }
@@ -863,18 +970,30 @@ namespace NightShiftJanitor.UI
             Dropdown dropdown = root.AddComponent<Dropdown>();
             dropdown.targetGraphic = root.GetComponent<Image>();
             Text caption = AddText(root.transform, "Caption", string.Empty, 17, PrimaryText, new Vector2(.05f, 0), new Vector2(.92f, 1), TextAnchor.MiddleLeft);
-            GameObject template = Rect("Template", root.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, -90), new Vector2(0, 180), PanelColor);
+            AddText(root.transform, "Arrow", "▼", 16, Gold, new Vector2(.90f, 0), Vector2.one, TextAnchor.MiddleCenter);
+            GameObject template = Rect("Template", root.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, -4), new Vector2(0, 220), PanelColor);
+            RectTransformOf(template).pivot = new Vector2(.5f, 1f);
             ScrollRect scroll = template.AddComponent<ScrollRect>();
-            GameObject viewport = Rect("Viewport", template.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.white);
+            GameObject viewport = Rect("Viewport", template.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, PanelColor);
             viewport.AddComponent<RectMask2D>();
-            GameObject content = Rect("Content", viewport.transform, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 30), Color.clear);
-            VerticalLayoutGroup layout = content.AddComponent<VerticalLayoutGroup>(); layout.childForceExpandHeight = false; layout.childForceExpandWidth = true;
-            GameObject item = Rect("Item", content.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, 30), ButtonColor);
+            GameObject content = Rect("Content", viewport.transform, new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 42), Color.clear);
+            RectTransformOf(content).pivot = new Vector2(.5f, 1);
+            content.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            // Dropdown.Show owns content sizing and item positioning; a LayoutGroup would override it.
+            GameObject item = Rect("Item", content.transform, new Vector2(0, .5f), new Vector2(1, .5f), Vector2.zero, new Vector2(0, 42), ButtonColor);
             Toggle toggle = item.AddComponent<Toggle>(); toggle.targetGraphic = item.GetComponent<Image>();
+            ColorBlock colors = toggle.colors;
+            colors.highlightedColor = new Color(.35f, .42f, .46f);
+            colors.selectedColor = colors.highlightedColor;
+            toggle.colors = colors;
             Text itemText = AddText(item.transform, "Item Label", string.Empty, 17, PrimaryText, new Vector2(.06f, 0), Vector2.one, TextAnchor.MiddleLeft);
             template.SetActive(false);
             scroll.viewport = viewport.GetComponent<RectTransform>(); scroll.content = content.GetComponent<RectTransform>(); scroll.horizontal = false;
-            dropdown.captionText = caption; dropdown.template = template.GetComponent<RectTransform>(); dropdown.itemText = itemText; dropdown.itemImage = item.GetComponent<Image>();
+            scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 30f;
+            dropdown.captionText = caption; dropdown.template = template.GetComponent<RectTransform>(); dropdown.itemText = itemText;
+            // Options contain text only. Assigning the row background as itemImage turns it white.
+            dropdown.itemImage = null;
             dropdown.options = new List<Dropdown.OptionData>();
             return dropdown;
         }

@@ -279,10 +279,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
-        public IEnumerator CompleteDayOneShiftThroughClockAndChannelWithoutDarkness() => RunFullShift(false);
+        public IEnumerator DayOneClockWaitsForManualEndWithoutDarkness() => RunFullShift(false);
 
         [UnityTest]
-        public IEnumerator CompleteDayOneShiftThroughClockAndChannelWithDarkness() => RunFullShift(true);
+        public IEnumerator DayOneClockWaitsForManualEndWithDarkness() => RunFullShift(true);
 
         private IEnumerator RunFullShift(bool inDarkness)
         {
@@ -298,8 +298,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             time.DevTimeScale = 100f;
             time.TryStartShift();
             float deadline = Time.realtimeSinceStartup + 15f;
-            while (time.CurrentPhase != ShiftPhase.ENDED && Time.realtimeSinceStartup < deadline)
+            while (time.NormalizedProgress < 1f && Time.realtimeSinceStartup < deadline)
                 yield return null;
+
+            Assert.That(time.NormalizedProgress, Is.EqualTo(1f));
+            Assert.That(time.CurrentGameHour, Is.EqualTo(23f).Within(0.001f));
+            Assert.That(time.CurrentPhase, Is.EqualTo(ShiftPhase.IN_PROGRESS),
+                "Reaching 23:00 must wait for an explicit player action.");
+
+            time.EndShift();
             Assert.That(time.CurrentPhase, Is.EqualTo(ShiftPhase.ENDED));
             Assert.That(stressSystem.CurrentStress, Is.EqualTo(40));
             Assert.That(progression.AutomaticStressUsedThisShift, Is.Zero, "Shift end resets transient budget.");
