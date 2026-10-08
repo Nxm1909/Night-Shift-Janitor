@@ -27,10 +27,18 @@ namespace NightShiftJanitor.UI
         /// <summary>
         /// Activates the splash, sets the day label, and starts the auto-fade coroutine.
         /// </summary>
+        private int currentDay;
+        private void OnEnable() => NightShiftJanitor.Localization.GameLocalization.Changed += RefreshLanguage;
+        private void OnDisable() => NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
+        private void RefreshLanguage()
+        {
+            if (dayLabel != null) dayLabel.text = NightShiftJanitor.Localization.GameLocalization.Format("Ngày {0}", currentDay);
+        }
+
         public void Show(int day)
         {
-            if (dayLabel != null)
-                dayLabel.text = $"Day {day}";
+            currentDay = day;
+            RefreshLanguage();
 
             gameObject.SetActive(true);
 

@@ -28,9 +28,34 @@ public sealed class SkyRenderer : MonoBehaviour
     [Header("Transition")]
     [Tooltip("Thoi gian (giay) de crossfade mem giua 2 preset")]
     [SerializeField] private float crossfadeDuration = 3f;
+    [Tooltip("Greater than 1 darkens earlier within the hour, while still reaching Night exactly at its threshold.")]
+    [SerializeField, Range(1f, 5f)] private float duskDarkeningPower = 2.4f;
 
     private SkyPresetData _current;
     private Coroutine _fadeRoutine;
+    private float _nextEnvironmentUpdate;
+
+    public static float EvaluateDuskBlend(float progress, float power)
+    {
+        return 1f - Mathf.Pow(1f - Mathf.Clamp01(progress), Mathf.Max(1f, power));
+    }
+
+    /// <summary>Clock-driven lighting; also deterministic when seeking/restoring the shift clock.</summary>
+    public void ApplyTimeBlend(SkyPreset fromPreset, SkyPreset toPreset, float progress)
+    {
+        var from = FindData(fromPreset);
+        var to = FindData(toPreset);
+        if (from == null || to == null) return;
+        if (_fadeRoutine != null)
+        {
+            StopCoroutine(_fadeRoutine);
+            _fadeRoutine = null;
+        }
+        float blend = fromPreset == SkyPreset.SUNSET && toPreset == SkyPreset.NIGHT
+            ? EvaluateDuskBlend(progress, duskDarkeningPower) : Mathf.Clamp01(progress);
+        ApplyLerp(from, to, blend);
+        _current = to;
+    }
 
     /// <summary>
     /// Method nay se duoc goi moi khi SkyController doi preset.
@@ -110,6 +135,11 @@ public sealed class SkyRenderer : MonoBehaviour
         RenderSettings.fogColor = fog;
         RenderSettings.fogDensity = fogDensity;
         
-        DynamicGI.UpdateEnvironment();
+        // Time progress is published every frame; do not request GI readback on every tick.
+        if (Time.unscaledTime >= _nextEnvironmentUpdate)
+        {
+            DynamicGI.UpdateEnvironment();
+            _nextEnvironmentUpdate = Time.unscaledTime + 0.5f;
+        }
     }
 }

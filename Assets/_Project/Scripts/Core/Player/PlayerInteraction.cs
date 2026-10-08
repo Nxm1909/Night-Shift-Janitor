@@ -24,6 +24,7 @@ public class PlayerInteraction : MonoBehaviour
     private bool _hasInteractedThisHeld;
     private bool _isHeldUseAudioPlaying;
     private IInteractable _currentHoldTarget;
+    private IHoldInteractionProgress _holdProgressTarget;
     private IHoldInteractionAudio _activeHoldAudio;
     private string _feedbackMessage;
     private float _feedbackRemaining;
@@ -42,6 +43,7 @@ public class PlayerInteraction : MonoBehaviour
 
     private void Awake()
     {
+        NightShiftJanitor.Localization.GameLocalization.Changed += ClearLocalizedFeedback;
         heldItemUseController ??= GetComponent<PlayerItemUseController>();
         if (cleaningAudioSource != null)
         {
@@ -58,10 +60,17 @@ public class PlayerInteraction : MonoBehaviour
 
     private void OnDestroy()
     {
+        NightShiftJanitor.Localization.GameLocalization.Changed -= ClearLocalizedFeedback;
         if (heldItemUseController != null)
         {
             heldItemUseController.FeedbackRequested -= HandleFeedbackRequested;
         }
+    }
+
+    private void ClearLocalizedFeedback()
+    {
+        _feedbackMessage = null;
+        _feedbackRemaining = 0f;
     }
 
     public void ProcessInteraction(bool isInteractHeld, bool isAttackPressed)
@@ -114,12 +123,13 @@ public class PlayerInteraction : MonoBehaviour
             StopTaskHoldAudio();
             ResetHold();
             _currentHoldTarget = interactable;
+            _holdProgressTarget = (interactable as Component)?.GetComponent<IHoldInteractionProgress>();
         }
 
         promptText?.gameObject.SetActive(true);
         if (promptText != null)
         {
-            promptText.text = prompt;
+            promptText.text = NightShiftJanitor.Localization.GameLocalization.Text(prompt);
         }
 
         if (!isInteractHeld || _hasInteractedThisHeld)
@@ -161,6 +171,7 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         _currentHoldTime += Time.deltaTime;
+        _holdProgressTarget?.SetHoldProgress(Mathf.Clamp01(_currentHoldTime / holdDuration));
         if (holdProgressImage != null)
         {
             holdProgressImage.fillAmount = Mathf.Clamp01(_currentHoldTime / holdDuration);
@@ -170,7 +181,7 @@ public class PlayerInteraction : MonoBehaviour
         {
             interactable.Interact(gameObject);
             StopTaskHoldAudio();
-            ResetHold();
+            ResetHold(false);
             _hasInteractedThisHeld = true;
             _isHeldUseAudioPlaying = false;
         }
@@ -195,10 +206,13 @@ public class PlayerInteraction : MonoBehaviour
         _feedbackRemaining = feedbackDuration;
     }
 
-    private void ResetHold()
+    private void ResetHold(bool resetVisual = true)
     {
+        if (resetVisual && _holdProgressTarget is Component component && component != null)
+            _holdProgressTarget.SetHoldProgress(0f);
         _currentHoldTime = 0f;
         _currentHoldTarget = null;
+        _holdProgressTarget = null;
         if (holdProgressImage != null)
         {
             holdProgressImage.fillAmount = 0f;

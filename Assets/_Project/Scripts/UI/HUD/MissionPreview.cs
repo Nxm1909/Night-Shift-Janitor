@@ -49,6 +49,7 @@ namespace NightShiftJanitor.UI
         }
         private void OnEnable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed += RefreshOpenObjectives;
             if (missionSystem == null) return;
             missionSystem.AllObjectivesCompleted += ShowEndShiftButton;
             missionSystem.OnObjectiveUpdated += RefreshOpenObjectives;
@@ -56,6 +57,7 @@ namespace NightShiftJanitor.UI
         }
         private void OnDisable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshOpenObjectives;
             if (missionSystem == null) return;
             missionSystem.AllObjectivesCompleted -= ShowEndShiftButton;
             missionSystem.OnObjectiveUpdated -= RefreshOpenObjectives;
@@ -66,7 +68,11 @@ namespace NightShiftJanitor.UI
 
         private void RefreshOpenObjectives()
         {
-            if (IsOpen) RefreshObjectiveTexts();
+            if (IsOpen)
+            {
+                missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
+                RefreshObjectiveTexts();
+            }
         }
 
         public void Open()
@@ -78,7 +84,7 @@ namespace NightShiftJanitor.UI
                 return;
             }
 
-            missionNameText.text = missionDefinition.missionName;
+            missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
 
             RefreshObjectiveTexts();
             previewPanel.SetActive(true);
@@ -107,7 +113,7 @@ namespace NightShiftJanitor.UI
                     (objective.ShowAfterObjectivesCompleted != null && objective.ShowAfterObjectivesCompleted.Length > 0)) continue;
 
                 TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
-                objectiveText.text = objective.Description;
+                objectiveText.text = NightShiftJanitor.Localization.GameLocalization.Text(objective.Description);
                 objectiveText.gameObject.SetActive(true);
                 objectiveTexts.Add(objectiveText);
             }

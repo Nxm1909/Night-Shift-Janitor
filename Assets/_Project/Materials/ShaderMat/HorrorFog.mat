@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: HorrorFog
+  m_Shader: {fileID: 4800000, guid: a75d8a81198efcb4d81d1fa29065d818, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Dither: 0.002
+    - _FarBlurEnd: 28
+    - _FarBlurRadius: 3
+    - _FarBlurStart: 6
+    - _FarBlurStrength: 1
+    - _FogDensity: 0.024
+    - _FogMaxOpacity: 0.75
+    - _FogStart: 5
+    - _Grain: 0.008
+    - _ShadowBands: 8
+    - _ShadowStylization: 0.45
+    - _ShadowThreshold: 0.35
+    - _Softness: 0.22
+    - _StyleStrength: 1
+    - _VirtualHeight: 720
+    m_Colors:
+    - _FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

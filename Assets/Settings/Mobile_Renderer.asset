@@ -1,5 +1,61 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-2260342829143029527
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfd05e80bd1af9f46bb4f0370793471c, type: 3}
+  m_Name: Horror Distance Fog
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Rendering.HorrorFogRendererFeature
+  m_Active: 1
+  injectionPoint: 450
+  fetchColorBuffer: 1
+  requirements: 1
+  passMaterial: {fileID: 2100000, guid: 11c24db5d048f9b448eb506e699859cb, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 0
+  m_Version: 1
+  densityMultiplier: 1.7
+  minimumDensity: 0.024
+  clearNearDistance: 5
+  maximumOpacity: 0.75
+--- !u!114 &-410776294383467674
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8576a26e4a06c8046b36a5de7b2638a9, type: 3}
+  m_Name: Horror Visual Style
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Rendering.HorrorStyleRendererFeature
+  m_Active: 1
+  injectionPoint: 550
+  fetchColorBuffer: 1
+  requirements: 1
+  passMaterial: {fileID: 2100000, guid: 97babe1ced76d7a4994e7cbd2083d185, type: 2}
+  passIndex: 1
+  bindDepthStencilAttachment: 0
+  m_Version: 1
+  strength: 1
+  virtualHeight: 360
+  softness: 0
+  farBlurStart: 6
+  farBlurEnd: 28
+  farBlurRadius: 3
+  farBlurStrength: 1
+  shadowBands: 8
+  shadowThreshold: 0.35
+  shadowStylization: 0.45
+  grain: 0.0015
+  dither: 0.0005
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -27,7 +83,9 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 7352918461029384757}
   - {fileID: 8461735927183641052}
-  m_RendererFeatureMap: 3582110462d00a66dc09f15afe1f6e75
+  - {fileID: -2260342829143029527}
+  - {fileID: -410776294383467674}
+  m_RendererFeatureMap: 3582110462d00a66dc09f15afe1f6e75e90854362ca6a1e066431ffb22a14cfa
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}

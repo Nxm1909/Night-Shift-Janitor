@@ -12,7 +12,7 @@ namespace NightShiftJanitor.Core
         [SerializeField] private string description;
 
         public int Price => price;
-        public string Description => description;
+        public string Description => NightShiftJanitor.Localization.GameLocalization.Text(description);
     }
 }
 

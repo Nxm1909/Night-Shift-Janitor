@@ -23,4 +23,9 @@ namespace NightShiftJanitor.Core.Interfaces
     {
         HoldAudioKind CleaningSound { get; }
     }
+
+    public interface IHoldInteractionProgress
+    {
+        void SetHoldProgress(float normalizedProgress);
+    }
 }

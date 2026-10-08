@@ -36,12 +36,14 @@ namespace NightShiftJanitor.UI
         }
         private void OnEnable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed += RefreshLanguage;
             ShopStation.OnShopOpened += HandleOpenUI;
             EconomySystem.OnMoneyChanged += HandleMoneyChanged;
         }
 
         private void OnDisable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
             ShopStation.OnShopOpened -= HandleOpenUI;   
             EconomySystem.OnMoneyChanged -= HandleMoneyChanged;
         }
@@ -71,17 +73,22 @@ namespace NightShiftJanitor.UI
             img_itemIconDetailFrame.sprite = selectedItem.Icon;
 
             txt_itemName.enabled = true;
-            txt_itemName.text = selectedItem.name;
+            txt_itemName.text = selectedItem.ItemName;
 
             txt_itemDescription.enabled = true;
             txt_itemDescription.text = selectedItem.Description;
 
             txt_itemPrice.enabled = true;
-            txt_itemPrice.text = $"Buy ${selectedItem.Price}";
+            txt_itemPrice.text = NightShiftJanitor.Localization.GameLocalization.Format("Mua ${0}", selectedItem.Price);
 
             btn_buyButton.gameObject.SetActive(true);
             btn_buyButton.interactable = (EconomySystem.Instance.CurrentMoney >=  selectedItem.Price);
         }
+        private void RefreshLanguage()
+        {
+            if (_isDetailFrameEnabled && _selectedItem != null) OnUpdateDetailFrame(_selectedItem);
+        }
+
         //Adapter Method
         private void HandleMoneyChanged(int currentMoney)
         {

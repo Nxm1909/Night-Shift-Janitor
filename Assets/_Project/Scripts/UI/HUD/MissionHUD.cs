@@ -29,6 +29,7 @@ namespace NightShiftJanitor.UI
 
         private void OnEnable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed += RefreshFromState;
             if (missionSystem == null) return;
 
             missionSystem.MissionAccepted += Show;
@@ -41,6 +42,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDisable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshFromState;
             if (missionSystem == null) return;
 
             missionSystem.MissionAccepted -= Show;
@@ -123,7 +125,7 @@ namespace NightShiftJanitor.UI
                     break;
             }
 
-            objectiveText.text = definition.Description + progress;
+            objectiveText.text = NightShiftJanitor.Localization.GameLocalization.Text(definition.Description) + progress;
             objectiveText.color = state.IsCompleted ? Color.green : objectiveTextTemplate.color;
             objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
         }

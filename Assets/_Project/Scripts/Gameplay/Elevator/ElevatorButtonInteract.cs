@@ -18,7 +18,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private AudioSource _buttonAudioSource;
 
         public string InteractionPrompt => elevator != null && elevator.CanTravel
-            ? interactionPrompt
+            ? NightShiftJanitor.Localization.GameLocalization.Text(interactionPrompt)
             : string.Empty;
 
         public float HoldDuration => 0f;
