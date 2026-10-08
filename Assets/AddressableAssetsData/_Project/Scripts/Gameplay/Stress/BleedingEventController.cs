@@ -777,7 +777,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float escalatedInterval = GetTickInterval(escalatedStressDefinition);
             float nextInitialTick = impactAt + initialInterval;
 
-            // The first +2 tick is anchored to the floor impact, never to zone entry.
+            // The first tick is anchored to the floor impact, never to zone entry.
             ApplyStress(initialStressDefinition);
 
             while (IsVersionActive(version) && Time.time - sessionStart < GetEscalationTime())

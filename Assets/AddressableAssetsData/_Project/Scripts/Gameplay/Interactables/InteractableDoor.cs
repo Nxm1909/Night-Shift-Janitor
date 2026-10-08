@@ -15,6 +15,7 @@ namespace NightShiftJanitor.Gameplay
         private float _elapsed;
         private bool _opening;
         public bool IsOpen { get; private set; }
+        public bool IsOpening => _opening;
 
         private void Awake()
         {

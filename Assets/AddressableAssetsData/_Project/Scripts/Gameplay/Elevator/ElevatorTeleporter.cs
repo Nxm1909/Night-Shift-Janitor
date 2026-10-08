@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using NightShiftJanitor.Save;
+using NightShiftJanitor.Gameplay.Stress;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
@@ -30,6 +31,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Header("Travel")]
         [Tooltip("Briefly blocks both elevator buttons after travelling to prevent accidental double input.")]
         [SerializeField, Min(0.05f)] private float travelCooldown = 0.5f;
+        [SerializeField] private SmillyChaseEncounter chaseGate;
 
         private readonly Dictionary<Transform, HashSet<Collider>> occupantColliders =
             new Dictionary<Transform, HashSet<Collider>>();
@@ -91,6 +93,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// </summary>
         public bool TryTravel()
         {
+            if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
             if (destinationElevator == null || destinationElevator == this)
             {
                 Debug.LogWarning("[ElevatorTeleporter] A different destination elevator must be assigned.", this);
@@ -133,6 +136,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Physics.SyncTransforms();
             occupantColliders.Clear();
             colliderRoots.Clear();
+            if (chaseGate != null && passengers.Exists(p => p != null && p.GetComponent<NightShiftJanitor.Core.PlayerController>() != null))
+                chaseGate.NotifyEscaped();
             Travelled?.Invoke();
             return true;
         }

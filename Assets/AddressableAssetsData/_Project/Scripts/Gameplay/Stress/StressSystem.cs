@@ -12,6 +12,13 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private readonly Dictionary<StressCooldownGroup, float> _cooldownEnds = new();
         private StressState _state;
+        private readonly HashSet<UnityEngine.Object> _increaseLocks = new();
+        public bool AreIncreasesLocked
+        {
+            get { _increaseLocks.RemoveWhere(owner => owner == null); return _increaseLocks.Count > 0; }
+        }
+        public void LockIncreases(UnityEngine.Object owner) { if (owner != null) _increaseLocks.Add(owner); }
+        public void UnlockIncreases(UnityEngine.Object owner) { _increaseLocks.Remove(owner); }
 
         public event Action<StressChange> StressChanged;
         public event Action<StressChange> StressLevelChanged;
@@ -106,6 +113,10 @@ namespace NightShiftJanitor.Gameplay.Stress
                     0f));
             }
 
+            if (definition.StressDelta > 0 && AreIncreasesLocked)
+                return Remember(new StressApplyResult(StressApplyStatus.NoChange, definition, source,
+                    CurrentStress, CurrentStress, CurrentLevel, CurrentLevel, definition.StressDelta, definition.CooldownGroup, 0f));
+
             if (!TryStartCooldown(definition.CooldownGroup, out float cooldownRemaining))
             {
                 return Remember(new StressApplyResult(
@@ -149,6 +160,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
+            if (AreIncreasesLocked && value > CurrentStress) return false;
             StressTransition transition = _state.Set(value);
             bool changed = ApplyTransition(transition, null, source);
 

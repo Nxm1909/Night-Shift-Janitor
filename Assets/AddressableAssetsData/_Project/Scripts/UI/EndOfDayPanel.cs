@@ -28,6 +28,8 @@ namespace NightShiftJanitor.UI
         [SerializeField] private TMP_Text dayText;
         [SerializeField] private TMP_Text stressText;
         [SerializeField] private TMP_Text moneyText;
+        [SerializeField] private AudioClip transitionSfx;
+        [SerializeField, Range(0f, 1f)] private float transitionVolume = 0.8f;
 
         private CanvasGroup _canvasGroup;
 
@@ -63,6 +65,7 @@ namespace NightShiftJanitor.UI
 
         private void Show()
         {
+            if (_canvasGroup.alpha <= 0f) UITransitionAudio.Play(transitionSfx, transitionVolume);
             RefreshLabels();
             _canvasGroup.alpha = 1f;
             _canvasGroup.blocksRaycasts = true;

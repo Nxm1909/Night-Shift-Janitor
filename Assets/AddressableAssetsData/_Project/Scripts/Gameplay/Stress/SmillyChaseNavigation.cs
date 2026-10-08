@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace NightShiftJanitor.Gameplay.Stress
+{
+    /// <summary>Builds a scene-local walkable map from solid level colliders, excluding players and movable items.</summary>
+    public static class SmillyChaseNavigation
+    {
+        public static NavMeshData Build(GameObject excludedRoot)
+        {
+            var sources = new List<NavMeshBuildSource>();
+            Bounds bounds = default;
+            bool hasBounds = false;
+            foreach (Collider collider in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
+            {
+                if (collider.gameObject.scene != excludedRoot.scene || !collider.enabled || collider.isTrigger ||
+                    collider.GetComponentInParent<InteractableDoor>() != null ||
+                    collider is CharacterController || collider.gameObject.layer == 2 || collider.gameObject.layer == 6 ||
+                    collider.transform.IsChildOf(excludedRoot.transform) ||
+                    (collider.attachedRigidbody != null && !collider.attachedRigidbody.isKinematic)) continue;
+                var source = new NavMeshBuildSource { area = 0, component = collider };
+                if (collider is MeshCollider mesh && mesh.sharedMesh != null)
+                {
+                    source.shape = NavMeshBuildSourceShape.Mesh;
+                    source.sourceObject = mesh.sharedMesh;
+                    source.transform = collider.transform.localToWorldMatrix;
+                }
+                else if (collider is BoxCollider box)
+                {
+                    source.shape = NavMeshBuildSourceShape.Box;
+                    source.transform = collider.transform.localToWorldMatrix * Matrix4x4.Translate(box.center);
+                    source.size = box.size;
+                }
+                else continue;
+                sources.Add(source);
+                if (!hasBounds) { bounds = collider.bounds; hasBounds = true; }
+                else bounds.Encapsulate(collider.bounds);
+            }
+            if (!hasBounds || sources.Count == 0) return null;
+            bounds.Expand(4f);
+            var settings = NavMesh.GetSettingsByID(0);
+            settings.agentRadius = 0.35f;
+            settings.agentHeight = 1.6f;
+            settings.agentClimb = 0.35f;
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = 0.12f;
+            return NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+        }
+    }
+}

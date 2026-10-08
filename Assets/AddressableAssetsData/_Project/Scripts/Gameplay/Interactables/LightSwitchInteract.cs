@@ -30,6 +30,11 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private string turnOffPrompt = "Bấm E để tắt đèn";
         [SerializeField] private string turnOnPrompt = "Bấm E để bật đèn";
 
+        [Header("Switch Sound")]
+        [SerializeField] private AudioClip switchSfx;
+        [SerializeField, Range(0f, 1f)] private float switchVolume = 0.8f;
+        private AudioSource _switchAudio;
+
         private readonly List<Light> _controlledLights = new List<Light>();
         private bool _lightsOn;
         private bool _warnedMissingLights;
@@ -37,6 +42,7 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn ? turnOffPrompt : turnOnPrompt);
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn;
+        public event System.Action<bool> LightsChanged;
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
 
         public void ResetToAuthoredState() => SetLights(startWithLightsOn);
@@ -57,6 +63,20 @@ namespace NightShiftJanitor.Gameplay
 
             bool turningOff = _lightsOn;
             SetLights(!turningOff);
+            if (Application.isPlaying && switchSfx != null)
+            {
+                if (_switchAudio == null)
+                {
+                    _switchAudio = gameObject.AddComponent<AudioSource>();
+                    _switchAudio.playOnAwake = false;
+                    _switchAudio.spatialBlend = 1f;
+                    _switchAudio.minDistance = 1f;
+                    _switchAudio.maxDistance = 12f;
+                    _switchAudio.rolloffMode = AudioRolloffMode.Linear;
+                    _switchAudio.dopplerLevel = 0f;
+                }
+                _switchAudio.PlayOneShot(switchSfx, switchVolume);
+            }
             if (objectiveId != ObjectiveId.None)
             {
                 MissionEvents.ReportProgress(objectiveId, turningOff ? 1f : -1f);
@@ -68,6 +88,7 @@ namespace NightShiftJanitor.Gameplay
         /// </summary>
         public void SetLights(bool lightsOn)
         {
+            bool changed = _lightsOn != lightsOn;
             _lightsOn = lightsOn;
 
             for (int i = 0; i < _controlledLights.Count; i++)
@@ -87,6 +108,8 @@ namespace NightShiftJanitor.Gameplay
                     visual.SetActive(lightsOn);
                 }
             }
+
+            if (changed) LightsChanged?.Invoke(lightsOn);
         }
 
         private void ResolveControlledLights()
