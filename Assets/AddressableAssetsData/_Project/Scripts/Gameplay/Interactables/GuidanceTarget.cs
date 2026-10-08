@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum GuidanceRole { Note, Cart, Elevator, ElevatorButton, Door, Objective }
+public sealed class GuidanceTarget : MonoBehaviour
+{
+    [SerializeField] private GuidanceRole role;
+    [SerializeField] private ObjectiveId objective;
+    [SerializeField] private Material outlineMaterial;
+    private readonly List<GameObject> _outlines = new();
+    private readonly List<Renderer> _outlineRenderers = new();
+    public IReadOnlyList<Renderer> OutlineRenderers => _outlineRenderers;
+    public static readonly List<GuidanceTarget> Targets = new();
+    public GuidanceRole Role => role;
+    public ObjectiveId Objective => objective;
+    public bool Interacted { get; private set; }
+    private NightShiftJanitor.Gameplay.LightSwitchInteract _lightSwitch;
+    public bool IsAvailable => !Interacted && (_lightSwitch == null || _lightSwitch.LightsOn);
+    private void Awake() => _lightSwitch = GetComponent<NightShiftJanitor.Gameplay.LightSwitchInteract>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Targets.Clear();
+    private void OnEnable() { if (!Targets.Contains(this)) Targets.Add(this); }
+    private void OnDisable() { Targets.Remove(this); SetHighlighted(false); }
+    public void NotifyInteraction() { Interacted = true; SetHighlighted(false); }
+    private void Start()
+    {
+        if (outlineMaterial == null) return;
+        foreach (var source in GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (source.name == "GuidanceOutline" || source.sharedMesh == null || source.GetComponent<MeshRenderer>() == null) continue;
+            var glow = new GameObject("GuidanceOutline", typeof(MeshFilter), typeof(MeshRenderer));
+            glow.transform.SetParent(source.transform, false);
+            glow.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+            var renderer = glow.GetComponent<MeshRenderer>();
+            var materials = new Material[source.sharedMesh.subMeshCount];
+            for (int i=0; i<materials.Length; i++) materials[i]=outlineMaterial;
+            renderer.sharedMaterials = materials;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            glow.SetActive(false);
+            _outlines.Add(glow);
+            _outlineRenderers.Add(renderer);
+        }
+    }
+    public void SetHighlighted(bool value)
+    {
+        foreach (var outline in _outlines)
+            if (outline != null && outline.activeSelf != value) outline.SetActive(value);
+    }
+}
