@@ -1,0 +1,1239 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using NightShiftJanitor.Gameplay;
+using NightShiftJanitor.Gameplay.Stress;
+using NightShiftJanitor.Gameplay.TimeShift;
+using uPLibrary.Networking.M2Mqtt;
+using uPLibrary.Networking.M2Mqtt.Messages;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+
+namespace NightShiftJanitor.Integrations.Adafruit
+{
+    /// <summary>
+    /// Synchronizes the seven authored X10 light switches with Adafruit IO feeds.
+    /// All Unity object access stays on the main thread; the worker owns MQTT operations.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class AdafruitLightBridge : MonoBehaviour
+    {
+        private const string BrokerHost = "io.adafruit.com";
+        private const int BrokerPort = 8883;
+        private const int RequiredBindingCount = 7;
+        private const int MaximumQueuedInboundMessages = 128;
+        private const string UsernameEnvironmentVariable = "NSJ_ADAFRUIT_USERNAME";
+        private const string KeyEnvironmentVariable = "NSJ_ADAFRUIT_KEY";
+
+        [Serializable]
+        public sealed class LightBinding
+        {
+            [SerializeField] private string label;
+            [SerializeField] private string feedKey;
+            [SerializeField] private LightSwitchInteract lightSwitch;
+
+            public string Label => label;
+            public string FeedKey => feedKey;
+            public LightSwitchInteract Switch => lightSwitch;
+        }
+
+        private enum SignalKind
+        {
+            Connected,
+            Disconnected,
+            SessionReady,
+            IncomingMessage,
+            LocalPublishCompleted,
+            WorkerStopped
+        }
+
+        private enum CommandKind
+        {
+            SynchronizeSession,
+            PublishLocalState
+        }
+
+        private sealed class NetworkCommand
+        {
+            public CommandKind Kind;
+            public int SessionGeneration;
+            public int BindingIndex;
+            public bool[] Snapshot;
+        }
+
+        private sealed class BridgeSignal
+        {
+            public SignalKind Kind;
+            public int SessionGeneration;
+            public int BindingIndex;
+            public int PublishedVersion;
+            public bool Success;
+            public string Topic;
+            public string Payload;
+            public string Detail;
+        }
+
+        private sealed class LocalState
+        {
+            public int SessionGeneration;
+            public int Version;
+            public bool IsOn;
+        }
+
+        private sealed class EchoMarker
+        {
+            public bool IsOn;
+            public long CreatedAt;
+        }
+
+        [Header("Adafruit IO")]
+        [SerializeField] private bool cloudEnabled = true;
+        [SerializeField] private List<LightBinding> bindings = new List<LightBinding>(RequiredBindingCount);
+
+        [Header("Gameplay lifecycle")]
+        [SerializeField] private DayBootstrapper bootstrapper;
+        [SerializeField] private StressEffectsController stressEffects;
+        [SerializeField] private DayTransitionController dayTransition;
+        [SerializeField] private AbnormalEvent[] lightEffectEvents = new AbnormalEvent[0];
+
+        [Header("Connection")]
+        [SerializeField, Min(1000)] private int connectTimeoutMilliseconds = 10000;
+        [SerializeField, Min(1f)] private float reconnectInitialSeconds = 5f;
+        [SerializeField, Min(1f)] private float reconnectMaxSeconds = 60f;
+
+        [Header("Adafruit IO rate limit")]
+        [SerializeField, Min(0.1f)] private float publishSpacingSeconds = 0.6f;
+        [SerializeField, Range(1, 60)] private int maxStatePublishesPerMinute = 30;
+
+        [Header("Diagnostics")]
+        [SerializeField] private bool debugTrace;
+
+        private static readonly object PublishLimiterLock = new object();
+        private static readonly Queue<long> PublishTicks = new Queue<long>();
+        private static long LastPublishTick;
+
+        private readonly ConcurrentQueue<NetworkCommand> _networkCommands = new ConcurrentQueue<NetworkCommand>();
+        private readonly ConcurrentQueue<BridgeSignal> _signals = new ConcurrentQueue<BridgeSignal>();
+        private readonly ConcurrentQueue<BridgeSignal> _incomingMessages = new ConcurrentQueue<BridgeSignal>();
+        private readonly ConcurrentDictionary<int, LocalState> _latestLocalStates = new ConcurrentDictionary<int, LocalState>();
+        private readonly AutoResetEvent _workerWake = new AutoResetEvent(false);
+        private readonly AutoResetEvent _acknowledgementWake = new AutoResetEvent(false);
+        private readonly object _echoLock = new object();
+        private readonly Dictionary<string, Queue<EchoMarker>> _expectedEchoes = new Dictionary<string, Queue<EchoMarker>>();
+        private readonly Dictionary<string, double> _lastWarningTimes = new Dictionary<string, double>();
+
+        private Dictionary<string, int> _bindingIndexByTopic = new Dictionary<string, int>(StringComparer.Ordinal);
+        private Action<bool>[] _switchHandlers;
+        private bool[] _pendingRemoteCommands;
+        private bool[] _pendingRemoteStates;
+        private bool[] _dirtyLocalStates;
+        private bool[] _localPublishQueued;
+        private int[] _localStateVersions;
+        private Queue<double> _localPublishTimes = new Queue<double>();
+        private Thread _worker;
+        private volatile bool _lifecycleActive;
+        private int _workerSignalsDisposed;
+        private bool _workerShouldRun;
+        private volatile bool _stopRequested;
+        private int _workerGeneration;
+        private int _activeConnectionGeneration;
+        private int _sessionGeneration;
+        private bool _networkConnected;
+        private volatile bool _gameplaySessionActive;
+        private bool _sessionReady;
+        private bool _applyingRemoteCommand;
+        private double _nextLocalPublishTime;
+        private double _serverThrottleUntil;
+        private string _username;
+        private string _apiKey;
+        private string _status = "Not started";
+        private int _publishAckId;
+        private int _publishAckSucceeded;
+        private int _subscribeAckId;
+        private byte[] _grantedQosLevels;
+
+        public string Status => _status;
+        public bool IsReady => _sessionReady;
+
+        private void Awake()
+        {
+            AllocateBindingState();
+            BuildTopicLookup();
+        }
+
+        private void OnEnable()
+        {
+            _lifecycleActive = true;
+            SubscribeGameplayEvents();
+            SubscribeSwitchEvents();
+            if (bootstrapper != null && bootstrapper.IsGameplayActive)
+            {
+                BeginGameplaySession();
+            }
+        }
+
+        private void Start()
+        {
+            if (!cloudEnabled)
+            {
+                SetStatus("Cloud sync disabled");
+                return;
+            }
+
+            if (!ValidateConfiguration(out string error))
+            {
+                SetStatus("Configuration invalid");
+                Debug.LogError($"[{nameof(AdafruitLightBridge)}] {error}", this);
+                return;
+            }
+
+            _username = Environment.GetEnvironmentVariable(UsernameEnvironmentVariable)?.Trim();
+            _apiKey = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
+            BuildTopicLookup();
+            if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_apiKey))
+            {
+                SetStatus("Missing environment credentials");
+                Debug.LogWarning(
+                    $"[{nameof(AdafruitLightBridge)}] Set {UsernameEnvironmentVariable} and {KeyEnvironmentVariable} before launching Unity or the player. Local switch controls remain available.",
+                    this);
+                return;
+            }
+
+            _workerShouldRun = true;
+            StartWorkerIfNeeded();
+        }
+
+        private void Update()
+        {
+            DrainWorkerSignals();
+
+            if (!_gameplaySessionActive && IsGameplaySessionAvailable())
+            {
+                BeginGameplaySession();
+            }
+            else if (_gameplaySessionActive && IsGameplaySessionUnavailable())
+            {
+                EndGameplaySession("Gameplay session ended");
+            }
+
+            DrainInboundMessages();
+            ApplyPendingRemoteCommands();
+            QueueLocalPublications();
+
+            if (_workerShouldRun && cloudEnabled && (_worker == null || !_worker.IsAlive))
+            {
+                StartWorkerIfNeeded();
+            }
+        }
+
+        private void OnDisable()
+        {
+            _lifecycleActive = false;
+            UnsubscribeGameplayEvents();
+            UnsubscribeSwitchEvents();
+            EndGameplaySession("Bridge disabled");
+
+            _workerShouldRun = false;
+            Interlocked.Increment(ref _workerGeneration);
+            _stopRequested = true;
+            _workerWake.Set();
+            if (_worker != null && _worker.IsAlive && Thread.CurrentThread != _worker)
+            {
+                _worker.Join(1000);
+            }
+
+            _networkConnected = false;
+            _sessionReady = false;
+            _incomingMessages.Clear();
+            _signals.Clear();
+            _networkCommands.Clear();
+            _latestLocalStates.Clear();
+            SetStatus("Stopped");
+        }
+
+        private void OnDestroy()
+        {
+            if (_worker == null || !_worker.IsAlive) DisposeWorkerSignals();
+        }
+
+        private void OnApplicationQuit()
+        {
+            _stopRequested = true;
+            _workerWake.Set();
+        }
+
+        private void SubscribeGameplayEvents()
+        {
+            if (bootstrapper != null)
+            {
+                bootstrapper.GameplaySessionStarted += OnGameplaySessionStarted;
+            }
+        }
+
+        private void UnsubscribeGameplayEvents()
+        {
+            if (bootstrapper != null)
+            {
+                bootstrapper.GameplaySessionStarted -= OnGameplaySessionStarted;
+            }
+        }
+
+        private void SubscribeSwitchEvents()
+        {
+            if (bindings == null) return;
+            _switchHandlers = new Action<bool>[bindings.Count];
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                LightSwitchInteract target = bindings[i]?.Switch;
+                if (target == null) continue;
+                int bindingIndex = i;
+                Action<bool> handler = state => OnSwitchLightsChanged(bindingIndex, state);
+                _switchHandlers[i] = handler;
+                target.LightsChanged += handler;
+            }
+        }
+
+        private void UnsubscribeSwitchEvents()
+        {
+            if (bindings == null || _switchHandlers == null) return;
+            for (int i = 0; i < Mathf.Min(bindings.Count, _switchHandlers.Length); i++)
+            {
+                LightSwitchInteract target = bindings[i]?.Switch;
+                if (target != null && _switchHandlers[i] != null)
+                {
+                    target.LightsChanged -= _switchHandlers[i];
+                    _switchHandlers[i] = null;
+                }
+            }
+        }
+
+        private void OnGameplaySessionStarted()
+        {
+            BeginGameplaySession();
+        }
+
+        private void BeginGameplaySession()
+        {
+            _gameplaySessionActive = true;
+            _sessionReady = false;
+            _nextLocalPublishTime = 0d;
+            ClearPendingCommands();
+            Interlocked.Increment(ref _sessionGeneration);
+
+            if (_networkConnected)
+            {
+                QueueSessionSnapshot();
+            }
+            else
+            {
+                SetStatus("Gameplay active; waiting for Adafruit IO");
+            }
+        }
+
+        private void EndGameplaySession(string reason)
+        {
+            if (!_gameplaySessionActive && !_sessionReady) return;
+            _gameplaySessionActive = false;
+            _sessionReady = false;
+            Interlocked.Increment(ref _sessionGeneration);
+            ClearPendingCommands();
+            _networkCommands.Clear();
+            _latestLocalStates.Clear();
+            SetStatus(reason);
+        }
+
+        private bool IsGameplaySessionAvailable()
+        {
+            return bootstrapper != null && bootstrapper.IsGameplayActive &&
+                   (stressEffects == null || (!stressEffects.IsFaintSequenceStarted && !stressEffects.IsGameOverVisible)) &&
+                   (dayTransition == null || !dayTransition.IsTransitioning);
+        }
+
+        private bool IsGameplaySessionUnavailable()
+        {
+            return bootstrapper == null || !bootstrapper.IsGameplayActive ||
+                   (stressEffects != null && (stressEffects.IsFaintSequenceStarted || stressEffects.IsGameOverVisible)) ||
+                   (dayTransition != null && dayTransition.IsTransitioning);
+        }
+
+        private void QueueSessionSnapshot()
+        {
+            if (!_gameplaySessionActive || !_networkConnected)
+                return;
+            if (!ValidateConfiguration(out string error))
+            {
+                if (!string.IsNullOrEmpty(error)) SetStatus("Configuration invalid");
+                return;
+            }
+
+            bool[] snapshot = new bool[bindings.Count];
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                snapshot[i] = bindings[i].Switch.LightsOn;
+                _dirtyLocalStates[i] = false;
+                _localPublishQueued[i] = false;
+            }
+
+            ClearPendingRemoteCommands();
+            _latestLocalStates.Clear();
+            int generation = _sessionGeneration;
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.SynchronizeSession,
+                SessionGeneration = generation,
+                Snapshot = snapshot
+            });
+            _workerWake.Set();
+            SetStatus("Synchronizing Unity state to Adafruit IO");
+            Trace("Queued Unity-authoritative switch snapshot.");
+        }
+
+        private void OnSwitchLightsChanged(int bindingIndex, bool lightsOn)
+        {
+            if (_applyingRemoteCommand || bindingIndex < 0 || bindingIndex >= _dirtyLocalStates.Length) return;
+
+            _pendingRemoteCommands[bindingIndex] = false;
+            _dirtyLocalStates[bindingIndex] = true;
+            int version = ++_localStateVersions[bindingIndex];
+            _latestLocalStates[bindingIndex] = new LocalState
+            {
+                SessionGeneration = _sessionGeneration,
+                Version = version,
+                IsOn = lightsOn
+            };
+        }
+
+        private void ApplyPendingRemoteCommands()
+        {
+            if (!_gameplaySessionActive || !_sessionReady || bootstrapper == null || bootstrapper.IsGameplayPaused)
+                return;
+            if (stressEffects != null && (stressEffects.IsFaintSequenceStarted || stressEffects.IsGameOverVisible))
+                return;
+            if (dayTransition != null && dayTransition.IsTransitioning)
+                return;
+            if (HasUnresetLightEffect()) return;
+
+            for (int i = 0; i < _pendingRemoteCommands.Length; i++)
+            {
+                if (!_pendingRemoteCommands[i]) continue;
+                LightSwitchInteract target = bindings[i].Switch;
+                bool desiredState = _pendingRemoteStates[i];
+                _pendingRemoteCommands[i] = false;
+                if (target == null) continue;
+
+                _applyingRemoteCommand = true;
+                try
+                {
+                    // SetLights updates only the switch's owned lights and prompt state.
+                    // It deliberately bypasses Interact(), its sound, and mission progress.
+                    ApplyCloudState(target, desiredState);
+                }
+                finally
+                {
+                    _applyingRemoteCommand = false;
+                }
+
+                Trace($"Applied cloud state for '{bindings[i].Label}': {(desiredState ? "ON" : "OFF")}.");
+            }
+        }
+
+        private bool HasUnresetLightEffect()
+        {
+            if (lightEffectEvents == null) return false;
+            for (int i = 0; i < lightEffectEvents.Length; i++)
+            {
+                AbnormalEvent lightEffect = lightEffectEvents[i];
+                if (lightEffect != null && (lightEffect.IsActive || !lightEffect.IsResetComplete)) return true;
+            }
+            return false;
+        }
+
+        private void QueueLocalPublications()
+        {
+            if (!_gameplaySessionActive || !_sessionReady || !_networkConnected || bindings == null)
+                return;
+
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now < _nextLocalPublishTime || now < _serverThrottleUntil) return;
+
+            while (_localPublishTimes.Count > 0 && now - _localPublishTimes.Peek() >= 60d)
+                _localPublishTimes.Dequeue();
+
+            if (_localPublishTimes.Count >= maxStatePublishesPerMinute)
+            {
+                _nextLocalPublishTime = _localPublishTimes.Peek() + 60d;
+                return;
+            }
+
+            for (int i = 0; i < _dirtyLocalStates.Length; i++)
+            {
+                if (!_dirtyLocalStates[i] || _localPublishQueued[i]) continue;
+                _localPublishQueued[i] = true;
+                _dirtyLocalStates[i] = false;
+                _localPublishTimes.Enqueue(now);
+                _nextLocalPublishTime = now + Mathf.Max(0.1f, publishSpacingSeconds);
+                _networkCommands.Enqueue(new NetworkCommand
+                {
+                    Kind = CommandKind.PublishLocalState,
+                    SessionGeneration = _sessionGeneration,
+                    BindingIndex = i
+                });
+                _workerWake.Set();
+                break;
+            }
+        }
+
+        private void DrainWorkerSignals()
+        {
+            while (_signals.TryDequeue(out BridgeSignal signal))
+            {
+                switch (signal.Kind)
+                {
+                    case SignalKind.Connected:
+                        _networkConnected = true;
+                        SetStatus("Connected; synchronizing gameplay state");
+                        if (_gameplaySessionActive) QueueSessionSnapshot();
+                        break;
+
+                    case SignalKind.Disconnected:
+                        if (_networkConnected)
+                            Interlocked.Increment(ref _sessionGeneration);
+                        _networkConnected = false;
+                        _sessionReady = false;
+                        _networkCommands.Clear();
+                        _latestLocalStates.Clear();
+                        for (int i = 0; i < _localPublishQueued.Length; i++)
+                        {
+                            _localPublishQueued[i] = false;
+                            _dirtyLocalStates[i] = false;
+                        }
+                        ClearPendingRemoteCommands();
+                        SetStatus(string.IsNullOrEmpty(signal.Detail) ? "Disconnected; reconnecting" : signal.Detail);
+                        break;
+
+                    case SignalKind.SessionReady:
+                        if (signal.SessionGeneration == _sessionGeneration && _gameplaySessionActive)
+                        {
+                            _sessionReady = true;
+                            SetStatus("Ready");
+                            Trace("Unity snapshot acknowledged and feed subscriptions are active.");
+                        }
+                        break;
+
+                    case SignalKind.IncomingMessage:
+                        if (signal.Topic != null &&
+                            (signal.Topic.EndsWith("/errors", StringComparison.Ordinal) ||
+                             signal.Topic.EndsWith("/throttle", StringComparison.Ordinal)))
+                        {
+                            HandleServiceMessage(signal.Topic, signal.Payload);
+                        }
+                        else
+                        {
+                            _incomingMessages.Enqueue(signal);
+                            TrimInboundQueue();
+                        }
+                        break;
+
+                    case SignalKind.LocalPublishCompleted:
+                        if (signal.SessionGeneration == _sessionGeneration &&
+                            signal.BindingIndex >= 0 && signal.BindingIndex < _localPublishQueued.Length)
+                        {
+                            int index = signal.BindingIndex;
+                            _localPublishQueued[index] = false;
+                            if (signal.Success && _localStateVersions[index] == signal.PublishedVersion)
+                                _dirtyLocalStates[index] = false;
+                        }
+                        break;
+
+                    case SignalKind.WorkerStopped:
+                        if (_lifecycleActive) SetStatus("Worker stopped");
+                        break;
+                }
+            }
+        }
+
+        private void DrainInboundMessages()
+        {
+            while (_incomingMessages.TryDequeue(out BridgeSignal message))
+            {
+                if (!_bindingIndexByTopic.TryGetValue(message.Topic, out int bindingIndex))
+                {
+                    WarnRateLimited("unknown-topic", $"Ignoring unbound Adafruit topic '{message.Topic}'.");
+                    continue;
+                }
+
+                if (!_gameplaySessionActive || !_sessionReady) continue;
+                ProcessFeedPayload(bindingIndex, message.Payload);
+            }
+        }
+
+        private void ProcessFeedPayload(int bindingIndex, string payload)
+        {
+            if (bindingIndex < 0 || bindingIndex >= bindings.Count) return;
+            if (!TryParseStatePayload(payload, out bool desiredState))
+            {
+                WarnRateLimited("invalid-payload-" + bindingIndex,
+                    $"Ignoring invalid state for '{bindings[bindingIndex].Label}'. Expected payload 0 or 1.");
+                return;
+            }
+
+            _pendingRemoteCommands[bindingIndex] = true;
+            _pendingRemoteStates[bindingIndex] = desiredState;
+            _dirtyLocalStates[bindingIndex] = false;
+            _localPublishQueued[bindingIndex] = false;
+            _latestLocalStates.TryRemove(bindingIndex, out _);
+            Trace($"Received cloud state for '{bindings[bindingIndex].Label}': {(desiredState ? "ON" : "OFF")}.");
+            ApplyPendingRemoteCommands();
+        }
+
+        private void HandleServiceMessage(string topic, string payload)
+        {
+            if (topic.EndsWith("/throttle", StringComparison.Ordinal))
+            {
+                int seconds = TryParseThrottleDelaySeconds(payload, out int suggested) ? suggested : 60;
+                _serverThrottleUntil = Math.Max(_serverThrottleUntil, Time.realtimeSinceStartupAsDouble + seconds);
+                Interlocked.Exchange(ref _serverThrottleUntilUtcTicks, DateTime.UtcNow.AddSeconds(seconds).Ticks);
+                WarnRateLimited("server-throttle", $"Adafruit IO requested a {seconds}s publish pause. Check the Adafruit IO Monitor if it repeats.");
+                _workerWake.Set();
+                return;
+            }
+
+            WarnRateLimited("server-error", "Adafruit IO reported an MQTT error. Check the Adafruit IO Monitor for its message.");
+            if (debugTrace && !string.IsNullOrWhiteSpace(payload))
+                Debug.Log($"[{nameof(AdafruitLightBridge)}] Adafruit IO error: {Sanitize(payload)}", this);
+        }
+
+        private long _serverThrottleUntilUtcTicks;
+
+        private void QueueLocalPublicationsForVersion(NetworkCommand command, MqttClient client, int workerToken,
+            int connectionToken, int connectTimeout, float spacingSeconds, int maxPerMinute,
+            string username, string[] feedKeys)
+        {
+            if (command.BindingIndex < 0 || command.BindingIndex >= feedKeys.Length ||
+                !_latestLocalStates.TryGetValue(command.BindingIndex, out LocalState state))
+            {
+                QueueLocalCompletion(command, false, -1);
+                return;
+            }
+
+            if (state.SessionGeneration != command.SessionGeneration || !WaitForPublishSlot(
+                    command.SessionGeneration, workerToken, spacingSeconds, maxPerMinute))
+            {
+                QueueLocalCompletion(command, false, state.Version);
+                return;
+            }
+
+            if (!_latestLocalStates.TryGetValue(command.BindingIndex, out state) ||
+                state.SessionGeneration != command.SessionGeneration || !IsWorkerCurrent(workerToken) ||
+                connectionToken != Volatile.Read(ref _activeConnectionGeneration))
+            {
+                QueueLocalCompletion(command, false, state?.Version ?? -1);
+                return;
+            }
+
+            string topic = BuildFeedTopic(username, feedKeys[command.BindingIndex]);
+            string payload = state.IsOn ? "1" : "0";
+            RegisterExpectedEcho(topic, state.IsOn);
+            bool success = PublishWithAcknowledgement(client, topic, payload, connectTimeout, workerToken);
+            QueueLocalCompletion(command, success, state.Version);
+        }
+
+        private void QueueLocalCompletion(NetworkCommand command, bool success, int version)
+        {
+            EnqueueSignal(new BridgeSignal
+            {
+                Kind = SignalKind.LocalPublishCompleted,
+                SessionGeneration = command.SessionGeneration,
+                BindingIndex = command.BindingIndex,
+                PublishedVersion = version,
+                Success = success
+            });
+        }
+
+        private void QueueSessionSnapshotOnWorker(NetworkCommand command, MqttClient client, ref bool subscribedThisConnection,
+            int workerToken, int connectionToken, int connectTimeout, float spacingSeconds, int maxPerMinute,
+            string username, string[] feedKeys)
+        {
+            if (command.Snapshot == null || command.Snapshot.Length != feedKeys.Length) return;
+
+            for (int i = 0; i < command.Snapshot.Length; i++)
+            {
+                if (!IsCurrentSession(command.SessionGeneration) || !IsWorkerCurrent(workerToken)) return;
+                if (!WaitForPublishSlot(command.SessionGeneration, workerToken, spacingSeconds, maxPerMinute)) return;
+
+                string topic = BuildFeedTopic(username, feedKeys[i]);
+                bool state = command.Snapshot[i];
+                RegisterExpectedEcho(topic, state);
+                if (!PublishWithAcknowledgement(client, topic, state ? "1" : "0", connectTimeout, workerToken))
+                    throw new InvalidOperationException("Adafruit IO did not acknowledge a state publish.");
+            }
+
+            if (!IsCurrentSession(command.SessionGeneration) || !IsWorkerCurrent(workerToken) ||
+                connectionToken != Volatile.Read(ref _activeConnectionGeneration)) return;
+
+            if (!subscribedThisConnection)
+            {
+                SubscribeForSession(client, connectTimeout, workerToken, username, feedKeys);
+                subscribedThisConnection = true;
+            }
+
+            EnqueueSignal(new BridgeSignal
+            {
+                Kind = SignalKind.SessionReady,
+                SessionGeneration = command.SessionGeneration
+            });
+        }
+
+        private void SubscribeForSession(MqttClient client, int timeoutMilliseconds, int workerToken,
+            string username, string[] feedKeys)
+        {
+            string[] topics = new string[feedKeys.Length + 2];
+            byte[] qosLevels = new byte[topics.Length];
+            for (int i = 0; i < feedKeys.Length; i++)
+            {
+                topics[i] = BuildFeedTopic(username, feedKeys[i]);
+                qosLevels[i] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
+            }
+            topics[feedKeys.Length] = username + "/errors";
+            topics[feedKeys.Length + 1] = username + "/throttle";
+            qosLevels[feedKeys.Length] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
+            qosLevels[feedKeys.Length + 1] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
+
+            Interlocked.Exchange(ref _subscribeAckId, -1);
+            _grantedQosLevels = null;
+            ushort messageId = client.Subscribe(topics, qosLevels);
+            if (!WaitForSubscriptionAcknowledgement(messageId, timeoutMilliseconds, workerToken))
+                throw new TimeoutException("Adafruit IO did not acknowledge the feed subscriptions.");
+
+            byte[] granted = _grantedQosLevels;
+            if (granted == null || granted.Length != topics.Length)
+                throw new InvalidOperationException("Adafruit IO returned an incomplete subscription acknowledgement.");
+            for (int i = 0; i < granted.Length; i++)
+            {
+                if (granted[i] == 0x80)
+                    throw new InvalidOperationException("Adafruit IO rejected one or more feed subscriptions.");
+            }
+        }
+
+        private void StartWorkerIfNeeded()
+        {
+            if (!_lifecycleActive || !_workerShouldRun || string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_apiKey))
+                return;
+            if (_worker != null && _worker.IsAlive) return;
+
+            _stopRequested = false;
+            int workerToken = Interlocked.Increment(ref _workerGeneration);
+            string username = _username;
+            string apiKey = _apiKey;
+            int timeout = Mathf.Max(1000, connectTimeoutMilliseconds);
+            float initialBackoff = Mathf.Max(1f, reconnectInitialSeconds);
+            float maximumBackoff = Mathf.Max(initialBackoff, reconnectMaxSeconds);
+            float spacing = Mathf.Max(0.1f, publishSpacingSeconds);
+            int maxPerMinute = Mathf.Clamp(maxStatePublishesPerMinute, 1, 60);
+            string[] feedKeys = new string[bindings.Count];
+            for (int i = 0; i < bindings.Count; i++) feedKeys[i] = bindings[i].FeedKey;
+
+            _worker = new Thread(() => NetworkWorkerLoop(workerToken, username, apiKey, timeout,
+                initialBackoff, maximumBackoff, spacing, maxPerMinute, feedKeys))
+            {
+                IsBackground = true,
+                Name = "Adafruit IO MQTT"
+            };
+            _worker.Start();
+            SetStatus("Connecting to Adafruit IO");
+        }
+
+        private void NetworkWorkerLoop(int workerToken, string username, string apiKey, int timeoutMilliseconds,
+            float initialBackoffSeconds, float maximumBackoffSeconds, float spacingSeconds, int maxPerMinute,
+            string[] feedKeys)
+        {
+            float nextBackoff = initialBackoffSeconds;
+            while (IsWorkerCurrent(workerToken))
+            {
+                MqttClient client = null;
+                bool connectionReported = false;
+                bool subscribedThisConnection = false;
+                int connectionToken = Interlocked.Increment(ref _activeConnectionGeneration);
+                MqttClient.MqttMsgPublishEventHandler receivedHandler = null;
+                MqttClient.MqttMsgPublishedEventHandler publishedHandler = null;
+                MqttClient.MqttMsgSubscribedEventHandler subscribedHandler = null;
+
+                try
+                {
+                    client = new MqttClient(BrokerHost, BrokerPort, true, null, null, MqttSslProtocols.TLSv1_2);
+                    client.ProtocolVersion = MqttProtocolVersion.Version_3_1_1;
+                    client.Settings.TimeoutOnConnection = timeoutMilliseconds;
+                    receivedHandler = (sender, args) => OnMqttMessageReceived(workerToken, connectionToken, args);
+                    publishedHandler = (sender, args) => OnMqttPublishAcknowledged(workerToken, connectionToken, args);
+                    subscribedHandler = (sender, args) => OnMqttSubscribeAcknowledged(workerToken, connectionToken, args);
+                    client.MqttMsgPublishReceived += receivedHandler;
+                    client.MqttMsgPublished += publishedHandler;
+                    client.MqttMsgSubscribed += subscribedHandler;
+
+                    string clientId = "nsj-" + Guid.NewGuid().ToString("N");
+                    byte connectionResult = client.Connect(clientId, username, apiKey, true, 30);
+                    if (connectionResult != 0)
+                        throw new InvalidOperationException("Adafruit IO rejected the MQTT connection (CONNACK " + connectionResult.ToString(CultureInfo.InvariantCulture) + ").");
+
+                    connectionReported = true;
+                    EnqueueSignal(new BridgeSignal { Kind = SignalKind.Connected });
+                    nextBackoff = initialBackoffSeconds;
+
+                    while (IsWorkerCurrent(workerToken) && client.IsConnected)
+                    {
+                        if (_networkCommands.TryDequeue(out NetworkCommand command))
+                        {
+                            if (!IsCurrentSession(command.SessionGeneration)) continue;
+                            if (command.Kind == CommandKind.SynchronizeSession)
+                            {
+                                QueueSessionSnapshotOnWorker(command, client, ref subscribedThisConnection,
+                                    workerToken, connectionToken, timeoutMilliseconds, spacingSeconds, maxPerMinute,
+                                    username, feedKeys);
+                            }
+                            else
+                            {
+                                QueueLocalPublicationsForVersion(command, client, workerToken, connectionToken,
+                                    timeoutMilliseconds, spacingSeconds, maxPerMinute, username, feedKeys);
+                            }
+                        }
+                        else
+                        {
+                            _workerWake.WaitOne(100);
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    if (IsWorkerCurrent(workerToken))
+                    {
+                        EnqueueSignal(new BridgeSignal
+                        {
+                            Kind = SignalKind.Disconnected,
+                            Detail = "MQTT connection unavailable; retrying (" + exception.GetType().Name + ")."
+                        });
+                    }
+                }
+                finally
+                {
+                    if (client != null)
+                    {
+                        try
+                        {
+                            if (receivedHandler != null) client.MqttMsgPublishReceived -= receivedHandler;
+                            if (publishedHandler != null) client.MqttMsgPublished -= publishedHandler;
+                            if (subscribedHandler != null) client.MqttMsgSubscribed -= subscribedHandler;
+                            if (client.IsConnected) client.Disconnect();
+                        }
+                        catch
+                        {
+                            // Closing a failed socket is best effort; the worker owns the client.
+                        }
+                    }
+
+                    if (connectionReported && IsWorkerCurrent(workerToken))
+                    {
+                        EnqueueSignal(new BridgeSignal
+                        {
+                            Kind = SignalKind.Disconnected,
+                            Detail = "Adafruit IO disconnected; reconnecting."
+                        });
+                    }
+                }
+
+                if (!IsWorkerCurrent(workerToken)) break;
+                int waitMilliseconds = (int)Math.Ceiling(nextBackoff * 1000d);
+                _workerWake.WaitOne(waitMilliseconds);
+                nextBackoff = Math.Min(maximumBackoffSeconds, nextBackoff * 2f);
+            }
+
+            EnqueueSignal(new BridgeSignal { Kind = SignalKind.WorkerStopped });
+            if (!_lifecycleActive) DisposeWorkerSignals();
+        }
+
+        private void OnMqttMessageReceived(int workerToken, int connectionToken, MqttMsgPublishEventArgs args)
+        {
+            if (!IsWorkerCurrent(workerToken) || connectionToken != Volatile.Read(ref _activeConnectionGeneration)) return;
+            string payload = Encoding.UTF8.GetString(args.Message ?? Array.Empty<byte>());
+            if (TryParseStatePayload(payload, out bool state) && ConsumeExpectedEcho(args.Topic, state)) return;
+
+            EnqueueSignal(new BridgeSignal
+            {
+                Kind = SignalKind.IncomingMessage,
+                Topic = args.Topic,
+                Payload = payload
+            });
+        }
+
+        private void OnMqttPublishAcknowledged(int workerToken, int connectionToken, MqttMsgPublishedEventArgs args)
+        {
+            if (!IsWorkerCurrent(workerToken) || connectionToken != Volatile.Read(ref _activeConnectionGeneration)) return;
+            Interlocked.Exchange(ref _publishAckSucceeded, args.IsPublished ? 1 : 0);
+            Interlocked.Exchange(ref _publishAckId, args.MessageId);
+            try { _acknowledgementWake.Set(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        private void OnMqttSubscribeAcknowledged(int workerToken, int connectionToken, MqttMsgSubscribedEventArgs args)
+        {
+            if (!IsWorkerCurrent(workerToken) || connectionToken != Volatile.Read(ref _activeConnectionGeneration)) return;
+            _grantedQosLevels = args.GrantedQoSLevels == null ? null : (byte[])args.GrantedQoSLevels.Clone();
+            Interlocked.Exchange(ref _subscribeAckId, args.MessageId);
+            try { _acknowledgementWake.Set(); }
+            catch (ObjectDisposedException) { }
+        }
+
+        private bool PublishWithAcknowledgement(MqttClient client, string topic, string payload,
+            int timeoutMilliseconds, int workerToken)
+        {
+            Interlocked.Exchange(ref _publishAckId, -1);
+            Interlocked.Exchange(ref _publishAckSucceeded, 0);
+            ushort messageId = client.Publish(topic, Encoding.UTF8.GetBytes(payload),
+                MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE, false);
+            long deadline = Stopwatch.GetTimestamp() + (long)(timeoutMilliseconds / 1000d * Stopwatch.Frequency);
+
+            while (IsWorkerCurrent(workerToken) && client.IsConnected && Stopwatch.GetTimestamp() < deadline)
+            {
+                if (Interlocked.CompareExchange(ref _publishAckId, -1, messageId) == messageId)
+                    return Interlocked.Exchange(ref _publishAckSucceeded, 0) == 1;
+                _acknowledgementWake.WaitOne(50);
+            }
+
+            if (!IsWorkerCurrent(workerToken)) return false;
+            if (!client.IsConnected) throw new InvalidOperationException("MQTT connection closed before the publish acknowledgement arrived.");
+            throw new TimeoutException("Adafruit IO publish acknowledgement timed out.");
+        }
+
+        private bool WaitForSubscriptionAcknowledgement(ushort messageId, int timeoutMilliseconds, int workerToken)
+        {
+            long deadline = Stopwatch.GetTimestamp() + (long)(timeoutMilliseconds / 1000d * Stopwatch.Frequency);
+            while (IsWorkerCurrent(workerToken) && Stopwatch.GetTimestamp() < deadline)
+            {
+                if (Interlocked.CompareExchange(ref _subscribeAckId, -1, messageId) == messageId) return true;
+                _acknowledgementWake.WaitOne(50);
+            }
+            return false;
+        }
+
+        private bool WaitForPublishSlot(int sessionGeneration, int workerToken, float spacingSeconds, int maxPerMinute)
+        {
+            while (IsWorkerCurrent(workerToken) && IsCurrentSession(sessionGeneration))
+            {
+                long serverThrottleUntil = Interlocked.Read(ref _serverThrottleUntilUtcTicks);
+                long utcTicksRemaining = serverThrottleUntil - DateTime.UtcNow.Ticks;
+                if (utcTicksRemaining > 0)
+                {
+                    int throttleWait = Math.Max(1, Math.Min(1000,
+                        (int)Math.Ceiling(utcTicksRemaining / (double)TimeSpan.TicksPerMillisecond)));
+                    _workerWake.WaitOne(throttleWait);
+                    continue;
+                }
+
+                if (TryReservePublishSlot(spacingSeconds, maxPerMinute, out int waitMilliseconds)) return true;
+                _workerWake.WaitOne(Math.Max(1, waitMilliseconds));
+            }
+            return false;
+        }
+
+        private static bool TryReservePublishSlot(float spacingSeconds, int maxPerMinute, out int waitMilliseconds)
+        {
+            lock (PublishLimiterLock)
+            {
+                long now = Stopwatch.GetTimestamp();
+                long minuteTicks = 60L * Stopwatch.Frequency;
+                while (PublishTicks.Count > 0 && now - PublishTicks.Peek() >= minuteTicks)
+                    PublishTicks.Dequeue();
+
+                if (LastPublishTick != 0)
+                {
+                    long spacingTicks = (long)(Math.Max(0.1f, spacingSeconds) * Stopwatch.Frequency);
+                    long spacingRemaining = spacingTicks - (now - LastPublishTick);
+                    if (spacingRemaining > 0)
+                    {
+                        waitMilliseconds = Math.Max(1, (int)Math.Ceiling(spacingRemaining * 1000d / Stopwatch.Frequency));
+                        return false;
+                    }
+                }
+
+                if (PublishTicks.Count >= Math.Max(1, maxPerMinute))
+                {
+                    long remaining = minuteTicks - (now - PublishTicks.Peek());
+                    waitMilliseconds = Math.Max(1, (int)Math.Ceiling(remaining * 1000d / Stopwatch.Frequency));
+                    return false;
+                }
+
+                PublishTicks.Enqueue(now);
+                LastPublishTick = now;
+                waitMilliseconds = 0;
+                return true;
+            }
+        }
+
+        private void RegisterExpectedEcho(string topic, bool state)
+        {
+            lock (_echoLock)
+            {
+                RemoveExpiredEchoes();
+                if (!_expectedEchoes.TryGetValue(topic, out Queue<EchoMarker> markers))
+                {
+                    markers = new Queue<EchoMarker>();
+                    _expectedEchoes.Add(topic, markers);
+                }
+                markers.Enqueue(new EchoMarker { IsOn = state, CreatedAt = Stopwatch.GetTimestamp() });
+            }
+        }
+
+        private bool ConsumeExpectedEcho(string topic, bool state)
+        {
+            lock (_echoLock)
+            {
+                RemoveExpiredEchoes();
+                if (!_expectedEchoes.TryGetValue(topic, out Queue<EchoMarker> markers)) return false;
+                if (markers.Count == 0 || markers.Peek().IsOn != state) return false;
+                markers.Dequeue();
+                if (markers.Count == 0) _expectedEchoes.Remove(topic);
+                return true;
+            }
+        }
+
+        private void RemoveExpiredEchoes()
+        {
+            long now = Stopwatch.GetTimestamp();
+            long expiry = 5L * Stopwatch.Frequency;
+            List<string> emptyTopics = null;
+            foreach (KeyValuePair<string, Queue<EchoMarker>> pair in _expectedEchoes)
+            {
+                Queue<EchoMarker> markers = pair.Value;
+                while (markers.Count > 0 && now - markers.Peek().CreatedAt > expiry) markers.Dequeue();
+                if (markers.Count == 0)
+                {
+                    if (emptyTopics == null) emptyTopics = new List<string>();
+                    emptyTopics.Add(pair.Key);
+                }
+            }
+            if (emptyTopics == null) return;
+            for (int i = 0; i < emptyTopics.Count; i++) _expectedEchoes.Remove(emptyTopics[i]);
+        }
+
+        private void EnqueueSignal(BridgeSignal signal)
+        {
+            if (_lifecycleActive && !_stopRequested) _signals.Enqueue(signal);
+        }
+
+        private void TrimInboundQueue()
+        {
+            while (_incomingMessages.Count > MaximumQueuedInboundMessages)
+                if (!_incomingMessages.TryDequeue(out _)) break;
+        }
+
+        private bool ValidateConfiguration(out string error)
+        {
+            error = null;
+            if (bindings == null || bindings.Count != RequiredBindingCount)
+            {
+                error = $"Exactly {RequiredBindingCount} X10 switch bindings are required; found {bindings?.Count ?? 0}.";
+                return false;
+            }
+
+            HashSet<string> feedKeys = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<LightSwitchInteract> switches = new HashSet<LightSwitchInteract>();
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                LightBinding binding = bindings[i];
+                if (binding == null || binding.Switch == null || string.IsNullOrWhiteSpace(binding.Label))
+                {
+                    error = $"Binding {i + 1} is missing its label or LightSwitchInteract reference.";
+                    return false;
+                }
+                if (!IsValidFeedKey(binding.FeedKey))
+                {
+                    error = $"Binding '{binding.Label}' has an invalid Adafruit feed key.";
+                    return false;
+                }
+                if (!feedKeys.Add(binding.FeedKey))
+                {
+                    error = $"The feed key '{binding.FeedKey}' is assigned more than once.";
+                    return false;
+                }
+                if (!switches.Add(binding.Switch))
+                {
+                    error = $"The switch '{binding.Switch.name}' is assigned to more than one feed.";
+                    return false;
+                }
+            }
+            if (bootstrapper == null || stressEffects == null || dayTransition == null ||
+                lightEffectEvents == null || lightEffectEvents.Length != 2 ||
+                lightEffectEvents[0] == null || lightEffectEvents[1] == null)
+            {
+                error = "Assign DayBootstrapper, StressEffectsController, DayTransitionController, and both light-effect AbnormalEvents.";
+                return false;
+            }
+            if (lightEffectEvents[0] == lightEffectEvents[1])
+            {
+                error = "Flicker and Inside Darkness must reference two different AbnormalEvents.";
+                return false;
+            }
+            return true;
+        }
+
+        private void AllocateBindingState()
+        {
+            int count = bindings == null ? 0 : bindings.Count;
+            _pendingRemoteCommands = new bool[count];
+            _pendingRemoteStates = new bool[count];
+            _dirtyLocalStates = new bool[count];
+            _localPublishQueued = new bool[count];
+            _localStateVersions = new int[count];
+            _switchHandlers = new Action<bool>[count];
+        }
+
+        private void BuildTopicLookup()
+        {
+            _bindingIndexByTopic.Clear();
+            if (bindings == null) return;
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                LightBinding binding = bindings[i];
+                if (binding == null || !IsValidFeedKey(binding.FeedKey)) continue;
+                string topic = BuildFeedTopic(_username ?? "", binding.FeedKey);
+                if (!_bindingIndexByTopic.ContainsKey(topic)) _bindingIndexByTopic.Add(topic, i);
+            }
+        }
+
+        private void ClearPendingCommands()
+        {
+            ClearPendingRemoteCommands();
+            Array.Clear(_dirtyLocalStates, 0, _dirtyLocalStates.Length);
+            Array.Clear(_localPublishQueued, 0, _localPublishQueued.Length);
+            _localPublishTimes.Clear();
+        }
+
+        private void ClearPendingRemoteCommands()
+        {
+            if (_pendingRemoteCommands == null) return;
+            Array.Clear(_pendingRemoteCommands, 0, _pendingRemoteCommands.Length);
+        }
+
+        private void SetStatus(string status)
+        {
+            _status = status;
+            if (debugTrace) Debug.Log($"[{nameof(AdafruitLightBridge)}] {status}", this);
+        }
+
+        private void Trace(string message)
+        {
+            if (debugTrace) Debug.Log($"[{nameof(AdafruitLightBridge)}] {message}", this);
+        }
+
+        private void WarnRateLimited(string key, string message)
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (_lastWarningTimes.TryGetValue(key, out double previous) && now - previous < 10d) return;
+            _lastWarningTimes[key] = now;
+            Debug.LogWarning($"[{nameof(AdafruitLightBridge)}] {message}", this);
+        }
+
+        private string Sanitize(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return string.Empty;
+            if (!string.IsNullOrEmpty(_apiKey)) message = message.Replace(_apiKey, "[redacted]");
+            if (!string.IsNullOrEmpty(_username)) message = message.Replace(_username, "[username]");
+            return message;
+        }
+
+        private bool IsWorkerCurrent(int workerToken)
+        {
+            return !_stopRequested && workerToken == Volatile.Read(ref _workerGeneration);
+        }
+
+        private bool IsCurrentSession(int sessionGeneration)
+        {
+            return sessionGeneration == Volatile.Read(ref _sessionGeneration) && _gameplaySessionActive;
+        }
+
+        private bool TryParseThrottleDelaySeconds(string payload, out int seconds)
+        {
+            seconds = 60;
+            if (string.IsNullOrWhiteSpace(payload)) return false;
+            Match untilMatch = Regex.Match(payload, @"(?<seconds>\d+)\s+seconds?\s+until\s+throttle", RegexOptions.IgnoreCase);
+            if (untilMatch.Success && int.TryParse(untilMatch.Groups["seconds"].Value, out seconds))
+            {
+                seconds = Mathf.Clamp(seconds, 1, 600);
+                return true;
+            }
+
+            Match windowMatch = Regex.Match(payload, @"next\s+(?<seconds>\d+)\s+seconds?", RegexOptions.IgnoreCase);
+            if (windowMatch.Success && int.TryParse(windowMatch.Groups["seconds"].Value, out seconds))
+            {
+                seconds = Mathf.Clamp(seconds, 1, 600);
+                return true;
+            }
+            return false;
+        }
+
+        internal static bool TryParseStatePayload(string payload, out bool isOn)
+        {
+            string normalized = payload?.Trim();
+            if (normalized == "1")
+            {
+                isOn = true;
+                return true;
+            }
+            if (normalized == "0")
+            {
+                isOn = false;
+                return true;
+            }
+            isOn = false;
+            return false;
+        }
+
+        internal static string BuildFeedTopic(string username, string feedKey)
+        {
+            return username + "/feeds/" + feedKey;
+        }
+
+        internal static void ApplyCloudState(LightSwitchInteract target, bool desiredState)
+        {
+            if (target != null) target.SetLights(desiredState);
+        }
+
+        private static bool IsValidFeedKey(string feedKey)
+        {
+            if (string.IsNullOrWhiteSpace(feedKey) || feedKey.Length > 64) return false;
+            int groupSeparator = feedKey.IndexOf('.');
+            if (groupSeparator != feedKey.LastIndexOf('.')) return false;
+            if (groupSeparator < 0) return IsValidFeedKeySegment(feedKey, 0, feedKey.Length);
+
+            return IsValidFeedKeySegment(feedKey, 0, groupSeparator) &&
+                   IsValidFeedKeySegment(feedKey, groupSeparator + 1, feedKey.Length - groupSeparator - 1);
+        }
+
+        private static bool IsValidFeedKeySegment(string feedKey, int start, int length)
+        {
+            if (length <= 0 || !IsLowerAlphaNumeric(feedKey[start])) return false;
+            for (int i = start + 1; i < start + length; i++)
+            {
+                char character = feedKey[i];
+                if (!IsLowerAlphaNumeric(character) && character != '-' && character != '_') return false;
+            }
+            return true;
+        }
+
+        private static bool IsLowerAlphaNumeric(char character)
+        {
+            return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9');
+        }
+
+        private void DisposeWorkerSignals()
+        {
+            if (Interlocked.Exchange(ref _workerSignalsDisposed, 1) != 0) return;
+            _workerWake.Dispose();
+            _acknowledgementWake.Dispose();
+        }
+    }
+}
