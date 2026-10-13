@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using NightShiftJanitor.Gameplay;
 using NUnit.Framework;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace NightShiftJanitor.Gameplay.Stress.Editor
 {
@@ -97,6 +99,113 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             chase.ResetEncounter();
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Idle));
             Assert.That(stress.AreIncreasesLocked, Is.False);
+        }
+
+        [Test]
+        public void ExternalEncounterReservationAllowsOnlyItsOwnerAndBlocksSaving()
+        {
+            var directorObject = new GameObject("Director reservation test");
+            directorObject.SetActive(false);
+            try
+            {
+                AbnormalEventDirector director = directorObject.AddComponent<AbnormalEventDirector>();
+                Assert.That(director.TryReserveExternalEncounter(chase), Is.True);
+                Assert.That(director.TryReserveExternalEncounter(stress), Is.False);
+                Assert.That(director.IsStableForSaveForDay(1), Is.False);
+                director.ReleaseExternalEncounter(stress);
+                Assert.That(director.IsStableForSaveForDay(1), Is.False);
+                director.ReleaseExternalEncounter(chase);
+                Assert.That(director.IsStableForSaveForDay(1), Is.True);
+            }
+            finally { Object.DestroyImmediate(directorObject); }
+        }
+
+        [Test]
+        public void ExternalEncounterCanPauseAnArmedButNotStartedObjectiveEncounter()
+        {
+            var directorObject = new GameObject("Pending objective reservation test");
+            directorObject.SetActive(false);
+            try
+            {
+                AbnormalEventDirector director = directorObject.AddComponent<AbnormalEventDirector>();
+                AddArmedObjectiveEncounter(director);
+
+                Assert.That(director.TryReserveExternalEncounter(chase), Is.True);
+                Assert.That(director.IsStableForSaveForDay(1), Is.False);
+                director.ReleaseExternalEncounter(chase);
+
+                var activeEventObject = new GameObject("Active Director event");
+                activeEventObject.SetActive(false);
+                try
+                {
+                    AbnormalEvent activeEvent = activeEventObject.AddComponent<AbnormalEvent>();
+                    typeof(AbnormalEventDirector).GetField("_activeEvent", BindingFlags.Instance | BindingFlags.NonPublic)
+                        .SetValue(director, activeEvent);
+                    Assert.That(director.TryReserveExternalEncounter(chase), Is.False,
+                        "An actual Director event remains an exclusive conflict.");
+                }
+                finally { Object.DestroyImmediate(activeEventObject); }
+            }
+            finally { Object.DestroyImmediate(directorObject); }
+        }
+
+        [TestCase(SmillyChaseEncounter.ChasePhase.Introduction)]
+        [TestCase(SmillyChaseEncounter.ChasePhase.BlackFlash)]
+        [TestCase(SmillyChaseEncounter.ChasePhase.Chasing)]
+        public void ToggleOffHidesChaserAndReleasesEncounter(SmillyChaseEncounter.ChasePhase phase)
+        {
+            var actor = new GameObject("Cloud chaser");
+            actor.transform.SetParent(root.transform);
+            actor.SetActive(false);
+            var agent = actor.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            agent.enabled = false;
+            actor.SetActive(true);
+            var viewObject = new GameObject("Cloud chase cameras");
+            viewObject.transform.SetParent(root.transform);
+            var playerView = viewObject.AddComponent<Camera>();
+            var introObject = new GameObject("Cloud introduction camera");
+            introObject.transform.SetParent(root.transform);
+            var introView = introObject.AddComponent<Camera>();
+            var directorObject = new GameObject("Cloud chase director");
+            directorObject.transform.SetParent(root.transform);
+            directorObject.SetActive(false);
+            var director = directorObject.AddComponent<AbnormalEventDirector>();
+            Set(chase, "chaser", actor);
+            Set(chase, "agent", agent);
+            Set(chase, "playerCamera", playerView);
+            Set(chase, "introductionCamera", introView);
+            Set(chase, "_cameraWasEnabled", true);
+            Set(chase, "abnormalDirector", director);
+            Set(chase, "_phase", phase);
+            stress.LockIncreases(chase);
+            Assert.That(director.TryReserveExternalEncounter(chase), Is.True);
+            Assert.That(chase.SetCloudChaseActive(true), Is.True, "Duplicate ON must not restart an active chase.");
+            Assert.That(chase.Phase, Is.EqualTo(phase));
+            Assert.That(chase.SetCloudChaseActive(false), Is.True);
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Idle));
+            Assert.That(actor.activeSelf, Is.False);
+            Assert.That(agent.enabled, Is.False);
+            Assert.That(stress.AreIncreasesLocked, Is.False);
+            Assert.That(director.IsStableForSaveForDay(1), Is.True);
+            if (phase != SmillyChaseEncounter.ChasePhase.Chasing)
+            {
+                Assert.That(playerView.enabled, Is.True);
+                Assert.That(introView.enabled, Is.False);
+            }
+            Assert.That(chase.SetCloudChaseActive(false), Is.True);
+        }
+
+        private static void AddArmedObjectiveEncounter(AbnormalEventDirector director)
+        {
+            const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            Type directorType = typeof(AbnormalEventDirector);
+            Type profileType = directorType.GetNestedType("AbnormalDayProfile", BindingFlags.NonPublic);
+            Type ruleType = directorType.GetNestedType("ObjectiveEncounterRule", BindingFlags.NonPublic);
+            object profile = System.Activator.CreateInstance(profileType, true);
+            object rule = System.Activator.CreateInstance(ruleType, true);
+            ruleType.GetField("armed").SetValue(rule, true);
+            ((System.Collections.IList)profileType.GetField("objectiveEncounters").GetValue(profile)).Add(rule);
+            ((System.Collections.IList)directorType.GetField("dayProfiles", privateInstance).GetValue(director)).Add(profile);
         }
 
         private static void Set(object target, string field, object value) => target.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);

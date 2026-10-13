@@ -16,6 +16,22 @@ namespace NightShiftJanitor.Gameplay
         public bool AreAllObjectivesCompleted => completeReported;
         public MissionDefinitionSO CurrentMission => missionOnDayOne;
         public IReadOnlyList<MissionObjectiveState> ObjectiveStates => objectiveStates;
+        public float NormalizedProgress
+        {
+            get
+            {
+                if (!IsAccepted || missionOnDayOne == null || missionOnDayOne.objectives == null) return 0f;
+                float total = 0f;
+                float completed = 0f;
+                foreach (MissionObjectiveState state in objectiveStates)
+                {
+                    if (state?.Defintion == null || state.Defintion.TargetAmount <= 0f) continue;
+                    total += state.Defintion.TargetAmount;
+                    completed += Mathf.Clamp(state.CurrentProgress, 0f, state.Defintion.TargetAmount);
+                }
+                return total > 0f ? Mathf.Clamp01(completed / total) : 0f;
+            }
+        }
         private readonly List<MissionObjectiveState> objectiveStates = new List<MissionObjectiveState>();
         private bool completeReported; //Set true khi thuc hien het toan bo objectives
 

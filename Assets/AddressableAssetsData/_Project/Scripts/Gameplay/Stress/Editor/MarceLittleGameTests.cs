@@ -243,6 +243,49 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(game.CanRestoreSaveData(saved), Is.False);
         }
 
+        [Test]
+        public void CloudTriggerStartsAngryWithoutFabricatingMissesAndCanBeSaved()
+        {
+            Assert.That(game.SetCloudAbnormalActive(true, out _), Is.True);
+
+            MarceGameSaveData saved = game.CaptureSaveData();
+            Assert.That(saved.angry, Is.True);
+            Assert.That(saved.cloudTriggered, Is.True);
+            Assert.That(saved.misses, Is.Zero);
+            Assert.That(game.SetCloudAbnormalActive(true, out _), Is.True, "A duplicate ON value must be idempotent.");
+            Assert.That(game.IsCloudAbnormalActive, Is.True);
+
+            Assert.That(game.SetCloudAbnormalActive(false, out _), Is.True);
+            Assert.That(game.IsCloudAbnormalActive, Is.False);
+            Assert.That(game.IsAngry, Is.False);
+            Assert.That(game.VisibleCount, Is.Zero);
+            Assert.That(game.RestoreSaveData(saved), Is.True);
+            Assert.That(game.IsAngry, Is.True);
+            Assert.That(game.MissCount, Is.Zero);
+        }
+
+        [Test]
+        public void ToggleOffHidesCompletedCloudMarceAndPreventsAutomaticRespawn()
+        {
+            Assert.That(game.SetCloudAbnormalActive(true, out _), Is.True);
+            MarceGameSaveData saved = game.CaptureSaveData();
+            saved.completed = true;
+            saved.visibleIndices.AddRange(new[] { 0, 1, 2, 3, 4, 5, 6 });
+            Assert.That(game.RestoreSaveData(saved), Is.True);
+            Assert.That(game.IsCloudAbnormalActive, Is.True, "Visible completed Marce must still be switchable OFF.");
+            Assert.That(game.SetCloudAbnormalActive(false, out _), Is.True);
+            foreach (Transform child in root.transform) Assert.That(child.gameObject.activeSelf, Is.False);
+            Unlock();
+            Invoke(game, "Advance", 200f);
+            Assert.That(game.VisibleCount, Is.Zero);
+            Assert.That(game.SetCloudAbnormalActive(true, out _), Is.True);
+            Spawn();
+            Assert.That(game.VisibleCount, Is.EqualTo(1));
+            Assert.That(game.SetCloudAbnormalActive(false, out _), Is.True);
+            Assert.That(game.SetCloudAbnormalActive(false, out _), Is.True);
+            Assert.That(game.VisibleCount, Is.Zero);
+        }
+
         private static void Set(object target, string field, object value) =>
             target.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
         private static void Invoke(object target, string method, params object[] arguments) =>

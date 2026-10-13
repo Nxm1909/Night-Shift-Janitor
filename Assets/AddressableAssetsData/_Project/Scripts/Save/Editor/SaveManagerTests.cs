@@ -99,7 +99,7 @@ public sealed class SaveManagerTests
 
         PlayerSaveData data = SaveManager.Load("save_v1");
 
-        Assert.That(data.saveVersion, Is.EqualTo(2));
+        Assert.That(data.saveVersion, Is.EqualTo(3));
         Assert.That(data.run.currentDay, Is.EqualTo(3));
         Assert.That(data.stress.currentStress, Is.EqualTo(42));
         Assert.That(data.economy.money, Is.EqualTo(125));
@@ -122,7 +122,7 @@ public sealed class SaveManagerTests
     [Test]
     public void Load_RejectsFutureVersion()
     {
-        saveService.AddJson("save_future", "{\"savedAtUtcTicks\":100,\"data\":{\"saveVersion\":3}}");
+        saveService.AddJson("save_future", "{\"savedAtUtcTicks\":100,\"data\":{\"saveVersion\":4}}");
 
         Assert.That(SaveManager.Load("save_future"), Is.Null);
     }
@@ -163,7 +163,7 @@ public sealed class SaveManagerTests
     }
 
     [Test]
-    public void Save_WritesPrettyVersionTwoSnapshot()
+    public void Save_WritesPrettyVersionThreeSnapshotWithFiveProgressSlots()
     {
         Assert.That(SaveManager.Save(new PlayerSaveData()), Is.True);
 
@@ -172,8 +172,22 @@ public sealed class SaveManagerTests
 
         Assert.That(saveId, Does.Match("^save_\\d{8}_\\d{4}_[a-f0-9]{4}$"));
         Assert.That(json, Does.Contain("\n"));
-        Assert.That(json, Does.Contain("\"saveVersion\": 2"));
+        Assert.That(json, Does.Contain("\"saveVersion\": 3"));
+        Assert.That(SaveManager.Load(saveId).run.dailyMissionProgress, Has.Length.EqualTo(5));
         Assert.That(json, Does.Contain("\"savedAtUtcTicks\":"));
+    }
+
+    [Test]
+    public void Load_MigratesVersionTwoAndNormalizesFiveDayProgress()
+    {
+        const string legacy = "{\"savedAtUtcTicks\":100,\"data\":{\"saveVersion\":2,\"run\":{\"currentDay\":2,\"dailyMissionProgress\":[0.5,2,-1,NaN]}}}";
+        saveService.AddJson("save_v2", legacy.Replace("NaN", "0"));
+
+        PlayerSaveData data = SaveManager.Load("save_v2");
+
+        Assert.That(data.saveVersion, Is.EqualTo(3));
+        Assert.That(data.run.currentDay, Is.EqualTo(2));
+        Assert.That(data.run.dailyMissionProgress, Is.EqualTo(new[] { 0.5f, 1f, 0f, 0f, 0f }));
     }
 
     [Test]

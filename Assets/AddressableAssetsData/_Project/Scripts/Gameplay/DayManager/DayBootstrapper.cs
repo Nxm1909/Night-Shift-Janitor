@@ -8,6 +8,7 @@ using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Save;
 using System.Collections.Generic;
 using System.Collections;
+using System;
 using UnityEngine.SceneManagement;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
@@ -65,6 +66,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         }
 
         public bool IsGameplayActive => _gameplayActive;
+        public bool IsGameplayPaused => _paused;
+        public GameplaySaveBridge SaveBridge => _saveBridge;
+        public event Action GameplaySessionStarted;
         public static bool StartGameplayOnNextLoad => _startGameplayOnNextLoad;
 
         private void Awake()
@@ -228,6 +232,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Time.timeScale = _timeScaleBeforePause > 0f ? _timeScaleBeforePause : 1f;
             if (showDaySplash && daySplashUI != null) daySplashUI.Show(GetCurrentDay());
             if (screenFader != null) StartCoroutine(screenFader.FadeIn());
+            GameplaySessionStarted?.Invoke();
         }
 
         public void PauseGameplay()

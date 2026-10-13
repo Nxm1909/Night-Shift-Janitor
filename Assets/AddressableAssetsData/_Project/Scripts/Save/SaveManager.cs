@@ -183,6 +183,7 @@ public static class SaveManager
     {
         data.saveVersion = PlayerSaveData.CurrentSaveVersion;
         data.run ??= new RunSaveData();
+        NormalizeDailyMissionProgress(data.run);
         data.stress ??= new StressSaveData();
         data.stress.cooldowns ??= new List<StressCooldownSaveData>();
         data.economy ??= new EconomySaveData();
@@ -322,8 +323,31 @@ public static class SaveManager
             return true;
         }
 
+        if (data.saveVersion == 2)
+        {
+            data.run ??= new RunSaveData();
+            data.run.dailyMissionProgress ??= new float[5];
+            data.saveVersion = PlayerSaveData.CurrentSaveVersion;
+            return true;
+        }
+
         Debug.LogWarning($"No migration is available from save version {data.saveVersion}.");
         return false;
+    }
+
+    private static void NormalizeDailyMissionProgress(RunSaveData run)
+    {
+        float[] source = run.dailyMissionProgress;
+        var normalized = new float[5];
+        if (source != null)
+        {
+            for (int i = 0; i < Math.Min(source.Length, normalized.Length); i++)
+            {
+                float value = source[i];
+                normalized[i] = float.IsNaN(value) || float.IsInfinity(value) ? 0f : Mathf.Clamp01(value);
+            }
+        }
+        run.dailyMissionProgress = normalized;
     }
 
     private static long GetNextTimestamp()

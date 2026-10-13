@@ -1,7 +1,7 @@
 [System.Serializable]
 public class PlayerSaveData
 {
-    public const int CurrentSaveVersion = 2;
+    public const int CurrentSaveVersion = 3;
 
     public int saveVersion = CurrentSaveVersion;
     public RunSaveData run = new RunSaveData();
