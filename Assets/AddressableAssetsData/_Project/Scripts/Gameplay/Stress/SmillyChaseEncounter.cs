@@ -21,6 +21,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
         [SerializeField] private StressSystem stress;
+        [SerializeField] private AbnormalEventDirector abnormalDirector;
         [SerializeField] private AudioSource source;
         [SerializeField] private AudioClip scream;
         [SerializeField] private AudioSource chaseMusicSource;
@@ -34,6 +35,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _warningRemaining;
         private float _pathTimer;
         private bool _wasInside;
+        private bool _cloudSuppressed;
         private bool _playerWasEnabled;
         private bool _cameraWasEnabled;
         private Vector3 _spawnPosition;
@@ -109,11 +111,34 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool TryBegin()
         {
+            return TryBeginInternal(false);
+        }
+
+        public bool TryBeginFromCloud() => TryBeginInternal(true);
+
+        public bool SetCloudChaseActive(bool active)
+        {
+            if (!active)
+            {
+                ResetEncounter();
+                _cloudSuppressed = true;
+                return true;
+            }
+            if (IsActive) return true;
+            if (!TryBeginFromCloud()) return false;
+            _cloudSuppressed = false;
+            return true;
+        }
+
+        private bool TryBeginInternal(bool cloudTriggered)
+        {
+            if (!cloudTriggered && _cloudSuppressed) return false;
             if (_phase != ChasePhase.Idle || !GameplayRunning || Run?.smillyChaseCompleted == true ||
-                mission == null || !mission.IsAccepted || stress == null || stress.NormalizedStress <= 0.8f ||
-                stress.CurrentLevel == StressLevel.Fainted || !OnlyLightsRemain(mission.ObjectiveStates)) return false;
-            if (HasAngryMarce()) return false;
+                stress == null || stress.CurrentLevel == StressLevel.Fainted || HasAngryMarce()) return false;
+            if (!cloudTriggered && (mission == null || !mission.IsAccepted || stress.NormalizedStress <= 0.8f ||
+                !OnlyLightsRemain(mission.ObjectiveStates))) return false;
             if (!NavMesh.SamplePosition(_spawnPosition, out var spawn, 3f, NavMesh.AllAreas)) return false;
+            if (cloudTriggered && abnormalDirector != null && !abnormalDirector.TryReserveExternalEncounter(this)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
             _chaserRenderers = chaser.GetComponentsInChildren<Renderer>();
@@ -334,11 +359,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                 agent.enabled = false;
             }
             if (chaser != null) chaser.SetActive(false);
+            abnormalDirector?.ReleaseExternalEncounter(this);
         }
 
         public void ResetEncounter()
         {
             Finish(ChasePhase.Idle);
+            _cloudSuppressed = false;
             _warningRemaining = 0;
             _wasInside = InsideClassroom();
         }
@@ -361,7 +388,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _navigationInstance = default;
         }
 
-        private void OnDisable() { Finish(_phase); RemoveNavigation(); }
+        private void OnDisable() { ResetEncounter(); RemoveNavigation(); }
         private void OnDestroy()
         {
             RemoveNavigation();

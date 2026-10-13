@@ -54,6 +54,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private System.Random _random;
         private readonly AbnormalSelectionHistory _selectionHistory = new();
         private int _attemptIndex;
+        private Component _externalEncounterOwner;
 
         public AbnormalContext CurrentContext { get; private set; }
 
@@ -74,12 +75,48 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool IsStableForSaveForDay(int day)
         {
-            if (_activeEvent != null || _activeObjectiveEncounterEvent != null || HasArmedObjectiveEncounter(day))
+            if (_externalEncounterOwner != null || _activeEvent != null || _activeObjectiveEncounterEvent != null || HasArmedObjectiveEncounter(day))
                 return false;
             IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(day);
             for (int i = 0; i < activeEvents.Count; i++)
                 if (activeEvents[i] != null && !activeEvents[i].IsStableForSave) return false;
             return true;
+        }
+
+        public bool TryReserveExternalEncounter(Component owner)
+        {
+            return TryReserveExternalEncounter(owner, out _);
+        }
+
+        public bool TryReserveExternalEncounter(Component owner, out string rejectionReason)
+        {
+            bool ownerEnabled = owner != null && owner.gameObject.activeInHierarchy &&
+                (!(owner is Behaviour behaviour) || behaviour.enabled);
+            if (!ownerEnabled)
+            {
+                rejectionReason = "Encounter owner is missing or disabled.";
+                return false;
+            }
+            if (_externalEncounterOwner != null)
+            {
+                rejectionReason = "Another externally triggered encounter owns the Director.";
+                return false;
+            }
+            if (_activeEvent != null || _activeObjectiveEncounterEvent != null)
+            {
+                rejectionReason = "A Director abnormal is active or still resetting.";
+                return false;
+            }
+
+            // An armed objective event has not started; the Director pauses it while this reservation is held.
+            _externalEncounterOwner = owner;
+            rejectionReason = null;
+            return true;
+        }
+
+        public void ReleaseExternalEncounter(Component owner)
+        {
+            if (owner != null && _externalEncounterOwner == owner) _externalEncounterOwner = null;
         }
 
         public bool TryCaptureSaveData(GameplayAbnormalSaveData data, int day, out string error)
@@ -297,6 +334,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            _externalEncounterOwner = null;
             _activeEvent?.Stop();
             _activeEvent = null;
             _activeObjectiveEncounterEvent?.Stop();
@@ -360,6 +398,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Update()
         {
+            if (_externalEncounterOwner != null &&
+                (stressSystem == null || stressSystem.CurrentLevel == StressLevel.Fainted ||
+                 (dayBootstrapper != null && !dayBootstrapper.IsGameplayActive) ||
+                 (shiftTimeManager != null && shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS)))
+                _externalEncounterOwner = null;
             if (_gameplayPaused || (dayBootstrapper != null && !dayBootstrapper.IsGameplayActive)) return;
             if (!HasRequiredContext())
             {
@@ -398,6 +441,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool canAdvance = !shiftTimeManager.DevPaused && Time.timeScale > 0f;
             float now = Time.time;
             UpdateObjectiveEncounterLifecycle();
+
+            if (_externalEncounterOwner != null)
+            {
+                if (shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS || stressSystem.CurrentLevel == StressLevel.Fainted)
+                    _externalEncounterOwner = null;
+                else
+                    return;
+            }
 
             IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(CurrentContext.Day);
             if (canAdvance && _activeObjectiveEncounterEvent == null)
@@ -644,6 +695,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryStartEvent(AbnormalEvent candidate, float now, in AbnormalContext context)
         {
+            if (_externalEncounterOwner != null) return false;
             if (!candidate.TryActivate(player, context, _random))
             {
                 TraceAttempt("ActivationFailed", candidate);
@@ -760,6 +812,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryStartObjectiveEncounter(AbnormalEvent candidate, in AbnormalContext context)
         {
+            if (_externalEncounterOwner != null) return false;
             if (!candidate.TryActivate(player, context, _random))
             {
                 TraceAttempt("ObjectiveEncounterActivationFailed", candidate);

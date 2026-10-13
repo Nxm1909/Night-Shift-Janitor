@@ -80,6 +80,21 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [Test]
+        public void NormalizedProgressIncludesHiddenRequiredTargetAndWaitsForAcceptance()
+        {
+            MissionSystem system = CreateMissionSystem();
+
+            Assert.That(system.NormalizedProgress, Is.Zero);
+            Assert.That(system.AcceptMission(), Is.True);
+            MissionEvents.ReportProgress(ObjectiveId.CollectCan, 1f);
+
+            Assert.That(system.NormalizedProgress, Is.EqualTo(1f / 21f).Within(0.0001f));
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
+            Assert.That(system.NormalizedProgress, Is.EqualTo(2f / 21f).Within(0.0001f));
+        }
+
+        [Test]
         public void SampleSceneWiresDayOneMissionTasksAndSwitches()
         {
             const string scenePath = "Assets/Scenes/SampleScene.unity";

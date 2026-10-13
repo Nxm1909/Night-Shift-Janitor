@@ -67,6 +67,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public bool IsGameplayActive => _gameplayActive;
         public bool IsGameplayPaused => _paused;
+        public GameplaySaveBridge SaveBridge => _saveBridge;
         public event Action GameplaySessionStarted;
         public static bool StartGameplayOnNextLoad => _startGameplayOnNextLoad;
 

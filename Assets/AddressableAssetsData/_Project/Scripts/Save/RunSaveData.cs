@@ -5,4 +5,5 @@ public class RunSaveData
     public bool completed;
     public bool smillyClassroomVisited;
     public bool smillyChaseCompleted;
+    public float[] dailyMissionProgress = new float[5];
 }

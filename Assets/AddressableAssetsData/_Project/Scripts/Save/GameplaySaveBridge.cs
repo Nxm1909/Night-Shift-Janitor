@@ -39,6 +39,7 @@ namespace NightShiftJanitor.Save
         private readonly Dictionary<string, SmillyFirstEntryEncounter> _smillyEncounters = new Dictionary<string, SmillyFirstEntryEncounter>(StringComparer.Ordinal);
         private readonly Dictionary<string, MarceLittleGame> _marceGames = new Dictionary<string, MarceLittleGame>(StringComparer.Ordinal);
         private string _scenePath;
+        private bool _progressRecordingSuppressed;
 
         public void Initialize(DayBootstrapper bootstrapper)
         {
@@ -59,6 +60,80 @@ namespace NightShiftJanitor.Save
             _itemCatalog = Resources.FindObjectsOfTypeAll<ItemDataSO>();
             _scenePath = SceneManager.GetActiveScene().path;
             CacheSceneObjects();
+            SubscribeMissionProgress();
+            if (_bootstrapper != null) _bootstrapper.GameplaySessionStarted += OnGameplaySessionStarted;
+        }
+
+        private void OnDisable()
+        {
+            UnsubscribeMissionProgress();
+            if (_bootstrapper != null) _bootstrapper.GameplaySessionStarted -= OnGameplaySessionStarted;
+        }
+
+        private void OnEnable()
+        {
+            SubscribeMissionProgress();
+            if (_bootstrapper != null) _bootstrapper.GameplaySessionStarted += OnGameplaySessionStarted;
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeMissionProgress();
+            if (_bootstrapper != null) _bootstrapper.GameplaySessionStarted -= OnGameplaySessionStarted;
+        }
+
+        private void SubscribeMissionProgress()
+        {
+            if (_mission == null) return;
+            _mission.MissionAccepted -= OnMissionProgressChanged;
+            _mission.OnObjectiveUpdated -= OnObjectiveProgressChanged;
+            _mission.StateRestored -= OnMissionProgressChanged;
+            _mission.MissionAccepted += OnMissionProgressChanged;
+            _mission.OnObjectiveUpdated += OnObjectiveProgressChanged;
+            _mission.StateRestored += OnMissionProgressChanged;
+        }
+
+        private void UnsubscribeMissionProgress()
+        {
+            if (_mission == null) return;
+            _mission.MissionAccepted -= OnMissionProgressChanged;
+            _mission.OnObjectiveUpdated -= OnObjectiveProgressChanged;
+            _mission.StateRestored -= OnMissionProgressChanged;
+        }
+
+        private void OnMissionProgressChanged() => RecordCurrentDayProgress();
+        private void OnObjectiveProgressChanged(MissionObjectiveState _) => RecordCurrentDayProgress();
+        private void OnGameplaySessionStarted() => RecordCurrentDayProgress();
+
+        public void RecordCurrentDayProgress()
+        {
+            if (_progressRecordingSuppressed || _mission == null || !_mission.IsAccepted ||
+                _bootstrapper == null || !_bootstrapper.IsGameplayActive || PlayerDataManager.Instance == null ||
+                PlayerDataManager.Instance.IsRestorePending) return;
+            RunSaveData run = PlayerDataManager.Instance.Data?.run;
+            RecordCurrentDayProgress(run);
+        }
+
+        private void RecordCurrentDayProgress(RunSaveData run)
+        {
+            if (run == null || run.dailyMissionProgress == null || run.dailyMissionProgress.Length != 5 ||
+                _mission == null || !_mission.IsAccepted || _bootstrapper == null) return;
+            int dayIndex = Mathf.Clamp(_bootstrapper.CurrentDay - 1, 0, 4);
+            run.dailyMissionProgress[dayIndex] = _mission.NormalizedProgress;
+        }
+
+        public float CampaignProgressPercent
+        {
+            get
+            {
+                RunSaveData run = PlayerDataManager.Instance?.Data?.run;
+                if (run?.dailyMissionProgress == null) return 0f;
+                float sum = 0f;
+                for (int i = 0; i < Mathf.Min(5, run.dailyMissionProgress.Length); i++)
+                    if (!float.IsNaN(run.dailyMissionProgress[i]) && !float.IsInfinity(run.dailyMissionProgress[i]))
+                        sum += Mathf.Clamp01(run.dailyMissionProgress[i]);
+                return Mathf.Clamp(sum * 20f, 0f, 100f);
+            }
         }
 
         public bool CanSave(out string reason)
@@ -99,6 +174,8 @@ namespace NightShiftJanitor.Save
                 return false;
             }
             if (!CanSave(out error)) return false;
+            RecordCurrentDayProgress();
+            RecordCurrentDayProgress(data.run);
 
             PlayerRuntimeSaveData player = data.gameplay.player;
             player.captured = true;
@@ -131,6 +208,7 @@ namespace NightShiftJanitor.Save
         {
             if (!ValidateSnapshot(data, out error)) return false;
 
+            _progressRecordingSuppressed = true;
             _stressSaveBridge?.SetSynchronizationSuspended(true);
             try
             {
@@ -139,6 +217,7 @@ namespace NightShiftJanitor.Save
             finally
             {
                 _stressSaveBridge?.SetSynchronizationSuspended(false);
+                _progressRecordingSuppressed = false;
             }
         }
 
@@ -184,6 +263,11 @@ namespace NightShiftJanitor.Save
 
         public void ResetForNewGame()
         {
+            _progressRecordingSuppressed = true;
+            RunSaveData newGameRun = PlayerDataManager.Instance?.Data?.run;
+            if (newGameRun?.dailyMissionProgress != null)
+                Array.Clear(newGameRun.dailyMissionProgress, 0, newGameRun.dailyMissionProgress.Length);
+            _progressRecordingSuppressed = false;
             PersistentWorldObject.ClearRemovedIds();
             foreach (LightSwitchInteract lightSwitch in FindSceneObjects<LightSwitchInteract>())
                 lightSwitch.ResetToAuthoredState();

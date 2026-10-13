@@ -87,6 +87,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             int nextDay = manager.Data.run.currentDay + 1;
             int maxDay = registry != null ? registry.MaxDay : int.MaxValue;
+            bootstrapper.SaveBridge?.RecordCurrentDayProgress();
 
             if (nextDay > maxDay)
             {

@@ -124,6 +124,18 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                 AssertReferenceId(bridge, "bootstrapper", 2116133371);
                 AssertReferenceId(bridge, "stressEffects", 3100000104);
                 AssertReferenceId(bridge, "dayTransition", 1247630933);
+                AssertReferenceId(bridge, "smillyChase", 161729181);
+                AssertReferenceId(bridge, "marceGame", 369272692);
+                var marceConfiguration = new SerializedObject(GetPrivateField<MarceLittleGame>(bridge, "marceGame"));
+                Assert.That(marceConfiguration.FindProperty("deathVideo").objectReferenceValue,
+                    Is.Not.Null, "Marce death cutscene must resolve its existing video asset.");
+                Assert.That(marceConfiguration.FindProperty("deathVideoMaterial").objectReferenceValue,
+                    Is.Not.Null, "Marce death cutscene must resolve its green-screen material.");
+                AssertReferenceId(bridge, "missionSystem", 39880699);
+                Assert.That(GetPrivateField<string>(bridge, "smillyTriggerFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.smilly-chase-trigger"));
+                Assert.That(GetPrivateField<string>(bridge, "marceTriggerFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.marce-trigger"));
+                Assert.That(GetPrivateField<string>(bridge, "dayProgressFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.day-progress"));
+                Assert.That(GetPrivateField<string>(bridge, "campaignProgressFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.campaign-progress"));
 
                 AbnormalEvent[] lightEvents = (AbnormalEvent[])typeof(AdafruitLightBridge)
                     .GetField("lightEffectEvents", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -249,6 +261,70 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
             }
         }
 
+        [Test]
+        public void BothAbnormalFeedsApplyLatestOffAndHideTheirCharacters()
+        {
+            var bridgeObject = new GameObject("Abnormal toggle bridge");
+            _createdObjects.Add(bridgeObject);
+            var bridge = bridgeObject.AddComponent<AdafruitLightBridge>();
+            var bootstrapperObject = new GameObject("Abnormal toggle bootstrapper");
+            _createdObjects.Add(bootstrapperObject);
+            var bootstrapper = bootstrapperObject.AddComponent<DayBootstrapper>();
+            var chaseObject = new GameObject("Abnormal toggle chase");
+            _createdObjects.Add(chaseObject);
+            var chase = chaseObject.AddComponent<SmillyChaseEncounter>();
+            var actor = new GameObject("Active chase actor");
+            _createdObjects.Add(actor);
+            SetPrivateField(chase, "chaser", actor);
+            SetPrivateField(chase, "_phase", SmillyChaseEncounter.ChasePhase.Chasing);
+            var marceObject = new GameObject("Abnormal toggle Marce");
+            _createdObjects.Add(marceObject);
+            var marce = marceObject.AddComponent<MarceLittleGame>();
+            var characters = new GameObject[7];
+            for (int i = 0; i < characters.Length; i++)
+            {
+                characters[i] = new GameObject("Visible cloud Marce " + i);
+                _createdObjects.Add(characters[i]);
+            }
+            SetPrivateField(marce, "characters", characters);
+            SetPrivateField(marce, "_state", new MarceGameSaveData
+            {
+                started = true, angry = true, cloudTriggered = true, lightsUnlocked = true,
+                visibleIndices = new List<int> { 0, 1, 2, 3, 4, 5, 6 }, completed = true
+            });
+            SetPrivateField(bridge, "bootstrapper", bootstrapper);
+            SetPrivateField(bridge, "smillyChase", chase);
+            SetPrivateField(bridge, "marceGame", marce);
+            SetPrivateField(bridge, "_username", "toggle-user");
+            SetPrivateField(bridge, "_gameplaySessionActive", true);
+            SetPrivateField(bridge, "_sessionReady", true);
+            InvokePrivateMethod(bridge, "BuildTopicLookup");
+            foreach (string feed in new[] { "smilly-chase-trigger", "marce-trigger" })
+            {
+                QueueAbnormalMessage(bridge, feed, "1");
+                QueueAbnormalMessage(bridge, feed, "0");
+            }
+            InvokePrivateMethod(bridge, "DrainInboundMessages");
+            Assert.That(chase.IsActive, Is.True);
+            Assert.That(marce.IsCloudAbnormalActive, Is.True);
+            InvokePrivateMethod(bridge, "ApplyPendingTriggerCommands");
+            Assert.That(chase.IsActive, Is.False);
+            Assert.That(actor.activeSelf, Is.False);
+            Assert.That(marce.IsCloudAbnormalActive, Is.False);
+            foreach (GameObject character in characters) Assert.That(character.activeSelf, Is.False);
+        }
+
+        private static void QueueAbnormalMessage(AdafruitLightBridge bridge, string feed, string payload)
+        {
+            Type signalType = typeof(AdafruitLightBridge).GetNestedType("BridgeSignal", BindingFlags.NonPublic);
+            object signal = Activator.CreateInstance(signalType, true);
+            signalType.GetField("Topic").SetValue(signal, "toggle-user/feeds/iot-cloud-night-shift-janitor." + feed);
+            signalType.GetField("Payload").SetValue(signal, payload);
+            signalType.GetField("SessionGeneration").SetValue(signal, GetPrivateField<int>(bridge, "_sessionGeneration"));
+            object queue = GetPrivateField<object>(bridge, "_incomingMessages");
+            queue.GetType().GetMethod("Enqueue").Invoke(queue, new[] { signal });
+        }
+
         private static void SetPrivateField<T>(object target, string fieldName, T value)
         {
             FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
@@ -265,6 +341,13 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
             bool accepted = (bool)method.Invoke(null, arguments);
             state = (bool)arguments[1];
             return accepted;
+        }
+
+        private static T GetPrivateField<T>(object target, string fieldName)
+        {
+            FieldInfo field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, fieldName);
+            return (T)field.GetValue(target);
         }
 
         private static string BuildFeedTopic(string username, string feedKey)

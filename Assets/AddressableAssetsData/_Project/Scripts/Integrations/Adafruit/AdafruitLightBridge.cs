@@ -9,6 +9,7 @@ using System.Threading;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Save;
 using uPLibrary.Networking.M2Mqtt;
 using uPLibrary.Networking.M2Mqtt.Messages;
 using UnityEngine;
@@ -17,7 +18,7 @@ using Debug = UnityEngine.Debug;
 namespace NightShiftJanitor.Integrations.Adafruit
 {
     /// <summary>
-    /// Synchronizes the seven authored X10 light switches with Adafruit IO feeds.
+    /// Synchronizes X10 lights, Adafruit abnormal controls, and mission progress feeds.
     /// All Unity object access stays on the main thread; the worker owns MQTT operations.
     /// </summary>
     [DisallowMultipleComponent]
@@ -49,13 +50,15 @@ namespace NightShiftJanitor.Integrations.Adafruit
             SessionReady,
             IncomingMessage,
             LocalPublishCompleted,
+            MessagePublishCompleted,
             WorkerStopped
         }
 
         private enum CommandKind
         {
             SynchronizeSession,
-            PublishLocalState
+            PublishLocalState,
+            PublishMessage
         }
 
         private sealed class NetworkCommand
@@ -64,6 +67,11 @@ namespace NightShiftJanitor.Integrations.Adafruit
             public int SessionGeneration;
             public int BindingIndex;
             public bool[] Snapshot;
+            public string Topic;
+            public string Payload;
+            public int PublishedVersion;
+            public string[] SnapshotTopics;
+            public string[] SnapshotPayloads;
         }
 
         private sealed class BridgeSignal
@@ -100,6 +108,14 @@ namespace NightShiftJanitor.Integrations.Adafruit
         [SerializeField] private StressEffectsController stressEffects;
         [SerializeField] private DayTransitionController dayTransition;
         [SerializeField] private AbnormalEvent[] lightEffectEvents = new AbnormalEvent[0];
+        [SerializeField] private SmillyChaseEncounter smillyChase;
+        [SerializeField] private MarceLittleGame marceGame;
+        [SerializeField] private MissionSystem missionSystem;
+        [SerializeField] private string smillyTriggerFeedKey = "iot-cloud-night-shift-janitor.smilly-chase-trigger";
+        [SerializeField] private string marceTriggerFeedKey = "iot-cloud-night-shift-janitor.marce-trigger";
+        [SerializeField] private string dayProgressFeedKey = "iot-cloud-night-shift-janitor.day-progress";
+        [SerializeField] private string campaignProgressFeedKey = "iot-cloud-night-shift-janitor.campaign-progress";
+        [SerializeField, Min(1f)] private float progressPublishIntervalSeconds = 1f;
 
         [Header("Connection")]
         [SerializeField, Min(1000)] private int connectTimeoutMilliseconds = 10000;
@@ -128,6 +144,25 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private readonly Dictionary<string, double> _lastWarningTimes = new Dictionary<string, double>();
 
         private Dictionary<string, int> _bindingIndexByTopic = new Dictionary<string, int>(StringComparer.Ordinal);
+        private Dictionary<string, int> _triggerIndexByTopic = new Dictionary<string, int>(StringComparer.Ordinal);
+        private GameplaySaveBridge _saveBridge;
+        private bool _pendingSmillyState;
+        private bool _hasPendingSmillyState;
+        private bool _lastObservedSmillyState;
+        private bool _hasObservedSmillyState;
+        private bool _pendingMarceState;
+        private bool _hasPendingMarceState;
+        private bool _lastObservedMarceState;
+        private bool _hasObservedMarceState;
+        private bool _dayProgressDirty;
+        private bool _campaignProgressDirty;
+        private double _nextProgressPublishTime;
+        private int _dayProgressVersion;
+        private int _campaignProgressVersion;
+        private int _smillyStateVersion;
+        private int _marceStateVersion;
+        private bool _dayProgressQueued;
+        private bool _campaignProgressQueued;
         private Action<bool>[] _switchHandlers;
         private bool[] _pendingRemoteCommands;
         private bool[] _pendingRemoteStates;
@@ -171,6 +206,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _lifecycleActive = true;
             SubscribeGameplayEvents();
             SubscribeSwitchEvents();
+            if (missionSystem != null) SubscribeMissionProgress();
             if (bootstrapper != null && bootstrapper.IsGameplayActive)
             {
                 BeginGameplaySession();
@@ -194,6 +230,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
             _username = Environment.GetEnvironmentVariable(UsernameEnvironmentVariable)?.Trim();
             _apiKey = Environment.GetEnvironmentVariable(KeyEnvironmentVariable);
+            ResolveGameplaySaveBridge();
+            SubscribeMissionProgress();
             BuildTopicLookup();
             if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_apiKey))
             {
@@ -223,7 +261,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
             DrainInboundMessages();
             ApplyPendingRemoteCommands();
+            ApplyPendingTriggerCommands();
             QueueLocalPublications();
+            QueueSmillyStateIfChanged();
+            QueueMarceStateIfChanged();
 
             if (_workerShouldRun && cloudEnabled && (_worker == null || !_worker.IsAlive))
             {
@@ -236,6 +277,11 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _lifecycleActive = false;
             UnsubscribeGameplayEvents();
             UnsubscribeSwitchEvents();
+            UnsubscribeMissionProgress();
+            _hasPendingSmillyState = false;
+            _hasObservedSmillyState = false;
+            _hasPendingMarceState = false;
+            _hasObservedMarceState = false;
             EndGameplaySession("Bridge disabled");
 
             _workerShouldRun = false;
@@ -283,6 +329,42 @@ namespace NightShiftJanitor.Integrations.Adafruit
             }
         }
 
+        private void ResolveGameplaySaveBridge()
+        {
+            if (_saveBridge == null && bootstrapper != null) _saveBridge = bootstrapper.SaveBridge;
+            if (missionSystem == null) missionSystem = FindAnyObjectByType<MissionSystem>();
+        }
+
+        private void SubscribeMissionProgress()
+        {
+            if (missionSystem == null) return;
+            missionSystem.MissionAccepted -= OnMissionProgressChanged;
+            missionSystem.OnObjectiveUpdated -= OnMissionObjectiveUpdated;
+            missionSystem.StateRestored -= OnMissionProgressChanged;
+            missionSystem.MissionAccepted += OnMissionProgressChanged;
+            missionSystem.OnObjectiveUpdated += OnMissionObjectiveUpdated;
+            missionSystem.StateRestored += OnMissionProgressChanged;
+        }
+
+        private void UnsubscribeMissionProgress()
+        {
+            if (missionSystem == null) return;
+            missionSystem.MissionAccepted -= OnMissionProgressChanged;
+            missionSystem.OnObjectiveUpdated -= OnMissionObjectiveUpdated;
+            missionSystem.StateRestored -= OnMissionProgressChanged;
+        }
+
+        private void OnMissionProgressChanged() => MarkProgressDirty();
+        private void OnMissionObjectiveUpdated(MissionObjectiveState _) => MarkProgressDirty();
+
+        private void MarkProgressDirty()
+        {
+            _dayProgressDirty = true;
+            _campaignProgressDirty = true;
+            _dayProgressVersion++;
+            _campaignProgressVersion++;
+        }
+
         private void SubscribeSwitchEvents()
         {
             if (bindings == null) return;
@@ -323,6 +405,14 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _sessionReady = false;
             _nextLocalPublishTime = 0d;
             ClearPendingCommands();
+            _hasPendingSmillyState = false;
+            _hasObservedSmillyState = false;
+            _hasPendingMarceState = false;
+            _hasObservedMarceState = false;
+            _dayProgressDirty = true;
+            _campaignProgressDirty = true;
+            _dayProgressVersion++;
+            _campaignProgressVersion++;
             Interlocked.Increment(ref _sessionGeneration);
 
             if (_networkConnected)
@@ -344,6 +434,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
             ClearPendingCommands();
             _networkCommands.Clear();
             _latestLocalStates.Clear();
+            _hasPendingSmillyState = false;
+            _hasObservedSmillyState = false;
+            _hasPendingMarceState = false;
+            _hasObservedMarceState = false;
             SetStatus(reason);
         }
 
@@ -386,8 +480,28 @@ namespace NightShiftJanitor.Integrations.Adafruit
             {
                 Kind = CommandKind.SynchronizeSession,
                 SessionGeneration = generation,
-                Snapshot = snapshot
+                Snapshot = snapshot,
+                SnapshotTopics = new[]
+                {
+                    BuildFeedTopic(_username, smillyTriggerFeedKey),
+                    BuildFeedTopic(_username, marceTriggerFeedKey),
+                    BuildFeedTopic(_username, dayProgressFeedKey),
+                    BuildFeedTopic(_username, campaignProgressFeedKey)
+                },
+                SnapshotPayloads = new[]
+                {
+                    smillyChase != null && smillyChase.IsActive ? "1" : "0",
+                    marceGame != null && marceGame.IsCloudAbnormalActive ? "1" : "0",
+                    CurrentDayProgressPayload(),
+                    CurrentCampaignProgressPayload()
+                }
             });
+            _lastObservedSmillyState = smillyChase != null && smillyChase.IsActive;
+            _hasObservedSmillyState = true;
+            _lastObservedMarceState = marceGame != null && marceGame.IsCloudAbnormalActive;
+            _hasObservedMarceState = true;
+            _dayProgressDirty = false;
+            _campaignProgressDirty = false;
             _workerWake.Set();
             SetStatus("Synchronizing Unity state to Adafruit IO");
             Trace("Queued Unity-authoritative switch snapshot.");
@@ -484,8 +598,141 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     BindingIndex = i
                 });
                 _workerWake.Set();
-                break;
+                return;
             }
+
+            if (now < _nextProgressPublishTime) return;
+            if (_dayProgressDirty && !_dayProgressQueued)
+            {
+                QueueProgressPublication(0, dayProgressFeedKey, CurrentDayProgressPayload(), _dayProgressVersion, now);
+                return;
+            }
+            if (_campaignProgressDirty && !_campaignProgressQueued)
+                QueueProgressPublication(1, campaignProgressFeedKey, CurrentCampaignProgressPayload(), _campaignProgressVersion, now);
+        }
+
+        private void QueueProgressPublication(int index, string feedKey, string payload, int version, double now)
+        {
+            _localPublishTimes.Enqueue(now);
+            _nextLocalPublishTime = now + Mathf.Max(0.1f, publishSpacingSeconds);
+            _nextProgressPublishTime = now + Mathf.Max(1f, progressPublishIntervalSeconds);
+            if (index == 0) _dayProgressQueued = true; else _campaignProgressQueued = true;
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = index,
+                PublishedVersion = version,
+                Topic = BuildFeedTopic(_username, feedKey),
+                Payload = payload
+            });
+            _workerWake.Set();
+        }
+
+        private string CurrentDayProgressPayload()
+        {
+            float percent = missionSystem != null ? missionSystem.NormalizedProgress * 100f : 0f;
+            return Mathf.Clamp(percent, 0f, 100f).ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private string CurrentCampaignProgressPayload()
+        {
+            ResolveGameplaySaveBridge();
+            float percent = _saveBridge != null ? _saveBridge.CampaignProgressPercent : 0f;
+            return Mathf.Clamp(percent, 0f, 100f).ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        private void ApplyPendingTriggerCommands()
+        {
+            if (!_gameplaySessionActive || !_sessionReady || bootstrapper == null || bootstrapper.IsGameplayPaused ||
+                (stressEffects != null && (stressEffects.IsFaintSequenceStarted || stressEffects.IsGameOverVisible)) ||
+                (dayTransition != null && dayTransition.IsTransitioning)) return;
+
+            if (_hasPendingSmillyState)
+            {
+                bool desiredState = _pendingSmillyState;
+                _hasPendingSmillyState = false;
+                bool accepted = smillyChase != null && smillyChase.SetCloudChaseActive(desiredState);
+                bool actualState = smillyChase != null && smillyChase.IsActive;
+                _lastObservedSmillyState = actualState;
+                _hasObservedSmillyState = true;
+                if (!accepted)
+                {
+                    WarnRateLimited("smilly-state-rejected", "Smilly state request was rejected by gameplay state, navigation or encounter arbitration.");
+                    QueueSmillyStatePublication(actualState);
+                }
+                else if (actualState != desiredState) QueueSmillyStatePublication(actualState);
+            }
+            if (_hasPendingMarceState)
+            {
+                bool desiredState = _pendingMarceState;
+                _hasPendingMarceState = false;
+                string reason = null;
+                bool accepted = marceGame != null && marceGame.SetCloudAbnormalActive(desiredState, out reason);
+                bool actualState = marceGame != null && marceGame.IsCloudAbnormalActive;
+                _lastObservedMarceState = actualState;
+                _hasObservedMarceState = true;
+                if (!accepted)
+                {
+                    WarnRateLimited("marce-state-rejected", "Marce state request was rejected: " +
+                        (string.IsNullOrEmpty(reason) ? "Marce encounter is unavailable." : reason));
+                    QueueMarceStatePublication(actualState);
+                }
+                else if (actualState != desiredState)
+                {
+                    QueueMarceStatePublication(actualState);
+                }
+            }
+        }
+
+        private void QueueMarceStateIfChanged()
+        {
+            if (!_gameplaySessionActive || !_sessionReady || marceGame == null) return;
+            bool active = marceGame.IsCloudAbnormalActive;
+            if (_hasObservedMarceState && active == _lastObservedMarceState) return;
+            _lastObservedMarceState = active;
+            _hasObservedMarceState = true;
+            QueueMarceStatePublication(active);
+        }
+
+        private void QueueMarceStatePublication(bool active)
+        {
+            _lastObservedMarceState = active;
+            _hasObservedMarceState = true;
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = 3,
+                PublishedVersion = ++_marceStateVersion,
+                Topic = BuildFeedTopic(_username, marceTriggerFeedKey),
+                Payload = active ? "1" : "0"
+            });
+            _workerWake.Set();
+        }
+
+        private void QueueSmillyStateIfChanged()
+        {
+            if (!_gameplaySessionActive || !_sessionReady || smillyChase == null) return;
+            bool active = smillyChase.IsActive;
+            if (_hasObservedSmillyState && active == _lastObservedSmillyState) return;
+            _lastObservedSmillyState = active;
+            _hasObservedSmillyState = true;
+            QueueSmillyStatePublication(active);
+        }
+
+        private void QueueSmillyStatePublication(bool active)
+        {
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = 2,
+                PublishedVersion = ++_smillyStateVersion,
+                Topic = BuildFeedTopic(_username, smillyTriggerFeedKey),
+                Payload = active ? "1" : "0"
+            });
+            _workerWake.Set();
         }
 
         private void DrainWorkerSignals()
@@ -512,6 +759,12 @@ namespace NightShiftJanitor.Integrations.Adafruit
                             _localPublishQueued[i] = false;
                             _dirtyLocalStates[i] = false;
                         }
+                        _dayProgressQueued = false;
+                        _campaignProgressQueued = false;
+                        _hasPendingSmillyState = false;
+                        _hasObservedSmillyState = false;
+                        _hasPendingMarceState = false;
+                        _hasObservedMarceState = false;
                         ClearPendingRemoteCommands();
                         SetStatus(string.IsNullOrEmpty(signal.Detail) ? "Disconnected; reconnecting" : signal.Detail);
                         break;
@@ -550,6 +803,22 @@ namespace NightShiftJanitor.Integrations.Adafruit
                         }
                         break;
 
+                    case SignalKind.MessagePublishCompleted:
+                        if (signal.SessionGeneration == _sessionGeneration)
+                        {
+                            if (signal.BindingIndex == 0)
+                            {
+                                _dayProgressQueued = false;
+                                if (signal.Success && signal.PublishedVersion == _dayProgressVersion) _dayProgressDirty = false;
+                            }
+                            else if (signal.BindingIndex == 1)
+                            {
+                                _campaignProgressQueued = false;
+                                if (signal.Success && signal.PublishedVersion == _campaignProgressVersion) _campaignProgressDirty = false;
+                            }
+                        }
+                        break;
+
                     case SignalKind.WorkerStopped:
                         if (_lifecycleActive) SetStatus("Worker stopped");
                         break;
@@ -561,6 +830,27 @@ namespace NightShiftJanitor.Integrations.Adafruit
         {
             while (_incomingMessages.TryDequeue(out BridgeSignal message))
             {
+                if (message.SessionGeneration != _sessionGeneration) continue;
+                if (_triggerIndexByTopic.TryGetValue(message.Topic, out int triggerIndex))
+                {
+                    if (!_gameplaySessionActive || !_sessionReady) continue;
+                    if (!TryParseStatePayload(message.Payload, out bool desiredState))
+                    {
+                        WarnRateLimited("invalid-abnormal-state-" + triggerIndex,
+                            "Ignoring invalid abnormal toggle value. Expected 0 or 1.");
+                    }
+                    else if (triggerIndex == 0)
+                    {
+                        _pendingSmillyState = desiredState;
+                        _hasPendingSmillyState = true;
+                    }
+                    else
+                    {
+                        _pendingMarceState = desiredState;
+                        _hasPendingMarceState = true;
+                    }
+                    continue;
+                }
                 if (!_bindingIndexByTopic.TryGetValue(message.Topic, out int bindingIndex))
                 {
                     WarnRateLimited("unknown-topic", $"Ignoring unbound Adafruit topic '{message.Topic}'.");
@@ -655,9 +945,37 @@ namespace NightShiftJanitor.Integrations.Adafruit
             });
         }
 
+        private void PublishMessageOnWorker(NetworkCommand command, MqttClient client, int workerToken,
+            int connectionToken, int timeoutMilliseconds, float spacingSeconds, int maxPerMinute)
+        {
+            bool success = false;
+            try
+            {
+                if (command.SessionGeneration == Volatile.Read(ref _sessionGeneration) &&
+                    connectionToken == Volatile.Read(ref _activeConnectionGeneration) &&
+                    WaitForPublishSlot(command.SessionGeneration, workerToken, spacingSeconds, maxPerMinute))
+                {
+                    if (command.BindingIndex >= 2 && TryParseStatePayload(command.Payload, out bool state))
+                        RegisterExpectedEcho(command.Topic, state);
+                    success = PublishWithAcknowledgement(client, command.Topic, command.Payload, timeoutMilliseconds, workerToken);
+                }
+            }
+            finally
+            {
+                EnqueueSignal(new BridgeSignal
+                {
+                    Kind = SignalKind.MessagePublishCompleted,
+                    SessionGeneration = command.SessionGeneration,
+                    BindingIndex = command.BindingIndex,
+                    PublishedVersion = command.PublishedVersion,
+                    Success = success
+                });
+            }
+        }
+
         private void QueueSessionSnapshotOnWorker(NetworkCommand command, MqttClient client, ref bool subscribedThisConnection,
             int workerToken, int connectionToken, int connectTimeout, float spacingSeconds, int maxPerMinute,
-            string username, string[] feedKeys)
+            string username, string[] feedKeys, string[] triggerFeedKeys)
         {
             if (command.Snapshot == null || command.Snapshot.Length != feedKeys.Length) return;
 
@@ -668,9 +986,23 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
                 string topic = BuildFeedTopic(username, feedKeys[i]);
                 bool state = command.Snapshot[i];
-                RegisterExpectedEcho(topic, state);
+                if (subscribedThisConnection) RegisterExpectedEcho(topic, state);
                 if (!PublishWithAcknowledgement(client, topic, state ? "1" : "0", connectTimeout, workerToken))
                     throw new InvalidOperationException("Adafruit IO did not acknowledge a state publish.");
+            }
+
+            if (command.SnapshotTopics != null && command.SnapshotPayloads != null &&
+                command.SnapshotTopics.Length == command.SnapshotPayloads.Length)
+            {
+                for (int i = 0; i < command.SnapshotTopics.Length; i++)
+                {
+                    if (!IsCurrentSession(command.SessionGeneration) || !IsWorkerCurrent(workerToken)) return;
+                    if (!WaitForPublishSlot(command.SessionGeneration, workerToken, spacingSeconds, maxPerMinute)) return;
+                    if (subscribedThisConnection && TryParseStatePayload(command.SnapshotPayloads[i], out bool state))
+                        RegisterExpectedEcho(command.SnapshotTopics[i], state);
+                    if (!PublishWithAcknowledgement(client, command.SnapshotTopics[i], command.SnapshotPayloads[i], connectTimeout, workerToken))
+                        throw new InvalidOperationException("Adafruit IO did not acknowledge a progress snapshot.");
+                }
             }
 
             if (!IsCurrentSession(command.SessionGeneration) || !IsWorkerCurrent(workerToken) ||
@@ -678,7 +1010,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
             if (!subscribedThisConnection)
             {
-                SubscribeForSession(client, connectTimeout, workerToken, username, feedKeys);
+                SubscribeForSession(client, connectTimeout, workerToken, username, feedKeys,
+                    triggerFeedKeys);
                 subscribedThisConnection = true;
             }
 
@@ -690,19 +1023,24 @@ namespace NightShiftJanitor.Integrations.Adafruit
         }
 
         private void SubscribeForSession(MqttClient client, int timeoutMilliseconds, int workerToken,
-            string username, string[] feedKeys)
+            string username, string[] feedKeys, string[] triggerFeedKeys)
         {
-            string[] topics = new string[feedKeys.Length + 2];
+            string[] topics = new string[feedKeys.Length + triggerFeedKeys.Length + 2];
             byte[] qosLevels = new byte[topics.Length];
             for (int i = 0; i < feedKeys.Length; i++)
             {
                 topics[i] = BuildFeedTopic(username, feedKeys[i]);
                 qosLevels[i] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
             }
-            topics[feedKeys.Length] = username + "/errors";
-            topics[feedKeys.Length + 1] = username + "/throttle";
-            qosLevels[feedKeys.Length] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
-            qosLevels[feedKeys.Length + 1] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
+            for (int i = 0; i < triggerFeedKeys.Length; i++)
+            {
+                topics[feedKeys.Length + i] = BuildFeedTopic(username, triggerFeedKeys[i]);
+                qosLevels[feedKeys.Length + i] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
+            }
+            topics[topics.Length - 2] = username + "/errors";
+            topics[topics.Length - 1] = username + "/throttle";
+            qosLevels[topics.Length - 2] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
+            qosLevels[topics.Length - 1] = MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE;
 
             Interlocked.Exchange(ref _subscribeAckId, -1);
             _grantedQosLevels = null;
@@ -737,9 +1075,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
             int maxPerMinute = Mathf.Clamp(maxStatePublishesPerMinute, 1, 60);
             string[] feedKeys = new string[bindings.Count];
             for (int i = 0; i < bindings.Count; i++) feedKeys[i] = bindings[i].FeedKey;
+            string[] triggerFeedKeys = { smillyTriggerFeedKey, marceTriggerFeedKey };
 
             _worker = new Thread(() => NetworkWorkerLoop(workerToken, username, apiKey, timeout,
-                initialBackoff, maximumBackoff, spacing, maxPerMinute, feedKeys))
+                initialBackoff, maximumBackoff, spacing, maxPerMinute, feedKeys, triggerFeedKeys))
             {
                 IsBackground = true,
                 Name = "Adafruit IO MQTT"
@@ -750,7 +1089,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
         private void NetworkWorkerLoop(int workerToken, string username, string apiKey, int timeoutMilliseconds,
             float initialBackoffSeconds, float maximumBackoffSeconds, float spacingSeconds, int maxPerMinute,
-            string[] feedKeys)
+            string[] feedKeys, string[] triggerFeedKeys)
         {
             float nextBackoff = initialBackoffSeconds;
             while (IsWorkerCurrent(workerToken))
@@ -793,13 +1132,16 @@ namespace NightShiftJanitor.Integrations.Adafruit
                             {
                                 QueueSessionSnapshotOnWorker(command, client, ref subscribedThisConnection,
                                     workerToken, connectionToken, timeoutMilliseconds, spacingSeconds, maxPerMinute,
-                                    username, feedKeys);
+                                    username, feedKeys, triggerFeedKeys);
                             }
-                            else
+                            else if (command.Kind == CommandKind.PublishLocalState)
                             {
                                 QueueLocalPublicationsForVersion(command, client, workerToken, connectionToken,
                                     timeoutMilliseconds, spacingSeconds, maxPerMinute, username, feedKeys);
                             }
+                            else
+                                PublishMessageOnWorker(command, client, workerToken, connectionToken,
+                                    timeoutMilliseconds, spacingSeconds, maxPerMinute);
                         }
                         else
                         {
@@ -864,6 +1206,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             EnqueueSignal(new BridgeSignal
             {
                 Kind = SignalKind.IncomingMessage,
+                SessionGeneration = Volatile.Read(ref _sessionGeneration),
                 Topic = args.Topic,
                 Payload = payload
             });
@@ -1065,6 +1408,20 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     return false;
                 }
             }
+            string[] featureKeys = { smillyTriggerFeedKey, marceTriggerFeedKey, dayProgressFeedKey, campaignProgressFeedKey };
+            for (int i = 0; i < featureKeys.Length; i++)
+            {
+                if (!IsValidFeedKey(featureKeys[i]) || !feedKeys.Add(featureKeys[i]))
+                {
+                    error = "The abnormal/progress feed keys must be valid and unique alongside the seven light feeds.";
+                    return false;
+                }
+            }
+            if (smillyChase == null || marceGame == null || missionSystem == null)
+            {
+                error = "Assign SmillyChaseEncounter, MarceLittleGame and MissionSystem for the Adafruit features.";
+                return false;
+            }
             if (bootstrapper == null || stressEffects == null || dayTransition == null ||
                 lightEffectEvents == null || lightEffectEvents.Length != 2 ||
                 lightEffectEvents[0] == null || lightEffectEvents[1] == null)
@@ -1094,6 +1451,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private void BuildTopicLookup()
         {
             _bindingIndexByTopic.Clear();
+            _triggerIndexByTopic.Clear();
             if (bindings == null) return;
             for (int i = 0; i < bindings.Count; i++)
             {
@@ -1102,6 +1460,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
                 string topic = BuildFeedTopic(_username ?? "", binding.FeedKey);
                 if (!_bindingIndexByTopic.ContainsKey(topic)) _bindingIndexByTopic.Add(topic, i);
             }
+            if (IsValidFeedKey(smillyTriggerFeedKey))
+                _triggerIndexByTopic[BuildFeedTopic(_username ?? "", smillyTriggerFeedKey)] = 0;
+            if (IsValidFeedKey(marceTriggerFeedKey))
+                _triggerIndexByTopic[BuildFeedTopic(_username ?? "", marceTriggerFeedKey)] = 1;
         }
 
         private void ClearPendingCommands()
@@ -1110,6 +1472,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
             Array.Clear(_dirtyLocalStates, 0, _dirtyLocalStates.Length);
             Array.Clear(_localPublishQueued, 0, _localPublishQueued.Length);
             _localPublishTimes.Clear();
+            _dayProgressQueued = false;
+            _campaignProgressQueued = false;
         }
 
         private void ClearPendingRemoteCommands()
@@ -1191,6 +1555,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             isOn = false;
             return false;
         }
+
 
         internal static string BuildFeedTopic(string username, string feedKey)
         {
