@@ -45,7 +45,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             settings.agentClimb = 0.35f;
             settings.overrideVoxelSize = true;
             settings.voxelSize = 0.12f;
-            return NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
+            if (data != null) data.name = "SmillyChaseNavigation";
+            return data;
         }
     }
 }

@@ -18,10 +18,25 @@ using UnityEngine.UI;
 [InitializeOnLoad]
 public static class SmillyChaseSetupOnce
 {
-    static SmillyChaseSetupOnce() { EditorApplication.update += Run; }
+    static SmillyChaseSetupOnce()
+    {
+        EditorApplication.delayCall += RepairNavigationAssetName;
+        EditorApplication.update += Run;
+    }
+
+    public static void RepairNavigationAssetName()
+    {
+        const string path = "Assets/AddressableAssetsData/_Project/Settings/Stress/SmillyChaseNavigation.asset";
+        NavMeshData data = AssetDatabase.LoadAssetAtPath<NavMeshData>(path);
+        if (data == null || data.name == Path.GetFileNameWithoutExtension(path)) return;
+        data.name = Path.GetFileNameWithoutExtension(path);
+        EditorUtility.SetDirty(data);
+        AssetDatabase.SaveAssetIfDirty(data);
+        Debug.Log("[Smilly Chase] Repaired navigation asset name without rebuilding its baked data.");
+    }
     private static void Run()
     {
-        if (EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode || SessionState.GetBool("SmillyChaseSetup.7", false)) return;
+        if (Application.isBatchMode || EditorApplication.isCompiling || EditorApplication.isUpdating || EditorApplication.isPlayingOrWillChangePlaymode || SessionState.GetBool("SmillyChaseSetup.7", false)) return;
         Scene scene = SceneManager.GetActiveScene();
         if (scene.path != "Assets/Scenes/SampleScene.unity") return;
         var all = scene.GetRootGameObjects().SelectMany(t => t.GetComponentsInChildren<Transform>(true)).ToArray();

@@ -59,6 +59,16 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
         }
 
         [Test]
+        public void MqttTls12MappingRemainsSupportedAndSsl3IsRejected()
+        {
+            Assert.That(uPLibrary.Networking.M2Mqtt.MqttSslUtility.ToSslPlatformEnum(
+                uPLibrary.Networking.M2Mqtt.MqttSslProtocols.TLSv1_2),
+                Is.EqualTo(System.Security.Authentication.SslProtocols.Tls12));
+            Assert.Throws<ArgumentException>(() => uPLibrary.Networking.M2Mqtt.MqttSslUtility.ToSslPlatformEnum(
+                uPLibrary.Networking.M2Mqtt.MqttSslProtocols.SSLv3));
+        }
+
+        [Test]
         public void SampleSceneHasSevenExpectedBindingsAndExcludesAdjacentSwitch()
         {
             const string scenePath = "Assets/Scenes/SampleScene.unity";

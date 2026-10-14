@@ -102,6 +102,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void AuthoredNavigationAssetHasFilenameAsObjectName()
+        {
+            const string path = "Assets/AddressableAssetsData/_Project/Settings/Stress/SmillyChaseNavigation.asset";
+            var data = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.AI.NavMeshData>(path);
+            Assert.That(data, Is.Not.Null);
+            Assert.That(data.name, Is.EqualTo(System.IO.Path.GetFileNameWithoutExtension(path)));
+        }
+
+        [Test]
         public void ExternalEncounterReservationAllowsOnlyItsOwnerAndBlocksSaving()
         {
             var directorObject = new GameObject("Director reservation test");
