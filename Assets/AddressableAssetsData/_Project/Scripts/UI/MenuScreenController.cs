@@ -16,13 +16,17 @@ namespace NightShiftJanitor.UI
         private static readonly Color Background = new Color32(8, 16, 20, 255);
         private static readonly Color PanelColor = new Color32(17, 29, 35, 255);
         private static readonly Color ButtonColor = new Color32(20, 32, 39, 255);
-        private static readonly Color Gold = new Color32(209, 181, 108, 255);
-        private static readonly Color PrimaryText = new Color32(232, 236, 232, 255);
-        private static readonly Color SecondaryText = new Color32(164, 176, 180, 255);
-        private static readonly Color ErrorText = new Color32(184, 98, 98, 255);
+        private static readonly Color Gold = new Color32(245, 245, 239, 255);
+        private static readonly Color PrimaryText = new Color32(245, 245, 239, 255);
+        private static readonly Color SecondaryText = new Color32(210, 210, 208, 255);
+        private static readonly Color ErrorText = new Color32(255, 210, 210, 255);
 
         private DayBootstrapper _bootstrapper;
+        private MenuScreenView _menuViewPrefab;
+        private MenuScreenView _view;
+        private Font _menuFont;
         private GameObject _canvasRoot;
+        private RectTransform _designRoot;
         private GameObject _titleBackground;
         private GameObject _mainPanel;
         private GameObject _loadPanel;
@@ -66,6 +70,8 @@ namespace NightShiftJanitor.UI
         private AudioClip _buttonClickClip;
         private AudioSource _menuMusicSource;
         private AudioSource _menuButtonSource;
+
+        public void ConfigureViewPrefab(MenuScreenView prefab) => _menuViewPrefab = prefab;
 
         public void ConfigureAudio(AudioClip ambient, AudioClip hover, AudioClip click,
             AudioSource musicSource, AudioSource buttonSource)
@@ -111,6 +117,7 @@ namespace NightShiftJanitor.UI
         public void SetGameplayVisible(bool visible)
         {
             if (visible && _menuMusicSource != null) _menuMusicSource.Stop();
+            _view?.BackgroundPresenter?.SetMenuVisible(false);
             if (_titleBackground != null) _titleBackground.SetActive(!visible);
             if (_mainPanel != null) _mainPanel.SetActive(false);
             if (_loadPanel != null) _loadPanel.SetActive(false);
@@ -160,6 +167,252 @@ namespace NightShiftJanitor.UI
 
         private void Build()
         {
+            if (_menuViewPrefab == null)
+            {
+                const string message = "MenuScreenController needs a MenuScreenView prefab. Assign it on DayBootstrapper.";
+                Debug.LogError("[MenuScreenController] " + message, this);
+                throw new InvalidOperationException(message);
+            }
+
+            _view = Instantiate(_menuViewPrefab, transform, false);
+            _canvasRoot = _view.gameObject;
+            _menuFont = _view.MenuFont;
+            _designRoot = _view.DesignRoot;
+            _titleBackground = FindObject("BackgroundRoot");
+            _mainPanel = FindObject("MainPanel");
+            _loadPanel = FindObject("LoadGamePanel");
+            _settingsPanel = FindObject("SettingsPanel");
+            _pausePanel = FindObject("PauseMenu");
+            _pauseCard = FindObject("PausePanel");
+            _gameOverPanel = FindObject("GameOverMenu");
+            _status = _view.Find<Text>("Status");
+            _availability = _view.Find<Text>("PauseMenu/PausePanel/SaveAvailability");
+            _mainNewGameButton = FindButton("MainNewGame");
+            _loadButton = FindButton("LoadSelected");
+            _loadBackButton = FindButton("LoadBack");
+            _settingsBackButton = FindButton("SettingsBack");
+            _pauseResumeButton = FindButton("PauseResume");
+            _saveButton = FindButton("PauseSave");
+            _resolutionDropdown = FindDropdown("ResolutionDropdown");
+            _languageDropdown = FindDropdown("LanguageDropdown");
+            _sensitivitySlider = FindSlider("SensitivitySlider");
+            _sensitivityInput = _view.Find<InputField>("SettingsPanel/SensitivityValue");
+            _soundSlider = FindSlider("VolumeSlider");
+
+            if (_titleBackground == null || _designRoot == null || _mainPanel == null || _loadPanel == null || _settingsPanel == null ||
+                _pausePanel == null || _pauseCard == null || _gameOverPanel == null || _status == null ||
+                _mainNewGameButton == null || _loadButton == null || _loadBackButton == null ||
+                _settingsBackButton == null || _pauseResumeButton == null || _saveButton == null ||
+                _resolutionDropdown == null || _languageDropdown == null || _sensitivitySlider == null ||
+                _sensitivityInput == null || _soundSlider == null)
+                throw new InvalidOperationException("MenuScreenView prefab is missing a required named control.");
+
+            BindStaticButtons();
+            BindSettingsControls();
+            RefreshLocalizedTexts();
+            _view.BackgroundPresenter?.SetMenuVisible(false);
+        }
+
+#if UNITY_EDITOR
+        public GameObject BuildLayoutForPrefabGeneration()
+        {
+            BuildLayout();
+            return _canvasRoot;
+        }
+#endif
+
+        private GameObject FindObject(string name)
+        {
+            Transform found = _view.FindTransform(name);
+            return found != null ? found.gameObject : null;
+        }
+
+        private Button FindButton(string name)
+        {
+            Transform found = _view.FindTransform(name);
+            return found != null ? found.GetComponent<Button>() : null;
+        }
+
+        private Slider FindSlider(string name)
+        {
+            Transform found = _view.FindTransform(name);
+            return found != null ? found.GetComponent<Slider>() : null;
+        }
+
+        private Dropdown FindDropdown(string name)
+        {
+            Transform found = _view.FindTransform(name);
+            return found != null ? found.GetComponent<Dropdown>() : null;
+        }
+
+        private void BindStaticButtons()
+        {
+            BindButton(FindButton("MainNewGame"), BeginNewGame);
+            BindButton(FindButton("MainLoad"), OpenLoad);
+            BindButton(FindButton("MainSettings"), () => OpenSettings(false));
+            BindButton(FindButton("MainQuit"), ConfirmQuit);
+            BindButton(_loadButton, LoadSelected);
+            BindButton(_loadBackButton, ShowMain);
+            BindButton(FindButton("SettingsDefaults"), ResetSettings);
+            BindButton(FindButton("SettingsApply"), ApplySettings);
+            BindButton(_settingsBackButton, CloseSettings);
+            BindButton(_pauseResumeButton, Resume);
+            BindButton(FindButton("PauseSettings"), () => OpenSettings(true));
+            BindButton(_saveButton, SaveCurrent);
+            BindButton(FindButton("PauseReturn"), ConfirmReturn);
+            BindButton(FindButton("GameOverReturn"), () => _bootstrapper?.ReturnToMenu());
+        }
+
+        private void RefreshLocalizedTexts()
+        {
+            SetText("BackgroundRoot/Atmosphere", L("CA ĐÊM  •  KHU VỰC 04", "NIGHT SHIFT  •  SECTOR 04"));
+            SetText("BackgroundRoot/Tagline", L("Một ca trực bình thường.\nCho đến khi nó không còn bình thường.", "A routine shift.\nUntil it isn't."));
+            SetButtonLabel("MainNewGame", L("Trò chơi mới", "New Game"));
+            SetButtonLabel("MainLoad", L("Tải trò chơi", "Load Game"));
+            SetButtonLabel("MainSettings", L("Cài đặt", "Settings"));
+            SetButtonLabel("MainQuit", L("Thoát trò chơi", "Quit Game"));
+            SetText("LoadGamePanel/Header", L("TẢI TRÒ CHƠI", "LOAD GAME"));
+            SetButtonLabel("LoadSelected", L("Tải bản đã chọn", "Load Selected"));
+            SetButtonLabel("LoadBack", L("Quay lại", "Back"));
+            SetText("SettingsPanel/Header", L("CÀI ĐẶT", "SETTINGS"));
+            SetText("SettingsPanel/SensitivityLabel", L("Độ nhạy", "Sensitivity"));
+            SetText("SettingsPanel/SensitivityRange", "0.01 – 10");
+            SetText("SettingsPanel/GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"));
+            SetText("SettingsPanel/BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"));
+            SetText("SettingsPanel/SoundLabel", L("Âm lượng", "Sound"));
+            SetText("SettingsPanel/ResolutionLabel", L("Độ phân giải", "Resolution"));
+            SetText("SettingsPanel/LanguageLabel", L("Ngôn ngữ", "Language"));
+            SetButtonLabel("SettingsDefaults", L("Mặc định", "Defaults"));
+            SetButtonLabel("SettingsApply", L("Áp dụng", "Apply"));
+            SetButtonLabel("SettingsBack", L("Quay lại", "Back"));
+            SetText("PauseMenu/PausePanel/Header", L("TẠM DỪNG", "PAUSED"));
+            SetButtonLabel("PauseResume", L("Tiếp tục", "Resume"));
+            SetButtonLabel("PauseSettings", L("Cài đặt", "Settings"));
+            SetButtonLabel("PauseSave", L("Lưu trò chơi", "Save Game"));
+            SetButtonLabel("PauseReturn", L("Trở về menu", "Return to Menu"));
+            SetText("GameOverMenu/GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"));
+            SetText("GameOverMenu/GameOverMessage", L("Bạn đã gục ngã trong ca đêm.", "You fainted during the night shift."));
+            SetButtonLabel("GameOverReturn", L("Trở về menu", "Return to Menu"));
+        }
+
+        private void SetText(string path, string value)
+        {
+            Text text = _view != null ? _view.Find<Text>(path) : null;
+            if (text != null) text.text = value;
+        }
+
+        private void SetButtonLabel(string name, string value)
+        {
+            Button button = FindButton(name);
+            Text label = button != null ? button.GetComponentInChildren<Text>(true) : null;
+            if (label != null) label.text = value.ToUpperInvariant();
+        }
+
+        private void BindSettingsControls()
+        {
+            ConfigureSliderVisual(_sensitivitySlider);
+            ConfigureSliderVisual(_soundSlider);
+            _sensitivitySlider.SetValueWithoutNotify(_settingsEditing ? _draftSensitivity :
+                PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f));
+            _sensitivityInput.SetTextWithoutNotify(_sensitivitySlider.value.ToString("0.###", CultureInfo.InvariantCulture));
+            _soundSlider.SetValueWithoutNotify(_settingsEditing ? _draftVolume :
+                PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100f));
+            _sensitivitySlider.onValueChanged.AddListener(SetDraftSensitivity);
+            _sensitivityInput.onEndEdit.AddListener(value =>
+            {
+                if (!_settingsEditing) return;
+                if (float.TryParse(value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                    && !float.IsNaN(number) && !float.IsInfinity(number))
+                    SetDraftSensitivity(number);
+                else _sensitivityInput.SetTextWithoutNotify(_draftSensitivity.ToString("0.###", CultureInfo.InvariantCulture));
+            });
+            _soundSlider.onValueChanged.AddListener(value =>
+            {
+                if (!_settingsEditing) return;
+                _draftVolume = value;
+                AudioListener.volume = value / 100f;
+            });
+            PopulateResolutions(_resolutionDropdown);
+            _languageDropdown.options = new List<Dropdown.OptionData>
+            {
+                new Dropdown.OptionData("Tiếng Việt"), new Dropdown.OptionData("English")
+            };
+            _languageDropdown.SetValueWithoutNotify(_settingsEditing ? _draftLanguage : Language);
+            _languageDropdown.onValueChanged.AddListener(value =>
+            {
+                _draftLanguage = value;
+                _settingsEditing = true;
+                NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
+            });
+        }
+
+        private void ConfigureSliderVisual(Slider slider)
+        {
+            if (slider == null || _view == null) return;
+            Image handle = slider.targetGraphic as Image;
+            if (handle == null) return;
+            if (_view.SliderHandleNormal != null) handle.sprite = _view.SliderHandleNormal;
+            handle.type = Image.Type.Sliced;
+            handle.color = Color.white;
+            EventTrigger trigger = handle.GetComponent<EventTrigger>();
+            if (trigger == null) trigger = handle.gameObject.AddComponent<EventTrigger>();
+            trigger.triggers.Clear();
+            bool pressed = false;
+            AddPointerEvent(trigger, EventTriggerType.PointerEnter, _ =>
+            {
+                if (!pressed && _view.SliderHandleHover != null) handle.sprite = _view.SliderHandleHover;
+            });
+            AddPointerEvent(trigger, EventTriggerType.PointerExit, _ =>
+            {
+                if (!pressed && _view.SliderHandleNormal != null) handle.sprite = _view.SliderHandleNormal;
+            });
+            AddPointerEvent(trigger, EventTriggerType.PointerDown, _ =>
+            {
+                pressed = true;
+                if (_view.SliderHandlePressed != null) handle.sprite = _view.SliderHandlePressed;
+            });
+            AddPointerEvent(trigger, EventTriggerType.PointerUp, eventData =>
+            {
+                pressed = false;
+                PointerEventData pointer = eventData as PointerEventData;
+                bool hovering = pointer != null && RectTransformUtility.RectangleContainsScreenPoint(
+                    handle.rectTransform, pointer.position, pointer.pressEventCamera);
+                Sprite stateSprite = hovering ? _view.SliderHandleHover : _view.SliderHandleNormal;
+                if (stateSprite != null) handle.sprite = stateSprite;
+            });
+        }
+
+        private static void AddPointerEvent(EventTrigger trigger, EventTriggerType type, Action<BaseEventData> callback)
+        {
+            EventTrigger.Entry entry = new EventTrigger.Entry { eventID = type };
+            entry.callback.AddListener(data => callback?.Invoke(data));
+            trigger.triggers.Add(entry);
+        }
+
+        private void BindButton(Button button, Action onClick)
+        {
+            if (button == null) return;
+            button.onClick.AddListener(() =>
+            {
+                if (_menuButtonSource != null && _buttonClickClip != null)
+                    _menuButtonSource.PlayOneShot(_buttonClickClip);
+            });
+            button.onClick.AddListener(() => onClick?.Invoke());
+
+            EventTrigger trigger = button.GetComponent<EventTrigger>();
+            if (trigger == null) trigger = button.gameObject.AddComponent<EventTrigger>();
+            EventTrigger.Entry hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            hoverEntry.callback.AddListener(_ =>
+            {
+                if (button.IsActive() && button.IsInteractable() &&
+                    _menuButtonSource != null && _buttonHoverClip != null)
+                    _menuButtonSource.PlayOneShot(_buttonHoverClip);
+            });
+            trigger.triggers.Add(hoverEntry);
+        }
+
+        private void BuildLayout()
+        {
             _canvasRoot = new GameObject("MenuScreenUI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _canvasRoot.transform.SetParent(transform, false);
             Canvas canvas = _canvasRoot.GetComponent<Canvas>();
@@ -172,8 +425,13 @@ namespace NightShiftJanitor.UI
 
             GameObject background = Rect("BackgroundRoot", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Background);
             _titleBackground = background;
+            GameObject design = Rect("DesignRoot", _canvasRoot.transform, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(1920, 1080), Color.clear);
+            _designRoot = RectTransformOf(design);
+            design.GetComponent<Image>().enabled = false;
+            design.GetComponent<Image>().raycastTarget = false;
             RectTransform rightPanel = RectTransformOf(Rect("RightPanel", background.transform, Vector2.zero, Vector2.one,
-                Vector2.zero, Vector2.zero, new Color32(10, 22, 28, 255)));
+                Vector2.zero, Vector2.zero, new Color32(0, 0, 0, 54)));
             rightPanel.offsetMin = new Vector2(622, 0);
             Rect("GoldRule", background.transform, Vector2.zero, new Vector2(0, 1), new Vector2(620, 0), new Vector2(3, 0), Gold);
             RectTransform topAccent = RectTransformOf(Rect("TopAccent", background.transform, new Vector2(0, .78f), new Vector2(1, .782f),
@@ -189,19 +447,20 @@ namespace NightShiftJanitor.UI
             tagline.rectTransform.offsetMin = new Vector2(684, 0);
             tagline.rectTransform.offsetMax = new Vector2(-96, 0);
 
-            _mainPanel = Rect("MainPanel", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
+            _mainPanel = Rect("MainPanel", _designRoot, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
             RectTransform logoRect = RectTransformOf(Rect("LogoBlock", _mainPanel.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(96, -76), new Vector2(640, 190), Color.clear));
             logoRect.pivot = new Vector2(0, 1);
             AddText(logoRect, "Logo", "NIGHT SHIFT", 64, PrimaryText, Vector2.zero, Vector2.one, TextAnchor.MiddleLeft, FontStyle.Bold);
             AddText(logoRect, "Subtitle", "JANITOR", 30, Gold, new Vector2(0, .05f), new Vector2(.52f, .42f), TextAnchor.MiddleRight, FontStyle.Bold);
             Rect("LogoUnderline", logoRect, new Vector2(0, .01f), new Vector2(.72f, .025f), Vector2.zero, Vector2.zero, Gold);
 
-            GameObject buttonGroup = Rect("ButtonGroup", _mainPanel.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(96, -328), new Vector2(430, 380), Color.clear);
+            GameObject buttonGroup = Rect("ButtonGroup", _mainPanel.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(96, -440), new Vector2(460, 440), Color.clear);
             RectTransformOf(buttonGroup).pivot = new Vector2(0, 1);
-            _mainNewGameButton = AddButton(buttonGroup.transform, L("Trò chơi mới", "New Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(215, -32), new Vector2(430, 64), BeginNewGame);
-            AddButton(buttonGroup.transform, L("Tải trò chơi", "Load Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(215, -112), new Vector2(430, 64), OpenLoad);
-            AddButton(buttonGroup.transform, L("Cài đặt", "Settings"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(215, -192), new Vector2(430, 64), () => OpenSettings(false));
-            AddButton(buttonGroup.transform, L("Thoát trò chơi", "Quit Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(215, -272), new Vector2(430, 64), ConfirmQuit);
+            _mainNewGameButton = AddButton(buttonGroup.transform, L("Trò chơi mới", "New Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -42), new Vector2(460, 86), BeginNewGame);
+            _mainNewGameButton.name = "MainNewGame";
+            AddButton(buttonGroup.transform, L("Tải trò chơi", "Load Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -148), new Vector2(460, 86), OpenLoad).name = "MainLoad";
+            AddButton(buttonGroup.transform, L("Cài đặt", "Settings"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -254), new Vector2(460, 86), () => OpenSettings(false)).name = "MainSettings";
+            AddButton(buttonGroup.transform, L("Thoát trò chơi", "Quit Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -360), new Vector2(460, 86), ConfirmQuit).name = "MainQuit";
             Text version = AddText(_mainPanel.transform, "Version", "NIGHT SHIFT JANITOR  •  " + Application.version, 16, SecondaryText,
                 new Vector2(0, 0), new Vector2(.45f, .08f), TextAnchor.MiddleLeft);
             version.rectTransform.offsetMin = new Vector2(96, 40);
@@ -209,6 +468,7 @@ namespace NightShiftJanitor.UI
             BuildLoadPanel();
             BuildSettingsPanel();
             BuildPausePanel();
+            BuildGameOverPanel();
             _status = AddText(_canvasRoot.transform, "Status", string.Empty, 18, ErrorText,
                 new Vector2(.04f, .02f), new Vector2(.58f, .08f), TextAnchor.MiddleLeft);
             _status.raycastTarget = false;
@@ -219,21 +479,26 @@ namespace NightShiftJanitor.UI
             _loadPanel = Panel("LoadGamePanel");
             AddText(_loadPanel.transform, "Header", L("TẢI TRÒ CHƠI", "LOAD GAME"), 34, Gold,
                 new Vector2(.08f, .84f), new Vector2(.92f, .95f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            RefreshLoadCards();
+            GameObject slots = Rect("SlotsContainer", _loadPanel.transform, new Vector2(.08f, .20f), new Vector2(.92f, .80f),
+                Vector2.zero, Vector2.zero, Color.clear);
+            slots.GetComponent<Image>().raycastTarget = false;
             _loadButton = AddButton(_loadPanel.transform, L("Tải bản đã chọn", "Load Selected"), new Vector2(.51f, .06f), new Vector2(.72f, .15f), Vector2.zero, Vector2.zero, LoadSelected);
+            _loadButton.name = "LoadSelected";
             _loadBackButton = AddButton(_loadPanel.transform, L("Quay lại", "Back"), new Vector2(.74f, .06f), new Vector2(.92f, .15f), Vector2.zero, Vector2.zero, () => ShowMain());
+            _loadBackButton.name = "LoadBack";
         }
 
         private void RefreshLoadCards()
         {
             if (_loadPanel == null) return;
-            Transform old = _loadPanel.transform.Find("SlotsContainer");
-            if (old != null) Destroy(old.gameObject);
+            Transform container = _loadPanel.transform.Find("SlotsContainer");
+            if (container == null) return;
+            for (int i = container.childCount - 1; i >= 0; i--)
+                Destroy(container.GetChild(i).gameObject);
             _loadCardIds.Clear();
-            GameObject container = Rect("SlotsContainer", _loadPanel.transform, new Vector2(.08f, .23f), new Vector2(.92f, .81f), Vector2.zero, Vector2.zero, Color.clear);
             if (!SaveManager.TryGetSaveSlots(out SaveSlotInfo[] slots, out string loadError))
             {
-                AddText(container.transform, "LoadError", L("Không thể đọc danh sách bản lưu.", "Could not read the save list."), 22, ErrorText,
+                AddText(container, "LoadError", L("Không thể đọc danh sách bản lưu.", "Could not read the save list."), 22, ErrorText,
                     Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
                 if (_loadButton != null) _loadButton.interactable = false;
                 Debug.LogWarning($"[MenuScreenController] Could not list save slots: {loadError}");
@@ -244,7 +509,7 @@ namespace NightShiftJanitor.UI
             if (_loadButton != null) _loadButton.interactable = !string.IsNullOrEmpty(_selectedSaveId);
             if (slots.Length == 0)
             {
-                AddText(container.transform, "EmptyState", L("Chưa có bản lưu có thể tải", "No saves are available"), 23, SecondaryText,
+                AddText(container, "EmptyState", L("Chưa có bản lưu có thể tải", "No saves are available"), 23, SecondaryText,
                     Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
                 return;
             }
@@ -253,23 +518,36 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < shown; i++)
             {
                 SaveSlotInfo slot = slots[i];
-                int cardIndex = i;
                 string title = string.Format(L("NGÀY {0}", "DAY {0}"), slot.Day);
                 string detail = string.Format(L("Giờ {0}   •   Lưu lúc {1:dd/MM/yyyy HH:mm}   •   Căng thẳng {2}   •   Tiền {3}", "Shift {0}   •   Saved {1:yyyy-MM-dd HH:mm}   •   Stress {2}   •   Money {3}"), slot.GameTime, slot.SavedAtLocal, slot.Stress, slot.Money);
                 string stateBadge = slot.HasResumeState ? L("GIỮA CA", "MID-SHIFT") : L("ĐẦU NGÀY", "CHECKPOINT");
                 string badge = slot.Completed ? L("ĐÃ HOÀN THÀNH", "COMPLETED") :
                     slot.SourceVersion < PlayerSaveData.CurrentSaveVersion ? L("BẢN LƯU CŨ", "OLDER SAVE") + "  •  " + stateBadge :
                     (i == 0 ? L("MỚI NHẤT", "LATEST") + "  •  " : string.Empty) + stateBadge;
-                Button card = AddButton(container.transform, title + "     " + badge + "\n" + detail, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -72 - i * 150), new Vector2(0, 132), () =>
+                if (_view == null || _view.SaveSlotTemplate == null)
+                {
+                    Debug.LogError("[MenuScreenController] MenuScreenView is missing its SaveSlotCard prefab.");
+                    continue;
+                }
+
+                SaveSlotCardView cardView = Instantiate(_view.SaveSlotTemplate, container, false);
+                cardView.gameObject.SetActive(true);
+                cardView.gameObject.name = "SaveSlot_" + i;
+                RectTransform cardRect = RectTransformOf(cardView.gameObject);
+                cardRect.anchorMin = new Vector2(0, 1);
+                cardRect.anchorMax = new Vector2(1, 1);
+                cardRect.pivot = new Vector2(.5f, 1);
+                cardRect.anchoredPosition = new Vector2(0, -i * 216f);
+                cardRect.sizeDelta = new Vector2(0, 190);
+                cardView.Set(title, badge, detail, !slot.Completed, slot.SaveId == _selectedSaveId);
+                Button card = cardView.Button;
+                BindButton(card, () =>
                 {
                     if (slot.Completed) return;
                     _selectedSaveId = slot.SaveId;
                     UpdateLoadCardSelection();
                     ShowStatus(L("Đã chọn bản lưu.", "Save selected."), false);
                 });
-                card.interactable = !slot.Completed;
-                card.gameObject.name = "SaveSlot_" + i;
-                card.GetComponent<Image>().color = slot.SaveId == _selectedSaveId ? new Color32(39, 56, 62, 255) : ButtonColor;
                 _loadCardIds[card] = slot.SaveId;
             }
         }
@@ -279,8 +557,8 @@ namespace NightShiftJanitor.UI
             foreach (KeyValuePair<Button, string> pair in _loadCardIds)
             {
                 if (pair.Key == null) continue;
-                Image image = pair.Key.GetComponent<Image>();
-                if (image != null) image.color = pair.Value == _selectedSaveId ? new Color32(39, 56, 62, 255) : ButtonColor;
+                SaveSlotCardView card = pair.Key.GetComponent<SaveSlotCardView>();
+                if (card != null) card.SetSelected(pair.Value == _selectedSaveId);
             }
             if (_loadButton != null) _loadButton.interactable = !string.IsNullOrEmpty(_selectedSaveId);
         }
@@ -334,10 +612,12 @@ namespace NightShiftJanitor.UI
 
             AddText(_settingsPanel.transform, "ResolutionLabel", L("Độ phân giải", "Resolution"), 21, PrimaryText, new Vector2(.57f, .51f), new Vector2(.88f, .58f), TextAnchor.MiddleLeft);
             _resolutionDropdown = AddDropdown(_settingsPanel.transform, new Vector2(.57f, .43f), new Vector2(.88f, .50f));
+            _resolutionDropdown.gameObject.name = "ResolutionDropdown";
             PopulateResolutions(_resolutionDropdown);
 
             AddText(_settingsPanel.transform, "LanguageLabel", L("Ngôn ngữ", "Language"), 21, PrimaryText, new Vector2(.57f, .31f), new Vector2(.88f, .38f), TextAnchor.MiddleLeft);
             _languageDropdown = AddDropdown(_settingsPanel.transform, new Vector2(.57f, .23f), new Vector2(.88f, .30f));
+            _languageDropdown.gameObject.name = "LanguageDropdown";
             _languageDropdown.options = new List<Dropdown.OptionData> { new Dropdown.OptionData("Tiếng Việt"), new Dropdown.OptionData("English") };
             _languageDropdown.SetValueWithoutNotify(Language);
             _languageDropdown.onValueChanged.AddListener(value =>
@@ -347,28 +627,44 @@ namespace NightShiftJanitor.UI
                 NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
             });
 
-            AddButton(_settingsPanel.transform, L("Mặc định", "Defaults"), new Vector2(.08f, .06f), new Vector2(.28f, .15f), Vector2.zero, Vector2.zero, ResetSettings);
-            AddButton(_settingsPanel.transform, L("Áp dụng", "Apply"), new Vector2(.51f, .06f), new Vector2(.72f, .15f), Vector2.zero, Vector2.zero, ApplySettings);
+            AddButton(_settingsPanel.transform, L("Mặc định", "Defaults"), new Vector2(.08f, .06f), new Vector2(.28f, .15f), Vector2.zero, Vector2.zero, ResetSettings).name = "SettingsDefaults";
+            AddButton(_settingsPanel.transform, L("Áp dụng", "Apply"), new Vector2(.51f, .06f), new Vector2(.72f, .15f), Vector2.zero, Vector2.zero, ApplySettings).name = "SettingsApply";
             _settingsBackButton = AddButton(_settingsPanel.transform, L("Quay lại", "Back"), new Vector2(.74f, .06f), new Vector2(.92f, .15f), Vector2.zero, Vector2.zero, CloseSettings);
+            _settingsBackButton.name = "SettingsBack";
         }
 
         private void BuildPausePanel()
         {
             _pausePanel = Rect("PauseMenu", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .65f));
-            _pauseCard = Rect("PausePanel", _pausePanel.transform, new Vector2(.34f, .25f), new Vector2(.66f, .75f), Vector2.zero, Vector2.zero, PanelColor);
+            _pauseCard = Rect("PausePanel", _pausePanel.transform, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
+                Vector2.zero, new Vector2(680, 640), PanelColor);
             AddText(_pauseCard.transform, "Header", L("TẠM DỪNG", "PAUSED"), 34, Gold,
                 new Vector2(.08f, .80f), new Vector2(.92f, .94f), TextAnchor.MiddleCenter, FontStyle.Bold);
             _pauseResumeButton = AddButton(_pauseCard.transform, L("Tiếp tục", "Resume"), new Vector2(.12f, .64f), new Vector2(.88f, .75f), Vector2.zero, Vector2.zero, Resume);
-            AddButton(_pauseCard.transform, L("Cài đặt", "Settings"), new Vector2(.12f, .50f), new Vector2(.88f, .61f), Vector2.zero, Vector2.zero, () => OpenSettings(true));
+            _pauseResumeButton.name = "PauseResume";
+            AddButton(_pauseCard.transform, L("Cài đặt", "Settings"), new Vector2(.12f, .50f), new Vector2(.88f, .61f), Vector2.zero, Vector2.zero, () => OpenSettings(true)).name = "PauseSettings";
             _saveButton = AddButton(_pauseCard.transform, L("Lưu trò chơi", "Save Game"), new Vector2(.12f, .36f), new Vector2(.88f, .47f), Vector2.zero, Vector2.zero, SaveCurrent);
-            AddButton(_pauseCard.transform, L("Trở về menu", "Return to Menu"), new Vector2(.12f, .22f), new Vector2(.88f, .33f), Vector2.zero, Vector2.zero, ConfirmReturn);
+            _saveButton.name = "PauseSave";
+            AddButton(_pauseCard.transform, L("Trở về menu", "Return to Menu"), new Vector2(.12f, .22f), new Vector2(.88f, .33f), Vector2.zero, Vector2.zero, ConfirmReturn).name = "PauseReturn";
             _availability = AddText(_pauseCard.transform, "SaveAvailability", string.Empty, 15, SecondaryText,
-                new Vector2(.1f, .08f), new Vector2(.9f, .18f), TextAnchor.MiddleCenter);
+                new Vector2(.1f, .07f), new Vector2(.9f, .18f), TextAnchor.MiddleCenter);
+        }
+
+        private void BuildGameOverPanel()
+        {
+            _gameOverPanel = Panel("GameOverMenu");
+            AddText(_gameOverPanel.transform, "GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"), 42, Gold,
+                new Vector2(.15f, .58f), new Vector2(.85f, .76f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            AddText(_gameOverPanel.transform, "GameOverMessage", L("Bạn đã gục ngã trong ca đêm.", "You fainted during the night shift."), 24, PrimaryText,
+                new Vector2(.15f, .45f), new Vector2(.85f, .58f), TextAnchor.MiddleCenter);
+            AddButton(_gameOverPanel.transform, L("Trở về menu", "Return to Menu"), new Vector2(.36f, .30f), new Vector2(.64f, .40f), Vector2.zero, Vector2.zero,
+                () => _bootstrapper?.ReturnToMenu()).name = "GameOverReturn";
         }
 
         private GameObject Panel(string name)
         {
-            GameObject panel = Rect(name, _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, PanelColor);
+            Transform parent = _designRoot != null ? _designRoot : _canvasRoot.transform;
+            GameObject panel = Rect(name, parent, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, PanelColor);
             return panel;
         }
 
@@ -697,11 +993,31 @@ namespace NightShiftJanitor.UI
             if (_dialog != null) Destroy(_dialog);
             _focusBeforeDialog = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _dialog = Rect("ConfirmationDialog", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .72f));
-            GameObject card = Rect("DialogPanel", _dialog.transform, new Vector2(.27f, .32f), new Vector2(.73f, .70f), Vector2.zero, Vector2.zero, PanelColor);
-            AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), 28, Gold,
-                new Vector2(.07f, .72f), new Vector2(.93f, .91f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            AddText(card.transform, "DialogMessage", message, 20, PrimaryText,
-                new Vector2(.08f, .35f), new Vector2(.92f, .70f), TextAnchor.MiddleCenter);
+            GameObject card = Rect("DialogPanel", _dialog.transform, new Vector2(.20f, .23f), new Vector2(.80f, .77f), Vector2.zero, Vector2.zero, PanelColor);
+            Image cardImage = card.GetComponent<Image>();
+            if (_view != null && _view.DialogSurface != null)
+            {
+                cardImage.sprite = _view.DialogSurface;
+                cardImage.type = Image.Type.Sliced;
+                cardImage.pixelsPerUnitMultiplier = 4f;
+                cardImage.color = Color.white;
+            }
+            if (_view != null && _view.PauseFrame != null)
+            {
+                GameObject frame = Rect("DialogFrame", card.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.white);
+                Image frameImage = frame.GetComponent<Image>();
+                frameImage.sprite = _view.PauseFrame;
+                frameImage.type = Image.Type.Sliced;
+                frameImage.pixelsPerUnitMultiplier = 4f;
+                frameImage.raycastTarget = false;
+            }
+            GameObject readingSurface = Rect("DialogReadingSurface", card.transform,
+                new Vector2(.07f, .32f), new Vector2(.93f, .87f), Vector2.zero, Vector2.zero, new Color(0, 0, 0, .88f));
+            readingSurface.GetComponent<Image>().raycastTarget = false;
+            AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), 40, Gold,
+                new Vector2(.07f, .70f), new Vector2(.93f, .87f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            AddText(card.transform, "DialogMessage", message, 28, PrimaryText,
+                new Vector2(.08f, .34f), new Vector2(.92f, .68f), TextAnchor.MiddleCenter, FontStyle.Bold);
             GameObject row = Rect("DialogButtons", card.transform, new Vector2(.05f, .08f), new Vector2(.95f, .28f), Vector2.zero, Vector2.zero, Color.clear);
             int count = thirdLabel == null ? 2 : 3;
             float width = .94f / count;
@@ -859,6 +1175,7 @@ namespace NightShiftJanitor.UI
             if (_settingsPanel != null) _settingsPanel.SetActive(_settingsPanel == active);
             if (_pausePanel != null) _pausePanel.SetActive(_pausePanel == active);
             if (_gameOverPanel != null) _gameOverPanel.SetActive(_gameOverPanel == active);
+            _view?.BackgroundPresenter?.SetMenuVisible(active == _mainPanel);
             if (EventSystem.current == null) return;
             Button focus = active == _mainPanel ? _mainNewGameButton :
                 active == _loadPanel ? (_loadButton != null && _loadButton.interactable ? _loadButton : _loadBackButton) :
@@ -910,8 +1227,9 @@ namespace NightShiftJanitor.UI
             RectTransform rect = (RectTransform)go.transform;
             rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
             Text text = go.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.text = value; text.fontSize = size; text.color = color; text.alignment = alignment; text.fontStyle = style;
+            text.font = _menuFont != null ? _menuFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.text = value; text.fontSize = Mathf.Max(size, 24); text.color = color; text.alignment = alignment;
+            text.fontStyle = style == FontStyle.Normal ? FontStyle.Bold : style;
             text.horizontalOverflow = HorizontalWrapMode.Wrap; text.verticalOverflow = VerticalWrapMode.Overflow; text.raycastTarget = false;
             return text;
         }
@@ -919,35 +1237,24 @@ namespace NightShiftJanitor.UI
         private Button AddButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax,
             Vector2 position, Vector2 size, Action onClick)
         {
-            GameObject go = new GameObject("MenuButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            go.transform.SetParent(parent, false);
+            Button prefab = _view != null ? _view.InsetButtonPrefab : null;
+            GameObject go = prefab != null
+                ? Instantiate(prefab.gameObject, parent, false)
+                : new GameObject("MenuButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            go.name = "MenuButton";
+            if (go.transform.parent != parent) go.transform.SetParent(parent, false);
             RectTransform rect = (RectTransform)go.transform;
             rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.pivot = new Vector2(.5f, .5f);
             rect.anchoredPosition = position; rect.sizeDelta = size;
-            Image image = go.GetComponent<Image>(); image.color = ButtonColor;
-            Button button = go.GetComponent<Button>(); button.targetGraphic = image;
-            ColorBlock colors = button.colors;
-            colors.normalColor = ButtonColor; colors.highlightedColor = new Color32(39, 56, 62, 255);
-            colors.selectedColor = colors.highlightedColor; colors.pressedColor = new Color32(52, 71, 71, 255);
-            colors.disabledColor = new Color32(20, 32, 39, 115); colors.fadeDuration = .15f; button.colors = colors;
-            Rect("AccentLine", go.transform, new Vector2(0, 0), new Vector2(0, 1), new Vector2(2, 0), new Vector2(4, 0), Gold).GetComponent<Image>().raycastTarget = false;
-            Text text = AddText(go.transform, "Label", label, 20, PrimaryText, new Vector2(.055f, 0), new Vector2(.96f, 1), TextAnchor.MiddleLeft, FontStyle.Normal);
-            text.raycastTarget = false;
-            EventTrigger hoverTrigger = go.AddComponent<EventTrigger>();
-            EventTrigger.Entry hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            hoverEntry.callback.AddListener(_ =>
-            {
-                if (button.IsActive() && button.IsInteractable() &&
-                    _menuButtonSource != null && _buttonHoverClip != null)
-                    _menuButtonSource.PlayOneShot(_buttonHoverClip);
-            });
-            hoverTrigger.triggers.Add(hoverEntry);
-            button.onClick.AddListener(() =>
-            {
-                if (_menuButtonSource != null && _buttonClickClip != null)
-                    _menuButtonSource.PlayOneShot(_buttonClickClip);
-            });
-            button.onClick.AddListener(() => onClick?.Invoke());
+            Image image = go.GetComponent<Image>();
+            Button button = go.GetComponent<Button>();
+            if (button == null) button = go.AddComponent<Button>();
+            if (button.targetGraphic == null && image != null) button.targetGraphic = image;
+            Text text = go.GetComponentInChildren<Text>(true);
+            if (text == null) text = AddText(go.transform, "Label", label, 20, PrimaryText,
+                new Vector2(.055f, 0), new Vector2(.96f, 1), TextAnchor.MiddleLeft, FontStyle.Normal);
+            else text.text = label.ToUpperInvariant();
+            BindButton(button, onClick);
             return button;
         }
 
@@ -970,7 +1277,8 @@ namespace NightShiftJanitor.UI
             Dropdown dropdown = root.AddComponent<Dropdown>();
             dropdown.targetGraphic = root.GetComponent<Image>();
             Text caption = AddText(root.transform, "Caption", string.Empty, 17, PrimaryText, new Vector2(.05f, 0), new Vector2(.92f, 1), TextAnchor.MiddleLeft);
-            AddText(root.transform, "Arrow", "▼", 16, Gold, new Vector2(.90f, 0), Vector2.one, TextAnchor.MiddleCenter);
+            GameObject arrow = Rect("Arrow", root.transform, new Vector2(.89f, .18f), new Vector2(.96f, .82f), Vector2.zero, Vector2.zero, Color.white);
+            arrow.GetComponent<Image>().raycastTarget = false;
             GameObject template = Rect("Template", root.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, -4), new Vector2(0, 220), PanelColor);
             RectTransformOf(template).pivot = new Vector2(.5f, 1f);
             ScrollRect scroll = template.AddComponent<ScrollRect>();
@@ -991,6 +1299,17 @@ namespace NightShiftJanitor.UI
             scroll.viewport = viewport.GetComponent<RectTransform>(); scroll.content = content.GetComponent<RectTransform>(); scroll.horizontal = false;
             scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 30f;
+            GameObject scrollbarObject = Rect("Scrollbar", template.transform, new Vector2(.965f, .02f), new Vector2(.995f, .98f), Vector2.zero, Vector2.zero, Color.white);
+            Scrollbar scrollbar = scrollbarObject.AddComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            GameObject handleArea = Rect("Sliding Area", scrollbarObject.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.clear);
+            GameObject scrollbarHandle = Rect("Handle", handleArea.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.white);
+            scrollbar.handleRect = (RectTransform)scrollbarHandle.transform;
+            scrollbar.targetGraphic = scrollbarHandle.GetComponent<Image>();
+            scrollbar.value = 1f;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport;
+            scroll.verticalScrollbarSpacing = 2f;
             dropdown.captionText = caption; dropdown.template = template.GetComponent<RectTransform>(); dropdown.itemText = itemText;
             // Options contain text only. Assigning the row background as itemImage turns it white.
             dropdown.itemImage = null;

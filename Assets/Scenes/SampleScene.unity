@@ -80641,7 +80641,7 @@ Transform:
   m_GameObject: {fileID: 422671583}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
-  m_LocalPosition: {x: 17.36001, y: -0.056500673, z: 56.24021}
+  m_LocalPosition: {x: 17.36001, y: -0.056500673, z: 56.240242}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -360755,6 +360755,7 @@ MonoBehaviour:
   shiftTimeManager: {fileID: 942546432}
   daySplashUI: {fileID: 2007102918}
   screenFader: {fileID: 1427433585}
+  menuViewPrefab: {fileID: 5996757917761632209, guid: 9824d278cc514c848b04d3ff4c278934, type: 3}
   menuAmbientClip: {fileID: 8300000, guid: d2561c9bb042e9e4cbeb1c6f1377f466, type: 3}
   menuButtonHoverClip: {fileID: 8300000, guid: 06937f561eeeac446aadf608b2d652f0, type: 3}
   menuButtonClickClip: {fileID: 8300000, guid: fc9466c84f396444fbbd12b559d82245, type: 3}
