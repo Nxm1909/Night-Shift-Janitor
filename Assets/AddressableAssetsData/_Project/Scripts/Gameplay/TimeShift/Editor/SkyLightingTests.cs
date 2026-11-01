@@ -1,10 +1,53 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.TimeShift.Editor
 {
     public sealed class SkyLightingTests
     {
+        [Test]
+        public void ShiftTransitionStartsFromCurrentLightingAndCanSnapToClock()
+        {
+            Color previous = RenderSettings.ambientLight;
+            Color previousFog = RenderSettings.fogColor;
+            float previousDensity = RenderSettings.fogDensity;
+            var previousMode = RenderSettings.ambientMode;
+            var go = new GameObject("Sky transition test");
+            var from = ScriptableObject.CreateInstance<SkyPresetData>();
+            var to = ScriptableObject.CreateInstance<SkyPresetData>();
+            try
+            {
+                from.ambientColor = Color.white;
+                to.ambientColor = Color.black;
+                var renderer = go.AddComponent<SkyRenderer>();
+                var serialized = new SerializedObject(renderer);
+                var map = serialized.FindProperty("presetMap");
+                map.arraySize = 2;
+                map.GetArrayElementAtIndex(0).FindPropertyRelative("preset").enumValueIndex = (int)SkyPreset.AFTERNOON;
+                map.GetArrayElementAtIndex(0).FindPropertyRelative("data").objectReferenceValue = from;
+                map.GetArrayElementAtIndex(1).FindPropertyRelative("preset").enumValueIndex = (int)SkyPreset.NIGHT;
+                map.GetArrayElementAtIndex(1).FindPropertyRelative("data").objectReferenceValue = to;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                RenderSettings.ambientLight = Color.white;
+                renderer.BeginShiftTransition();
+                renderer.ApplyTimeBlend(SkyPreset.NIGHT, SkyPreset.NIGHT, 0f);
+                Assert.That(RenderSettings.ambientLight.r, Is.EqualTo(1f).Within(0.01f));
+                renderer.CancelShiftTransition();
+                renderer.ApplyTimeBlend(SkyPreset.NIGHT, SkyPreset.NIGHT, 0f);
+                Assert.That(RenderSettings.ambientLight.r, Is.EqualTo(0f).Within(0.01f));
+            }
+            finally
+            {
+                RenderSettings.ambientLight = previous;
+                RenderSettings.ambientMode = previousMode;
+                RenderSettings.fogColor = previousFog;
+                RenderSettings.fogDensity = previousDensity;
+                Object.DestroyImmediate(go);
+                Object.DestroyImmediate(from);
+                Object.DestroyImmediate(to);
+            }
+        }
         [TestCase(18f, SkyPreset.SUNSET, SkyPreset.NIGHT, 0f)]
         [TestCase(18.25f, SkyPreset.SUNSET, SkyPreset.NIGHT, 0.25f)]
         [TestCase(18.5f, SkyPreset.SUNSET, SkyPreset.NIGHT, 0.5f)]

@@ -10,6 +10,7 @@ namespace NightShiftJanitor.Gameplay.Items
         [SerializeField] private LayerMask aimMask = Physics.DefaultRaycastLayers;
 
         public bool IsOn { get; private set; }
+        public Light BeamLight => flashlight;
 
         private Camera _aimCamera;
 

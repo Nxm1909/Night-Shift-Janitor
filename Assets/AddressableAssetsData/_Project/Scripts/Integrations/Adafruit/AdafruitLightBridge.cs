@@ -110,6 +110,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
         [SerializeField] private AbnormalEvent[] lightEffectEvents = new AbnormalEvent[0];
         [SerializeField] private SmillyChaseEncounter smillyChase;
         [SerializeField] private MarceLittleGame marceGame;
+        [SerializeField] private WeepingAngelEncounter weepingAngel;
+        [SerializeField] private string weepingAngelTriggerFeedKey = "iot-cloud-night-shift-janitor.weeping-angel-trigger";
         [SerializeField] private MissionSystem missionSystem;
         [SerializeField] private string smillyTriggerFeedKey = "iot-cloud-night-shift-janitor.smilly-chase-trigger";
         [SerializeField] private string marceTriggerFeedKey = "iot-cloud-night-shift-janitor.marce-trigger";
@@ -154,6 +156,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private bool _hasPendingMarceState;
         private bool _lastObservedMarceState;
         private bool _hasObservedMarceState;
+        private bool _pendingAngelState, _hasPendingAngelState, _lastObservedAngelState, _hasObservedAngelState;
+        private int _angelStateVersion;
+        private bool _angelStateQueued;
+        private double _angelEndGraceUntil;
         private bool _dayProgressDirty;
         private bool _campaignProgressDirty;
         private double _nextProgressPublishTime;
@@ -256,6 +262,14 @@ namespace NightShiftJanitor.Integrations.Adafruit
             }
             else if (_gameplaySessionActive && IsGameplaySessionUnavailable())
             {
+                // Let the last OFF reach the dashboard before invalidating this session's queue.
+                QueueAngelStateIfChanged();
+                if (_angelStateQueued && _networkConnected)
+                {
+                    if (_angelEndGraceUntil <= 0d) _angelEndGraceUntil = Time.realtimeSinceStartupAsDouble + 5d;
+                    if (Time.realtimeSinceStartupAsDouble < _angelEndGraceUntil) return;
+                }
+                _angelEndGraceUntil = 0d;
                 EndGameplaySession("Gameplay session ended");
             }
 
@@ -265,6 +279,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             QueueLocalPublications();
             QueueSmillyStateIfChanged();
             QueueMarceStateIfChanged();
+            QueueAngelStateIfChanged();
 
             if (_workerShouldRun && cloudEnabled && (_worker == null || !_worker.IsAlive))
             {
@@ -282,6 +297,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _hasObservedSmillyState = false;
             _hasPendingMarceState = false;
             _hasObservedMarceState = false;
+            _hasPendingAngelState = false;
+            _hasObservedAngelState = false;
             EndGameplaySession("Bridge disabled");
 
             _workerShouldRun = false;
@@ -401,6 +418,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
         private void BeginGameplaySession()
         {
+            _angelStateQueued = false;
+            _angelEndGraceUntil = 0d;
             _gameplaySessionActive = true;
             _sessionReady = false;
             _nextLocalPublishTime = 0d;
@@ -409,6 +428,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _hasObservedSmillyState = false;
             _hasPendingMarceState = false;
             _hasObservedMarceState = false;
+            _hasPendingAngelState = false;
+            _hasObservedAngelState = false;
             _dayProgressDirty = true;
             _campaignProgressDirty = true;
             _dayProgressVersion++;
@@ -438,6 +459,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _hasObservedSmillyState = false;
             _hasPendingMarceState = false;
             _hasObservedMarceState = false;
+            _hasPendingAngelState = false;
+            _hasObservedAngelState = false;
+            _angelStateQueued = false;
+            _angelEndGraceUntil = 0d;
             SetStatus(reason);
         }
 
@@ -486,20 +511,24 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     BuildFeedTopic(_username, smillyTriggerFeedKey),
                     BuildFeedTopic(_username, marceTriggerFeedKey),
                     BuildFeedTopic(_username, dayProgressFeedKey),
-                    BuildFeedTopic(_username, campaignProgressFeedKey)
+                    BuildFeedTopic(_username, campaignProgressFeedKey),
+                    BuildFeedTopic(_username, weepingAngelTriggerFeedKey)
                 },
                 SnapshotPayloads = new[]
                 {
                     smillyChase != null && smillyChase.IsActive ? "1" : "0",
                     marceGame != null && marceGame.IsCloudAbnormalActive ? "1" : "0",
                     CurrentDayProgressPayload(),
-                    CurrentCampaignProgressPayload()
+                    CurrentCampaignProgressPayload(),
+                    weepingAngel != null && weepingAngel.IsActive ? "1" : "0"
                 }
             });
             _lastObservedSmillyState = smillyChase != null && smillyChase.IsActive;
             _hasObservedSmillyState = true;
             _lastObservedMarceState = marceGame != null && marceGame.IsCloudAbnormalActive;
             _hasObservedMarceState = true;
+            _lastObservedAngelState = weepingAngel != null && weepingAngel.IsActive;
+            _hasObservedAngelState = true;
             _dayProgressDirty = false;
             _campaignProgressDirty = false;
             _workerWake.Set();
@@ -683,6 +712,51 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     QueueMarceStatePublication(actualState);
                 }
             }
+            if (_hasPendingAngelState)
+            {
+                bool desiredState = _pendingAngelState;
+                _hasPendingAngelState = false;
+                string reason = null;
+                bool accepted = weepingAngel != null && weepingAngel.SetCloudActive(desiredState, out reason);
+                bool actualState = weepingAngel != null && weepingAngel.IsActive;
+                _lastObservedAngelState = actualState;
+                _hasObservedAngelState = true;
+                if (!accepted)
+                {
+                    WarnRateLimited("angel-state-rejected", "Angel state request was rejected: " +
+                        (string.IsNullOrEmpty(reason) ? "Angel encounter is unavailable." : reason));
+                    QueueAngelStatePublication(actualState);
+                }
+                else if (actualState != desiredState)
+                {
+                    QueueAngelStatePublication(actualState);
+                }
+            }
+        }
+
+        private void QueueAngelStateIfChanged()
+        {
+            if (!_gameplaySessionActive || !_sessionReady || weepingAngel == null) return;
+            bool active = weepingAngel.IsActive;
+            if (_hasObservedAngelState && active == _lastObservedAngelState) return;
+            QueueAngelStatePublication(active);
+        }
+
+        private void QueueAngelStatePublication(bool active)
+        {
+            _lastObservedAngelState = active;
+            _hasObservedAngelState = true;
+            _angelStateQueued = true;
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = 4,
+                PublishedVersion = ++_angelStateVersion,
+                Topic = BuildFeedTopic(_username, weepingAngelTriggerFeedKey),
+                Payload = active ? "1" : "0"
+            });
+            _workerWake.Set();
         }
 
         private void QueueMarceStateIfChanged()
@@ -765,6 +839,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
                         _hasObservedSmillyState = false;
                         _hasPendingMarceState = false;
                         _hasObservedMarceState = false;
+            _hasPendingAngelState = false;
+            _hasObservedAngelState = false;
                         ClearPendingRemoteCommands();
                         SetStatus(string.IsNullOrEmpty(signal.Detail) ? "Disconnected; reconnecting" : signal.Detail);
                         break;
@@ -806,6 +882,11 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     case SignalKind.MessagePublishCompleted:
                         if (signal.SessionGeneration == _sessionGeneration)
                         {
+                            if (signal.BindingIndex == 4 && signal.PublishedVersion == _angelStateVersion)
+                            {
+                                _angelStateQueued = false;
+                                if (!signal.Success) _hasObservedAngelState = false;
+                            }
                             if (signal.BindingIndex == 0)
                             {
                                 _dayProgressQueued = false;
@@ -844,10 +925,15 @@ namespace NightShiftJanitor.Integrations.Adafruit
                         _pendingSmillyState = desiredState;
                         _hasPendingSmillyState = true;
                     }
-                    else
+                    else if (triggerIndex == 1)
                     {
                         _pendingMarceState = desiredState;
                         _hasPendingMarceState = true;
+                    }
+                    else if (triggerIndex == 2)
+                    {
+                        _pendingAngelState = desiredState;
+                        _hasPendingAngelState = true;
                     }
                     continue;
                 }
@@ -1075,7 +1161,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             int maxPerMinute = Mathf.Clamp(maxStatePublishesPerMinute, 1, 60);
             string[] feedKeys = new string[bindings.Count];
             for (int i = 0; i < bindings.Count; i++) feedKeys[i] = bindings[i].FeedKey;
-            string[] triggerFeedKeys = { smillyTriggerFeedKey, marceTriggerFeedKey };
+            string[] triggerFeedKeys = { smillyTriggerFeedKey, marceTriggerFeedKey, weepingAngelTriggerFeedKey };
 
             _worker = new Thread(() => NetworkWorkerLoop(workerToken, username, apiKey, timeout,
                 initialBackoff, maximumBackoff, spacing, maxPerMinute, feedKeys, triggerFeedKeys))
@@ -1408,7 +1494,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     return false;
                 }
             }
-            string[] featureKeys = { smillyTriggerFeedKey, marceTriggerFeedKey, dayProgressFeedKey, campaignProgressFeedKey };
+            string[] featureKeys = { smillyTriggerFeedKey, marceTriggerFeedKey, dayProgressFeedKey, campaignProgressFeedKey, weepingAngelTriggerFeedKey };
             for (int i = 0; i < featureKeys.Length; i++)
             {
                 if (!IsValidFeedKey(featureKeys[i]) || !feedKeys.Add(featureKeys[i]))
@@ -1417,9 +1503,9 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     return false;
                 }
             }
-            if (smillyChase == null || marceGame == null || missionSystem == null)
+            if (smillyChase == null || marceGame == null || missionSystem == null || weepingAngel == null)
             {
-                error = "Assign SmillyChaseEncounter, MarceLittleGame and MissionSystem for the Adafruit features.";
+                error = "Assign SmillyChaseEncounter, MarceLittleGame, WeepingAngelEncounter and MissionSystem for the Adafruit features.";
                 return false;
             }
             if (bootstrapper == null || stressEffects == null || dayTransition == null ||
@@ -1464,6 +1550,8 @@ namespace NightShiftJanitor.Integrations.Adafruit
                 _triggerIndexByTopic[BuildFeedTopic(_username ?? "", smillyTriggerFeedKey)] = 0;
             if (IsValidFeedKey(marceTriggerFeedKey))
                 _triggerIndexByTopic[BuildFeedTopic(_username ?? "", marceTriggerFeedKey)] = 1;
+            if (IsValidFeedKey(weepingAngelTriggerFeedKey))
+                _triggerIndexByTopic[BuildFeedTopic(_username ?? "", weepingAngelTriggerFeedKey)] = 2;
         }
 
         private void ClearPendingCommands()

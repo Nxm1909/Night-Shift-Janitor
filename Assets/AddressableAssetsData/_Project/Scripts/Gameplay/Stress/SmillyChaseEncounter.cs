@@ -146,7 +146,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!cloudTriggered && (mission == null || !mission.IsAccepted || stress.NormalizedStress <= 0.8f ||
                 !OnlyLightsRemain(mission.ObjectiveStates))) return false;
             if (!NavMesh.SamplePosition(_spawnPosition, out var spawn, 3f, NavMesh.AllAreas)) return false;
-            if (cloudTriggered && abnormalDirector != null && !abnormalDirector.TryReserveExternalEncounter(this)) return false;
+            if (abnormalDirector != null && !abnormalDirector.TryReserveExternalEncounter(this)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
             _chaserRenderers = chaser.GetComponentsInChildren<Renderer>();
