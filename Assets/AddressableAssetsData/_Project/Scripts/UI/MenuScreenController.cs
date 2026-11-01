@@ -13,9 +13,10 @@ namespace NightShiftJanitor.UI
     /// <summary>Builds the title, load, settings and pause screens for the single gameplay scene.</summary>
     public sealed class MenuScreenController : MonoBehaviour
     {
-        private static readonly Color Background = new Color32(8, 16, 20, 255);
-        private static readonly Color PanelColor = new Color32(17, 29, 35, 255);
-        private static readonly Color ButtonColor = new Color32(20, 32, 39, 255);
+        private enum SettingsPage { Controls, Audio, Display }
+        private static readonly Color Background = new Color32(8, 13, 17, 255);
+        private static readonly Color PanelColor = new Color32(10, 16, 20, 255);
+        private static readonly Color ButtonColor = new Color32(19, 28, 33, 255);
         private static readonly Color Gold = new Color32(245, 245, 239, 255);
         private static readonly Color PrimaryText = new Color32(245, 245, 239, 255);
         private static readonly Color SecondaryText = new Color32(210, 210, 208, 255);
@@ -25,6 +26,7 @@ namespace NightShiftJanitor.UI
         private MenuScreenView _menuViewPrefab;
         private MenuScreenView _view;
         private Font _menuFont;
+        private Font _headingFont;
         private GameObject _canvasRoot;
         private RectTransform _designRoot;
         private GameObject _titleBackground;
@@ -45,6 +47,7 @@ namespace NightShiftJanitor.UI
         private Button _pauseResumeButton;
         private Button _saveButton;
         private GameObject _focusBeforeDialog;
+        private Selectable _pointerHoverSelectable;
         private readonly Dictionary<Button, string> _loadCardIds = new Dictionary<Button, string>();
         private bool _settingsFromPause;
         private bool _settingsEditing;
@@ -56,6 +59,10 @@ namespace NightShiftJanitor.UI
         private Slider _sensitivitySlider;
         private InputField _sensitivityInput;
         private Slider _soundSlider;
+        private SettingsPage _settingsPage;
+        private readonly Button[] _settingsTabs = new Button[3];
+        private readonly GameObject[] _settingsPages = new GameObject[3];
+        private readonly Image[] _settingsTabIndicators = new Image[3];
         private int _draftLanguage;
         private float _draftSensitivity;
         private float _draftVolume;
@@ -175,13 +182,26 @@ namespace NightShiftJanitor.UI
             }
 
             _view = Instantiate(_menuViewPrefab, transform, false);
+            _view.BackgroundPresenter?.SetLiveBackground(_bootstrapper != null && _bootstrapper.HasLiveMenuCamera);
             _canvasRoot = _view.gameObject;
             _menuFont = _view.MenuFont;
+            Text logo = _view.Find<Text>("Logo");
+            _headingFont = logo != null ? logo.font : _menuFont;
+            _pointerHoverSelectable = null;
             _designRoot = _view.DesignRoot;
             _titleBackground = FindObject("BackgroundRoot");
             _mainPanel = FindObject("MainPanel");
             _loadPanel = FindObject("LoadGamePanel");
             _settingsPanel = FindObject("SettingsPanel");
+            _settingsPages[0] = FindObject("SettingsPanel/ControlsPage");
+            _settingsPages[1] = FindObject("SettingsPanel/AudioPage");
+            _settingsPages[2] = FindObject("SettingsPanel/DisplayPage");
+            _settingsTabs[0] = FindButton("SettingsTabControls");
+            _settingsTabs[1] = FindButton("SettingsTabAudio");
+            _settingsTabs[2] = FindButton("SettingsTabDisplay");
+            for (int i = 0; i < _settingsTabs.Length; i++)
+                if (_settingsTabs[i] != null)
+                    _settingsTabIndicators[i] = _settingsTabs[i].transform.Find("ActiveRule")?.GetComponent<Image>();
             _pausePanel = FindObject("PauseMenu");
             _pauseCard = FindObject("PausePanel");
             _gameOverPanel = FindObject("GameOverMenu");
@@ -196,13 +216,15 @@ namespace NightShiftJanitor.UI
             _resolutionDropdown = FindDropdown("ResolutionDropdown");
             _languageDropdown = FindDropdown("LanguageDropdown");
             _sensitivitySlider = FindSlider("SensitivitySlider");
-            _sensitivityInput = _view.Find<InputField>("SettingsPanel/SensitivityValue");
+            _sensitivityInput = _view.Find<InputField>("SettingsPanel/ControlsPage/SensitivityValue");
             _soundSlider = FindSlider("VolumeSlider");
 
             if (_titleBackground == null || _designRoot == null || _mainPanel == null || _loadPanel == null || _settingsPanel == null ||
                 _pausePanel == null || _pauseCard == null || _gameOverPanel == null || _status == null ||
                 _mainNewGameButton == null || _loadButton == null || _loadBackButton == null ||
                 _settingsBackButton == null || _pauseResumeButton == null || _saveButton == null ||
+                _settingsTabs[0] == null || _settingsTabs[1] == null || _settingsTabs[2] == null ||
+                _settingsPages[0] == null || _settingsPages[1] == null || _settingsPages[2] == null ||
                 _resolutionDropdown == null || _languageDropdown == null || _sensitivitySlider == null ||
                 _sensitivityInput == null || _soundSlider == null)
                 throw new InvalidOperationException("MenuScreenView prefab is missing a required named control.");
@@ -210,6 +232,7 @@ namespace NightShiftJanitor.UI
             BindStaticButtons();
             BindSettingsControls();
             RefreshLocalizedTexts();
+            SelectSettingsPage(_settingsPage);
             _view.BackgroundPresenter?.SetMenuVisible(false);
         }
 
@@ -256,6 +279,9 @@ namespace NightShiftJanitor.UI
             BindButton(FindButton("SettingsDefaults"), ResetSettings);
             BindButton(FindButton("SettingsApply"), ApplySettings);
             BindButton(_settingsBackButton, CloseSettings);
+            BindButton(FindButton("SettingsTabControls"), () => SelectSettingsPage(SettingsPage.Controls));
+            BindButton(FindButton("SettingsTabAudio"), () => SelectSettingsPage(SettingsPage.Audio));
+            BindButton(FindButton("SettingsTabDisplay"), () => SelectSettingsPage(SettingsPage.Display));
             BindButton(_pauseResumeButton, Resume);
             BindButton(FindButton("PauseSettings"), () => OpenSettings(true));
             BindButton(_saveButton, SaveCurrent);
@@ -275,13 +301,20 @@ namespace NightShiftJanitor.UI
             SetButtonLabel("LoadSelected", L("Tải bản đã chọn", "Load Selected"));
             SetButtonLabel("LoadBack", L("Quay lại", "Back"));
             SetText("SettingsPanel/Header", L("CÀI ĐẶT", "SETTINGS"));
-            SetText("SettingsPanel/SensitivityLabel", L("Độ nhạy", "Sensitivity"));
-            SetText("SettingsPanel/SensitivityRange", "0.01 – 10");
-            SetText("SettingsPanel/GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"));
-            SetText("SettingsPanel/BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"));
-            SetText("SettingsPanel/SoundLabel", L("Âm lượng", "Sound"));
-            SetText("SettingsPanel/ResolutionLabel", L("Độ phân giải", "Resolution"));
-            SetText("SettingsPanel/LanguageLabel", L("Ngôn ngữ", "Language"));
+            SetButtonLabel("SettingsTabControls", L("Điều khiển", "Controls"));
+            SetButtonLabel("SettingsTabAudio", L("Âm thanh", "Audio"));
+            SetButtonLabel("SettingsTabDisplay", L("Hiển thị", "Display"));
+            SetText("SettingsPanel/ControlsPage/ControlsSection", L("CHUỘT", "MOUSE"));
+            SetText("SettingsPanel/ControlsPage/SensitivityLabel", L("Độ nhạy", "Sensitivity"));
+            SetText("SettingsPanel/ControlsPage/SensitivityRange", "0.01 – 10");
+            SetText("SettingsPanel/AudioPage/AudioSection", L("BỘ TRỘN", "MIXER"));
+            SetText("SettingsPanel/AudioPage/SoundLabel", L("Âm lượng tổng", "Master volume"));
+            SetText("SettingsPanel/DisplayPage/DisplaySection", L("MÀN HÌNH", "SCREEN"));
+            SetText("SettingsPanel/DisplayPage/ResolutionLabel", L("Độ phân giải", "Resolution"));
+            SetText("SettingsPanel/DisplayPage/LanguageLabel", L("Ngôn ngữ", "Language"));
+            SetText("SettingsPanel/DisplayPage/GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"));
+            SetText("SettingsPanel/DisplayPage/BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"));
+            SetText("SettingsPanel/AudioPage/AudioNote", L("MỨC ÂM LƯỢNG ĐƯỢC LƯU KHI ÁP DỤNG", "VOLUME IS SAVED WHEN APPLIED"));
             SetButtonLabel("SettingsDefaults", L("Mặc định", "Defaults"));
             SetButtonLabel("SettingsApply", L("Áp dụng", "Apply"));
             SetButtonLabel("SettingsBack", L("Quay lại", "Back"));
@@ -310,6 +343,12 @@ namespace NightShiftJanitor.UI
 
         private void BindSettingsControls()
         {
+            TrackPointerControl(_sensitivitySlider);
+            TrackPointerControl(_soundSlider);
+            TrackPointerControl(_resolutionDropdown);
+            TrackPointerControl(_languageDropdown);
+            TrackDropdownOptions(_resolutionDropdown);
+            TrackDropdownOptions(_languageDropdown);
             ConfigureSliderVisual(_sensitivitySlider);
             ConfigureSliderVisual(_soundSlider);
             _sensitivitySlider.SetValueWithoutNotify(_settingsEditing ? _draftSensitivity :
@@ -351,35 +390,9 @@ namespace NightShiftJanitor.UI
             if (slider == null || _view == null) return;
             Image handle = slider.targetGraphic as Image;
             if (handle == null) return;
-            if (_view.SliderHandleNormal != null) handle.sprite = _view.SliderHandleNormal;
-            handle.type = Image.Type.Sliced;
-            handle.color = Color.white;
-            EventTrigger trigger = handle.GetComponent<EventTrigger>();
-            if (trigger == null) trigger = handle.gameObject.AddComponent<EventTrigger>();
-            trigger.triggers.Clear();
-            bool pressed = false;
-            AddPointerEvent(trigger, EventTriggerType.PointerEnter, _ =>
-            {
-                if (!pressed && _view.SliderHandleHover != null) handle.sprite = _view.SliderHandleHover;
-            });
-            AddPointerEvent(trigger, EventTriggerType.PointerExit, _ =>
-            {
-                if (!pressed && _view.SliderHandleNormal != null) handle.sprite = _view.SliderHandleNormal;
-            });
-            AddPointerEvent(trigger, EventTriggerType.PointerDown, _ =>
-            {
-                pressed = true;
-                if (_view.SliderHandlePressed != null) handle.sprite = _view.SliderHandlePressed;
-            });
-            AddPointerEvent(trigger, EventTriggerType.PointerUp, eventData =>
-            {
-                pressed = false;
-                PointerEventData pointer = eventData as PointerEventData;
-                bool hovering = pointer != null && RectTransformUtility.RectangleContainsScreenPoint(
-                    handle.rectTransform, pointer.position, pointer.pressEventCamera);
-                Sprite stateSprite = hovering ? _view.SliderHandleHover : _view.SliderHandleNormal;
-                if (stateSprite != null) handle.sprite = stateSprite;
-            });
+            handle.sprite = null;
+            handle.type = Image.Type.Simple;
+            handle.color = new Color32(218, 222, 218, 255);
         }
 
         private static void AddPointerEvent(EventTrigger trigger, EventTriggerType type, Action<BaseEventData> callback)
@@ -392,6 +405,7 @@ namespace NightShiftJanitor.UI
         private void BindButton(Button button, Action onClick)
         {
             if (button == null) return;
+            TrackPointerControl(button);
             button.onClick.AddListener(() =>
             {
                 if (_menuButtonSource != null && _buttonClickClip != null)
@@ -399,16 +413,68 @@ namespace NightShiftJanitor.UI
             });
             button.onClick.AddListener(() => onClick?.Invoke());
 
-            EventTrigger trigger = button.GetComponent<EventTrigger>();
-            if (trigger == null) trigger = button.gameObject.AddComponent<EventTrigger>();
-            EventTrigger.Entry hoverEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            hoverEntry.callback.AddListener(_ =>
+        }
+
+        private void TrackDropdownOptions(Dropdown dropdown)
+        {
+            if (dropdown == null) return;
+            Selectable[] options = dropdown.GetComponentsInChildren<Selectable>(true);
+            for (int i = 0; i < options.Length; i++)
+                if (options[i] != dropdown) TrackPointerControl(options[i]);
+        }
+
+        private void TrackPointerControl(Selectable selectable)
+        {
+            if (selectable == null) return;
+            EventTrigger trigger = selectable.GetComponent<EventTrigger>();
+            if (trigger == null) trigger = selectable.gameObject.AddComponent<EventTrigger>();
+
+            if (!HasPointerEvent(trigger, EventTriggerType.PointerEnter))
+                AddPointerEvent(trigger, EventTriggerType.PointerEnter, _ =>
+                {
+                    if (!selectable.IsActive() || !selectable.IsInteractable()) return;
+                    _pointerHoverSelectable = selectable;
+                    EventSystem eventSystem = EventSystem.current;
+                    if (eventSystem != null && eventSystem.currentSelectedGameObject != selectable.gameObject)
+                        eventSystem.SetSelectedGameObject(selectable.gameObject);
+                    if (selectable is Button && _menuButtonSource != null && _buttonHoverClip != null)
+                        _menuButtonSource.PlayOneShot(_buttonHoverClip);
+                });
+
+            if (!HasPointerEvent(trigger, EventTriggerType.PointerExit))
+                AddPointerEvent(trigger, EventTriggerType.PointerExit, _ =>
+                {
+                    if (_pointerHoverSelectable == selectable) _pointerHoverSelectable = null;
+                });
+
+            if (!HasPointerEvent(trigger, EventTriggerType.Move))
+                AddPointerEvent(trigger, EventTriggerType.Move, HandleUiNavigationMove);
+        }
+
+        private static bool HasPointerEvent(EventTrigger trigger, EventTriggerType type)
+        {
+            if (trigger == null || trigger.triggers == null) return false;
+            for (int i = 0; i < trigger.triggers.Count; i++)
+                if (trigger.triggers[i] != null && trigger.triggers[i].eventID == type) return true;
+            return false;
+        }
+
+        private void HandleUiNavigationMove(BaseEventData eventData)
+        {
+            if (!(eventData is AxisEventData axis) || axis.moveVector.sqrMagnitude < .01f ||
+                _pointerHoverSelectable == null)
+                return;
+
+            EventSystem eventSystem = EventSystem.current;
+            if (eventSystem == null)
             {
-                if (button.IsActive() && button.IsInteractable() &&
-                    _menuButtonSource != null && _buttonHoverClip != null)
-                    _menuButtonSource.PlayOneShot(_buttonHoverClip);
-            });
-            trigger.triggers.Add(hoverEntry);
+                _pointerHoverSelectable = null;
+                return;
+            }
+
+            PointerEventData pointer = new PointerEventData(eventSystem);
+            ExecuteEvents.Execute(_pointerHoverSelectable.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            _pointerHoverSelectable = null;
         }
 
         private void BuildLayout()
@@ -454,7 +520,7 @@ namespace NightShiftJanitor.UI
             AddText(logoRect, "Subtitle", "JANITOR", 30, Gold, new Vector2(0, .05f), new Vector2(.52f, .42f), TextAnchor.MiddleRight, FontStyle.Bold);
             Rect("LogoUnderline", logoRect, new Vector2(0, .01f), new Vector2(.72f, .025f), Vector2.zero, Vector2.zero, Gold);
 
-            GameObject buttonGroup = Rect("ButtonGroup", _mainPanel.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(96, -440), new Vector2(460, 440), Color.clear);
+            GameObject buttonGroup = Rect("ButtonGroup", _mainPanel.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(96, -490), new Vector2(460, 440), Color.clear);
             RectTransformOf(buttonGroup).pivot = new Vector2(0, 1);
             _mainNewGameButton = AddButton(buttonGroup.transform, L("Trò chơi mới", "New Game"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(230, -42), new Vector2(460, 86), BeginNewGame);
             _mainNewGameButton.name = "MainNewGame";
@@ -566,15 +632,56 @@ namespace NightShiftJanitor.UI
         private void BuildSettingsPanel()
         {
             _settingsPanel = Panel("SettingsPanel");
-            AddText(_settingsPanel.transform, "Header", L("CÀI ĐẶT", "SETTINGS"), 34, Gold,
-                new Vector2(.08f, .84f), new Vector2(.92f, .95f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            AddText(_settingsPanel.transform, "SensitivityLabel", L("Độ nhạy", "Sensitivity"), 21, PrimaryText, new Vector2(.12f, .69f), new Vector2(.42f, .76f), TextAnchor.MiddleLeft);
-            _sensitivitySlider = AddSlider(_settingsPanel.transform, new Vector2(.12f, .63f), new Vector2(.35f, .68f),
+            Image panelImage = _settingsPanel.GetComponent<Image>();
+            panelImage.color = new Color32(4, 6, 8, 222);
+            AddText(_settingsPanel.transform, "Header", L("CÀI ĐẶT", "SETTINGS"), 112, PrimaryText,
+                new Vector2(.12f, .84f), new Vector2(.88f, .96f), TextAnchor.MiddleCenter);
+            Rect("SettingsTopRule", _settingsPanel.transform, new Vector2(.18f, .825f), new Vector2(.82f, .828f), Vector2.zero, Vector2.zero, SecondaryText);
+            Color frame = new Color32(174, 179, 179, 230);
+            Rect("SettingsLeftFrame", _settingsPanel.transform, new Vector2(.18f, .16f), new Vector2(.182f, .825f), Vector2.zero, Vector2.zero, frame);
+            Rect("SettingsRightFrame", _settingsPanel.transform, new Vector2(.818f, .16f), new Vector2(.82f, .825f), Vector2.zero, Vector2.zero, frame);
+            Rect("SettingsBottomFrame", _settingsPanel.transform, new Vector2(.18f, .16f), new Vector2(.82f, .162f), Vector2.zero, Vector2.zero, frame);
+
+            string[] tabNames = { "SettingsTabControls", "SettingsTabAudio", "SettingsTabDisplay" };
+            string[] tabLabels = { L("ĐIỀU KHIỂN", "CONTROLS"), L("ÂM THANH", "AUDIO"), L("HIỂN THỊ", "DISPLAY") };
+            float[] tabCenters = { .32f, .50f, .68f };
+            for (int i = 0; i < tabNames.Length; i++)
+            {
+                Button tab = AddButton(_settingsPanel.transform, tabLabels[i], new Vector2(tabCenters[i] - .12f, .735f),
+                    new Vector2(tabCenters[i] + .12f, .805f), Vector2.zero, Vector2.zero, null);
+                tab.name = tabNames[i];
+                tab.transition = Selectable.Transition.None;
+                Text label = tab.GetComponentInChildren<Text>(true);
+                if (label != null)
+                {
+                    label.alignment = TextAnchor.MiddleCenter;
+                    label.fontSize = 56;
+                    label.color = SecondaryText;
+                    label.rectTransform.offsetMin = new Vector2(2, 0);
+                    label.rectTransform.offsetMax = new Vector2(-2, 0);
+                }
+                _settingsTabs[i] = tab;
+                _settingsTabIndicators[i] = Rect("ActiveRule", tab.transform, new Vector2(.08f, 0), new Vector2(.92f, .05f),
+                    Vector2.zero, Vector2.zero, new Color32(139, 16, 18, 255)).GetComponent<Image>();
+                _settingsTabIndicators[i].raycastTarget = false;
+            }
+            Rect("SettingsContentRule", _settingsPanel.transform, new Vector2(.18f, .715f), new Vector2(.82f, .718f), Vector2.zero, Vector2.zero, new Color32(116, 121, 122, 255));
+
+            _settingsPages[0] = Rect("ControlsPage", _settingsPanel.transform, new Vector2(.20f, .22f), new Vector2(.80f, .69f), Vector2.zero, Vector2.zero, Color.clear);
+            _settingsPages[1] = Rect("AudioPage", _settingsPanel.transform, new Vector2(.20f, .22f), new Vector2(.80f, .69f), Vector2.zero, Vector2.zero, Color.clear);
+            _settingsPages[2] = Rect("DisplayPage", _settingsPanel.transform, new Vector2(.20f, .22f), new Vector2(.80f, .69f), Vector2.zero, Vector2.zero, Color.clear);
+            foreach (GameObject page in _settingsPages) page.GetComponent<Image>().raycastTarget = false;
+
+            AddText(_settingsPages[0].transform, "ControlsSection", L("CHUỘT", "MOUSE"), 30, PrimaryText,
+                new Vector2(0, .80f), new Vector2(1, .98f), TextAnchor.MiddleLeft);
+            AddText(_settingsPages[0].transform, "SensitivityLabel", L("Độ nhạy", "Sensitivity"), 28, SecondaryText,
+                new Vector2(0, .57f), new Vector2(.42f, .73f), TextAnchor.MiddleLeft);
+            _sensitivitySlider = AddSlider(_settingsPages[0].transform, new Vector2(.02f, .44f), new Vector2(.60f, .53f),
                 PlayerLook.MinimumSensitivityMultiplier, PlayerLook.MaximumSensitivityMultiplier,
                 _settingsEditing ? _draftSensitivity : PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f), false);
             _sensitivitySlider.gameObject.name = "SensitivitySlider";
-            GameObject sensitivityValue = Rect("SensitivityValue", _settingsPanel.transform, new Vector2(.37f, .615f),
-                new Vector2(.46f, .69f), Vector2.zero, Vector2.zero, ButtonColor);
+            GameObject sensitivityValue = Rect("SensitivityValue", _settingsPages[0].transform, new Vector2(.66f, .42f),
+                new Vector2(.82f, .55f), Vector2.zero, Vector2.zero, ButtonColor);
             _sensitivityInput = sensitivityValue.AddComponent<InputField>();
             _sensitivityInput.targetGraphic = sensitivityValue.GetComponent<Image>();
             _sensitivityInput.textComponent = AddText(sensitivityValue.transform, "Value", string.Empty, 22, PrimaryText,
@@ -595,28 +702,32 @@ namespace NightShiftJanitor.UI
                     SetDraftSensitivity(number);
                 else _sensitivityInput.SetTextWithoutNotify(_draftSensitivity.ToString("0.###", CultureInfo.InvariantCulture));
             });
-            AddText(_settingsPanel.transform, "SensitivityRange", "0.01 – 10", 16, SecondaryText,
-                new Vector2(.12f, .58f), new Vector2(.46f, .625f), TextAnchor.MiddleLeft);
-            AddText(_settingsPanel.transform, "GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"), 21, SecondaryText, new Vector2(.12f, .51f), new Vector2(.43f, .58f), TextAnchor.MiddleLeft);
-            Slider graphics = AddSlider(_settingsPanel.transform, new Vector2(.12f, .45f), new Vector2(.43f, .50f), 0, 2, 1, true);
-            graphics.interactable = false;
-            AddText(_settingsPanel.transform, "BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"), 21, SecondaryText, new Vector2(.12f, .33f), new Vector2(.43f, .40f), TextAnchor.MiddleLeft);
-            Slider brightness = AddSlider(_settingsPanel.transform, new Vector2(.12f, .27f), new Vector2(.43f, .32f), 0, 100, 50, true);
-            brightness.interactable = false;
+            AddText(_settingsPages[0].transform, "SensitivityRange", "0.01 – 10", 22, SecondaryText,
+                new Vector2(0, .27f), new Vector2(.82f, .40f), TextAnchor.MiddleLeft);
 
-            AddText(_settingsPanel.transform, "SoundLabel", L("Âm lượng", "Sound"), 21, PrimaryText, new Vector2(.57f, .69f), new Vector2(.88f, .76f), TextAnchor.MiddleLeft);
-            _soundSlider = AddSlider(_settingsPanel.transform, new Vector2(.57f, .63f), new Vector2(.88f, .68f), 0, 100,
+            AddText(_settingsPages[1].transform, "AudioSection", L("MIXER", "MIXER"), 30, PrimaryText,
+                new Vector2(0, .80f), new Vector2(1, .98f), TextAnchor.MiddleLeft);
+            AddText(_settingsPages[1].transform, "SoundLabel", L("Âm lượng tổng", "Master volume"), 28, SecondaryText,
+                new Vector2(0, .57f), new Vector2(.42f, .73f), TextAnchor.MiddleLeft);
+            _soundSlider = AddSlider(_settingsPages[1].transform, new Vector2(.02f, .44f), new Vector2(.82f, .53f), 0, 100,
                 _settingsEditing ? _draftVolume : PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100), true);
             _soundSlider.gameObject.name = "VolumeSlider";
             _soundSlider.onValueChanged.AddListener(value => { if (!_settingsEditing) return; _draftVolume = value; AudioListener.volume = value / 100f; });
+            Rect("AudioRule", _settingsPages[1].transform, new Vector2(0, .34f), new Vector2(1, .345f), Vector2.zero, Vector2.zero, new Color32(116, 121, 122, 255));
+            AddText(_settingsPages[1].transform, "AudioNote", L("MỨC ÂM LƯỢNG ĐƯỢC LƯU KHI ÁP DỤNG", "VOLUME IS SAVED WHEN APPLIED"), 22,
+                SecondaryText, new Vector2(0, .14f), new Vector2(1, .30f), TextAnchor.MiddleLeft);
 
-            AddText(_settingsPanel.transform, "ResolutionLabel", L("Độ phân giải", "Resolution"), 21, PrimaryText, new Vector2(.57f, .51f), new Vector2(.88f, .58f), TextAnchor.MiddleLeft);
-            _resolutionDropdown = AddDropdown(_settingsPanel.transform, new Vector2(.57f, .43f), new Vector2(.88f, .50f));
+            AddText(_settingsPages[2].transform, "DisplaySection", L("MÀN HÌNH", "SCREEN"), 30, PrimaryText,
+                new Vector2(0, .86f), new Vector2(1, 1), TextAnchor.MiddleLeft);
+            AddText(_settingsPages[2].transform, "ResolutionLabel", L("Độ phân giải", "Resolution"), 27, SecondaryText,
+                new Vector2(0, .67f), new Vector2(.42f, .82f), TextAnchor.MiddleLeft);
+            _resolutionDropdown = AddDropdown(_settingsPages[2].transform, new Vector2(.48f, .66f), new Vector2(.98f, .82f));
             _resolutionDropdown.gameObject.name = "ResolutionDropdown";
             PopulateResolutions(_resolutionDropdown);
 
-            AddText(_settingsPanel.transform, "LanguageLabel", L("Ngôn ngữ", "Language"), 21, PrimaryText, new Vector2(.57f, .31f), new Vector2(.88f, .38f), TextAnchor.MiddleLeft);
-            _languageDropdown = AddDropdown(_settingsPanel.transform, new Vector2(.57f, .23f), new Vector2(.88f, .30f));
+            AddText(_settingsPages[2].transform, "LanguageLabel", L("Ngôn ngữ", "Language"), 27, SecondaryText,
+                new Vector2(0, .46f), new Vector2(.42f, .61f), TextAnchor.MiddleLeft);
+            _languageDropdown = AddDropdown(_settingsPages[2].transform, new Vector2(.48f, .45f), new Vector2(.98f, .61f));
             _languageDropdown.gameObject.name = "LanguageDropdown";
             _languageDropdown.options = new List<Dropdown.OptionData> { new Dropdown.OptionData("Tiếng Việt"), new Dropdown.OptionData("English") };
             _languageDropdown.SetValueWithoutNotify(Language);
@@ -627,17 +738,44 @@ namespace NightShiftJanitor.UI
                 NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
             });
 
-            AddButton(_settingsPanel.transform, L("Mặc định", "Defaults"), new Vector2(.08f, .06f), new Vector2(.28f, .15f), Vector2.zero, Vector2.zero, ResetSettings).name = "SettingsDefaults";
-            AddButton(_settingsPanel.transform, L("Áp dụng", "Apply"), new Vector2(.51f, .06f), new Vector2(.72f, .15f), Vector2.zero, Vector2.zero, ApplySettings).name = "SettingsApply";
-            _settingsBackButton = AddButton(_settingsPanel.transform, L("Quay lại", "Back"), new Vector2(.74f, .06f), new Vector2(.92f, .15f), Vector2.zero, Vector2.zero, CloseSettings);
+            AddText(_settingsPages[2].transform, "GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"), 23, SecondaryText,
+                new Vector2(0, .23f), new Vector2(.46f, .38f), TextAnchor.MiddleLeft);
+            Slider graphics = AddSlider(_settingsPages[2].transform, new Vector2(.48f, .23f), new Vector2(.98f, .35f), 0, 2, 1, true);
+            graphics.interactable = false;
+            AddText(_settingsPages[2].transform, "BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"), 23, SecondaryText,
+                new Vector2(0, .04f), new Vector2(.46f, .19f), TextAnchor.MiddleLeft);
+            Slider brightness = AddSlider(_settingsPages[2].transform, new Vector2(.48f, .04f), new Vector2(.98f, .16f), 0, 100, 50, true);
+            brightness.interactable = false;
+
+            AddButton(_settingsPanel.transform, L("Mặc định", "Defaults"), new Vector2(.20f, .06f), new Vector2(.39f, .15f), Vector2.zero, Vector2.zero, ResetSettings).name = "SettingsDefaults";
+            AddButton(_settingsPanel.transform, L("Áp dụng", "Apply"), new Vector2(.41f, .06f), new Vector2(.60f, .15f), Vector2.zero, Vector2.zero, ApplySettings).name = "SettingsApply";
+            _settingsBackButton = AddButton(_settingsPanel.transform, L("Quay lại", "Back"), new Vector2(.62f, .06f), new Vector2(.80f, .15f), Vector2.zero, Vector2.zero, CloseSettings);
             _settingsBackButton.name = "SettingsBack";
+            SelectSettingsPage(_settingsPage);
+        }
+
+        private void SelectSettingsPage(SettingsPage page)
+        {
+            _settingsPage = page;
+            for (int i = 0; i < _settingsPages.Length; i++)
+            {
+                bool selected = i == (int)page;
+                if (_settingsPages[i] != null) _settingsPages[i].SetActive(selected);
+                if (_settingsTabs[i] != null)
+                {
+                    Text label = _settingsTabs[i].GetComponentInChildren<Text>(true);
+                    if (label != null) label.color = selected ? PrimaryText : SecondaryText;
+                }
+                if (_settingsTabIndicators[i] != null) _settingsTabIndicators[i].enabled = selected;
+            }
         }
 
         private void BuildPausePanel()
         {
-            _pausePanel = Rect("PauseMenu", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .65f));
+            _pausePanel = Rect("PauseMenu", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .48f));
             _pauseCard = Rect("PausePanel", _pausePanel.transform, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
-                Vector2.zero, new Vector2(680, 640), PanelColor);
+                Vector2.zero, new Vector2(680, 640), Color.clear);
+            _pauseCard.GetComponent<Image>().raycastTarget = true;
             AddText(_pauseCard.transform, "Header", L("TẠM DỪNG", "PAUSED"), 34, Gold,
                 new Vector2(.08f, .80f), new Vector2(.92f, .94f), TextAnchor.MiddleCenter, FontStyle.Bold);
             _pauseResumeButton = AddButton(_pauseCard.transform, L("Tiếp tục", "Resume"), new Vector2(.12f, .64f), new Vector2(.88f, .75f), Vector2.zero, Vector2.zero, Resume);
@@ -697,6 +835,8 @@ namespace NightShiftJanitor.UI
 
         private void ShowMain()
         {
+            _settingsPage = SettingsPage.Controls;
+            SelectSettingsPage(_settingsPage);
             if (_titleBackground != null) _titleBackground.SetActive(true);
             SetPanels(_mainPanel);
             RefreshLoadCards();
@@ -714,6 +854,7 @@ namespace NightShiftJanitor.UI
         private void OpenSettings(bool fromPause)
         {
             _settingsFromPause = fromPause;
+            _settingsPage = SettingsPage.Controls;
             _settingsEditing = true;
             _committedSensitivity = Mathf.Clamp(PlayerLook.Instance != null ? PlayerLook.Instance.SensitivityMultiplier : PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f),
                 PlayerLook.MinimumSensitivityMultiplier, PlayerLook.MaximumSensitivityMultiplier);
@@ -915,6 +1056,8 @@ namespace NightShiftJanitor.UI
 
         private void ShowPause()
         {
+            _settingsPage = SettingsPage.Controls;
+            SelectSettingsPage(_settingsPage);
             if (_titleBackground != null) _titleBackground.SetActive(false);
             SetPanels(_pausePanel);
             string reason = string.Empty;
@@ -994,30 +1137,10 @@ namespace NightShiftJanitor.UI
             _focusBeforeDialog = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             _dialog = Rect("ConfirmationDialog", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .72f));
             GameObject card = Rect("DialogPanel", _dialog.transform, new Vector2(.20f, .23f), new Vector2(.80f, .77f), Vector2.zero, Vector2.zero, PanelColor);
-            Image cardImage = card.GetComponent<Image>();
-            if (_view != null && _view.DialogSurface != null)
-            {
-                cardImage.sprite = _view.DialogSurface;
-                cardImage.type = Image.Type.Sliced;
-                cardImage.pixelsPerUnitMultiplier = 4f;
-                cardImage.color = Color.white;
-            }
-            if (_view != null && _view.PauseFrame != null)
-            {
-                GameObject frame = Rect("DialogFrame", card.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.white);
-                Image frameImage = frame.GetComponent<Image>();
-                frameImage.sprite = _view.PauseFrame;
-                frameImage.type = Image.Type.Sliced;
-                frameImage.pixelsPerUnitMultiplier = 4f;
-                frameImage.raycastTarget = false;
-            }
-            GameObject readingSurface = Rect("DialogReadingSurface", card.transform,
-                new Vector2(.07f, .32f), new Vector2(.93f, .87f), Vector2.zero, Vector2.zero, new Color(0, 0, 0, .88f));
-            readingSurface.GetComponent<Image>().raycastTarget = false;
-            AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), 40, Gold,
-                new Vector2(.07f, .70f), new Vector2(.93f, .87f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            AddText(card.transform, "DialogMessage", message, 28, PrimaryText,
-                new Vector2(.08f, .34f), new Vector2(.92f, .68f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), 60, new Color32(176, 31, 35, 255),
+                new Vector2(.08f, .72f), new Vector2(.92f, .89f), TextAnchor.MiddleCenter, FontStyle.Normal);
+            AddText(card.transform, "DialogMessage", message, 34, PrimaryText,
+                new Vector2(.08f, .36f), new Vector2(.92f, .68f), TextAnchor.MiddleLeft, FontStyle.Normal);
             GameObject row = Rect("DialogButtons", card.transform, new Vector2(.05f, .08f), new Vector2(.95f, .28f), Vector2.zero, Vector2.zero, Color.clear);
             int count = thirdLabel == null ? 2 : 3;
             float width = .94f / count;
@@ -1176,6 +1299,7 @@ namespace NightShiftJanitor.UI
             if (_pausePanel != null) _pausePanel.SetActive(_pausePanel == active);
             if (_gameOverPanel != null) _gameOverPanel.SetActive(_gameOverPanel == active);
             _view?.BackgroundPresenter?.SetMenuVisible(active == _mainPanel);
+            _pointerHoverSelectable = null;
             if (EventSystem.current == null) return;
             Button focus = active == _mainPanel ? _mainNewGameButton :
                 active == _loadPanel ? (_loadButton != null && _loadButton.interactable ? _loadButton : _loadBackButton) :
@@ -1227,9 +1351,13 @@ namespace NightShiftJanitor.UI
             RectTransform rect = (RectTransform)go.transform;
             rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
             Text text = go.GetComponent<Text>();
-            text.font = _menuFont != null ? _menuFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.text = value; text.fontSize = Mathf.Max(size, 24); text.color = color; text.alignment = alignment;
-            text.fontStyle = style == FontStyle.Normal ? FontStyle.Bold : style;
+            bool heading = name == "Header" || name.EndsWith("Title", StringComparison.Ordinal) ||
+                name.EndsWith("Label", StringComparison.Ordinal) || name.EndsWith("Section", StringComparison.Ordinal) ||
+                parent.GetComponent<Button>() != null;
+            text.font = heading && _headingFont != null ? _headingFont :
+                _menuFont != null ? _menuFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.text = value; text.fontSize = Mathf.Max(size, 30); text.color = color; text.alignment = alignment;
+            text.fontStyle = style;
             text.horizontalOverflow = HorizontalWrapMode.Wrap; text.verticalOverflow = VerticalWrapMode.Overflow; text.raycastTarget = false;
             return text;
         }
@@ -1253,9 +1381,43 @@ namespace NightShiftJanitor.UI
             Text text = go.GetComponentInChildren<Text>(true);
             if (text == null) text = AddText(go.transform, "Label", label, 20, PrimaryText,
                 new Vector2(.055f, 0), new Vector2(.96f, 1), TextAnchor.MiddleLeft, FontStyle.Normal);
-            else text.text = label.ToUpperInvariant();
+            else
+            {
+                text.text = label.ToUpperInvariant();
+                if (_headingFont != null) text.font = _headingFont;
+                text.color = PrimaryText;
+                text.alignment = TextAnchor.MiddleLeft;
+                text.fontSize = 56;
+                RectTransform labelRect = text.rectTransform;
+                labelRect.anchorMin = Vector2.zero;
+                labelRect.anchorMax = Vector2.one;
+                labelRect.offsetMin = new Vector2(18, 0);
+                labelRect.offsetMax = new Vector2(-14, 0);
+            }
+            StyleButton(button);
             BindButton(button, onClick);
             return button;
+        }
+
+        private static void StyleButton(Button button)
+        {
+            if (button == null) return;
+            Image surface = button.transform.Find("Surface")?.GetComponent<Image>() ?? (button.targetGraphic as Image);
+            if (surface == null) return;
+
+            surface.sprite = null;
+            surface.overrideSprite = null;
+            surface.type = Image.Type.Simple;
+            surface.color = Color.white;
+            button.targetGraphic = surface;
+            button.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = button.colors;
+            colors.normalColor = new Color(1, 1, 1, 0);
+            colors.highlightedColor = colors.selectedColor = new Color32(139, 16, 18, 230);
+            colors.pressedColor = new Color32(90, 8, 10, 255);
+            colors.disabledColor = new Color(1, 1, 1, 0);
+            colors.fadeDuration = 0f;
+            button.colors = colors;
         }
 
         private Slider AddSlider(Transform parent, Vector2 min, Vector2 max, float lower, float upper, float value, bool whole)

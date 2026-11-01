@@ -22,6 +22,23 @@ namespace NightShiftJanitor.UI
         private bool _requestedVisible;
         private bool _loggedFailure;
         private bool _destroying;
+        private bool _liveBackground;
+
+        public void SetLiveBackground(bool live)
+        {
+            _liveBackground = live;
+            Image background = GetComponent<Image>();
+            if (background != null) background.enabled = !live;
+            if (live)
+            {
+                if (_prepareRoutine != null) StopCoroutine(_prepareRoutine);
+                _prepareRoutine = null;
+                StopAndReleaseVideo();
+                if (fallbackImage != null) fallbackImage.enabled = false;
+                if (videoImage != null) videoImage.enabled = false;
+            }
+            else ApplyFallback();
+        }
 
         public void Configure(Image still, RawImage videoSurface, VideoPlayer player,
             Sprite stillSprite, VideoClip clip, bool enableVideo, float timeout)
@@ -60,6 +77,12 @@ namespace NightShiftJanitor.UI
         public void SetMenuVisible(bool visible)
         {
             _requestedVisible = visible;
+            if (_liveBackground)
+            {
+                if (fallbackImage != null) fallbackImage.enabled = false;
+                if (videoImage != null) videoImage.enabled = false;
+                return;
+            }
             if (!visible || !preferVideo || videoPlayer == null || videoClip == null || _destroying)
             {
                 if (videoPlayer != null && videoPlayer.isPlaying) videoPlayer.Pause();

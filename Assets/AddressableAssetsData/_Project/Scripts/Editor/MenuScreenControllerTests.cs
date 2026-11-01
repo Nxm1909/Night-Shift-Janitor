@@ -14,6 +14,22 @@ using UnityEditor.SceneManagement;
 public sealed class MenuScreenControllerTests
 {
     [Test]
+    public void LiveBackground_HidesOpaqueBackgroundAndRestoresFallback()
+    {
+        var root = new GameObject("Background", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(MenuBackgroundPresenter));
+        try
+        {
+            var background = root.GetComponent<Image>();
+            var presenter = root.GetComponent<MenuBackgroundPresenter>();
+            presenter.SetLiveBackground(true);
+            Assert.That(background.enabled, Is.False);
+            presenter.SetLiveBackground(false);
+            Assert.That(background.enabled, Is.True);
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
+    }
+
+    [Test]
     public void AuthoredButtons_HaveAVisibleNormalSprite()
     {
         foreach (string path in new[] { "Assets/_Project/Prefabs/UI/Menu/MenuScreenUI.prefab", "Assets/_Project/Prefabs/UI/Menu/SaveSlotCard.prefab" })

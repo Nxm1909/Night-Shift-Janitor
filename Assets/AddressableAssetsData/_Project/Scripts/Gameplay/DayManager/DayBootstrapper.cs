@@ -43,6 +43,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private AudioSource menuMusicSource;
         [SerializeField] private AudioSource menuButtonSource;
 
+        [Header("Menu Camera")]
+        [SerializeField] private Camera menuCamera;
+        [SerializeField] private Camera gameplayCamera;
+
+        [Header("Threat Slow Pause")]
+        [SerializeField, Range(0.01f, 0.5f)] private float _threatPauseMotionScale = 0.12f;
+
         private MenuScreenController _menu;
         private PlayerController _player;
         private PlayerMovement _movement;
@@ -58,6 +65,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private static bool _showCompletionNoticeOnNextMenu;
         private bool _gameOverMenuShown;
         private Coroutine _resumeRoutine;
+        private bool _ownsMenuCamera;
+        private bool _gameplayCameraWasEnabled;
+        private Canvas[] _hiddenGameplayCanvases;
+        private bool[] _gameplayCanvasStates;
+        private readonly List<IThreatSlowPauseParticipant> _threatSlowPauseParticipants = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetTransientStatics()
@@ -71,6 +83,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public GameplaySaveBridge SaveBridge => _saveBridge;
         public event Action GameplaySessionStarted;
         public static bool StartGameplayOnNextLoad => _startGameplayOnNextLoad;
+        public bool HasLiveMenuCamera => _ownsMenuCamera && menuCamera != null && menuCamera.enabled;
 
         private void Awake()
         {
@@ -82,6 +95,25 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void Start()
         {
+            if (!_startGameplayOnNextLoad && menuCamera != null && gameplayCamera != null)
+            {
+                _gameplayCameraWasEnabled = gameplayCamera.enabled;
+                gameplayCamera.enabled = false;
+                menuCamera.enabled = true;
+                _ownsMenuCamera = true;
+                var hud = GameObject.Find("-------------UI-------------/HUD");
+                var timer = GameObject.Find("-------------UI-------------/TimerUI");
+                _hiddenGameplayCanvases = new[] { hud != null ? hud.GetComponent<Canvas>() : null, timer != null ? timer.GetComponent<Canvas>() : null };
+                _gameplayCanvasStates = new bool[_hiddenGameplayCanvases.Length];
+                for (int i = 0; i < _hiddenGameplayCanvases.Length; i++)
+                    if (_hiddenGameplayCanvases[i] != null)
+                    {
+                        _gameplayCanvasStates[i] = _hiddenGameplayCanvases[i].enabled;
+                        _hiddenGameplayCanvases[i].enabled = false;
+                    }
+            }
+            else if (menuCamera != null)
+                menuCamera.enabled = false;
             _player = FindAnyObjectByType<PlayerController>();
             _movement = FindAnyObjectByType<PlayerMovement>();
             _stressEffects = FindAnyObjectByType<StressEffectsController>();
@@ -125,7 +157,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void Update()
         {
             if (_stressEffects != null && (_stressEffects.IsFaintSequenceStarted || _stressEffects.IsGameOverVisible))
+            {
+                ClearThreatSlowPauseParticipants();
                 _abnormalDirector?.SetGameplayPaused(true);
+            }
             if (!_gameOverMenuShown && _stressEffects != null && _stressEffects.IsGameOverVisible)
             {
                 _gameOverMenuShown = true;
@@ -222,6 +257,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void EnterGameplay(bool showDaySplash)
         {
+            ReleaseMenuCamera();
             _gameplayActive = true;
             _paused = false;
             PlayerInputs.MenuEntryRequested = false;
@@ -237,6 +273,54 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             GameplaySessionStarted?.Invoke();
         }
 
+        private void ReleaseMenuCamera()
+        {
+            if (!_ownsMenuCamera) return;
+            if (menuCamera != null) menuCamera.enabled = false;
+            if (gameplayCamera != null) gameplayCamera.enabled = _gameplayCameraWasEnabled;
+            if (_hiddenGameplayCanvases != null)
+                for (int i = 0; i < _hiddenGameplayCanvases.Length; i++)
+                    if (_hiddenGameplayCanvases[i] != null) _hiddenGameplayCanvases[i].enabled = _gameplayCanvasStates[i];
+            _hiddenGameplayCanvases = null;
+            _gameplayCanvasStates = null;
+            _ownsMenuCamera = false;
+        }
+
+        private void OnDisable()
+        {
+            ClearThreatSlowPauseParticipants();
+            ReleaseMenuCamera();
+        }
+
+        private void BeginThreatSlowPause()
+        {
+            ClearThreatSlowPauseParticipants();
+            MonoBehaviour[] behaviours = FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+            float motionScale = Mathf.Clamp(_threatPauseMotionScale, 0.01f, 0.5f);
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour == null || !behaviour.isActiveAndEnabled ||
+                    !(behaviour is IThreatSlowPauseParticipant participant) || !participant.IsThreatActive)
+                    continue;
+
+                _threatSlowPauseParticipants.Add(participant);
+                participant.SetThreatSlowPaused(true, motionScale);
+            }
+        }
+
+        private void ClearThreatSlowPauseParticipants()
+        {
+            for (int i = _threatSlowPauseParticipants.Count - 1; i >= 0; i--)
+            {
+                IThreatSlowPauseParticipant participant = _threatSlowPauseParticipants[i];
+                MonoBehaviour behaviour = participant as MonoBehaviour;
+                if (behaviour != null)
+                    participant.SetThreatSlowPaused(false, 1f);
+            }
+            _threatSlowPauseParticipants.Clear();
+        }
+
         public void PauseGameplay()
         {
             if (!CanPauseGameplay) return;
@@ -249,6 +333,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (PlayerInputs.Instance != null) PlayerInputs.Instance.SwitchUIActionMap();
             if (_stressEffects != null) _stressEffects.SetGameplayPaused(true);
             if (_abnormalDirector != null) _abnormalDirector.SetGameplayPaused(true);
+            BeginThreatSlowPause();
             Time.timeScale = 0f;
             AudioListener.pause = true;
         }
@@ -262,6 +347,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private IEnumerator ResumeWhenControlsAreReleased()
         {
             while (PlayerInputs.HasAnyPhysicalButtonPressed()) yield return null;
+            ClearThreatSlowPauseParticipants();
             _paused = false;
             if (_player != null) _player.enabled = true;
             if (PlayerInputs.Instance != null) PlayerInputs.Instance.SwitchPlayerActionMap();
@@ -274,6 +360,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void ReturnToMenu(bool showCompletionNotice = false)
         {
+            ClearThreatSlowPauseParticipants();
             _gameplayActive = false;
             _paused = false;
             _startGameplayOnNextLoad = false;

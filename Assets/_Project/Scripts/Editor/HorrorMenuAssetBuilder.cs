@@ -22,6 +22,8 @@ internal static class HorrorMenuAssetBuilder
     private const string SaveCardPath = PrefabRoot + "/SaveSlotCard.prefab";
     private const string ScenePath = "Assets/Scenes/SampleScene.unity";
     private const string RequestPath = "Temp/horror-menu-ui-build.request";
+    private const string MenuFontRegularPath = "Assets/AddressableAssetsData/_Project/Fonts/AmaticSC-Regular.ttf";
+    private const string MenuFontBoldPath = "Assets/AddressableAssetsData/_Project/Fonts/AmaticSC-Bold.ttf";
 
     static HorrorMenuAssetBuilder()
     {
@@ -47,13 +49,16 @@ internal static class HorrorMenuAssetBuilder
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
             throw new InvalidOperationException("Stop Play Mode before editing menu prefabs.");
-        Font font = AssetDatabase.LoadAssetAtPath<Font>("Assets/AddressableAssetsData/_Project/Fonts/RobotoMono-Regular.ttf");
+        LoadMenuFonts(out Font font, out Font headingFont);
         foreach (string path in new[] { WideButtonPath, InsetButtonPath, CompactButtonPath, SaveCardPath, ScreenPrefabPath })
         {
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
             {
+                StyleSettings(root, font);
                 SetAllTextFonts(root, font);
+                StyleUnifiedMenu(root, headingFont);
+                StyleX10Main(root, headingFont);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
@@ -94,29 +99,28 @@ internal static class HorrorMenuAssetBuilder
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-        Font font = AssetDatabase.LoadAssetAtPath<Font>("Assets/AddressableAssetsData/_Project/Fonts/RobotoMono-Regular.ttf");
-        if (font == null) throw new InvalidOperationException("RobotoMono-Regular.ttf was not imported.");
+        LoadMenuFonts(out Font font, out Font headingFont);
 
         Sprite mainBackground = LoadSprite("Backgrounds/bg_main_corridor.png");
         Sprite loadBackground = LoadSprite("Backgrounds/bg_dark_paper.png");
         Sprite settingsBackground = LoadSprite("Backgrounds/bg_settings_dark.png");
 
-        Button wideButton = SaveButtonPrefab(WideButtonPath, "MenuButton_Wide", font,
+        Button wideButton = SaveButtonPrefab(WideButtonPath, "MenuButton_Wide", font, headingFont,
             LoadSprite("Buttons/btn_a_normal.png"), LoadSprite("Buttons/btn_a_hover.png"),
             LoadSprite("Buttons/btn_a_pressed.png"), LoadSprite("Buttons/btn_a_disabled.png"),
             LoadSprite("Buttons/btn_focus_outline_wide.png"), new Color32(12, 12, 12, 255), new Vector2(460, 86));
-        Button insetButton = SaveButtonPrefab(InsetButtonPath, "MenuButton_Inset", font,
+        Button insetButton = SaveButtonPrefab(InsetButtonPath, "MenuButton_Inset", font, headingFont,
             LoadSprite("Buttons/btn_b_normal.png"), LoadSprite("Buttons/btn_b_hover.png"),
             LoadSprite("Buttons/btn_b_pressed.png"), LoadSprite("Buttons/btn_b_disabled.png"),
             LoadSprite("Buttons/btn_focus_outline_wide.png"), new Color32(232, 232, 226, 255), new Vector2(520, 76));
-        Button compactButton = SaveButtonPrefab(CompactButtonPath, "MenuButton_Compact", font,
+        Button compactButton = SaveButtonPrefab(CompactButtonPath, "MenuButton_Compact", font, headingFont,
             LoadSprite("Buttons/btn_c_normal.png"), LoadSprite("Buttons/btn_c_hover.png"),
             LoadSprite("Buttons/btn_c_pressed.png"), LoadSprite("Buttons/btn_c_disabled.png"),
             LoadSprite("Buttons/btn_focus_outline_compact.png"), new Color32(12, 12, 12, 255), new Vector2(400, 86));
 
-        SaveSlotCardView saveCard = SaveSaveCardPrefab(font);
+        SaveSlotCardView saveCard = SaveSaveCardPrefab(font, headingFont);
         MenuScreenView screen = SaveMenuScreenPrefab(font, mainBackground, loadBackground, settingsBackground,
-            wideButton, insetButton, compactButton, saveCard);
+            wideButton, insetButton, compactButton, saveCard, headingFont);
         AssignSceneReference(screen);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
@@ -128,6 +132,14 @@ internal static class HorrorMenuAssetBuilder
         AssetDatabase.Refresh();
     }
 
+    private static void LoadMenuFonts(out Font regular, out Font bold)
+    {
+        regular = AssetDatabase.LoadAssetAtPath<Font>(MenuFontRegularPath);
+        bold = AssetDatabase.LoadAssetAtPath<Font>(MenuFontBoldPath);
+        if (regular == null || bold == null)
+            throw new InvalidOperationException("Amatic SC regular and bold fonts must be imported before building menu prefabs.");
+    }
+
     private static Sprite LoadSprite(string relativePath)
     {
         string path = TextureRoot + "/" + relativePath;
@@ -136,7 +148,7 @@ internal static class HorrorMenuAssetBuilder
         return sprite;
     }
 
-    private static Button SaveButtonPrefab(string path, string name, Font font, Sprite normal, Sprite hover,
+    private static Button SaveButtonPrefab(string path, string name, Font font, Font headingFont, Sprite normal, Sprite hover,
         Sprite pressed, Sprite disabled, Sprite focus, Color labelColor, Vector2 size)
     {
         GameObject root = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
@@ -152,6 +164,8 @@ internal static class HorrorMenuAssetBuilder
         surface.raycastTarget = false;
         Text label = AddTextChild(root.transform, "Label", "BUTTON", font, labelColor, 32, FontStyle.Bold,
             new Vector2(.08f, .06f), new Vector2(.92f, .94f), TextAnchor.MiddleCenter);
+        if (headingFont != null) label.font = headingFont;
+        label.fontStyle = FontStyle.Normal;
 
         Button button = root.GetComponent<Button>();
         button.targetGraphic = surface;
@@ -174,43 +188,46 @@ internal static class HorrorMenuAssetBuilder
         return asset;
     }
 
-    private static SaveSlotCardView SaveSaveCardPrefab(Font font)
+    private static SaveSlotCardView SaveSaveCardPrefab(Font font, Font headingFont)
     {
-        Sprite normal = LoadSprite("SaveCards/save_card_normal.png");
-        Sprite hover = LoadSprite("SaveCards/save_card_hover.png");
-        Sprite selected = LoadSprite("SaveCards/save_card_selected.png");
-        Sprite disabled = LoadSprite("SaveCards/save_card_disabled.png");
-
         GameObject root = new GameObject("SaveSlotCard", typeof(RectTransform), typeof(Image), typeof(Button), typeof(SaveSlotCardView));
         RectTransform rect = (RectTransform)root.transform;
         rect.sizeDelta = new Vector2(1612, 190);
         Image cardImage = root.GetComponent<Image>();
-        cardImage.sprite = normal;
-        cardImage.type = Image.Type.Sliced;
+        cardImage.sprite = null;
+        cardImage.type = Image.Type.Simple;
+        cardImage.color = Color.white;
 
         Button button = root.GetComponent<Button>();
         button.targetGraphic = cardImage;
-        button.transition = Selectable.Transition.SpriteSwap;
-        SpriteState state = button.spriteState;
-        state.highlightedSprite = hover;
-        state.pressedSprite = selected;
-        state.selectedSprite = hover;
-        state.disabledSprite = disabled;
-        button.spriteState = state;
-        SetWhiteButtonColors(button);
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock cardColors = button.colors;
+        cardColors.normalColor = new Color32(14, 21, 25, 245);
+        cardColors.highlightedColor = new Color32(95, 16, 20, 255);
+        cardColors.selectedColor = Color.white;
+        cardColors.pressedColor = new Color32(55, 8, 10, 255);
+        cardColors.disabledColor = new Color32(90, 94, 94, 255);
+        cardColors.fadeDuration = 0f;
+        button.colors = cardColors;
 
-        Image selectedOverlay = AddImageChild(root.transform, "SelectedOverlay", selected);
-        selectedOverlay.type = Image.Type.Sliced;
+        Image selectedOverlay = AddImageChild(root.transform, "SelectedOverlay", null);
+        RectTransform markerRect = (RectTransform)selectedOverlay.transform;
+        markerRect.anchorMin = Vector2.zero;
+        markerRect.anchorMax = new Vector2(0, 1);
+        markerRect.pivot = new Vector2(0, .5f);
+        markerRect.anchoredPosition = new Vector2(12, 0);
+        markerRect.sizeDelta = new Vector2(5, 0);
+        selectedOverlay.color = Color.clear;
         selectedOverlay.enabled = false;
         selectedOverlay.raycastTarget = false;
-        AddImageChild(root.transform, "FolderTab", LoadSprite("SaveCards/save_card_folder_tab.png"),
-            new Vector2(.035f, .73f), new Vector2(.22f, 1f), Vector2.zero, new Vector2(300, 54)).raycastTarget = false;
+        Transform folderTab = root.transform.Find("FolderTab");
+        if (folderTab != null) folderTab.gameObject.SetActive(false);
 
-        Text title = AddTextChild(root.transform, "Title", string.Empty, font, new Color32(16, 16, 16, 255), 30,
+        Text title = AddTextChild(root.transform, "Title", string.Empty, font, new Color32(238, 238, 231, 255), 30,
             FontStyle.Bold, new Vector2(.045f, .56f), new Vector2(.18f, .91f), TextAnchor.MiddleLeft);
-        Text badge = AddTextChild(root.transform, "Badge", string.Empty, font, new Color32(16, 16, 16, 255), 24,
+        Text badge = AddTextChild(root.transform, "Badge", string.Empty, font, new Color32(188, 195, 197, 255), 24,
             FontStyle.Bold, new Vector2(.19f, .56f), new Vector2(.95f, .91f), TextAnchor.MiddleLeft);
-        Text details = AddTextChild(root.transform, "Details", string.Empty, font, new Color32(16, 16, 16, 255), 22,
+        Text details = AddTextChild(root.transform, "Details", string.Empty, font, new Color32(188, 195, 197, 255), 22,
             FontStyle.Normal, new Vector2(.045f, .13f), new Vector2(.95f, .56f), TextAnchor.MiddleLeft);
 
         SaveSlotCardView view = root.GetComponent<SaveSlotCardView>();
@@ -224,6 +241,7 @@ internal static class HorrorMenuAssetBuilder
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         SetAllTextFonts(root, font);
+        StyleSaveCard(root, headingFont);
 
         SaveSlotCardView asset = SavePrefab(root, SaveCardPath).GetComponent<SaveSlotCardView>();
         UnityEngine.Object.DestroyImmediate(root);
@@ -231,7 +249,8 @@ internal static class HorrorMenuAssetBuilder
     }
 
     private static MenuScreenView SaveMenuScreenPrefab(Font font, Sprite mainBackground, Sprite loadBackground,
-        Sprite settingsBackground, Button wideButton, Button insetButton, Button compactButton, SaveSlotCardView saveCard)
+        Sprite settingsBackground, Button wideButton, Button insetButton, Button compactButton, SaveSlotCardView saveCard,
+        Font headingFont)
     {
         GameObject helper = new GameObject("MenuPrefabGeneration");
         MenuScreenController controller = helper.AddComponent<MenuScreenController>();
@@ -247,6 +266,8 @@ internal static class HorrorMenuAssetBuilder
         StylePause(root);
         StyleSettings(root, font);
         SetAllTextFonts(root, font);
+        StyleX10Main(root, headingFont);
+        StyleUnifiedMenu(root, headingFont);
 
         MenuBackgroundPresenter presenter = root.transform.Find("BackgroundRoot").gameObject.AddComponent<MenuBackgroundPresenter>();
         VideoPlayer player = root.transform.Find("BackgroundRoot").gameObject.AddComponent<VideoPlayer>();
@@ -271,7 +292,7 @@ internal static class HorrorMenuAssetBuilder
 
         MenuScreenView view = root.AddComponent<MenuScreenView>();
         SerializedObject serialized = new SerializedObject(view);
-        SetObject(serialized, "menuFont", font);
+        SetObject(serialized, "menuFont", headingFont);
         SetObject(serialized, "designRoot", root.transform.Find("DesignRoot") as RectTransform);
         SetObject(serialized, "backgroundPresenter", presenter);
         SetObject(serialized, "loadBackground", loadBackground);
@@ -322,8 +343,83 @@ internal static class HorrorMenuAssetBuilder
         SetPanelActiveStates(root);
         PrefabUtility.SaveAsPrefabAsset(root, ScreenPrefabPath);
         MenuScreenView asset = AssetDatabase.LoadAssetAtPath<MenuScreenView>(ScreenPrefabPath);
+        UnityEngine.Object.DestroyImmediate(root);
         UnityEngine.Object.DestroyImmediate(helper);
         return asset;
+    }
+
+    private static void StyleX10Main(GameObject root, Font font)
+    {
+        if (font == null) throw new InvalidOperationException("Amatic SC bold font is missing.");
+        Transform background = root.transform.Find("BackgroundRoot");
+        if (background == null) return;
+        foreach (string name in new[] { "RightPanel", "TornDivider", "TopAccent", "Atmosphere", "Tagline", "LeftPanel", "CCTVDecoration" })
+        {
+            Transform child = background.Find(name);
+            if (child != null) child.gameObject.SetActive(false);
+        }
+        Transform main = root.transform.Find("DesignRoot/MainPanel");
+        Transform logo = main.Find("LogoBlock");
+        main.Find("Version").gameObject.SetActive(false);
+        logo.Find("LogoUnderline").gameObject.SetActive(false);
+        logo.Find("Subtitle").gameObject.SetActive(false);
+        logo.GetComponent<Image>().color = Color.clear;
+        RectTransform logoRect = (RectTransform)logo;
+        logoRect.anchorMin = logoRect.anchorMax = new Vector2(0, 1);
+        logoRect.pivot = new Vector2(0, 1);
+        logoRect.anchoredPosition = new Vector2(60, -60);
+        logoRect.sizeDelta = new Vector2(530, 230);
+        Text title = logo.Find("Logo").GetComponent<Text>();
+        title.font = font;
+        title.fontSize = 160;
+        title.fontStyle = FontStyle.Normal;
+        title.color = new Color32(139, 16, 18, 255);
+        title.alignment = TextAnchor.UpperLeft;
+        title.resizeTextForBestFit = true;
+        title.text = "NIGHT SHIFT\nJANITOR";
+        title.rectTransform.anchorMin = Vector2.zero;
+        title.rectTransform.anchorMax = Vector2.one;
+        title.rectTransform.offsetMin = title.rectTransform.offsetMax = Vector2.zero;
+        Transform group = main.Find("ButtonGroup");
+        RectTransform groupRect = (RectTransform)group;
+        groupRect.anchorMin = groupRect.anchorMax = new Vector2(0, 1);
+        groupRect.pivot = new Vector2(0, 1);
+        groupRect.anchoredPosition = new Vector2(60, -485);
+        groupRect.sizeDelta = new Vector2(380, 280);
+        group.GetComponent<Image>().color = Color.clear;
+        string[] names = { "MainNewGame", "MainLoad", "MainSettings", "MainQuit" };
+        for (int i = 0; i < names.Length; i++)
+        {
+            Button button = group.Find(names[i]).GetComponent<Button>();
+            RectTransform rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0, 1);
+            rect.pivot = new Vector2(0, 1);
+            rect.anchoredPosition = new Vector2(0, -i * 72);
+            rect.sizeDelta = new Vector2(380, 64);
+            Image surface = button.transform.Find("Surface").GetComponent<Image>();
+            surface.type = Image.Type.Simple;
+            surface.color = Color.white;
+            button.targetGraphic = surface;
+            button.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = button.colors;
+            colors.normalColor = new Color(1, 1, 1, 0);
+            colors.highlightedColor = colors.selectedColor = new Color32(139, 16, 18, 230);
+            colors.pressedColor = new Color32(90, 8, 10, 255);
+            colors.disabledColor = new Color(1, 1, 1, 0);
+            colors.fadeDuration = 0f;
+            button.colors = colors;
+            Text label = button.GetComponentInChildren<Text>(true);
+            label.font = font;
+            label.fontSize = 60;
+            label.fontStyle = FontStyle.Normal;
+            label.color = Color.white;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.resizeTextForBestFit = true;
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(12, 0);
+            label.rectTransform.offsetMax = new Vector2(-12, 0);
+        }
     }
 
     private static void ConfigureBackground(GameObject root, Sprite sprite)
@@ -354,6 +450,16 @@ internal static class HorrorMenuAssetBuilder
         AspectRatioFitter videoFitter = videoObject.GetComponent<AspectRatioFitter>();
         videoFitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
         videoFitter.aspectRatio = 16f / 9f;
+
+        GameObject shadeObject = new GameObject("NightShade", typeof(RectTransform), typeof(Image));
+        shadeObject.transform.SetParent(background, false);
+        RectTransform shadeRect = (RectTransform)shadeObject.transform;
+        shadeRect.anchorMin = Vector2.zero;
+        shadeRect.anchorMax = Vector2.one;
+        shadeRect.offsetMin = shadeRect.offsetMax = Vector2.zero;
+        shadeObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, .46f);
+        shadeObject.GetComponent<Image>().raycastTarget = false;
+        shadeObject.transform.SetAsLastSibling();
 
         Transform right = background.Find("RightPanel");
         Image rightImage = right.GetComponent<Image>();
@@ -455,36 +561,230 @@ internal static class HorrorMenuAssetBuilder
         Transform panel = root.transform.Find("DesignRoot/" + path);
         if (panel == null) return;
         Image image = panel.GetComponent<Image>();
-        image.sprite = background;
+        image.sprite = null;
         image.type = Image.Type.Simple;
-        image.color = Color.white;
+        image.color = new Color32(7, 11, 14, 220);
         image.raycastTarget = true;
+    }
+
+    private static void StyleUnifiedMenu(GameObject root, Font headingFont)
+    {
+        if (root == null) return;
+
+        foreach (string path in new[] { "DesignRoot/LoadGamePanel", "DesignRoot/SettingsPanel", "DesignRoot/GameOverMenu" })
+        {
+            Transform panel = root.transform.Find(path);
+            if (panel != null) StyleFlat(panel.GetComponent<Image>(), new Color32(7, 11, 14, 220));
+        }
+
+        Transform pause = root.transform.Find("PauseMenu");
+        if (pause != null)
+        {
+            StyleFlat(pause.GetComponent<Image>(), new Color(0, 0, 0, .48f));
+            Transform card = pause.Find("PausePanel");
+            if (card != null) StyleFlat(card.GetComponent<Image>(), Color.clear);
+            foreach (Transform child in pause.GetComponentsInChildren<Transform>(true))
+                if (child.name.StartsWith("Tape", StringComparison.Ordinal) || child.name == "Frame")
+                    child.gameObject.SetActive(false);
+        }
+
+        foreach (Text text in root.GetComponentsInChildren<Text>(true))
+        {
+            bool heading = text.name == "Header" || text.name.EndsWith("Title", StringComparison.Ordinal) ||
+                text.name.EndsWith("Label", StringComparison.Ordinal) || text.name.EndsWith("Section", StringComparison.Ordinal) ||
+                (text.transform.parent != null && text.transform.parent.GetComponent<Button>() != null);
+            if (headingFont != null) text.font = headingFont;
+            text.fontStyle = FontStyle.Normal;
+            if (!heading) continue;
+            text.color = text.name == "DialogTitle" ? new Color32(176, 31, 35, 255) : new Color32(245, 245, 239, 255);
+            if (text.name == "Header") text.fontSize = 112;
+            else if (text.name.EndsWith("Title", StringComparison.Ordinal)) text.fontSize = 88;
+            else if (text.name.EndsWith("Label", StringComparison.Ordinal)) text.fontSize = 48;
+            else if (text.name.EndsWith("Section", StringComparison.Ordinal)) text.fontSize = 56;
+            text.raycastTarget = false;
+        }
+
+        foreach (Button button in root.GetComponentsInChildren<Button>(true))
+        {
+            if (button.name.StartsWith("SettingsTab", StringComparison.Ordinal))
+            {
+                StyleSettingsTab(button, headingFont);
+                continue;
+            }
+            if (button.name.StartsWith("Main", StringComparison.Ordinal)) continue;
+            if (button.GetComponent<SaveSlotCardView>() != null)
+            {
+                StyleSaveCard(button.gameObject, headingFont);
+                continue;
+            }
+            StyleMenuButton(button, headingFont);
+        }
+
+        foreach (Slider slider in root.GetComponentsInChildren<Slider>(true))
+        {
+            StyleFlat(slider.GetComponent<Image>(), new Color32(31, 42, 47, 255));
+            if (slider.fillRect != null) StyleFlat(slider.fillRect.GetComponent<Image>(), new Color32(139, 16, 18, 255));
+            if (slider.targetGraphic is Image handle) StyleFlat(handle, new Color32(218, 222, 218, 255));
+        }
+
+        foreach (Dropdown dropdown in root.GetComponentsInChildren<Dropdown>(true))
+        {
+            StyleFlat(dropdown.GetComponent<Image>(), Color.white);
+            StyleRedTint(dropdown);
+            Transform template = dropdown.transform.Find("Template");
+            if (template != null) StyleFlat(template.GetComponent<Image>(), new Color32(10, 16, 20, 255));
+            Transform item = template != null ? template.Find("Viewport/Content/Item") : null;
+            if (item != null && item.GetComponent<Toggle>() is Toggle option) StyleRedTint(option);
+        }
+    }
+
+    private static void StyleSaveCard(GameObject root, Font headingFont)
+    {
+        Image card = root.GetComponent<Image>();
+        StyleFlat(card, Color.white);
+        if (root.transform.Find("ReadingSurface")?.GetComponent<Image>() is Image reading) reading.enabled = false;
+        if (root.transform.Find("FolderTab") is Transform tab) tab.gameObject.SetActive(false);
+        if (root.transform.Find("SelectedOverlay")?.GetComponent<Image>() is Image marker)
+        {
+            marker.sprite = null;
+            marker.type = Image.Type.Simple;
+            marker.color = Color.clear;
+            RectTransform rect = marker.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = new Vector2(0, 1);
+            rect.pivot = new Vector2(0, .5f);
+            rect.anchoredPosition = new Vector2(12, 0);
+            rect.sizeDelta = new Vector2(5, 0);
+        }
+        if (root.transform.Find("Title")?.GetComponent<Text>() is Text title)
+        {
+            if (headingFont != null) title.font = headingFont;
+            title.color = new Color32(238, 238, 231, 255);
+            title.fontSize = 48;
+        }
+        if (root.transform.Find("Badge")?.GetComponent<Text>() is Text badge)
+        {
+            if (headingFont != null) badge.font = headingFont;
+            badge.color = new Color32(188, 195, 197, 255);
+            badge.fontSize = 36;
+        }
+        if (root.transform.Find("Details")?.GetComponent<Text>() is Text details)
+        {
+            if (headingFont != null) details.font = headingFont;
+            details.color = new Color32(188, 195, 197, 255);
+            details.fontSize = 34;
+        }
+        if (root.GetComponent<Button>() is Button button)
+        {
+            button.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = button.colors;
+            colors.normalColor = new Color32(14, 21, 25, 245);
+            colors.highlightedColor = Color.white;
+            colors.selectedColor = Color.white;
+            colors.pressedColor = new Color32(55, 8, 10, 255);
+            colors.disabledColor = new Color32(90, 94, 94, 255);
+            colors.fadeDuration = 0f;
+            button.colors = colors;
+        }
+    }
+
+    private static void StyleSettingsTab(Button button, Font headingFont)
+    {
+        if (button == null) return;
+        Image surface = button.transform.Find("Surface")?.GetComponent<Image>() ?? button.targetGraphic as Image;
+        if (surface != null)
+        {
+            surface.sprite = null;
+            surface.color = Color.clear;
+            surface.raycastTarget = false;
+            button.targetGraphic = surface;
+        }
+        button.transition = Selectable.Transition.None;
+        Text label = button.GetComponentInChildren<Text>(true);
+        if (label == null) return;
+        if (headingFont != null) label.font = headingFont;
+        label.fontStyle = FontStyle.Normal;
+        label.fontSize = 56;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = new Color32(210, 210, 208, 255);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = new Vector2(2, 0);
+        label.rectTransform.offsetMax = new Vector2(-2, 0);
+    }
+
+    private static Transform FindChild(Transform parent, string childName)
+    {
+        Transform[] children = parent.GetComponentsInChildren<Transform>(true);
+        for (int i = 1; i < children.Length; i++)
+            if (children[i].name == childName) return children[i];
+        return null;
+    }
+
+    private static void StyleMenuButton(Button button, Font headingFont)
+    {
+        if (button == null) return;
+        Image surface = button.transform.Find("Surface")?.GetComponent<Image>() ?? (button.targetGraphic as Image);
+        StyleFlat(surface, Color.white);
+        button.targetGraphic = surface;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = button.colors;
+        colors.normalColor = new Color(1, 1, 1, 0);
+        colors.highlightedColor = colors.selectedColor = new Color32(139, 16, 18, 230);
+        colors.pressedColor = new Color32(90, 8, 10, 255);
+        colors.disabledColor = new Color(1, 1, 1, 0);
+        colors.fadeDuration = 0f;
+        button.colors = colors;
+        Text label = button.GetComponentInChildren<Text>(true);
+        if (label == null) return;
+        if (headingFont != null) label.font = headingFont;
+        label.color = new Color32(245, 245, 239, 255);
+        label.fontSize = 56;
+        label.fontStyle = FontStyle.Normal;
+        label.alignment = TextAnchor.MiddleLeft;
+        RectTransform rect = label.rectTransform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(18, 0);
+        rect.offsetMax = new Vector2(-14, 0);
+    }
+
+    private static void StyleRedTint(Selectable selectable)
+    {
+        if (selectable == null) return;
+        selectable.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = selectable.colors;
+        colors.normalColor = new Color32(16, 24, 28, 255);
+        colors.highlightedColor = colors.selectedColor = new Color32(139, 16, 18, 255);
+        colors.pressedColor = new Color32(90, 8, 10, 255);
+        colors.disabledColor = new Color32(70, 75, 78, 255);
+        colors.fadeDuration = 0f;
+        selectable.colors = colors;
+    }
+
+    private static void StyleFlat(Image image, Color color)
+    {
+        if (image == null) return;
+        image.sprite = null;
+        image.overrideSprite = null;
+        image.type = Image.Type.Simple;
+        image.color = color;
     }
 
     private static void StylePause(GameObject root)
     {
         Transform pause = root.transform.Find("PauseMenu");
         Image overlay = pause.GetComponent<Image>();
-        overlay.sprite = LoadSprite("Pause/overlay_pause_dim.png");
-        overlay.color = Color.white;
+        overlay.sprite = null;
+        overlay.color = new Color(0, 0, 0, .48f);
         overlay.raycastTarget = true;
 
         Transform card = pause.Find("PausePanel");
         Image surface = card.GetComponent<Image>();
-        surface.sprite = LoadSprite("Pause/pause_panel_surface.png");
+        surface.sprite = null;
         surface.type = Image.Type.Simple;
-        surface.color = Color.white;
+        surface.color = Color.clear;
         surface.raycastTarget = true;
-
-        GameObject frame = AddImageObject(card, "Frame", LoadSprite("Pause/pause_panel_frame.png"),
-            Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        frame.transform.SetAsFirstSibling();
-        frame.GetComponent<Image>().raycastTarget = false;
-
-        AddTape(card, "TapeTopLeft", LoadSprite("Pause/tape_top_left.png"), new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -12), new Vector2(180, 110));
-        AddTape(card, "TapeTopRight", LoadSprite("Pause/tape_top_right.png"), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-18, -12), new Vector2(180, 110));
-        AddTape(card, "TapeBottomLeft", LoadSprite("Pause/tape_bottom_left.png"), new Vector2(0, 0), new Vector2(0, 0), new Vector2(18, 12), new Vector2(180, 110));
-        AddTape(card, "TapeBottomRight", LoadSprite("Pause/tape_bottom_right.png"), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-18, 12), new Vector2(180, 110));
     }
 
     private static void AddTape(Transform parent, string name, Sprite sprite, Vector2 anchor, Vector2 pivot,
@@ -503,23 +803,25 @@ internal static class HorrorMenuAssetBuilder
         Transform settings = root.transform.Find("DesignRoot/SettingsPanel");
         if (settings == null) return;
 
-        Transform value = settings.Find("SensitivityValue");
-        StyleSliced(value.GetComponent<Image>(), LoadSprite("Settings/value_field_bg.png"));
+        Transform value = FindChild(settings, "SensitivityValue");
+        if (value != null) StyleFlat(value.GetComponent<Image>(), new Color32(16, 24, 28, 255));
 
         Slider[] sliders = settings.GetComponentsInChildren<Slider>(true);
         for (int i = 0; i < sliders.Length; i++)
         {
             Slider slider = sliders[i];
-            StyleSliced(slider.GetComponent<Image>(), LoadSprite("Settings/slider_track.png"));
+            StyleFlat(slider.GetComponent<Image>(), new Color32(31, 42, 47, 255));
             Image fill = slider.fillRect != null ? slider.fillRect.GetComponent<Image>() : null;
             if (fill != null)
             {
-                StyleSliced(fill, LoadSprite("Settings/slider_fill.png"));
+                StyleFlat(fill, new Color32(139, 16, 18, 255));
                 fill.raycastTarget = false;
             }
             Image handle = slider.targetGraphic as Image;
-            if (handle != null) StyleSliced(handle, LoadSprite("Settings/slider_handle_normal.png"));
-            if (i > 0) AddSliderTicks(slider.transform, LoadSprite("Settings/slider_tick.png"));
+            if (handle != null) StyleFlat(handle, new Color32(218, 222, 218, 255));
+            Transform[] children = slider.GetComponentsInChildren<Transform>(true);
+            for (int child = 0; child < children.Length; child++)
+                if (children[child].name == "Tick") children[child].gameObject.SetActive(false);
         }
 
         Dropdown[] dropdowns = settings.GetComponentsInChildren<Dropdown>(true);
@@ -527,16 +829,9 @@ internal static class HorrorMenuAssetBuilder
         {
             Dropdown dropdown = dropdowns[i];
             Image rootImage = dropdown.GetComponent<Image>();
-            StyleSliced(rootImage, LoadSprite("Settings/dropdown_normal.png"));
+            StyleFlat(rootImage, new Color32(16, 24, 28, 255));
             dropdown.targetGraphic = rootImage;
-            dropdown.transition = Selectable.Transition.SpriteSwap;
-            SpriteState state = dropdown.spriteState;
-            state.highlightedSprite = LoadSprite("Settings/dropdown_hover.png");
-            state.pressedSprite = LoadSprite("Settings/dropdown_open.png");
-            state.selectedSprite = LoadSprite("Settings/dropdown_open.png");
-            state.disabledSprite = LoadSprite("Settings/dropdown_disabled.png");
-            dropdown.spriteState = state;
-            SetWhiteButtonColors(dropdown);
+            StyleRedTint(dropdown);
 
             Transform arrow = dropdown.transform.Find("Arrow");
             if (arrow != null)
@@ -549,25 +844,18 @@ internal static class HorrorMenuAssetBuilder
 
             Transform template = dropdown.transform.Find("Template");
             if (template == null) continue;
-            StyleSliced(template.GetComponent<Image>(), LoadSprite("Settings/dropdown_list_panel.png"));
+            StyleFlat(template.GetComponent<Image>(), new Color32(10, 16, 20, 255));
             template.GetComponent<Image>().raycastTarget = true;
             Transform item = template.Find("Viewport/Content/Item");
             if (item != null)
             {
                 Image row = item.GetComponent<Image>();
                 row.sprite = null;
-                row.color = new Color32(36, 36, 36, 255);
+                row.color = Color.white;
                 row.raycastTarget = true;
                 Toggle toggle = item.GetComponent<Toggle>();
                 toggle.targetGraphic = row;
-                toggle.transition = Selectable.Transition.SpriteSwap;
-                SpriteState rowState = toggle.spriteState;
-                rowState.highlightedSprite = LoadSprite("Settings/dropdown_item_hover.png");
-                rowState.selectedSprite = LoadSprite("Settings/dropdown_item_selected.png");
-                rowState.pressedSprite = LoadSprite("Settings/dropdown_item_selected.png");
-                rowState.disabledSprite = LoadSprite("Settings/dropdown_disabled.png");
-                toggle.spriteState = rowState;
-                SetWhiteButtonColors(toggle);
+                StyleRedTint(toggle);
                 SetTextFonts(item.gameObject, font);
             }
 
@@ -628,7 +916,7 @@ internal static class HorrorMenuAssetBuilder
             Text text = texts[i];
             text.color = text.color.grayscale < .25f ? new Color32(16, 16, 16, 255) : new Color32(245, 245, 239, 255);
             text.fontSize = Mathf.Max(text.fontSize, 26);
-            text.fontStyle = FontStyle.Bold;
+            text.fontStyle = FontStyle.Normal;
             if (text.name == "Header" || text.name == "GameOverTitle") text.fontSize = 48;
             if (text.name == "Subtitle") text.fontSize = 32;
             if (text.name == "Tagline" || text.name == "Atmosphere")
@@ -688,9 +976,9 @@ internal static class HorrorMenuAssetBuilder
                     new Vector2(.035f, .10f), new Vector2(.965f, .90f));
             backing.color = new Color32(242, 242, 237, 242);
             backing.transform.SetSiblingIndex(2);
-            root.transform.Find("Title").GetComponent<Text>().fontSize = 34;
-            root.transform.Find("Badge").GetComponent<Text>().fontSize = 28;
-            root.transform.Find("Details").GetComponent<Text>().fontSize = 26;
+            root.transform.Find("Title").GetComponent<Text>().fontSize = 48;
+            root.transform.Find("Badge").GetComponent<Text>().fontSize = 36;
+            root.transform.Find("Details").GetComponent<Text>().fontSize = 34;
         }
     }
 
