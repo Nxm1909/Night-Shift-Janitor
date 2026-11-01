@@ -21,16 +21,20 @@ namespace NightShiftJanitor.UI
         private Vector2 _restPosition;
         private float _stress;
         private float _shakeTime;
+        private Vector2 _shakeOffset;
+        private readonly System.Random _shakeRandom = new System.Random();
 
         private void Awake()
         {
+            if (stressText != null)
+                _restPosition = stressText.rectTransform.anchoredPosition;
+
             // Support the existing hand-authored HUD before Inspector wiring is saved.
             if (brainRoot == null)
                 brainRoot = transform.Find("BrainRoot") as RectTransform;
 
             if (brainRoot != null)
             {
-                _restPosition = brainRoot.anchoredPosition;
                 if (brainFill == null)
                     brainFill = brainRoot.Find("BrainFill")?.GetComponent<Image>();
 
@@ -46,10 +50,8 @@ namespace NightShiftJanitor.UI
                 brainFill.fillOrigin = (int)Image.OriginVertical.Bottom;
                 brainFill.raycastTarget = false;
             }
-
-            if (brainRoot == null)
-                Debug.LogWarning("Stress HUD: assign Brain Root to enable shaking.", this);
         }
+
         private void OnEnable()
         {
             if (stressSystem != null)
@@ -58,6 +60,7 @@ namespace NightShiftJanitor.UI
             }
 
             _shakeTime = 0f;
+            _shakeOffset = Vector2.zero;
             Refresh();
         }
 
@@ -73,8 +76,8 @@ namespace NightShiftJanitor.UI
                 stressSystem.StressChanged -= OnStressChanged;
             }
 
-            if (brainRoot != null)
-                brainRoot.anchoredPosition = _restPosition;
+            if (stressText != null)
+                stressText.rectTransform.anchoredPosition = _restPosition;
         }
 
         private void OnStressChanged(StressChange change)
@@ -100,20 +103,26 @@ namespace NightShiftJanitor.UI
 
         private void Update()
         {
-            if (brainRoot == null)
+            if (stressText == null)
                 return;
 
             if (Time.timeScale <= 0f)
             {
-                brainRoot.anchoredPosition = _restPosition;
+                stressText.rectTransform.anchoredPosition = _restPosition;
                 return;
             }
 
             float intensity = Mathf.InverseLerp(shakeStart, 1f, _stress);
             _shakeTime += Time.deltaTime * shakeSpeed;
-            Vector2 offset = new Vector2(
-                Mathf.Sin(_shakeTime), Mathf.Sin(_shakeTime * 1.37f));
-            brainRoot.anchoredPosition = _restPosition + offset * (maxShake * intensity);
+            if (_shakeTime >= 1f)
+            {
+                _shakeTime %= 1f;
+                _shakeOffset = new Vector2(
+                    (float)(_shakeRandom.NextDouble() * 2.0 - 1.0),
+                    (float)(_shakeRandom.NextDouble() * 2.0 - 1.0));
+            }
+
+            stressText.rectTransform.anchoredPosition = _restPosition + _shakeOffset * (maxShake * intensity);
         }
     }
 }

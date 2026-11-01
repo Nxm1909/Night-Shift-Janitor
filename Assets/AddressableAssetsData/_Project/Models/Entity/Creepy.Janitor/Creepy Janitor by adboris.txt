@@ -1,0 +1,15 @@
+Title: Creepy Janitor
+URL: http://sketchfab.com/3d-models/creepy-janitor-d622605e92a84e7ba6c14c38e3180209
+Author: https://sketchfab.com/adboris
+
+Vertices: 9994
+Polygons: 19984
+Animations: 0
+
+Download Date: 31/10/2026
+Download Format: FBX
+Download Path: D:\THINGS\3d_Ripper_Pro_v110\Downloads\adboris\02- Creepy.Janitor\
+Download File: d622605e92a84e7ba6c14c38e3180209.fbx
+
+Textures: 1
+#1: 210ad1e14f4343edb892ab0cc0bf20b6_RGB_Geometry01_diff.png
