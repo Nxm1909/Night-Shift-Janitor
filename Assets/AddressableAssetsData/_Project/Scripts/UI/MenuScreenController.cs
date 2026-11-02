@@ -125,6 +125,7 @@ namespace NightShiftJanitor.UI
         {
             if (visible && _menuMusicSource != null) _menuMusicSource.Stop();
             _view?.BackgroundPresenter?.SetMenuVisible(false);
+            _bootstrapper?.SetMenuAtmosphereVisible(false);
             if (_titleBackground != null) _titleBackground.SetActive(!visible);
             if (_mainPanel != null) _mainPanel.SetActive(false);
             if (_loadPanel != null) _loadPanel.SetActive(false);
@@ -1299,6 +1300,7 @@ namespace NightShiftJanitor.UI
             if (_pausePanel != null) _pausePanel.SetActive(_pausePanel == active);
             if (_gameOverPanel != null) _gameOverPanel.SetActive(_gameOverPanel == active);
             _view?.BackgroundPresenter?.SetMenuVisible(active == _mainPanel);
+            _bootstrapper?.SetMenuAtmosphereVisible(active == _mainPanel, _view?.Find<Image>("NightShade"));
             _pointerHoverSelectable = null;
             if (EventSystem.current == null) return;
             Button focus = active == _mainPanel ? _mainNewGameButton :

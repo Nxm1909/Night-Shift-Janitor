@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NightShiftJanitor.Core;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -31,6 +32,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private SpriteRenderer fallingBlood;
         [SerializeField] private BleedingFloorStain floorStain;
         [SerializeField] private CanvasGroup screenOverlay;
+        [SerializeField] private Image overlayEdgeLayer;
+        [SerializeField] private Image overlayInnerLayer;
+
+        private Image _mainOverlayImage;
 
         [Header("Prepared Surface Regions")]
         [SerializeField] private List<SurfaceRegion> surfaceRegions = new();
@@ -203,6 +208,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 screenOverlay.interactable = false;
                 screenOverlay.blocksRaycasts = false;
             }
+            ResolveOverlayImages();
+            ResetOverlayImages();
         }
 
         private void OnDisable()
@@ -219,6 +226,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 screenOverlay.alpha = 0f;
             }
+            ResetOverlayImages();
         }
 
         private void OnValidate()
@@ -830,19 +838,18 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield break;
             }
 
-            float startAlpha = screenOverlay.alpha;
             float fadeDuration = Mathf.Max(0.01f, fullTime - overlayStart);
             float elapsed = 0f;
             while (IsVersionActive(version) && elapsed < fadeDuration)
             {
-                screenOverlay.alpha = Mathf.Lerp(startAlpha, 1f, elapsed / fadeDuration);
+                SetOverlayProgress(elapsed / fadeDuration);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
 
             if (IsVersionActive(version))
             {
-                screenOverlay.alpha = 1f;
+                SetOverlayProgress(1f);
             }
 
             _overlayRoutine = null;
@@ -1130,6 +1137,51 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 screenOverlay.alpha = 0f;
             }
+            ResetOverlayImages();
+        }
+
+        private void ResolveOverlayImages()
+        {
+            if (screenOverlay == null) return;
+            _mainOverlayImage ??= screenOverlay.GetComponent<Image>();
+            Transform overlayTransform = screenOverlay.transform;
+            if (overlayEdgeLayer == null)
+                overlayEdgeLayer = overlayTransform.Find("BloodOverlayEdgeLayer")?.GetComponent<Image>();
+            if (overlayInnerLayer == null)
+                overlayInnerLayer = overlayTransform.Find("BloodOverlayInnerLayer")?.GetComponent<Image>();
+        }
+
+        private void SetOverlayProgress(float progress)
+        {
+            ResolveOverlayImages();
+            float t = Mathf.Clamp01(progress);
+            if (screenOverlay != null) screenOverlay.alpha = 0.75f;
+
+            float edgeIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.2f, t));
+            float innerIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.16f, 0.42f, t));
+            float mainIn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, t));
+            float edgeOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 0.7f, t));
+            float innerOut = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.58f, 0.82f, t));
+
+            SetImageAlpha(overlayEdgeLayer, 0.4f * edgeIn * edgeOut);
+            SetImageAlpha(overlayInnerLayer, 0.4f * innerIn * innerOut);
+            SetImageAlpha(_mainOverlayImage, mainIn);
+        }
+
+        private void ResetOverlayImages()
+        {
+            ResolveOverlayImages();
+            SetImageAlpha(overlayEdgeLayer, 0f);
+            SetImageAlpha(overlayInnerLayer, 0f);
+            SetImageAlpha(_mainOverlayImage, 0f);
+        }
+
+        private static void SetImageAlpha(Image image, float alpha)
+        {
+            if (image == null) return;
+            Color color = image.color;
+            color.a = Mathf.Clamp01(alpha);
+            image.color = color;
         }
 
         private void StopSessionCoroutines()
@@ -1162,11 +1214,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopFadeRoutine();
             if (!isActiveAndEnabled || !gameObject.activeInHierarchy)
             {
-                screenOverlay.alpha = Mathf.Clamp01(target);
+                screenOverlay.alpha = Mathf.Clamp(target, 0f, 0.75f);
+                if (target <= 0f) ResetOverlayImages();
                 return;
             }
 
-            _fadeRoutine = StartCoroutine(FadeOverlay(screenOverlay.alpha, Mathf.Clamp01(target), durationSeconds));
+            _fadeRoutine = StartCoroutine(FadeOverlay(screenOverlay.alpha, Mathf.Clamp(target, 0f, 0.75f), durationSeconds));
         }
 
         private IEnumerator FadeOverlay(float from, float to, float durationSeconds)
@@ -1189,6 +1242,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 screenOverlay.alpha = to;
             }
+
+            if (to <= 0f) ResetOverlayImages();
 
             _fadeRoutine = null;
         }

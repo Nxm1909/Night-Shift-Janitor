@@ -85,6 +85,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public static bool StartGameplayOnNextLoad => _startGameplayOnNextLoad;
         public bool HasLiveMenuCamera => _ownsMenuCamera && menuCamera != null && menuCamera.enabled;
 
+        public void SetMenuAtmosphereVisible(bool visible, UnityEngine.UI.Image fadeSurface = null)
+        {
+            if (menuCamera == null) return;
+            MenuAtmosphereController atmosphere = menuCamera.GetComponent<MenuAtmosphereController>();
+            if (atmosphere != null) atmosphere.SetMenuVisible(visible && HasLiveMenuCamera, fadeSurface);
+        }
+
         private void Awake()
         {
             _timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;

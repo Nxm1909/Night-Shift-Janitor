@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 
 namespace NightShiftJanitor.Core
 {
@@ -30,6 +31,7 @@ namespace NightShiftJanitor.Core
         private float _authoredSensitivityX;
         private float _authoredSensitivityY;
         private float _sensitivityMultiplier = 1f;
+        private Coroutine _focusRoutine;
 
         public Transform PlayerCamera => playerCamera;
         public float SensitivityMultiplier => _sensitivityMultiplier;
@@ -97,6 +99,7 @@ namespace NightShiftJanitor.Core
 
         public void ProcessLook(Vector2 lookInput)
         {
+            if (_focusRoutine != null) return;
             if (lookInput == Vector2.zero) return;
 
             float mouseX = lookInput.x * mouseSensitivityX ;
@@ -119,6 +122,43 @@ namespace NightShiftJanitor.Core
             }
 
             transform.Rotate(Vector3.up * mouseX);
+        }
+
+        public void FocusOn(Transform target, float duration = 0.5f)
+        {
+            if (target == null) return;
+            FocusOn(target.position, duration);
+        }
+
+        public void FocusOn(Vector3 targetPoint, float duration = 0.5f)
+        {
+            if (playerCamera == null) return;
+            if (_focusRoutine != null) StopCoroutine(_focusRoutine);
+            _focusRoutine = StartCoroutine(FocusRoutine(targetPoint, Mathf.Max(0f, duration)));
+        }
+
+        private IEnumerator FocusRoutine(Vector3 targetPoint, float duration)
+        {
+            Vector3 direction = targetPoint - playerCamera.position;
+            if (direction.sqrMagnitude < 0.0001f) { _focusRoutine = null; yield break; }
+            Quaternion startBody = transform.rotation;
+            float startPitch = _cameraPitch;
+            Quaternion targetBody = Quaternion.Euler(0f, Quaternion.LookRotation(new Vector3(direction.x, 0f, direction.z)).eulerAngles.y, 0f);
+            float targetPitch = Mathf.Clamp(-Mathf.Asin(Mathf.Clamp(direction.normalized.y, -1f, 1f)) * Mathf.Rad2Deg, minPitchAngle, maxPitchAngle);
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = duration <= 0f ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / duration));
+                transform.rotation = Quaternion.Slerp(startBody, targetBody, t);
+                _cameraPitch = Mathf.Lerp(startPitch, targetPitch, t);
+                playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
+                yield return null;
+            }
+            transform.rotation = targetBody;
+            _cameraPitch = targetPitch;
+            playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
+            _focusRoutine = null;
         }
 
         public void SetCursorState(bool isLocked)

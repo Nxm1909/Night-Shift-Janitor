@@ -3,6 +3,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using NightShiftJanitor.Localization;
+using NightShiftJanitor.Core;
+using NightShiftJanitor.Core.Interfaces;
 
 namespace NightShiftJanitor.UI
 {
@@ -13,19 +15,52 @@ namespace NightShiftJanitor.UI
         private TextMeshProUGUI _text;
         private Coroutine _sequence;
         private string _currentLine = string.Empty;
+        private Transform[] _lookTargets;
+        private Vector3[] _lookPoints;
+        private bool[] _usesLookPoints;
+        private IInteractable _secondLineInteractable;
 
         private void LateUpdate()
         {
             if (_text == null) return;
             _text.text = _currentLine switch
             {
-                "gì vậy nhỉ?" => GameLocalization.Pair(_currentLine, "What was that?"),
-                "mình nên bật đèn lên để kiểm tra" => GameLocalization.Pair(_currentLine, "I should turn on the lights and check."),
+                "gì thế nhỉ" => GameLocalization.Pair(_currentLine, "What was that?"),
+                "mình cần bật đèn..." => GameLocalization.Pair(_currentLine, "I need to turn on the lights..."),
                 _ => GameLocalization.Text(_currentLine)
             };
         }
 
         public static PlayerDialogueUI Show(params string[] lines)
+            => ShowSequence(null, lines);
+
+        public static PlayerDialogueUI ShowWithCameraTargets(Transform first, Transform second, params string[] lines)
+            => ShowSequence(new[] { first, second }, null, null, lines);
+
+        public static PlayerDialogueUI ShowWithCameraTargets(Transform first, Vector3 secondPoint, params string[] lines)
+            => ShowSequence(new[] { first, (Transform)null }, new[] { Vector3.zero, secondPoint }, new[] { false, true }, lines);
+
+        public static PlayerDialogueUI ShowWithCameraTargets(
+            Vector3 firstPoint,
+            Vector3 secondPoint,
+            IInteractable secondLineInteractable,
+            params string[] lines)
+            => ShowSequence(
+                new Transform[2],
+                new[] { firstPoint, secondPoint },
+                new[] { true, true },
+                lines,
+                secondLineInteractable);
+
+        private static PlayerDialogueUI ShowSequence(Transform[] targets, string[] lines)
+            => ShowSequence(targets, null, null, lines);
+
+        private static PlayerDialogueUI ShowSequence(
+            Transform[] targets,
+            Vector3[] points,
+            bool[] usesPoints,
+            string[] lines,
+            IInteractable secondLineInteractable = null)
         {
             var dialogue = FindAnyObjectByType<PlayerDialogueUI>();
             if (dialogue == null)
@@ -41,6 +76,10 @@ namespace NightShiftJanitor.UI
                 dialogue = root.AddComponent<PlayerDialogueUI>();
             }
             dialogue.Clear();
+            dialogue._lookTargets = targets;
+            dialogue._lookPoints = points;
+            dialogue._usesLookPoints = usesPoints;
+            dialogue._secondLineInteractable = secondLineInteractable;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines));
             return dialogue;
         }
@@ -77,8 +116,19 @@ namespace NightShiftJanitor.UI
 
         private IEnumerator Play(string[] lines)
         {
-            foreach (string line in lines)
+            for (int i = 0; i < lines.Length; i++)
             {
+                if (i == 1 && _secondLineInteractable != null)
+                    FindAnyObjectByType<PlayerInteraction>()?.SetTemporaryTarget(_secondLineInteractable);
+
+                if (_lookTargets != null && i < _lookTargets.Length)
+                {
+                    if (_usesLookPoints != null && i < _usesLookPoints.Length && _usesLookPoints[i])
+                        PlayerLook.Instance?.FocusOn(_lookPoints[i], 0.55f);
+                    else
+                        PlayerLook.Instance?.FocusOn(_lookTargets[i], 0.45f);
+                }
+                string line = lines[i];
                 _currentLine = line;
                 LateUpdate();
                 _group.alpha = 1;
@@ -87,6 +137,12 @@ namespace NightShiftJanitor.UI
             _group.alpha = 0;
             _text.text = string.Empty;
             _currentLine = string.Empty;
+            _lookTargets = null;
+            _lookPoints = null;
+            _usesLookPoints = null;
+            if (_secondLineInteractable != null)
+                FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
+            _secondLineInteractable = null;
             _sequence = null;
         }
 
@@ -95,6 +151,12 @@ namespace NightShiftJanitor.UI
             if (_sequence != null) StopCoroutine(_sequence);
             _sequence = null;
             _currentLine = string.Empty;
+            _lookTargets = null;
+            _lookPoints = null;
+            _usesLookPoints = null;
+            if (_secondLineInteractable != null)
+                FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
+            _secondLineInteractable = null;
             if (_group != null) _group.alpha = 0;
             if (_text != null) _text.text = string.Empty;
         }

@@ -223,11 +223,11 @@ internal static class HorrorMenuAssetBuilder
         Transform folderTab = root.transform.Find("FolderTab");
         if (folderTab != null) folderTab.gameObject.SetActive(false);
 
-        Text title = AddTextChild(root.transform, "Title", string.Empty, font, new Color32(238, 238, 231, 255), 30,
+        Text title = AddTextChild(root.transform, "Title", string.Empty, font, new Color32(255, 255, 250, 255), 58,
             FontStyle.Bold, new Vector2(.045f, .56f), new Vector2(.18f, .91f), TextAnchor.MiddleLeft);
-        Text badge = AddTextChild(root.transform, "Badge", string.Empty, font, new Color32(188, 195, 197, 255), 24,
+        Text badge = AddTextChild(root.transform, "Badge", string.Empty, font, new Color32(245, 247, 245, 255), 42,
             FontStyle.Bold, new Vector2(.19f, .56f), new Vector2(.95f, .91f), TextAnchor.MiddleLeft);
-        Text details = AddTextChild(root.transform, "Details", string.Empty, font, new Color32(188, 195, 197, 255), 22,
+        Text details = AddTextChild(root.transform, "Details", string.Empty, font, new Color32(245, 247, 245, 255), 40,
             FontStyle.Normal, new Vector2(.045f, .13f), new Vector2(.95f, .56f), TextAnchor.MiddleLeft);
 
         SaveSlotCardView view = root.GetComponent<SaveSlotCardView>();
@@ -659,26 +659,26 @@ internal static class HorrorMenuAssetBuilder
         if (root.transform.Find("Title")?.GetComponent<Text>() is Text title)
         {
             if (headingFont != null) title.font = headingFont;
-            title.color = new Color32(238, 238, 231, 255);
-            title.fontSize = 48;
+            title.color = new Color32(255, 255, 250, 255);
+            title.fontSize = 58;
         }
         if (root.transform.Find("Badge")?.GetComponent<Text>() is Text badge)
         {
             if (headingFont != null) badge.font = headingFont;
-            badge.color = new Color32(188, 195, 197, 255);
-            badge.fontSize = 36;
+            badge.color = new Color32(245, 247, 245, 255);
+            badge.fontSize = 42;
         }
         if (root.transform.Find("Details")?.GetComponent<Text>() is Text details)
         {
             if (headingFont != null) details.font = headingFont;
-            details.color = new Color32(188, 195, 197, 255);
-            details.fontSize = 34;
+            details.color = new Color32(245, 247, 245, 255);
+            details.fontSize = 40;
         }
         if (root.GetComponent<Button>() is Button button)
         {
             button.transition = Selectable.Transition.ColorTint;
             ColorBlock colors = button.colors;
-            colors.normalColor = new Color32(14, 21, 25, 245);
+            colors.normalColor = new Color32(26, 35, 41, 250);
             colors.highlightedColor = Color.white;
             colors.selectedColor = Color.white;
             colors.pressedColor = new Color32(55, 8, 10, 255);
@@ -976,9 +976,9 @@ internal static class HorrorMenuAssetBuilder
                     new Vector2(.035f, .10f), new Vector2(.965f, .90f));
             backing.color = new Color32(242, 242, 237, 242);
             backing.transform.SetSiblingIndex(2);
-            root.transform.Find("Title").GetComponent<Text>().fontSize = 48;
-            root.transform.Find("Badge").GetComponent<Text>().fontSize = 36;
-            root.transform.Find("Details").GetComponent<Text>().fontSize = 34;
+            root.transform.Find("Title").GetComponent<Text>().fontSize = 58;
+            root.transform.Find("Badge").GetComponent<Text>().fontSize = 42;
+            root.transform.Find("Details").GetComponent<Text>().fontSize = 40;
         }
     }
 
