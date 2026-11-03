@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace NightShiftJanitor.Core
@@ -22,6 +23,13 @@ namespace NightShiftJanitor.Core
         [Header("Pitch Constraints")]
         [SerializeField] private float minPitchAngle = -85f;
         [SerializeField] private float maxPitchAngle = 85f;
+
+        [Header("Pushing Cart Configs")]
+        private bool _isUsingCart;
+        [Tooltip("Mouse Sensitivity X reduction by percentage when pushing cart")]
+        [SerializeField] private float mouseSensXPushingRatio = 0.1f;
+        [SerializeField] private float minYawAngle = -60f;
+        [SerializeField] private float maxYawAngle = 60f;
 
         [Header("Cursor Settings")]
         [SerializeField] private bool lockCursorOnStart = true;
@@ -80,6 +88,19 @@ namespace NightShiftJanitor.Core
             if (Instance == this) Instance = null;
         }
 
+        private void OnEnable()
+        {
+            PushableCart.PushingStateChanged += OnPushingStateChanged;
+            OnPushingStateChanged(PushableCart.Active != null);
+        }
+
+        private void OnDisable()
+        {
+            PushableCart.PushingStateChanged -= OnPushingStateChanged;
+        }
+
+        private void OnPushingStateChanged(bool isPushing) => _isUsingCart = isPushing;
+
         private void Start()
         {
             SetSensitivityMultiplier(PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f));
@@ -92,6 +113,7 @@ namespace NightShiftJanitor.Core
             {
                 _cameraPitch = playerCamera.localEulerAngles.x;
                 if (_cameraPitch > 180f) _cameraPitch -= 360f;
+
             }
         }
 
@@ -101,6 +123,11 @@ namespace NightShiftJanitor.Core
 
             float mouseX = lookInput.x * mouseSensitivityX ;
             float mouseY = lookInput.y * mouseSensitivityY ;
+
+            if(_isUsingCart == true)
+            {
+                mouseX *= mouseSensXPushingRatio;
+            }
 
             if (invertY)
             {
@@ -112,7 +139,6 @@ namespace NightShiftJanitor.Core
             }
 
             _cameraPitch = Mathf.Clamp(_cameraPitch, minPitchAngle, maxPitchAngle);
-
             if (playerCamera != null)
             {
                 playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);

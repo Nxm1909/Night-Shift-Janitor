@@ -23,6 +23,7 @@ namespace NightShiftJanitor.Core
         private float _externalSpeedMultiplier = 1f;
         private float _stamina = 1f;
         private bool _exhausted;
+        private bool _isUsingCart;
         public float StaminaNormalized => _stamina;
         public bool IsSprinting { get; private set; }
 
@@ -30,7 +31,7 @@ namespace NightShiftJanitor.Core
         {
             seconds = Mathf.Max(0f, seconds);
             if (!sprintRequested) _exhausted = false;
-            IsSprinting = sprintRequested && moving && !_exhausted && _stamina > 0f;
+            IsSprinting = sprintRequested && !_isUsingCart && moving && !_exhausted && _stamina > 0f;
             _stamina = Mathf.Clamp01(_stamina + seconds * (IsSprinting ? -1f / 15f : 1f / 30f));
             if (_stamina <= 0f) _exhausted = true;
         }
@@ -48,6 +49,25 @@ namespace NightShiftJanitor.Core
         private void Awake()
         {
             _characterController = GetComponent<CharacterController>();
+        }
+
+        private void OnEnable()
+        {
+            PushableCart.PushingStateChanged += OnPushingStateChanged;
+            OnPushingStateChanged(PushableCart.Active != null);
+        }
+
+        private void OnDisable()
+        {
+            PushableCart.PushingStateChanged -= OnPushingStateChanged;
+        }
+
+        private void OnPushingStateChanged(bool isPushing)
+        {
+            _isUsingCart = isPushing;
+            if (!isPushing) return;
+            IsSprinting = false;
+            _currentMoveVelocity = Vector3.ClampMagnitude(_currentMoveVelocity, walkSpeed * _externalSpeedMultiplier);
         }
 
         public void ProcessMovement(Vector2 moveInput, bool isSprinting, bool jumpRequested)

@@ -66,6 +66,57 @@ public sealed class JanitorGameplayTests
         finally { MissionEvents.ProgressReported -= handler; Object.Destroy(item); }
     }
     [UnityTest]
+    public IEnumerator Cart_StateEventSlowsLookAndBlocksSprintUntilReleased()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        var player = new GameObject("CartStatePlayer");
+        var cart = new GameObject("CartStateCart").AddComponent<PushableCart>();
+        var states = new System.Collections.Generic.List<bool>();
+        System.Action<bool> handler = states.Add;
+        PushableCart.PushingStateChanged += handler;
+        try
+        {
+            var look = player.AddComponent<PlayerLook>();
+            var movement = player.AddComponent<PlayerMovement>();
+            movement.TickStamina(true, true, 1f);
+            Assert.That(movement.IsSprinting, Is.True);
+            look.ProcessLook(Vector2.right);
+            float normalYaw = player.transform.eulerAngles.y;
+            player.transform.rotation = Quaternion.identity;
+
+            cart.Interact(player);
+            Assert.That(movement.IsSprinting, Is.False);
+            float stamina = movement.StaminaNormalized;
+            movement.TickStamina(true, true, 1f);
+            Assert.That(movement.IsSprinting, Is.False);
+            Assert.That(movement.StaminaNormalized, Is.GreaterThan(stamina));
+            look.ProcessLook(Vector2.right);
+            Assert.That(player.transform.eulerAngles.y, Is.EqualTo(normalYaw * .1f).Within(.001f));
+
+            // Re-enabled listeners must also pick up the current state.
+            player.SetActive(false);
+            player.SetActive(true);
+            movement.TickStamina(true, true, 1f);
+            Assert.That(movement.IsSprinting, Is.False);
+
+            cart.enabled = false;
+            cart.Release();
+            CollectionAssert.AreEqual(new[] { true, false }, states);
+            movement.TickStamina(true, true, 1f);
+            Assert.That(movement.IsSprinting, Is.True);
+            player.transform.rotation = Quaternion.identity;
+            look.ProcessLook(Vector2.right);
+            Assert.That(player.transform.eulerAngles.y, Is.EqualTo(normalYaw).Within(.001f));
+        }
+        finally
+        {
+            PushableCart.PushingStateChanged -= handler;
+            Object.DestroyImmediate(cart.gameObject);
+            Object.DestroyImmediate(player);
+        }
+    }
+    [UnityTest]
     public IEnumerator Cart_EReleasesWithoutLookingAtCart()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
