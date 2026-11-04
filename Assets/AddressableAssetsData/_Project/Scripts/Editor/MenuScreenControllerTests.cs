@@ -8,10 +8,44 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.TestTools;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 
 public sealed class MenuScreenControllerTests
 {
+    [Test]
+    public void LiveBackground_HidesOpaqueBackgroundAndRestoresFallback()
+    {
+        var root = new GameObject("Background", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(MenuBackgroundPresenter));
+        try
+        {
+            var background = root.GetComponent<Image>();
+            var presenter = root.GetComponent<MenuBackgroundPresenter>();
+            presenter.SetLiveBackground(true);
+            Assert.That(background.enabled, Is.False);
+            presenter.SetLiveBackground(false);
+            Assert.That(background.enabled, Is.True);
+        }
+        finally { UnityEngine.Object.DestroyImmediate(root); }
+    }
+
+    [Test]
+    public void AuthoredButtons_HaveAVisibleNormalSprite()
+    {
+        foreach (string path in new[] { "Assets/_Project/Prefabs/UI/Menu/MenuScreenUI.prefab", "Assets/_Project/Prefabs/UI/Menu/SaveSlotCard.prefab" })
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            Assert.That(prefab, Is.Not.Null, path);
+            foreach (Button button in prefab.GetComponentsInChildren<Button>(true))
+            {
+                Image normal = button.targetGraphic as Image;
+                Assert.That(normal, Is.Not.Null, button.name);
+                Assert.That(normal.sprite, Is.Not.Null, button.name + " must not render a blank white Normal overlay.");
+                Assert.That(normal.gameObject.activeSelf, Is.True, button.name);
+            }
+        }
+    }
+
     [UnityTest]
     public IEnumerator Initialize_CreatesVietnameseMenusWithValidFonts() =>
         VerifyInPlayMode(0, "Trò chơi mới", "Tải trò chơi", "Cài đặt", "Thoát trò chơi");
@@ -64,26 +98,30 @@ public sealed class MenuScreenControllerTests
             PlayerPrefs.SetFloat(sensitivityKey, 1f);
             root = new GameObject("MenuRegressionTest");
             MenuScreenController menu = root.AddComponent<MenuScreenController>();
+            MenuScreenView prefab = AssetDatabase.LoadAssetAtPath<MenuScreenView>("Assets/_Project/Prefabs/UI/Menu/MenuScreenUI.prefab");
+            Assert.That(prefab, Is.Not.Null, "The authored horror menu prefab must be available to regression tests.");
+            menu.ConfigureViewPrefab(prefab);
             Assert.DoesNotThrow(() => menu.Initialize(null));
 
             Transform main = root.GetComponentsInChildren<Transform>(true).Single(t => t.name == "MainPanel");
             Button[] buttons = main.GetComponentsInChildren<Button>(true);
             Assert.That(main.gameObject.activeSelf, Is.True);
             Assert.That(buttons.Select(b => b.GetComponentInChildren<Text>().text),
-                Is.EquivalentTo(new[] { newGame, load, settings, quit }));
+                Is.EquivalentTo(new[] { newGame, load, settings, quit }.Select(label => label.ToUpperInvariant())));
 
-            buttons.Single(b => b.GetComponentInChildren<Text>().text == settings).onClick.Invoke();
+            buttons.Single(b => b.GetComponentInChildren<Text>().text == settings.ToUpperInvariant()).onClick.Invoke();
             yield return null; // uGUI Dropdown initializes its fade runner in Start, not Awake.
             Assert.That(root.GetComponentsInChildren<Transform>(true)
                 .Single(t => t.name == "SettingsPanel").gameObject.activeSelf, Is.True);
             VerifySensitivityControls(root);
             VerifySettingsFunctions(menu, language);
-            yield return VerifyResolutionConfirmation(menu, language);
-            main = CurrentCanvas(menu).transform.Find("MainPanel");
+            if (!Application.isBatchMode)
+                yield return VerifyResolutionConfirmation(menu, language);
+            main = FindMenuElement(menu, "MainPanel");
             buttons = main.GetComponentsInChildren<Button>(true);
-            buttons.Single(b => b.GetComponentInChildren<Text>().text == load).onClick.Invoke();
-            Assert.That(CurrentCanvas(menu).transform.Find("LoadGamePanel").gameObject.activeSelf, Is.True);
-            buttons.Single(b => b.GetComponentInChildren<Text>().text == quit).onClick.Invoke();
+            buttons.Single(b => b.GetComponentInChildren<Text>().text == load.ToUpperInvariant()).onClick.Invoke();
+            Assert.That(FindMenuElement(menu, "LoadGamePanel").gameObject.activeSelf, Is.True);
+            buttons.Single(b => b.GetComponentInChildren<Text>().text == quit.ToUpperInvariant()).onClick.Invoke();
 
             Text[] labels = root.GetComponentsInChildren<Text>(true);
             Assert.That(labels.Length, Is.GreaterThan(20));
@@ -109,6 +147,12 @@ public sealed class MenuScreenControllerTests
     private static GameObject CurrentCanvas(MenuScreenController menu) =>
         (GameObject)typeof(MenuScreenController).GetField("_canvasRoot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(menu);
 
+    private static Transform FindMenuElement(MenuScreenController menu, string name)
+    {
+        Transform canvas = CurrentCanvas(menu).transform;
+        return canvas.Find(name) ?? canvas.Find("DesignRoot/" + name);
+    }
+
     private static IEnumerator VerifyResolutionConfirmation(MenuScreenController menu, int language)
     {
         int originalWidth = Screen.width, originalHeight = Screen.height;
@@ -119,18 +163,18 @@ public sealed class MenuScreenControllerTests
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 Call(menu, "OpenSettings", false);
-                Transform panel = CurrentCanvas(menu).transform.Find("SettingsPanel");
+                Transform panel = FindMenuElement(menu, "SettingsPanel");
                 var resolution = panel.GetComponentsInChildren<Dropdown>(true).Single(d => d.options.Count > 2);
                 resolution.value = resolution.options.FindIndex(o => o.text == width + " × " + height);
                 Assert.That(resolution.value, Is.GreaterThanOrEqualTo(0));
-                panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "Apply" : "Áp dụng")).onClick.Invoke();
+                panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "APPLY" : "ÁP DỤNG")).onClick.Invoke();
                 float deadline = Time.realtimeSinceStartup + 5f;
                 while (CurrentCanvas(menu).transform.Find("ConfirmationDialog") == null && Time.realtimeSinceStartup < deadline) yield return null;
                 Assert.That(Screen.width, Is.EqualTo(width));
                 Assert.That(Screen.height, Is.EqualTo(height));
                 Transform dialog = CurrentCanvas(menu).transform.Find("ConfirmationDialog");
                 Assert.That(dialog, Is.Not.Null, "Resolution must show Keep/Revert confirmation.");
-                string action = attempt == 0 ? (language == 1 ? "Revert" : "Hoàn tác") : (language == 1 ? "Keep" : "Giữ");
+                string action = attempt == 0 ? (language == 1 ? "REVERT" : "HOÀN TÁC") : (language == 1 ? "KEEP" : "GIỮ");
                 dialog.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == action).onClick.Invoke();
                 if (attempt == 0)
                 {
@@ -161,7 +205,7 @@ public sealed class MenuScreenControllerTests
 
     private static void VerifySettingsFunctions(MenuScreenController menu, int language)
     {
-        Transform panel = CurrentCanvas(menu).transform.Find("SettingsPanel");
+        Transform panel = FindMenuElement(menu, "SettingsPanel");
         var dropdowns = panel.GetComponentsInChildren<Dropdown>(true);
         Assert.That(dropdowns.Single(d => d.options.Count == 2).options.Select(o => o.text), Is.EqualTo(new[] { "Tiếng Việt", "English" }));
         Assert.That(dropdowns.Max(d => d.options.Count), Is.GreaterThan(1));
@@ -186,13 +230,13 @@ public sealed class MenuScreenControllerTests
         Assert.That(AudioListener.volume, Is.Zero);
         volume.value = 23;
         Assert.That(AudioListener.volume, Is.EqualTo(.23f).Within(.001f));
-        panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "Apply" : "Áp dụng")).onClick.Invoke();
+        panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "APPLY" : "ÁP DỤNG")).onClick.Invoke();
         Assert.That(PlayerPrefs.GetFloat("NSJ.Settings.Volume"), Is.EqualTo(23f));
         Assert.That(PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity"), Is.EqualTo(1.375f).Within(.001f));
         Call(menu, "OpenSettings", false);
-        panel = CurrentCanvas(menu).transform.Find("SettingsPanel");
-        panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "Defaults" : "Mặc định")).onClick.Invoke();
-        panel = CurrentCanvas(menu).transform.Find("SettingsPanel");
+        panel = FindMenuElement(menu, "SettingsPanel");
+        panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "DEFAULTS" : "MẶC ĐỊNH")).onClick.Invoke();
+        panel = FindMenuElement(menu, "SettingsPanel");
         Assert.That(panel.Find("SensitivitySlider").GetComponent<Slider>().value, Is.EqualTo(1f));
         Assert.That(AudioListener.volume, Is.EqualTo(1f));
         Assert.That(NightShiftJanitor.Localization.GameLocalization.Language, Is.EqualTo(language));

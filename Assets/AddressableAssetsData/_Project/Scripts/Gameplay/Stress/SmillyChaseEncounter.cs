@@ -7,7 +7,7 @@ using UnityEngine.AI;
 namespace NightShiftJanitor.Gameplay.Stress
 {
     [DefaultExecutionOrder(-100)]
-    public sealed class SmillyChaseEncounter : MonoBehaviour
+    public sealed class SmillyChaseEncounter : MonoBehaviour, IThreatSlowPauseParticipant
     {
         public enum ChasePhase { Idle, Introduction, BlackFlash, Chasing, Escaped, Caught }
         [SerializeField] private GameObject chaser;
@@ -46,9 +46,16 @@ namespace NightShiftJanitor.Gameplay.Stress
         private InteractableDoor[] _doors;
         private Renderer[] _chaserRenderers;
         private float _introductionFov;
+        private Animator _chaserAnimator;
+        private AnimatorUpdateMode _animatorUpdateModeBeforePause;
+        private float _animatorSpeedBeforePause;
+        private float _slowPauseMotionScale = 0.12f;
+        private bool _slowPauseActive;
+        private bool _animatorStateCached;
 
         public ChasePhase Phase => _phase;
         public bool IsActive => _phase == ChasePhase.Introduction || _phase == ChasePhase.BlackFlash || _phase == ChasePhase.Chasing;
+        public bool IsThreatActive => _phase == ChasePhase.Chasing && isActiveAndEnabled && chaser != null && chaser.activeInHierarchy;
         public bool ShowBlackFlash => _phase == ChasePhase.BlackFlash;
         public bool ShowChaseBanner => _phase == ChasePhase.Chasing && GameplayRunning;
         public bool ShowElevatorWarning => _warningRemaining > 0f && GameplayRunning;
@@ -73,6 +80,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
             _navigation = navigationData != null ? navigationData : SmillyChaseNavigation.Build(chaser);
+            _chaserAnimator = chaser.GetComponentInChildren<Animator>(true);
             _ownsNavigation = navigationData == null;
             EnsureNavigationRegistered();
             if (_navigation == null || !NavMesh.SamplePosition(_spawnPosition, out _, 3f, NavMesh.AllAreas))
@@ -216,6 +224,15 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Update()
         {
+            if (_slowPauseActive)
+            {
+                if (IsThreatActive && bootstrapper != null && bootstrapper.IsGameplayPaused)
+                    UpdateThreatSlowPause();
+                else
+                    SetThreatSlowPaused(false, 1f);
+                return;
+            }
+
             if (!GameplayRunning)
             {
                 if (agent != null && agent.enabled && agent.isOnNavMesh) agent.isStopped = true;
@@ -296,6 +313,67 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
+        public void SetThreatSlowPaused(bool paused, float motionScale)
+        {
+            if (paused)
+            {
+                if (!IsThreatActive || _slowPauseActive) return;
+                _slowPauseMotionScale = Mathf.Clamp(motionScale, 0.01f, 0.5f);
+                _slowPauseActive = true;
+                if (_chaserAnimator != null)
+                {
+                    _animatorUpdateModeBeforePause = _chaserAnimator.updateMode;
+                    _animatorSpeedBeforePause = _chaserAnimator.speed;
+                    _animatorStateCached = true;
+                    _chaserAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
+                    _chaserAnimator.speed = _animatorSpeedBeforePause * _slowPauseMotionScale;
+                }
+                return;
+            }
+
+            _slowPauseActive = false;
+            if (_animatorStateCached && _chaserAnimator != null)
+            {
+                _chaserAnimator.updateMode = _animatorUpdateModeBeforePause;
+                _chaserAnimator.speed = _animatorSpeedBeforePause;
+            }
+            _animatorStateCached = false;
+            if (_phase == ChasePhase.Chasing && agent != null && agent.enabled && agent.isOnNavMesh)
+                agent.isStopped = false;
+        }
+
+        private void UpdateThreatSlowPause()
+        {
+            if (stress != null && stress.CurrentLevel == StressLevel.Fainted)
+            {
+                Finish(ChasePhase.Caught);
+                return;
+            }
+            if (agent == null || !agent.enabled || !agent.isOnNavMesh) return;
+
+            agent.isStopped = false;
+            Vector3 direction = agent.steeringTarget - chaser.transform.position;
+            direction.y = 0f;
+            float unscaledStep = Time.unscaledDeltaTime * _slowPauseMotionScale;
+            if (direction.sqrMagnitude > 0.0001f && unscaledStep > 0f)
+            {
+                direction.Normalize();
+                agent.Move(direction * (chaseSpeed * unscaledStep));
+                Quaternion targetRotation = Quaternion.LookRotation(direction, Vector3.up);
+                chaser.transform.rotation = Quaternion.RotateTowards(chaser.transform.rotation, targetRotation,
+                    agent.angularSpeed * unscaledStep);
+            }
+
+            Vector3 difference = player.transform.position - chaser.transform.position;
+            difference.y = 0f;
+            if (difference.sqrMagnitude <= catchDistance * catchDistance &&
+                Mathf.Abs(player.transform.position.y - chaser.transform.position.y) < 2f && HasClearCatchLine())
+            {
+                Finish(ChasePhase.Caught);
+                stress.SetStress(stress.MaximumStress, this);
+            }
+        }
+
         private static bool HasAngryMarce()
         {
             foreach (var marce in FindObjectsByType<MarceLittleGame>(FindObjectsSortMode.None))
@@ -348,6 +426,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Finish(ChasePhase phase)
         {
+            SetThreatSlowPaused(false, 1f);
             if (_phase == ChasePhase.Introduction || _phase == ChasePhase.BlackFlash) RestoreControls();
             _phase = phase;
             stress?.UnlockIncreases(this);
