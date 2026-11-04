@@ -1,3 +1,4 @@
+using System;
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Localization;
 using UnityEngine;
@@ -31,6 +32,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     private readonly Collider[] _overlaps = new Collider[64];
     private readonly RaycastHit[] _hits = new RaycastHit[64];
     public static PushableCart Active { get; private set; }
+    public static event Action<bool> PushingStateChanged;
     public bool IsPushing => _player != null;
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
     public float HoldDuration => 0f;
@@ -47,7 +49,11 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     }
     public static string StopPrompt => GameLocalization.Pair("Nhấn E để dừng đẩy xe", "Press E to stop pushing the cart");
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => Active = null;
+    private static void ResetStatics()
+    {
+        Active = null;
+        PushingStateChanged = null;
+    }
     private void Awake()
     {
         _body = GetComponent<Rigidbody>();
@@ -92,14 +98,17 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         var camera = interactor.GetComponentInChildren<Camera>();
         _view = camera != null ? camera.transform : _player;
         Active = this;
+        PushingStateChanged?.Invoke(true);
     }
     public void Release()
     {
         _player = null;
         _view = null;
-        if (Active == this) Active = null;
+        bool wasActive = Active == this;
+        if (wasActive) Active = null;
         _rollingUntil = 0f;
         if (_rollingSource != null) { _rollingSource.Stop(); _rollingSource.volume = 0f; }
+        if (wasActive) PushingStateChanged?.Invoke(false);
     }
     private void Update()
     {
