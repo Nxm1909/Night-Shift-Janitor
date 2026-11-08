@@ -20,7 +20,7 @@ internal static class HorrorMenuAssetBuilder
     private const string InsetButtonPath = PrefabRoot + "/MenuButton_Inset.prefab";
     private const string CompactButtonPath = PrefabRoot + "/MenuButton_Compact.prefab";
     private const string SaveCardPath = PrefabRoot + "/SaveSlotCard.prefab";
-    private const string ScenePath = "Assets/Scenes/SampleScene.unity";
+    private const string ScenePath = "Assets/Scenes/MainScene.unity";
     private const string RequestPath = "Temp/horror-menu-ui-build.request";
     private const string MenuFontRegularPath = "Assets/AddressableAssetsData/_Project/Fonts/AmaticSC-Regular.ttf";
     private const string MenuFontBoldPath = "Assets/AddressableAssetsData/_Project/Fonts/AmaticSC-Bold.ttf";

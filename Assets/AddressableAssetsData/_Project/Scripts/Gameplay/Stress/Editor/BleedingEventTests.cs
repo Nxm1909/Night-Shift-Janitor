@@ -220,7 +220,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return new EnterPlayMode();
             Time.timeScale = 1f;
             Time.captureFramerate = 60;
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity");
             yield return WaitForFrames(2);
 
             BleedingEventController controller = Object.FindFirstObjectByType<BleedingEventController>();

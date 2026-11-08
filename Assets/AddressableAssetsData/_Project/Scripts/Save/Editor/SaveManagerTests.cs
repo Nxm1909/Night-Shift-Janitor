@@ -42,7 +42,7 @@ public sealed class SaveManagerTests
         yield return new EnterPlayMode();
         saveService = new FakeSaveService();
         SaveManager.SetSaveService(saveService);
-        const string scenePath = "Assets/Scenes/SampleScene.unity";
+        const string scenePath = "Assets/Scenes/MainScene.unity";
         SceneManager.LoadScene(scenePath);
         for (int frame = 0; frame < 3; frame++) yield return null;
         DayBootstrapper bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();

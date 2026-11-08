@@ -71,7 +71,7 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
         [Test]
         public void SampleSceneHasSevenExpectedBindingsAndExcludesAdjacentSwitch()
         {
-            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            const string scenePath = "Assets/Scenes/MainScene.unity";
             Scene scene = SceneManager.GetSceneByPath(scenePath);
             bool openedForTest = !scene.IsValid() || !scene.isLoaded;
             if (openedForTest) scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);

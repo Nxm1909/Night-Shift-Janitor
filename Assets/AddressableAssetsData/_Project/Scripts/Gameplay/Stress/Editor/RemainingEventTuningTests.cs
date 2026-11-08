@@ -88,7 +88,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneWiresSceneLocalStalkingAndFleetingControllers()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
 
             Assert.That(scene, Does.Contain("Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StalkingAudioAnimation"));
             Assert.That(scene, Does.Contain("Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FleetingEntityAnimation"));

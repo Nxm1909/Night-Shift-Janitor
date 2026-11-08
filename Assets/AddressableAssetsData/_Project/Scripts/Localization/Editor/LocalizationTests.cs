@@ -56,7 +56,7 @@ public sealed class LocalizationTests
     {
         RememberPreference();
         PlayerPrefs.SetInt(GameLocalization.PreferenceKey, 0);
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
         yield return new EnterPlayMode();
         // EnterPlayMode can resume before runtime reset hooks/scene Start finish.
         // Do not retain an initialization task from the transitioning domain.
@@ -141,7 +141,7 @@ public sealed class LocalizationTests
     private IEnumerator VerifyStartup(int language)
     {
         RememberPreference();
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
         PlayerPrefs.SetInt(GameLocalization.PreferenceKey, language);
         PlayerPrefs.Save();
         yield return new EnterPlayMode();

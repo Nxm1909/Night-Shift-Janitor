@@ -257,7 +257,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         {
             yield return new EnterPlayMode();
             Time.timeScale = 1f;
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity");
             yield return null;
 
             GameObject clockRoot = GameObject.Find("ClockFalling-Event");

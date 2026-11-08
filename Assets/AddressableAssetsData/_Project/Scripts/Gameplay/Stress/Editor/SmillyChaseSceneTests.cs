@@ -23,11 +23,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [UnityTest]
         public IEnumerator ExitWithHighStressRunsIntroductionFlashChaseAndElevatorEscape()
         {
-            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
-            if (SceneManager.GetActiveScene().path != "Assets/Scenes/SampleScene.unity")
+            if (SceneManager.GetActiveScene().path != "Assets/Scenes/MainScene.unity")
             {
-                SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+                SceneManager.LoadScene("Assets/Scenes/MainScene.unity");
                 yield return null;
             }
             yield return null;

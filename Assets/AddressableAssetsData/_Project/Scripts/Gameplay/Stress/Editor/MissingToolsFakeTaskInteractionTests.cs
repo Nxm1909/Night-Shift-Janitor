@@ -46,7 +46,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneUsesInteractionPointsWithoutLegacyZoneActivation()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
             string normalizedScene = NormalizeSceneText(scene);
 
             Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.Gameplay.Interactables.DeferredJumpscareInteractable"), Is.EqualTo(2));
@@ -69,7 +69,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return new EnterPlayMode();
             Time.timeScale = 1f;
             Time.captureFramerate = 60;
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity");
             yield return WaitForFrames(3);
 
             StressSystem stressSystem = Object.FindFirstObjectByType<StressSystem>();
