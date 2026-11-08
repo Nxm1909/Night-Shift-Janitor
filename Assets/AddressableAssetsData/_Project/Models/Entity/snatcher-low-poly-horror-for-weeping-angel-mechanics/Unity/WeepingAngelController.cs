@@ -237,7 +237,7 @@ public class WeepingAngelController : MonoBehaviour
 
     public bool IsObserved()
     {
-        if (playerEyesClosed || !playerCamera || !observationLight || !observationLight.enabled || !observationLight.gameObject.activeInHierarchy) return false;
+        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera || !observationLight || !observationLight.enabled || !observationLight.gameObject.activeInHierarchy) return false;
         GeometryUtility.CalculateFrustumPlanes(playerCamera, planes);
         Vector3 cam = playerCamera.transform.position;
         if (sightPoints == null || sightPoints.Length == 0) return PointSeen(transform.position + Vector3.up * 1.2f, cam);

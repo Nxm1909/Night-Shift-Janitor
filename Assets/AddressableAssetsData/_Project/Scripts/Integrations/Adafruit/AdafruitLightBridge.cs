@@ -119,6 +119,17 @@ namespace NightShiftJanitor.Integrations.Adafruit
         [SerializeField] private string campaignProgressFeedKey = "iot-cloud-night-shift-janitor.campaign-progress";
         [SerializeField, Min(1f)] private float progressPublishIntervalSeconds = 1f;
 
+        [Header("Webcam blink metrics (deep learning eye-state model)")]
+        [Tooltip("During a shift, publish the player's blink statistics from PlayerBlinkInput (webcam blink detector).")]
+        [SerializeField] private bool publishBlinkMetrics = true;
+        [SerializeField] private string blinkRateFeedKey = "iot-cloud-night-shift-janitor.blink-rate";
+        [SerializeField] private string perclosFeedKey = "iot-cloud-night-shift-janitor.perclos";
+        [SerializeField] private string blinkCountFeedKey = "iot-cloud-night-shift-janitor.blink-count";
+        [SerializeField] private string longClosuresFeedKey = "iot-cloud-night-shift-janitor.long-closures";
+        [SerializeField] private string blinkCameraStatusFeedKey = "iot-cloud-night-shift-janitor.blink-cam-status";
+        [Tooltip("Seconds between metric publishes (4 values each). 20 s = 12 data points per minute.")]
+        [SerializeField, Min(10f)] private float blinkMetricsIntervalSeconds = 20f;
+
         [Header("Connection")]
         [SerializeField, Min(1000)] private int connectTimeoutMilliseconds = 10000;
         [SerializeField, Min(1f)] private float reconnectInitialSeconds = 5f;
@@ -280,6 +291,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             QueueSmillyStateIfChanged();
             QueueMarceStateIfChanged();
             QueueAngelStateIfChanged();
+            QueueBlinkMetricsIfDue();
 
             if (_workerShouldRun && cloudEnabled && (_worker == null || !_worker.IsAlive))
             {
@@ -435,6 +447,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _dayProgressVersion++;
             _campaignProgressVersion++;
             Interlocked.Increment(ref _sessionGeneration);
+            // Blink statistics are per shift; republish the camera status for the new session.
+            PlayerBlinkInput.ResetSessionStatistics();
+            _lastPublishedCameraStatus = null;
+            _nextBlinkMetricsTime = Time.realtimeSinceStartupAsDouble + 10d;
 
             if (_networkConnected)
             {
@@ -985,6 +1001,50 @@ namespace NightShiftJanitor.Integrations.Adafruit
         }
 
         private long _serverThrottleUntilUtcTicks;
+
+        private const int BlinkMetricBindingIndex = -1;   // publish-only feeds: no echo tracking, no completion bookkeeping
+        private const int MaxQueuedCommandsForMetrics = 6;
+        private double _nextBlinkMetricsTime;
+        private double _nextBlinkStatusTime;
+        private string _lastPublishedCameraStatus;
+
+        private void QueueBlinkMetricsIfDue()
+        {
+            if (!publishBlinkMetrics || !_gameplaySessionActive || !_sessionReady || !_networkConnected) return;
+            if (_networkCommands.Count > MaxQueuedCommandsForMetrics) return;   // throttled: skip instead of piling up stale values
+
+            double now = Time.realtimeSinceStartupAsDouble;
+            string status = PlayerBlinkInput.CameraStatus;
+            if (status != _lastPublishedCameraStatus && now >= _nextBlinkStatusTime)
+            {
+                _lastPublishedCameraStatus = status;
+                _nextBlinkStatusTime = now + 5d;
+                QueueBlinkMetric(blinkCameraStatusFeedKey, status);
+            }
+
+            if (now < _nextBlinkMetricsTime) return;
+            _nextBlinkMetricsTime = now + Mathf.Max(10f, blinkMetricsIntervalSeconds);
+            if (!PlayerBlinkInput.WebcamConnected) return;   // no webcam data: do not publish misleading zeros
+            CultureInfo invariant = CultureInfo.InvariantCulture;
+            QueueBlinkMetric(blinkRateFeedKey, PlayerBlinkInput.BlinkRatePerMinute.ToString("0.#", invariant));
+            QueueBlinkMetric(perclosFeedKey, PlayerBlinkInput.PerclosPercent.ToString("0.#", invariant));
+            QueueBlinkMetric(blinkCountFeedKey, PlayerBlinkInput.SessionBlinkCount.ToString(invariant));
+            QueueBlinkMetric(longClosuresFeedKey, PlayerBlinkInput.SessionLongClosures.ToString(invariant));
+        }
+
+        private void QueueBlinkMetric(string feedKey, string payload)
+        {
+            if (!IsValidFeedKey(feedKey) || string.IsNullOrEmpty(payload)) return;
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = BlinkMetricBindingIndex,
+                Topic = BuildFeedTopic(_username, feedKey),
+                Payload = payload
+            });
+            _workerWake.Set();
+        }
 
         private void QueueLocalPublicationsForVersion(NetworkCommand command, MqttClient client, int workerToken,
             int connectionToken, int connectTimeout, float spacingSeconds, int maxPerMinute,
