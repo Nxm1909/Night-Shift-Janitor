@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-2276342063365509490
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e59a00505c9fc194989e062d7aeaa589, type: 3}
+  m_Name: VHSVolumeComponent
+  m_EditorClassIdentifier: Assembly-CSharp::VHSVolumeComponent
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 1
+  colorBleedingIntensity:
+    m_OverrideState: 1
+    m_Value: 0.814
+  colorBleedRadius:
+    m_OverrideState: 1
+    m_Value: 0.572
+  colorBleedDirection:
+    m_OverrideState: 1
+    m_Value: 0
+  grainScale:
+    m_OverrideState: 1
+    m_Value: 0.1
+  grainIntensity:
+    m_OverrideState: 1
+    m_Value: 0
+  smearIntensity:
+    m_OverrideState: 1
+    m_Value: 0.246
+  stripeNoiseDensity:
+    m_OverrideState: 1
+    m_Value: 0
+  stripeNoiseOpacity:
+    m_OverrideState: 1
+    m_Value: 0
+  edgeIntensity:
+    m_OverrideState: 1
+    m_Value: 0.24
+  edgeDistance:
+    m_OverrideState: 1
+    m_Value: 0.00232
+  crtSize:
+    m_OverrideState: 1
+    m_Value: 0.1
+  crtPixelIntensity:
+    m_OverrideState: 1
+    m_Value: 0
+  crtScanLineIntensity:
+    m_OverrideState: 1
+    m_Value: 0.542
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7fd9488000d3734a9e00ee676215985, type: 3}
+  m_Name: RetroPostProcessing Profile
+  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
+  components:
+  - {fileID: -2276342063365509490}
