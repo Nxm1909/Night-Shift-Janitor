@@ -9,27 +9,53 @@ namespace NightShiftJanitor.UI
     [DisallowMultipleComponent]
     public sealed class MenuAtmosphereController : MonoBehaviour
     {
-        private enum ActorKind { None, Snatcher, Smilly, Marce }
+        private enum ActorKind { Snatcher, Smilly, Marce }
+        private ActorKind? _lastCueActor;
+
+        private struct MusicCue
+        {
+            public readonly float StartSeconds;
+            public readonly float EndSeconds;
+
+            public MusicCue(float startSeconds, float endSeconds)
+            {
+                StartSeconds = startSeconds;
+                EndSeconds = endSeconds;
+            }
+        }
+
+        // Seconds after the music cut at which the dying screen toggles: off, on, off, on, then stays off.
+        private static readonly float[] ScreenOffFlickerToggles = { 0.06f, 0.11f, 0.19f, 0.23f };
+
+        private static readonly MusicCue[] MusicCues =
+        {
+            new MusicCue(31f, 32f),
+            new MusicCue(37f, 38f),
+            new MusicCue(42f, 44f),
+            new MusicCue(92f, 94f),
+            new MusicCue(111f, 112f)
+        };
 
         [Header("Shared")]
         [SerializeField] private Camera menuCamera;
-        [SerializeField, Min(1f)] private float minRevealInterval = 8f;
-        [SerializeField, Min(1f)] private float maxRevealInterval = 16f;
         [SerializeField, Range(0.1f, 1f)] private float darkenMultiplier = 0.62f;
         [SerializeField, Range(0f, 2f)] private float cameraSwayDegrees = 0.65f;
         [SerializeField, Range(0f, 1f)] private float flickerFadeAlpha = 0.85f;
-        [SerializeField] private Vector2 actorHoldSeconds = new Vector2(1f, 2.2f);
+        [SerializeField] private Vector2 actorHoldSeconds = new Vector2(0.2f, 0.35f);
+        [SerializeField] private Vector2Int actorFlickerPulses = new Vector2Int(2, 4);
+        [Tooltip("Chance that a music cue reveals a monster; other cues only flicker the lights.")]
+        [SerializeField, Range(0f, 1f)] private float cueRevealChance = 0.5f;
+        [Tooltip("Minimum real seconds between two monster reveals, so clustered cues show at most one.")]
+        [SerializeField, Min(0f)] private float minSecondsBetweenReveals = 15f;
+        [Tooltip("Music time where the title track cuts to silence (measured at 116.00 s); the menu flickers off here until the loop restarts.")]
+        [SerializeField, Min(0f)] private float screenOffStartSeconds = 116f;
         [SerializeField, Min(0f)] private float actorFillIntensity = 0.45f;
         [SerializeField, Min(0.1f)] private float actorFillRange = 3.5f;
-
-        [Header("Event mix")]
-        [SerializeField, Range(0f, 1f)] private float emptyFlickerChance = 0.42f;
-        [SerializeField, Range(0f, 1f)] private float smillyChance = 0.18f;
-        [SerializeField, Range(0f, 1f)] private float marceChance = 0.14f;
 
         [Header("Snatcher")]
         [SerializeField] private GameObject snatcherVisual;
         [SerializeField] private RuntimeAnimatorController snatcherAnimator;
+        [SerializeField] private Material snatcherMaterial;
         [SerializeField] private Rect[] snatcherViewportRegions =
         {
             new Rect(0.4795f, 0.3973f, 0.0322f, 0.0842f),
@@ -47,7 +73,7 @@ namespace NightShiftJanitor.UI
             "WA_Pose_04_Charge", "WA_Pose_05_Lunge", "WA_Pose_06_Snatch"
         };
 
-        [Header("Smilly (first-entry ceiling reveal)")]
+        [Header("Smilly ceiling reveal")]
         [SerializeField] private GameObject smillyVisual;
         [SerializeField] private RuntimeAnimatorController smillyAnimator;
         [SerializeField] private string smillyState = "ArmatureAction";
@@ -90,12 +116,21 @@ namespace NightShiftJanitor.UI
         private bool _smillyCeilingActive;
         private float _smillyCeilingY;
         private Coroutine _routine;
+        private Coroutine _actorRoutine;
+        private float _lastRevealTime = float.NegativeInfinity;
+        private MenuMusicTimeline _musicTimeline;
+        private int _scheduledCueSession = int.MinValue;
+        private int _scheduledCueLoop = int.MinValue;
+        private readonly float[] _cueRevealTimes = new float[5];
+        private readonly int[] _cueConsumedLoops = { int.MinValue, int.MinValue, int.MinValue, int.MinValue, int.MinValue };
         private bool _menuVisible;
         private bool _cameraPoseCached;
         private Vector3 _cameraStartLocalPosition;
         private Quaternion _cameraStartLocalRotation;
         private Image _fadeSurface;
+        private Image _screenOffOverlay;
         private Color _fadeBaseColor;
+        private bool _screenOff;
 
         private struct LightState
         {
@@ -117,6 +152,8 @@ namespace NightShiftJanitor.UI
             else EndAtmosphere();
         }
 
+        public void SetMusicTimeline(MenuMusicTimeline timeline) => _musicTimeline = timeline;
+
         private void BeginAtmosphere()
         {
             if (menuCamera == null) menuCamera = GetComponent<Camera>();
@@ -127,6 +164,7 @@ namespace NightShiftJanitor.UI
             }
 
             if (_fadeSurface != null) _fadeBaseColor = _fadeSurface.color;
+            EnsureScreenOffOverlay();
             _cameraStartLocalPosition = menuCamera.transform.localPosition;
             _cameraStartLocalRotation = menuCamera.transform.localRotation;
             _cameraPoseCached = true;
@@ -166,57 +204,127 @@ namespace NightShiftJanitor.UI
         {
             while (_menuVisible)
             {
-                yield return new WaitForSecondsRealtime(Random.Range(minRevealInterval, Mathf.Max(minRevealInterval, maxRevealInterval)));
-                if (!_menuVisible) yield break;
-
-                ActorKind kind = ChooseActorKind();
-                SpawnActor(kind);
-
-                if (kind != ActorKind.None)
+                if (_musicTimeline == null || !_musicTimeline.IsRunning)
                 {
-                    // Reveal the actor once before the flicker chain so it is not hidden behind the first dark pulse.
-                    SetFlickerDark(false);
-                    RestoreDimmedLights();
-                    yield return new WaitForSecondsRealtime(Random.Range(0.18f, 0.35f));
+                    SetScreenOff(false);
+                    CancelActorReveal();
+                    yield return null;
+                    continue;
                 }
 
-                int pulses = kind == ActorKind.None ? Random.Range(2, 5) : Random.Range(4, 8);
-                for (int i = 0; i < pulses && _menuVisible; i++)
+                int session = _musicTimeline.SessionId;
+                int loop = _musicTimeline.LoopIndex;
+                float musicTime = _musicTimeline.PlaybackSeconds;
+                if (session != _scheduledCueSession || loop != _scheduledCueLoop)
+                    ScheduleCueTimes(session, loop);
+
+                bool screenOff = IsScreenOff(musicTime);
+                SetScreenOff(screenOff);
+                if (screenOff)
                 {
-                    SetFlickerDark(true);
-                    PulseOneLight();
-                    yield return new WaitForSecondsRealtime(Random.Range(0.07f, 0.14f));
-                    SetFlickerDark(false);
-                    RestoreDimmedLights();
-                    yield return new WaitForSecondsRealtime(Random.Range(0.06f, 0.16f));
+                    CancelActorReveal();
+                    yield return null;
+                    continue;
                 }
 
-                if (!_menuVisible) yield break;
-                if (kind != ActorKind.None)
+                for (int i = 0; i < MusicCues.Length; i++)
                 {
-                    // Keep the actor visible through the final illuminated beat before removing it.
-                    SetFlickerDark(false);
-                    RestoreDimmedLights();
-                    yield return new WaitForSecondsRealtime(Random.Range(actorHoldSeconds.x, actorHoldSeconds.y));
+                    if (_cueConsumedLoops[i] == loop) continue;
+
+                    MusicCue cue = MusicCues[i];
+                    if (musicTime >= cue.EndSeconds)
+                    {
+                        _cueConsumedLoops[i] = loop;
+                        continue;
+                    }
+
+                    if (musicTime < _cueRevealTimes[i]) continue;
+                    _cueConsumedLoops[i] = loop;
+                    if (_actorRoutine == null)
+                    {
+                        // Most cues stay light-only so a monster sighting remains rare and unpredictable.
+                        bool reveal = Time.unscaledTime - _lastRevealTime >= minSecondsBetweenReveals
+                            && Random.value < cueRevealChance;
+                        if (reveal) _lastRevealTime = Time.unscaledTime;
+                        _actorRoutine = StartCoroutine(RevealCueActor(reveal ? ChooseCueActor() : (ActorKind?)null));
+                    }
                 }
-                ClearActor();
+
+                yield return null;
             }
         }
 
-        private ActorKind ChooseActorKind()
+        private void ScheduleCueTimes(int session, int loop)
         {
-            if (Random.value < emptyFlickerChance) return ActorKind.None;
+            if (session != _scheduledCueSession)
+                for (int i = 0; i < _cueConsumedLoops.Length; i++)
+                    _cueConsumedLoops[i] = int.MinValue;
 
-            float remaining = Mathf.Max(0.0001f, 1f - emptyFlickerChance);
-            float snatcherWeight = Mathf.Max(0f, remaining - smillyChance - marceChance);
-            float total = snatcherWeight + smillyChance + marceChance;
-            if (total <= 0f) return ActorKind.None;
+            _scheduledCueSession = session;
+            _scheduledCueLoop = loop;
+            for (int i = 0; i < MusicCues.Length; i++)
+            {
+                MusicCue cue = MusicCues[i];
+                float jitter = Mathf.Min(0.3f, Mathf.Max(0f, cue.EndSeconds - cue.StartSeconds - 0.05f));
+                _cueRevealTimes[i] = cue.StartSeconds + Random.Range(0f, jitter);
+            }
+        }
 
-            float roll = Random.value * total;
-            if (roll < snatcherWeight) return ActorKind.Snatcher;
-            roll -= snatcherWeight;
-            if (roll < smillyChance) return ActorKind.Smilly;
-            return ActorKind.Marce;
+        private ActorKind ChooseCueActor()
+        {
+            // Choose either of the other two actors uniformly, including across music loops.
+            int index = Random.Range(0, _lastCueActor.HasValue ? 2 : 3);
+            if (_lastCueActor.HasValue && index >= (int)_lastCueActor.Value) index++;
+            _lastCueActor = (ActorKind)index;
+            return _lastCueActor.Value;
+        }
+
+        private IEnumerator RevealCueActor(ActorKind? kind)
+        {
+            if (!_menuVisible)
+            {
+                _actorRoutine = null;
+                yield return null;
+                yield break;
+            }
+
+            if (kind.HasValue) SpawnActor(kind.Value);
+            if (kind.HasValue && _actorRoot == null)
+            {
+                _actorRoutine = null;
+                yield return null;
+                yield break;
+            }
+
+            // Keep one selected actor visible through the cue's flicker, then hold it briefly.
+            SetFlickerDark(false);
+            RestoreDimmedLights();
+            yield return new WaitForSecondsRealtime(Random.Range(0.12f, 0.2f));
+
+            int minPulses = Mathf.Max(1, Mathf.Min(actorFlickerPulses.x, actorFlickerPulses.y));
+            int maxPulses = Mathf.Max(minPulses, Mathf.Max(actorFlickerPulses.x, actorFlickerPulses.y));
+            int pulses = Random.Range(minPulses, maxPulses + 1);
+            for (int i = 0; i < pulses && _menuVisible; i++)
+            {
+                SetFlickerDark(true);
+                PulseOneLight();
+                yield return new WaitForSecondsRealtime(Random.Range(0.07f, 0.14f));
+                SetFlickerDark(false);
+                RestoreDimmedLights();
+                yield return new WaitForSecondsRealtime(Random.Range(0.06f, 0.16f));
+            }
+
+            if (_menuVisible && _actorRoot != null)
+            {
+                SetFlickerDark(false);
+                RestoreDimmedLights();
+                float holdMin = Mathf.Clamp(Mathf.Min(actorHoldSeconds.x, actorHoldSeconds.y), 0.2f, 0.35f);
+                float holdMax = Mathf.Clamp(Mathf.Max(actorHoldSeconds.x, actorHoldSeconds.y), holdMin, 0.35f);
+                yield return new WaitForSecondsRealtime(Random.Range(holdMin, holdMax));
+            }
+
+            ClearActor();
+            _actorRoutine = null;
         }
 
         private void SpawnActor(ActorKind kind)
@@ -235,6 +343,10 @@ namespace NightShiftJanitor.UI
             if (snatcherVisual == null) return;
             GameObject actor = CreateActorVisual(snatcherVisual);
             if (actor == null) return;
+            // The raw FBX only carries its imported placeholder material; the textured one is assigned per scene instance.
+            if (snatcherMaterial != null)
+                foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
+                    renderer.sharedMaterial = snatcherMaterial;
 
             bool near = Random.value >= 0.5f;
             Rect region = GetSnatcherRegion(near ? 1 : 0);
@@ -243,7 +355,8 @@ namespace NightShiftJanitor.UI
                 near ? snatcherNearDepth.y : snatcherFarDepth.y);
             string pose = Pick(near ? snatcherNearPoses : snatcherFarPoses);
 
-            PlaceActor(viewport, depth, snatcherScale, Random.Range(-18f, 18f));
+            // Keep Snatcher's body facing the menu viewer; its head bone is aligned below too.
+            PlaceActor(viewport, depth, snatcherScale, 0f);
             ConfigureAnimator(actor, snatcherAnimator, pose, false, 0f, 0f);
             FaceActorTowardCamera(Quaternion.identity);
             foreach (Transform bone in actor.GetComponentsInChildren<Transform>())
@@ -256,6 +369,7 @@ namespace NightShiftJanitor.UI
                         * _actorRoot.transform.rotation;
                 break;
             }
+            GroundActor();
             SetActorVisible(true);
         }
 
@@ -268,7 +382,8 @@ namespace NightShiftJanitor.UI
             Vector3 euler = new Vector3(smillyCeilingEuler.x, smillyCeilingEuler.y + Random.Range(-8f, 8f), smillyCeilingEuler.z);
             PlaceActorEuler(smillyCeilingViewport, smillyCeilingDepth, smillyCeilingScale, euler);
             ConfigureAnimator(actor, smillyAnimator, smillyState, true, Random.Range(0.55f, 0.9f), Random.value);
-            FaceActorTowardCamera(Quaternion.Euler(smillyCeilingEuler.x, 0f, smillyCeilingEuler.z));
+            FaceActorTowardCamera(Quaternion.Euler(smillyCeilingEuler));
+            FaceSmillyHeadTowardCamera();
             Vector3 ceilingOrigin = _actorRoot.transform.position;
             ceilingOrigin.y = menuCamera.transform.position.y;
             if (Physics.Raycast(ceilingOrigin, Vector3.up, out RaycastHit ceiling, 15f, ~0, QueryTriggerInteraction.Ignore)
@@ -290,7 +405,28 @@ namespace NightShiftJanitor.UI
                 _actorRoot.transform.rotation = Quaternion.LookRotation(direction, Vector3.up) * poseRotation;
         }
 
-        private void LateUpdate() => KeepSmillyBelowCeiling();
+        private void LateUpdate()
+        {
+            if (_smillyCeilingActive) FaceSmillyHeadTowardCamera();
+            KeepSmillyBelowCeiling();
+        }
+
+        private void FaceSmillyHeadTowardCamera()
+        {
+            if (_actorInstance == null || _actorRoot == null || menuCamera == null) return;
+            Transform head = null, body = null;
+            foreach (Transform bone in _actorInstance.GetComponentsInChildren<Transform>())
+            {
+                if (bone.name == "head") head = bone;
+                else if (bone.name == "spinebase") body = bone;
+            }
+            if (head == null || body == null) return;
+            Vector3 forward = Vector3.ProjectOnPlane(head.position - body.position, Vector3.up);
+            Vector3 target = Vector3.ProjectOnPlane(menuCamera.transform.position - _actorRoot.transform.position, Vector3.up);
+            if (forward.sqrMagnitude < 0.0001f || target.sqrMagnitude < 0.0001f) return;
+            _actorRoot.transform.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(forward, target, Vector3.up), Vector3.up)
+                * _actorRoot.transform.rotation;
+        }
 
         private void KeepSmillyBelowCeiling()
         {
@@ -317,10 +453,10 @@ namespace NightShiftJanitor.UI
             Rect region = marcePeekRegions != null && marcePeekRegions.Length > 0
                 ? marcePeekRegions[regionIndex]
                 : new Rect(0.4795f, 0.3973f, 0.0322f, 0.0842f);
-            float depth = regionIndex == 0 ? marceLeftDepth : marceRightDepth;
+            float depth = regionIndex == 0 ? marceLeftDepth : Mathf.Min(marceRightDepth, 4.2f);
             float yaw = Random.Range(marcePeekYaw.x, marcePeekYaw.y);
 
-            // Upright full-body reveal: unit gameplay scale, fitted inside the chosen region.
+            // Establish the pose first; frame the head while keeping the feet on the floor.
             PlaceActorEuler(region.center, depth, 1f, new Vector3(0f, yaw, 0f));
             FaceMarceTowardCamera();
             ConfigureAnimator(actor, marceAnimator, "Holding Bear", false, 0f, 0f);
@@ -329,8 +465,91 @@ namespace NightShiftJanitor.UI
             AddMarceFaceFill(actor, marceFaceFillRange, marceFaceFillIntensity * 0.5f);
             SetActorVisible(true);
             Vector2 reveal = regionIndex == 0 ? marceLeftRevealPoint : marceRightRevealPoint;
-            FitMarceUprightInRegion(actor, region, depth, yaw, reveal);
+            if (regionIndex != 0) reveal.y = 0.58f;
+            FrameGroundedMarce(actor, reveal, depth);
+        }
+
+        private bool TryActorBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool found = false;
+            Mesh baked = null;
+            foreach (Renderer renderer in _actorRenderers)
+            {
+                if (renderer == null) continue;
+                if (renderer is SkinnedMeshRenderer skinned && skinned.sharedMesh != null)
+                {
+                    if (baked == null) baked = new Mesh();
+                    skinned.BakeMesh(baked);
+                    foreach (Vector3 vertex in baked.vertices)
+                    {
+                        Vector3 point = skinned.transform.TransformPoint(vertex);
+                        if (!found) { bounds = new Bounds(point, Vector3.zero); found = true; }
+                        else bounds.Encapsulate(point);
+                    }
+                }
+                else
+                {
+                    if (!found) { bounds = renderer.bounds; found = true; }
+                    else bounds.Encapsulate(renderer.bounds);
+                }
+            }
+            if (baked != null) Destroy(baked);
+            return found;
+        }
+
+        private bool TryFloorHeight(out float height)
+        {
+            height = 0f;
+            if (_actorRoot == null || menuCamera == null) return false;
+            Vector3 origin = _actorRoot.transform.position;
+            origin.y = menuCamera.transform.position.y + 0.5f;
+            float distance = float.PositiveInfinity;
+            bool found = false;
+            foreach (RaycastHit hit in Physics.RaycastAll(origin, Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.normal.y < 0.7f || hit.collider.transform.IsChildOf(_actorRoot.transform) || hit.distance >= distance) continue;
+                distance = hit.distance;
+                height = hit.point.y;
+                found = true;
+            }
+            return found;
+        }
+
+        private bool GroundActor()
+        {
+            if (!TryFloorHeight(out float floor) || !TryActorBounds(out Bounds bounds)) return false;
+            _actorRoot.transform.position += Vector3.up * (floor - bounds.min.y + 0.005f);
+            // A world-space grounded actor must not bob with the menu camera's sway.
+            _actorRoot.transform.SetParent(null, true);
+            return true;
+        }
+
+        private void FrameGroundedMarce(GameObject actor, Vector2 reveal, float depth)
+        {
+            if (!TryFloorHeight(out float floor) || !TryActorBounds(out Bounds bounds)) return;
+            Renderer head = null;
+            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>())
+                if (renderer.name == "Ymr-Head") { head = renderer; break; }
+            if (head == null) { GroundActor(); return; }
+
+            Vector3 headTop = head.bounds.center;
+            headTop.y = head.bounds.max.y;
+            float desiredHeadY = menuCamera.ViewportToWorldPoint(new Vector3(reveal.x, reveal.y, depth)).y;
+            float height = Mathf.Max(0.01f, headTop.y - bounds.min.y);
+            float scale = Mathf.Clamp((desiredHeadY - floor) / height, 1f, 3f);
+            _actorRoot.transform.localScale *= scale;
+            GroundActor();
             FaceMarceTowardCamera();
+
+            // Only move across the floor to align the head: never lift the feet to fit a viewport rectangle.
+            Vector3 headCenter = GetRendererCenter(head);
+            float headDepth = menuCamera.WorldToViewportPoint(headCenter).z;
+            Vector3 desired = menuCamera.ViewportToWorldPoint(new Vector3(reveal.x,
+                menuCamera.WorldToViewportPoint(headCenter).y, headDepth));
+            _actorRoot.transform.position += Vector3.ProjectOnPlane(desired - headCenter, Vector3.up);
+            FaceMarceTowardCamera();
+            GroundActor();
         }
 
         private void FaceMarceTowardCamera()
@@ -342,67 +561,6 @@ namespace NightShiftJanitor.UI
             _actorRoot.transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up)
                 * Quaternion.Euler(0f, marceFacingYawOffset, 0f);
         }
-        private void FitMarceUprightInRegion(GameObject actor, Rect region, float depth, float yaw, Vector2 reveal)
-        {
-            if (_actorRoot == null || actor == null) return;
-
-            Rect view = MarceViewportBounds(actor);
-            float overflow = Mathf.Max(view.height / Mathf.Max(0.0001f, region.height),
-                                       view.width / Mathf.Max(0.0001f, region.width));
-            if (overflow > 0.97f)
-            {
-                depth *= overflow / 0.95f;
-                PlaceActorEuler(region.center, depth, 1f, new Vector3(0f, yaw, 0f));
-                view = MarceViewportBounds(actor);
-            }
-
-            Vector3 target = menuCamera.ViewportToWorldPoint(new Vector3(reveal.x, reveal.y, depth));
-            Vector3 now = menuCamera.ViewportToWorldPoint(new Vector3(view.center.x, view.center.y, depth));
-            _actorRoot.transform.position += target - now;
-        }
-        private Rect MarceViewportBounds(GameObject actor)
-        {
-            bool has = false;
-            Bounds combined = default;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-            {
-                if (renderer.name != "YMr-Body" && renderer.name != "Ymr-Head" && renderer.name != "Hmb") continue;
-                Bounds b = BakedBounds(renderer);
-                if (!has) { combined = b; has = true; }
-                else combined.Encapsulate(b);
-            }
-            if (!has) return new Rect(0f, 0f, 0f, 0f);
-
-            float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
-            float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 corner = combined.center + Vector3.Scale(combined.extents, new Vector3(
-                    (i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
-                Vector3 viewport = menuCamera.WorldToViewportPoint(corner);
-                minX = Mathf.Min(minX, viewport.x);
-                minY = Mathf.Min(minY, viewport.y);
-                maxX = Mathf.Max(maxX, viewport.x);
-                maxY = Mathf.Max(maxY, viewport.y);
-            }
-            return new Rect(minX, minY, maxX - minX, maxY - minY);
-        }
-
-        private static Bounds BakedBounds(Renderer renderer)
-        {
-            if (renderer is SkinnedMeshRenderer skinned && skinned.sharedMesh != null)
-            {
-                Mesh baked = new Mesh();
-                skinned.BakeMesh(baked, true);
-                Bounds local = baked.bounds;
-                Destroy(baked);
-                Vector3 center = skinned.transform.TransformPoint(local.center);
-                Vector3 size = Vector3.Scale(local.size, skinned.transform.lossyScale);
-                return new Bounds(center, size);
-            }
-            return renderer.bounds;
-        }
-
         private void AlignMarceHeadToRegion(GameObject actor, Rect region, float depth)
         {
             if (_actorRoot == null || actor == null) return;
@@ -691,6 +849,9 @@ namespace NightShiftJanitor.UI
         {
             if (_routine != null) StopCoroutine(_routine);
             _routine = null;
+            if (_actorRoutine != null) StopCoroutine(_actorRoutine);
+            _actorRoutine = null;
+            SetScreenOff(false);
             foreach (LightState state in _lights)
             {
                 if (state.Light == null) continue;
@@ -710,7 +871,73 @@ namespace NightShiftJanitor.UI
                 _fadeSurface = null;
             }
             ClearActor();
+            if (_screenOffOverlay != null)
+            {
+                Destroy(_screenOffOverlay.gameObject);
+                _screenOffOverlay = null;
+            }
             _fadeBaseColor = default;
+        }
+
+        private void EnsureScreenOffOverlay()
+        {
+            if (_screenOffOverlay != null || _fadeSurface == null || _fadeSurface.canvas == null) return;
+
+            Canvas rootCanvas = _fadeSurface.canvas.rootCanvas;
+            GameObject overlayObject = new GameObject("MenuAtmosphereScreenOff",
+                typeof(RectTransform), typeof(Canvas), typeof(CanvasRenderer), typeof(Image));
+            RectTransform rect = overlayObject.GetComponent<RectTransform>();
+            rect.SetParent(rootCanvas.transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            Canvas overlayCanvas = overlayObject.GetComponent<Canvas>();
+            overlayCanvas.overrideSorting = true;
+            overlayCanvas.sortingOrder = short.MaxValue;
+            Image overlay = overlayObject.GetComponent<Image>();
+            overlay.color = Color.black;
+            overlay.raycastTarget = false;
+            overlay.enabled = false;
+            _screenOffOverlay = overlay;
+        }
+
+        private bool IsScreenOff(float musicTime)
+        {
+            float sinceCut = musicTime - screenOffStartSeconds;
+            if (sinceCut < 0f) return false;
+            int toggles = 0;
+            while (toggles < ScreenOffFlickerToggles.Length && sinceCut >= ScreenOffFlickerToggles[toggles]) toggles++;
+            return toggles % 2 == 0;
+        }
+
+        private void SetScreenOff(bool screenOff)
+        {
+            if (_screenOff == screenOff) return;
+            _screenOff = screenOff;
+
+            if (_screenOffOverlay != null)
+            {
+                _screenOffOverlay.enabled = screenOff;
+                return;
+            }
+
+            if (_fadeSurface != null)
+            {
+                Color color = screenOff ? Color.black : _fadeBaseColor;
+                color.a = screenOff ? 1f : _fadeBaseColor.a;
+                _fadeSurface.color = color;
+            }
+        }
+
+        private void CancelActorReveal()
+        {
+            if (_actorRoutine != null) StopCoroutine(_actorRoutine);
+            _actorRoutine = null;
+            SetFlickerDark(false);
+            RestoreDimmedLights();
+            ClearActor();
         }
 
         private void OnDisable()

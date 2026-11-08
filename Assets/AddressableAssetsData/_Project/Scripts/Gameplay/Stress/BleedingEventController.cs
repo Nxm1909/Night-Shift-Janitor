@@ -36,6 +36,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private Image overlayInnerLayer;
 
         private Image _mainOverlayImage;
+        private BleedingFloorStain _observedStain;
 
         [Header("Prepared Surface Regions")]
         [SerializeField] private List<SurfaceRegion> surfaceRegions = new();
@@ -191,6 +192,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Awake()
         {
+            BindStainCleanup();
             if (stressSystem == null)
             {
                 stressSystem = FindFirstObjectByType<StressSystem>();
@@ -214,6 +216,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            if (_observedStain != null) _observedStain.Cleaned -= HandleStainCleaned;
+            _observedStain = null;
             _sessionActive = false;
             _activePlayer = null;
             _sessionVersion++;
@@ -227,6 +231,24 @@ namespace NightShiftJanitor.Gameplay.Stress
                 screenOverlay.alpha = 0f;
             }
             ResetOverlayImages();
+        }
+
+        private void OnEnable() => BindStainCleanup();
+
+        private void BindStainCleanup()
+        {
+            if (_observedStain == floorStain) return;
+            if (_observedStain != null) _observedStain.Cleaned -= HandleStainCleaned;
+            _observedStain = floorStain;
+            if (_observedStain != null) _observedStain.Cleaned += HandleStainCleaned;
+        }
+
+        private void HandleStainCleaned()
+        {
+            AbnormalEvent abnormal = GetComponent<AbnormalEvent>();
+            if (abnormal != null && abnormal.IsActive) abnormal.Stop();
+            ResetTransientState();
+            _cooldownEndsAt = Mathf.Max(_cooldownEndsAt, Time.time + cooldownDuration);
         }
 
         private void OnValidate()
@@ -277,7 +299,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             FadeOverlayTo(0f, exitFadeDuration);
         }
 
-        public bool CanResetNow() => true;
+        public bool CanResetNow() => !_sessionActive || floorStain == null || floorStain.IsCleanedThisActivation;
 
         public bool HasCandidates(in AbnormalContext context)
         {
@@ -459,6 +481,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void Exit()
         {
+            // Leaving the trigger cannot clean an existing blood source.
+            if (floorStain != null && floorStain.IsVisible && !floorStain.IsCleanedThisActivation) return;
             if (!_sessionActive)
             {
                 return;
@@ -648,10 +672,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             _overlayRoutine = StartCoroutine(OverlayTimeline(version, _sessionStartedAt));
-            if (_activeVariant == BleedingDripVariant.RepeatingDrip)
-            {
-                _repeatDropRoutine = StartCoroutine(RepeatDrops(pose, version));
-            }
+            _repeatDropRoutine = StartCoroutine(RepeatDrops(pose, version));
             _sessionRoutine = null;
         }
 
@@ -671,13 +692,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                     yield break;
                 }
 
+                // Continue dripping onto this same stain; do not relocate it beneath a moving player.
                 DropPose nextPose = pose;
-                if (_activeRegion != null
-                    && !TryResolveRepeatDrop(_activePlayer, _activeRegion, out nextPose))
-                {
-                    // A failed revalidation is a valid skipped drip, never a teleport fallback.
-                    continue;
-                }
 
                 ShowCeilingAndFalling(nextPose);
                 float durationSeconds = Mathf.Max(0.01f, fallDuration);
@@ -705,10 +721,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     fallingBlood.transform.position = nextPose.floorPosition;
                 }
 
-                if (floorStain != null)
-                {
-                    floorStain.ShowAt(nextPose.floorPosition, nextPose.floorRotation);
-                }
+                // The first impact owns the stain. Repeated impacts must not reset its hold-to-clean scale.
 
                 if (floorStain != null && !floorStain.IsVisible)
                 {
@@ -1126,6 +1139,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void ResetTransientState()
         {
+            BindStainCleanup();
             _sessionActive = false;
             _activePlayer = null;
             _sessionVersion++;
@@ -1255,7 +1269,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool IsVersionActive(int version)
         {
-            return version == _sessionVersion;
+            return version == _sessionVersion && (floorStain == null || !floorStain.IsCleanedThisActivation);
         }
 
         private IEnumerator WaitForSecondsOrCancel(float seconds, int version)

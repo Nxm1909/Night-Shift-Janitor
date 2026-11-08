@@ -93,7 +93,9 @@ namespace NightShiftJanitor.UI
             rect.anchoredPosition = new Vector2(0, 220);
             rect.sizeDelta = new Vector2(860, 104);
             var image = panel.GetComponent<Image>();
-            image.color = new Color(0.025f, 0.025f, 0.035f, 0.8f);
+            image.color = new Color(0.055f, 0.05f, 0.045f, 0.32f);
+            image.sprite = Resources.Load<Sprite>("UI/Worn Glass");
+            if (image.sprite != null) image.color = Color.white;
             image.raycastTarget = false;
             _group = panel.GetComponent<CanvasGroup>();
             _group.alpha = 0;
@@ -108,7 +110,7 @@ namespace NightShiftJanitor.UI
             labelRect.offsetMax = new Vector2(-24, -14);
             _text = label.GetComponent<TextMeshProUGUI>();
             _text.font = TMP_Settings.defaultFontAsset;
-            _text.fontSize = 32;
+            _text.fontSize = 36;
             _text.color = Color.white;
             _text.alignment = TextAlignmentOptions.Center;
             _text.raycastTarget = false;

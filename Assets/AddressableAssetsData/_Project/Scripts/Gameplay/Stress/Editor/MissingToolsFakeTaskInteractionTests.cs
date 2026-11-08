@@ -49,15 +49,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
             string normalizedScene = NormalizeSceneText(scene);
 
-            Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.Gameplay.Interactables.DeferredJumpscareInteractable"), Is.EqualTo(2));
+            Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.Gameplay.Interactables.DeferredJumpscareInteractable"), Is.EqualTo(1));
             Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.UI.RushJumpscareOverlay"), Is.EqualTo(1));
             Assert.That(normalizedScene, Does.Contain("Giữ E để kiểm tra dụng cụ bị thiếu"));
-            Assert.That(normalizedScene, Does.Contain("Giữ E để hoàn thành công việc"));
             Assert.That(scene, Does.Contain("stressEmitter: {fileID: 1472845941}"));
-            Assert.That(scene, Does.Contain("stressEmitter: {fileID: 1474339582}"));
+            Assert.That(scene.Contains("stressEmitter: {fileID: 1474339582}"), Is.False, "The deleted fake-task cube must not retain an interaction emitter reference.");
             Assert.That(scene, Does.Contain("guid: 93348de5fe228b142aef7d63ab578f37"));
             Assert.That(GameObjectBlock(scene, "3100000001"), Does.Contain("m_Layer: 6"));
-            Assert.That(GameObjectBlock(scene, "3100000005"), Does.Contain("m_Layer: 6"));
+            Assert.That(GameObjectBlock(scene, "3100000005"), Is.Empty);
             Assert.That(Count(scene, "Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressTriggerZone"), Is.Zero);
             Assert.That(MonoBehaviourBlock(scene, "1515654618"), Is.Empty);
             Assert.That(MonoBehaviourBlock(scene, "193119178"), Is.Empty);

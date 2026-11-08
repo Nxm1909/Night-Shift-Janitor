@@ -67,15 +67,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: +1000$
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 114a07114b957dc4883f6e5020a822ed, type: 2}
-  m_sharedMaterial: {fileID: 3430266428832240612, guid: 114a07114b957dc4883f6e5020a822ed, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 3a1d800a183dfa04faeb104259bff43e, type: 2}
+  m_sharedMaterial: {fileID: 3324471484711383397, guid: 3a1d800a183dfa04faeb104259bff43e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4010403072
-  m_fontColor: {r: 0, g: 0.8962264, b: 0.033790458, a: 0.9372549}
+  m_fontColor: {r: 1, g: 1, b: 1, a: 0.9372549}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -105,7 +105,7 @@ MonoBehaviour:
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
   m_wordSpacing: 0
-  m_lineSpacing: 0
+  m_lineSpacing: 5
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -116,7 +116,7 @@ MonoBehaviour:
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
   m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
+  m_enableExtraPadding: 1
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1

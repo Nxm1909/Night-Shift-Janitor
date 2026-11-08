@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Core;
 using UnityEngine.UI;
@@ -24,15 +25,34 @@ namespace NightShiftJanitor.UI
         [SerializeField] private TMP_Text txt_itemPrice;
         [SerializeField] private Button btn_buyButton;
 
+        [SerializeField] private TMP_Text balanceText;
+        [SerializeField] private TMP_Text shopTitleText;
+
         private bool _isDetailFrameEnabled;
         private BuyableItemDataSO _selectedItem;
         private ShopStation _currentStation;
+        private static readonly Dictionary<GameObject, ShopUIController> Owners = new();
+        private bool CanPresent => shopUI != null && (!Owners.TryGetValue(shopUI, out var owner) || owner == null || owner == this);
+        private bool OwnsUI => shopUI != null && Owners.TryGetValue(shopUI, out var owner) && owner == this;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetOwners() => Owners.Clear();
+
         public bool IsOpen => shopUI != null && shopUI.activeSelf;
 
-        private void Awake()
+        private void ClaimControls()
         {
+            if (Owners.TryGetValue(shopUI, out var previous) && previous != null) previous.ReleaseControls();
+            Owners[shopUI] = this;
             btn_close.onClick.AddListener(OnCloseButtonClicked);
             btn_buyButton.onClick.AddListener(OnBuyButtonClicked);
+        }
+
+        private void ReleaseControls()
+        {
+            if (btn_close != null) btn_close.onClick.RemoveListener(OnCloseButtonClicked);
+            if (btn_buyButton != null) btn_buyButton.onClick.RemoveListener(OnBuyButtonClicked);
+            if (OwnsUI) Owners.Remove(shopUI);
         }
         private void OnEnable()
         {
@@ -43,6 +63,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDisable()
         {
+            ReleaseControls();
             NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
             ShopStation.OnShopOpened -= HandleOpenUI;   
             EconomySystem.OnMoneyChanged -= HandleMoneyChanged;
@@ -86,13 +107,18 @@ namespace NightShiftJanitor.UI
         }
         private void RefreshLanguage()
         {
+            if (!CanPresent) return;
+            RefreshBalance();
+            if (IsOpen && _currentStation != null) DisplaySlotUI(_currentStation.ItemForSale);
             if (_isDetailFrameEnabled && _selectedItem != null) OnUpdateDetailFrame(_selectedItem);
         }
 
         //Adapter Method
         private void HandleMoneyChanged(int currentMoney)
         {
+            if (!CanPresent) return;
             OnUpdateBuyButton(currentMoney);
+            RefreshBalance();
         }
 
         //Update buyButton visual everytime player's money changes
@@ -112,12 +138,21 @@ namespace NightShiftJanitor.UI
         }
         private void HandleOpenUI(ShopStation station)
         {
+            ClaimControls();
             _currentStation = station;
 
             PlayerInputs.Instance?.SwitchUIActionMap();
             DisplaySlotUI(station.ItemForSale);
             shopUI.SetActive(true);
             ResetDetailFrame();
+            RefreshBalance();
+            if (station.ItemForSale.Length > 0) OnUpdateDetailFrame(station.ItemForSale[0]);
+        }
+
+        private void RefreshBalance()
+        {
+            if (shopTitleText != null) shopTitleText.text = NightShiftJanitor.Localization.GameLocalization.Pair("C\u1eecA H\u00c0NG", "SHOP");
+            if (balanceText != null) balanceText.text = NightShiftJanitor.Localization.GameLocalization.Pair("S\u1ed0 D\u01af", "BALANCE") + "    $" + (EconomySystem.Instance != null ? EconomySystem.Instance.CurrentMoney : 0);
         }
         private void OnCloseButtonClicked()
         {
@@ -126,6 +161,8 @@ namespace NightShiftJanitor.UI
 
         public void CloseForCancel()
         {
+            if (shopUI != null && Owners.TryGetValue(shopUI, out var owner) && owner != null && owner != this)
+            { owner.CloseForCancel(); return; }
             PlayerInputs.Instance?.SwitchPlayerActionMap();
             shopUI.SetActive(false);
             ResetDetailFrame();

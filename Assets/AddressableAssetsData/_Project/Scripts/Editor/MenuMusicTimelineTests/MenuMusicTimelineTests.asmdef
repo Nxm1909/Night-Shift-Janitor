@@ -1,0 +1,21 @@
+{
+  "name": "NightShiftJanitor.MenuMusic.Tests",
+  "rootNamespace": "",
+  "references": [
+    "NightShiftJanitor.MenuMusic"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false,
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

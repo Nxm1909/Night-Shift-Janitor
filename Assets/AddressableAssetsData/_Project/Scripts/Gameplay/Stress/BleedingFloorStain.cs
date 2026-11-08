@@ -1,5 +1,6 @@
 using UnityEngine;
 using NightShiftJanitor.Gameplay;
+using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Save;
 using System.Collections;
 
@@ -9,7 +10,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     /// Owns the single persistent floor stain used by the bleeding event.
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
-    public sealed class BleedingFloorStain : MonoBehaviour
+    public sealed class BleedingFloorStain : MonoBehaviour, IHoldInteractionProgress
     {
         [SerializeField] private SpriteRenderer stainRenderer;
         [SerializeField] private MeshRenderer bloodPoolRenderer;
@@ -22,14 +23,19 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Coroutine _cleanFade;
         private Vector3 _shownScale;
         private Color _shownColor;
+        private SpriteRenderer _bloodArtworkRenderer;
+        private Vector3 _shownArtworkScale;
+        private Color _shownArtworkColor;
         private Vector3 _shownPoolScale;
         private Color _shownPoolColor;
         private MaterialPropertyBlock _poolPropertyBlock;
         private bool _visualDefaultsCaptured;
 
-        public bool IsVisible => stainRenderer != null && stainRenderer.enabled ||
-                                 bloodPoolRenderer != null && bloodPoolRenderer.enabled;
+        public bool IsVisible => !_cleanedThisActivation && (stainRenderer != null && stainRenderer.enabled ||
+                                 _bloodArtworkRenderer != null && _bloodArtworkRenderer.enabled ||
+                                 bloodPoolRenderer != null && bloodPoolRenderer.enabled);
         public bool IsCleanedThisActivation => _cleanedThisActivation;
+        public event System.Action Cleaned;
 
         public void CaptureSaveData(BleedingStainSaveData data)
         {
@@ -56,20 +62,18 @@ namespace NightShiftJanitor.Gameplay.Stress
             ResolveRenderer();
             ResolvePoolRenderer();
             ResolveCollider();
+            EnsureBloodArtworkVisual();
             CaptureVisualDefaults();
+            StopCleaningFade();
             transform.SetPositionAndRotation(data.position, data.rotation);
             _cleanedThisActivation = data.cleanedThisActivation;
             _missionActivationEnabled = data.missionActivationEnabled;
             _objectiveActivated = data.objectiveActivated;
-            if (stainRenderer != null)
-            {
-                stainRenderer.enabled = data.visible;
-                stainRenderer.transform.localScale = _shownScale;
-                stainRenderer.color = _shownColor;
-            }
+            SetVisibleSprite(data.visible);
             if (bloodPoolRenderer != null)
             {
                 bloodPoolRenderer.enabled = data.visible;
+                if (_bloodArtworkRenderer != null) bloodPoolRenderer.enabled = false;
                 bloodPoolRenderer.transform.localScale = _shownPoolScale;
                 SetPoolAlpha(1f);
             }
@@ -82,6 +86,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             ResolveRenderer();
             ResolvePoolRenderer();
             ResolveCollider();
+            EnsureBloodArtworkVisual();
             CaptureVisualDefaults();
             ClearStain();
         }
@@ -94,6 +99,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void OnDisable()
         {
             StopCleaningFade();
+            if (_cleanedThisActivation)
+            {
+                SetVisibleSprite(false);
+                if (bloodPoolRenderer != null) bloodPoolRenderer.enabled = false;
+                if (interactionCollider != null) interactionCollider.enabled = false;
+            }
         }
 
         public void ShowAt(Vector3 position, Quaternion rotation)
@@ -101,6 +112,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             ResolveRenderer();
             ResolvePoolRenderer();
             ResolveCollider();
+            EnsureBloodArtworkVisual();
             CaptureVisualDefaults();
             if (_cleanedThisActivation) return;
             if (stainRenderer == null)
@@ -110,12 +122,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             transform.SetPositionAndRotation(position, rotation);
-            stainRenderer.enabled = true;
+            SetVisibleSprite(true);
             if (bloodPoolRenderer != null)
             {
                 bloodPoolRenderer.transform.localScale = _shownPoolScale;
                 SetPoolAlpha(1f);
-                bloodPoolRenderer.enabled = true;
+                bloodPoolRenderer.enabled = _bloodArtworkRenderer == null;
             }
             if (interactionCollider != null) interactionCollider.enabled = true;
             if (_missionActivationEnabled && !_objectiveActivated)
@@ -141,47 +153,100 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_cleanedThisActivation) return;
             _cleanedThisActivation = true;
+            Cleaned?.Invoke();
             ResolveRenderer();
             ResolvePoolRenderer();
             ResolveCollider();
             CaptureVisualDefaults();
             if (interactionCollider != null) interactionCollider.enabled = false;
             if (stainRenderer == null && bloodPoolRenderer == null) { ClearStain(); return; }
-            StopCleaningFade();
-            _cleanFade = StartCoroutine(FadeStainOut());
+            StopCleaningFade(false);
+            if (_bloodArtworkRenderer != null && _bloodArtworkRenderer.transform.localScale.sqrMagnitude < 0.000001f)
+                FinishCleaningFade();
+            else if (Application.isPlaying && isActiveAndEnabled && gameObject.activeInHierarchy)
+                _cleanFade = StartCoroutine(FadeStainOut());
+            else
+                FinishCleaningFade();
+        }
+
+        public void SetHoldProgress(float normalizedProgress)
+        {
+            if (_cleanedThisActivation || !isActiveAndEnabled) return;
+
+            EnsureBloodArtworkVisual();
+            CaptureVisualDefaults();
+            float remaining = 1f - Mathf.Clamp01(normalizedProgress);
+            if (_bloodArtworkRenderer != null)
+            {
+                _bloodArtworkRenderer.transform.localScale = _shownArtworkScale * remaining;
+            }
+            else if (bloodPoolRenderer != null)
+            {
+                bloodPoolRenderer.transform.localScale = _shownPoolScale * remaining;
+            }
         }
 
         private IEnumerator FadeStainOut()
         {
             const float duration = 0.8f;
             float elapsed = 0f;
-            Color startColor = stainRenderer.color;
-            while (elapsed < duration && (stainRenderer != null || bloodPoolRenderer != null))
+            SpriteRenderer visibleSprite = GetVisibleSprite();
+            Vector3 startSpriteScale = visibleSprite != null ? visibleSprite.transform.localScale : Vector3.one;
+            Color startSpriteColor = visibleSprite != null ? visibleSprite.color : Color.white;
+            Vector3 startPoolScale = bloodPoolRenderer != null ? bloodPoolRenderer.transform.localScale : Vector3.one;
+            while (elapsed < duration && (visibleSprite != null || bloodPoolRenderer != null))
             {
                 elapsed += Time.deltaTime;
                 float remaining = 1f - Mathf.Clamp01(elapsed / duration);
-                if (stainRenderer != null)
+                if (visibleSprite != null)
                 {
-                    stainRenderer.transform.localScale = _shownScale * remaining;
-                    Color color = startColor;
-                    color.a = _shownColor.a * remaining;
-                    stainRenderer.color = color;
+                    visibleSprite.transform.localScale = startSpriteScale * remaining;
+                    Color color = startSpriteColor;
+                    color.a = startSpriteColor.a * remaining;
+                    visibleSprite.color = color;
                 }
                 if (bloodPoolRenderer != null)
                 {
-                    bloodPoolRenderer.transform.localScale = _shownPoolScale * remaining;
+                    bloodPoolRenderer.transform.localScale = startPoolScale * remaining;
                     SetPoolAlpha(remaining);
                 }
                 yield return null;
             }
+            FinishCleaningFade();
+        }
+
+        private void FinishCleaningFade()
+        {
             _cleanFade = null;
-            if (stainRenderer != null) stainRenderer.enabled = false;
-            if (bloodPoolRenderer != null) bloodPoolRenderer.enabled = false;
+            SetVisibleSprite(false);
+            if (bloodPoolRenderer != null)
+            {
+                bloodPoolRenderer.enabled = false;
+                bloodPoolRenderer.transform.localScale = _shownPoolScale;
+                SetPoolAlpha(1f);
+            }
             if (interactionCollider != null) interactionCollider.enabled = false;
+            ResetVisualTransforms();
+        }
+
+        private void StopCleaningFade(bool restoreVisuals = true)
+        {
+            if (_cleanFade != null) StopCoroutine(_cleanFade);
+            _cleanFade = null;
+            if (restoreVisuals) ResetVisualTransforms();
+        }
+
+        private void ResetVisualTransforms()
+        {
             if (stainRenderer != null)
             {
                 stainRenderer.transform.localScale = _shownScale;
                 stainRenderer.color = _shownColor;
+            }
+            if (_bloodArtworkRenderer != null)
+            {
+                _bloodArtworkRenderer.transform.localScale = _shownArtworkScale;
+                _bloodArtworkRenderer.color = _shownArtworkColor;
             }
             if (bloodPoolRenderer != null)
             {
@@ -190,20 +255,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
-        private void StopCleaningFade()
+        private void SetVisibleSprite(bool visible)
         {
-            if (_cleanFade != null) StopCoroutine(_cleanFade);
-            _cleanFade = null;
-            if (stainRenderer != null)
-            {
-                stainRenderer.transform.localScale = _shownScale;
-                stainRenderer.color = _shownColor;
-            }
-            if (bloodPoolRenderer != null)
-            {
-                bloodPoolRenderer.transform.localScale = _shownPoolScale;
-                SetPoolAlpha(1f);
-            }
+            if (stainRenderer != null) stainRenderer.enabled = visible && _bloodArtworkRenderer == null;
+            if (_bloodArtworkRenderer != null) _bloodArtworkRenderer.enabled = visible;
         }
 
         /// <summary>
@@ -213,12 +268,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             ResolveRenderer();
             ResolvePoolRenderer();
+            EnsureBloodArtworkVisual();
             CaptureVisualDefaults();
             StopCleaningFade();
-            if (stainRenderer != null)
-            {
-                stainRenderer.enabled = false;
-            }
+            SetVisibleSprite(false);
             if (bloodPoolRenderer != null) bloodPoolRenderer.enabled = false;
 
             ResolveCollider();
@@ -245,13 +298,37 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (visual != null) bloodPoolRenderer = visual.GetComponent<MeshRenderer>();
         }
 
+        private void EnsureBloodArtworkVisual()
+        {
+            if (_bloodArtworkRenderer != null || stainRenderer == null || stainRenderer.sprite == null) return;
+
+            GameObject artworkObject = new GameObject("BloodArtworkVisual");
+            artworkObject.transform.SetParent(transform, false);
+            _bloodArtworkRenderer = artworkObject.AddComponent<SpriteRenderer>();
+            _bloodArtworkRenderer.sprite = stainRenderer.sprite;
+            _bloodArtworkRenderer.color = stainRenderer.color;
+            _bloodArtworkRenderer.sharedMaterial = stainRenderer.sharedMaterial;
+            _bloodArtworkRenderer.sortingLayerID = stainRenderer.sortingLayerID;
+            _bloodArtworkRenderer.sortingOrder = stainRenderer.sortingOrder;
+            _bloodArtworkRenderer.flipX = stainRenderer.flipX;
+            _bloodArtworkRenderer.flipY = stainRenderer.flipY;
+            _bloodArtworkRenderer.maskInteraction = stainRenderer.maskInteraction;
+            _bloodArtworkRenderer.enabled = false;
+            stainRenderer.enabled = false;
+        }
+
         private void CaptureVisualDefaults()
         {
-            if (_visualDefaultsCaptured || stainRenderer == null && bloodPoolRenderer == null) return;
+            if (_visualDefaultsCaptured || stainRenderer == null && bloodPoolRenderer == null && _bloodArtworkRenderer == null) return;
             if (stainRenderer != null)
             {
                 _shownScale = stainRenderer.transform.localScale;
                 _shownColor = stainRenderer.color;
+            }
+            if (_bloodArtworkRenderer != null)
+            {
+                _shownArtworkScale = _bloodArtworkRenderer.transform.localScale;
+                _shownArtworkColor = _bloodArtworkRenderer.color;
             }
             if (bloodPoolRenderer != null)
             {
@@ -263,6 +340,12 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _poolPropertyBlock = new MaterialPropertyBlock();
             }
             _visualDefaultsCaptured = true;
+        }
+
+        private SpriteRenderer GetVisibleSprite()
+        {
+            if (_bloodArtworkRenderer != null) return _bloodArtworkRenderer;
+            return stainRenderer != null && stainRenderer.sprite != null ? stainRenderer : null;
         }
 
         private void SetPoolAlpha(float multiplier)

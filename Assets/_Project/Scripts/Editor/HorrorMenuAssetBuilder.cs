@@ -22,8 +22,8 @@ internal static class HorrorMenuAssetBuilder
     private const string SaveCardPath = PrefabRoot + "/SaveSlotCard.prefab";
     private const string ScenePath = "Assets/Scenes/MainScene.unity";
     private const string RequestPath = "Temp/horror-menu-ui-build.request";
-    private const string MenuFontRegularPath = "Assets/AddressableAssetsData/_Project/Fonts/AmaticSC-Regular.ttf";
-    private const string MenuFontBoldPath = "Assets/AddressableAssetsData/_Project/Fonts/AmaticSC-Bold.ttf";
+    private const string MenuFontRegularPath = "Assets/AddressableAssetsData/_Project/Fonts/VT323-Regular.ttf";
+    private const string MenuFontBoldPath = "Assets/AddressableAssetsData/_Project/Fonts/VT323-Regular.ttf";
 
     static HorrorMenuAssetBuilder()
     {
@@ -137,7 +137,7 @@ internal static class HorrorMenuAssetBuilder
         regular = AssetDatabase.LoadAssetAtPath<Font>(MenuFontRegularPath);
         bold = AssetDatabase.LoadAssetAtPath<Font>(MenuFontBoldPath);
         if (regular == null || bold == null)
-            throw new InvalidOperationException("Amatic SC regular and bold fonts must be imported before building menu prefabs.");
+            throw new InvalidOperationException("VT323 fonts must be imported before building menu prefabs.");
     }
 
     private static Sprite LoadSprite(string relativePath)
@@ -350,7 +350,7 @@ internal static class HorrorMenuAssetBuilder
 
     private static void StyleX10Main(GameObject root, Font font)
     {
-        if (font == null) throw new InvalidOperationException("Amatic SC bold font is missing.");
+        if (font == null) throw new InvalidOperationException("VT323 font is missing.");
         Transform background = root.transform.Find("BackgroundRoot");
         if (background == null) return;
         foreach (string name in new[] { "RightPanel", "TornDivider", "TopAccent", "Atmosphere", "Tagline", "LeftPanel", "CCTVDecoration" })
@@ -368,14 +368,14 @@ internal static class HorrorMenuAssetBuilder
         logoRect.anchorMin = logoRect.anchorMax = new Vector2(0, 1);
         logoRect.pivot = new Vector2(0, 1);
         logoRect.anchoredPosition = new Vector2(60, -60);
-        logoRect.sizeDelta = new Vector2(530, 230);
+        logoRect.sizeDelta = new Vector2(630, 260);
         Text title = logo.Find("Logo").GetComponent<Text>();
         title.font = font;
-        title.fontSize = 160;
+        title.fontSize = 112;
         title.fontStyle = FontStyle.Normal;
         title.color = new Color32(139, 16, 18, 255);
         title.alignment = TextAnchor.UpperLeft;
-        title.resizeTextForBestFit = true;
+        title.resizeTextForBestFit = false;
         title.text = "NIGHT SHIFT\nJANITOR";
         title.rectTransform.anchorMin = Vector2.zero;
         title.rectTransform.anchorMax = Vector2.one;

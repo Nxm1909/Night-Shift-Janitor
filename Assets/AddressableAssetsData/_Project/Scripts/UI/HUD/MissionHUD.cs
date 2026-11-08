@@ -126,7 +126,7 @@ namespace NightShiftJanitor.UI
             }
 
             objectiveText.text = NightShiftJanitor.Localization.GameLocalization.Text(definition.Description) + progress;
-            objectiveText.color = state.IsCompleted ? Color.green : objectiveTextTemplate.color;
+            objectiveText.color = Color.white;
             objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
         }
 
