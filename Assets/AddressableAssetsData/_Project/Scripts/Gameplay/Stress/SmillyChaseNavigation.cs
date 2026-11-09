@@ -22,9 +22,23 @@ namespace NightShiftJanitor.Gameplay.Stress
                 var source = new NavMeshBuildSource { area = 0, component = collider };
                 if (collider is MeshCollider mesh && mesh.sharedMesh != null)
                 {
-                    source.shape = NavMeshBuildSourceShape.Mesh;
-                    source.sourceObject = mesh.sharedMesh;
-                    source.transform = collider.transform.localToWorldMatrix;
+                    if (mesh.sharedMesh.isReadable)
+                    {
+                        source.shape = NavMeshBuildSourceShape.Mesh;
+                        source.sourceObject = mesh.sharedMesh;
+                        source.transform = collider.transform.localToWorldMatrix;
+                    }
+                    else
+                    {
+                        // Runtime NavMesh baking cannot read imported meshes without Read/Write enabled.
+                        // Approximate their collider bounds as box geometry so floors remain walkable and
+                        // solid walls (including glass) still block the chase navigation.
+                        Bounds meshBounds = collider.bounds;
+                        source.shape = NavMeshBuildSourceShape.Box;
+                        source.component = null;
+                        source.transform = Matrix4x4.TRS(meshBounds.center, Quaternion.identity, Vector3.one);
+                        source.size = meshBounds.size;
+                    }
                 }
                 else if (collider is BoxCollider box)
                 {

@@ -20,7 +20,7 @@ namespace NightShiftJanitor.Gameplay
         {
             get
             {
-                if (!IsAccepted || missionOnDayOne == null || missionOnDayOne.objectives == null) return 0f;
+                if (!IsAccepted || objectiveStates.Count == 0) return 0f;
                 float total = 0f;
                 float completed = 0f;
                 foreach (MissionObjectiveState state in objectiveStates)
@@ -115,9 +115,34 @@ namespace NightShiftJanitor.Gameplay
             {
                 foreach (MissionObjectiveDefinition objective in missionOnDayOne.objectives)
                 {
-                    objectiveStates.Add(new MissionObjectiveState(objective));
+                    objectiveStates.Add(new MissionObjectiveState(CloneObjective(objective)));
                 }
             }
+        }
+
+        private static MissionObjectiveDefinition CloneObjective(MissionObjectiveDefinition source)
+        {
+            return new MissionObjectiveDefinition
+            {
+                ObjectiveId = source.ObjectiveId,
+                Description = source.Description,
+                TargetAmount = source.TargetAmount,
+                displayMode = source.displayMode,
+                HiddenUntilActivated = source.HiddenUntilActivated,
+                ShowAfterObjectivesCompleted = source.ShowAfterObjectivesCompleted != null
+                    ? (ObjectiveId[])source.ShowAfterObjectivesCompleted.Clone()
+                    : Array.Empty<ObjectiveId>()
+            };
+        }
+
+        public bool SetObjectiveTarget(ObjectiveId objectiveId, int targetAmount, string description = null)
+        {
+            MissionObjectiveState state = objectiveStates.Find(item => item.Defintion.ObjectiveId == objectiveId);
+            if (state == null || targetAmount < 1) return false;
+            state.Defintion.TargetAmount = targetAmount;
+            if (!string.IsNullOrEmpty(description)) state.Defintion.Description = description;
+            RefreshObjectives();
+            return true;
         }
 
         public bool AcceptMission()

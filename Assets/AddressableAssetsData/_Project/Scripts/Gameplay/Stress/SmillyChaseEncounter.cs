@@ -85,8 +85,20 @@ namespace NightShiftJanitor.Gameplay.Stress
             EnsureNavigationRegistered();
             if (_navigation == null || !NavMesh.SamplePosition(_spawnPosition, out _, 3f, NavMesh.AllAreas))
             {
-                Debug.LogError("[Smilly Chase] The authored spawn is not on a walkable floor.", this);
-                enabled = false;
+                // A baked asset can become stale after the level geometry or Smilly spawn moves.
+                // Rebuild from the current scene colliders and retry before disabling the encounter.
+                RemoveNavigation();
+                if (_navigation != null && !_ownsNavigation) _navigation = null;
+                _navigation = SmillyChaseNavigation.Build(chaser);
+                _ownsNavigation = _navigation != null;
+                EnsureNavigationRegistered();
+                if (_navigation == null || !NavMesh.SamplePosition(_spawnPosition, out _, 3f, NavMesh.AllAreas))
+                {
+                    Debug.LogError("[Smilly Chase] Could not find walkable floor near the authored spawn. Reposition Smilly Chase Body onto the classroom floor and rebake navigation.", this);
+                    enabled = false;
+                }
+                else
+                    Debug.LogWarning("[Smilly Chase] The baked navigation missed the authored spawn; using navigation rebuilt from the current scene.", this);
             }
             _wasInside = InsideClassroom();
             _doors = FindObjectsByType<InteractableDoor>(FindObjectsSortMode.None);

@@ -138,6 +138,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             int day = GetCurrentDay();
             InjectDay(day);
+            DailyCanTaskSetup.Configure(day, _mission);
 
             if (_startGameplayOnNextLoad)
             {
