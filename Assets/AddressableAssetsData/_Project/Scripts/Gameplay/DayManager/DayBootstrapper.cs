@@ -138,7 +138,6 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             int day = GetCurrentDay();
             InjectDay(day);
-            DailyCanTaskSetup.Configure(day, _mission);
 
             if (_startGameplayOnNextLoad)
             {
@@ -174,6 +173,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             ShiftConfig config = registry != null ? registry.GetConfig(day) : null;
             if (config != null && shiftTimeManager != null) shiftTimeManager.InjectConfig(config);
             else Debug.LogWarning("[DayBootstrapper] Day configuration or ShiftTimeManager is missing.", this);
+            DailyCanTaskSetup.Configure(day, _mission);
         }
 
         public bool BeginNewGame(out string error)

@@ -31,7 +31,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
         (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem);
 
     public ItemDataSO ItemData => itemData;
-    public bool IsSodaCan => itemData != null && itemData.ItemId == "lonnuocsoda1";
+    public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash && itemData.ItemId == "lonnuocsoda1";
     public string RuntimeSaveId => runtimeSaveId;
     public GameObject PersistenceRoot => pickupRoot != null ? pickupRoot : gameObject;
     public string PersistentId => PersistentWorldObject.EnsureIdentity(PersistenceRoot).StableId;

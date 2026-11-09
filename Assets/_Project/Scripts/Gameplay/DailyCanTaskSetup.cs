@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using NightShiftJanitor.Gameplay;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay
@@ -13,14 +11,15 @@ namespace NightShiftJanitor.Gameplay
 
         public static void Configure(int day, MissionSystem mission)
         {
-            Transform trashRoot = GameObject.Find(TrashItemsRootName)?.transform;
-            if (trashRoot == null || mission == null) return;
+            if (mission == null) return;
+
+            Transform trashRoot = FindTrashRoot(mission);
+            if (trashRoot == null) return;
 
             var candidates = new List<WorldItemPickup>();
-            foreach (WorldItemPickup pickup in UnityEngine.Object.FindObjectsByType<WorldItemPickup>(
-                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (WorldItemPickup pickup in trashRoot.GetComponentsInChildren<WorldItemPickup>(true))
             {
-                if (pickup != null && pickup.IsSodaCan && pickup.transform.IsChildOf(trashRoot))
+                if (pickup.IsSodaCan && string.IsNullOrEmpty(pickup.RuntimeSaveId))
                     candidates.Add(pickup);
             }
 
@@ -36,7 +35,9 @@ namespace NightShiftJanitor.Gameplay
                 if (x != 0) return x;
                 int z = a.transform.position.z.CompareTo(b.transform.position.z);
                 if (z != 0) return z;
-                return a.transform.position.y.CompareTo(b.transform.position.y);
+                int y = a.transform.position.y.CompareTo(b.transform.position.y);
+                if (y != 0) return y;
+                return string.CompareOrdinal(a.PersistentId, b.PersistentId);
             });
 
             // A day always loads the same selection when resumed, without perturbing Unity's global RNG.
@@ -49,13 +50,26 @@ namespace NightShiftJanitor.Gameplay
             }
 
             for (int i = 0; i < candidates.Count; i++)
-                candidates[i].gameObject.SetActive(i < canCount);
+                candidates[i].PersistenceRoot.SetActive(i < canCount);
 
             string description = NightShiftJanitor.Localization.GameLocalization.Pair(
                 $"Nhặt {canCount} lon nước bỏ vào thùng rác",
                 $"Pick up {canCount} cans and put them in the trash bin");
             mission.SetObjectiveTarget(ObjectiveId.CollectCan, canCount, description);
             Debug.Log($"[Daily Can Task] Day {day}: selected {canCount} soda cans from {candidates.Count} positions.");
+        }
+
+        private static Transform FindTrashRoot(MissionSystem mission)
+        {
+            foreach (GameObject root in mission.gameObject.scene.GetRootGameObjects())
+            {
+                foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child.name == TrashItemsRootName) return child;
+                }
+            }
+
+            return null;
         }
     }
 }
