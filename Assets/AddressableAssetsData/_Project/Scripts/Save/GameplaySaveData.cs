@@ -121,6 +121,7 @@ public sealed class MarceGameSaveData
     public bool lightsUnlocked;
     public bool started;
     public bool angry;
+    public bool sad;
     public bool cloudTriggered;
     public bool completed;
     public int successes;

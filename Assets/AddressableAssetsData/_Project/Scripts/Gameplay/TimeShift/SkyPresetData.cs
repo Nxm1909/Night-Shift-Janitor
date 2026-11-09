@@ -9,25 +9,29 @@ using UnityEngine;
 public class SkyPresetData : ScriptableObject
 {
     [Header("Skybox Gradient")]
-    [Tooltip("Mau tren dinh bau troi (thien dinh)")]
+    [Tooltip("Skybox zenith color. Tune separately from ambient lighting.")]
     public Color skyColorTop = new Color(0.29f, 0.56f, 0.85f);
 
-    [Tooltip("Mau o duong chan troi")]
+    [Tooltip("Skybox horizon color; keep night values dark to avoid a bright horizon.")]
     public Color skyColorHorizon = new Color(0.74f, 0.89f, 0.97f);
 
     [Header("Sun / Directional Light")]
     public Color sunColor = Color.white;
 
+    [Tooltip("Directional sun intensity for this shift preset.")]
     [Range(0f, 8f)]
     public float sunIntensity = 1f;
 
-    [Tooltip("Goc xoay quanh truc X (pitch). 90 = dinh dau, 0 = ngang duong chan troi, am = duoi duong chan troi")]
+    [Tooltip("Sun pitch in degrees: 90 overhead, 0 at the horizon, negative below it.")]
     public float sunRotationX = 45f;
 
     [Header("Ambient & Fog")]
+    [Tooltip("Flat environment light color; it affects surfaces even when local lights are off.")]
     public Color ambientColor = new Color(0.66f, 0.78f, 0.88f);
+    [Tooltip("Fog color blended over distant surfaces by the URP horror fog pass.")]
     public Color fogColor = new Color(0.78f, 0.88f, 0.94f);
 
+    [Tooltip("Distance fog density used by the URP horror fog pass.")]
     [Range(0f, 0.1f)]
     public float fogDensity = 0.005f;
 }

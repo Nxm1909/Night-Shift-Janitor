@@ -96,3 +96,9 @@ PRE_CODE_WORKFLOW.md
 /.cache/
 /.remotion/
 /gen_srt.py
+
+# Deep Learning blink detection: local env, datasets, training runs
+/DL/**/.venv/
+/DL/**/data/
+/DL/**/runs/
+/DL/**/__pycache__/

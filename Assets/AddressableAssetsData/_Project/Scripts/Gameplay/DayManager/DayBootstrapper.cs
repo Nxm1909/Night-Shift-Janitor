@@ -37,11 +37,18 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         [Header("Menu Audio")]
         [SerializeField] private MenuScreenView menuViewPrefab;
+        [Tooltip("Song heard from the elevator's small LCD speaker; it drives the menu music timeline cues.")]
         [SerializeField] private AudioClip menuAmbientClip;
         [SerializeField] private AudioClip menuButtonHoverClip;
         [SerializeField] private AudioClip menuButtonClickClip;
+        [Tooltip("Plays the looping horror bed (2D). The elevator song gets its own spatial speaker source.")]
         [SerializeField] private AudioSource menuMusicSource;
         [SerializeField] private AudioSource menuButtonSource;
+        [Tooltip("Looping horror ambience under the title screen, played by menuMusicSource.")]
+        [SerializeField] private AudioClip menuHorrorBedClip;
+        [Tooltip("Position of the elevator LCD speaker. Empty = the song plays 2D, still through the small-speaker filter.")]
+        [SerializeField] private Transform menuElevatorSpeaker;
+        [SerializeField, Range(0f, 1f)] private float menuElevatorSpeakerVolume = 0.6f;
 
         [Header("Menu Camera")]
         [SerializeField] private Camera menuCamera;
@@ -51,6 +58,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField, Range(0.01f, 0.5f)] private float _threatPauseMotionScale = 0.12f;
 
         private MenuScreenController _menu;
+        private MenuMusicTimeline _menuMusicTimeline;
         private PlayerController _player;
         private PlayerMovement _movement;
         private StressEffectsController _stressEffects;
@@ -85,6 +93,52 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public static bool StartGameplayOnNextLoad => _startGameplayOnNextLoad;
         public bool HasLiveMenuCamera => _ownsMenuCamera && menuCamera != null && menuCamera.enabled;
 
+        public void SetMenuAtmosphereVisible(bool visible, UnityEngine.UI.Image fadeSurface = null)
+        {
+            if (menuCamera == null) return;
+            MenuAtmosphereController atmosphere = menuCamera.GetComponent<MenuAtmosphereController>();
+            if (atmosphere != null)
+            {
+                atmosphere.SetMusicTimeline(_menuMusicTimeline);
+                atmosphere.SetMenuVisible(visible && HasLiveMenuCamera, fadeSurface);
+            }
+        }
+
+        /// <summary>
+        /// Dedicated source for the elevator song, so its small-speaker filters never touch button clicks
+        /// or the horror bed that share the bootstrapper object.
+        /// </summary>
+        private AudioSource CreateElevatorSpeakerSource()
+        {
+            bool spatial = menuElevatorSpeaker != null;
+            var speaker = new GameObject("ElevatorLcdSpeakerAudio");
+            speaker.transform.SetParent(spatial ? menuElevatorSpeaker : transform, false);
+            AudioSource source = speaker.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = false;
+            source.ignoreListenerPause = true;
+            source.volume = menuElevatorSpeakerVolume;
+            if (menuMusicSource != null) source.outputAudioMixerGroup = menuMusicSource.outputAudioMixerGroup;
+            source.spatialBlend = spatial ? 0.85f : 0f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = 2.5f;
+            source.maxDistance = 30f;
+            source.spread = 40f;
+            source.dopplerLevel = 0f;
+            // Filter order is the DSP order: cone crunch, then a narrow small-speaker band, then the hallway echo.
+            speaker.AddComponent<AudioDistortionFilter>().distortionLevel = 0.18f;
+            speaker.AddComponent<AudioHighPassFilter>().cutoffFrequency = 420f;
+            AudioLowPassFilter lowPass = speaker.AddComponent<AudioLowPassFilter>();
+            lowPass.cutoffFrequency = 3600f;
+            lowPass.lowpassResonanceQ = 1.4f;
+            speaker.AddComponent<AudioReverbFilter>().reverbPreset = AudioReverbPreset.Hallway;
+            return source;
+        }
+
+        public bool StartMenuMusicTimeline() => _menuMusicTimeline != null && _menuMusicTimeline.StartTimeline();
+
+        public void StopMenuMusicTimeline() => _menuMusicTimeline?.StopTimeline();
+
         private void Awake()
         {
             _timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
@@ -95,6 +149,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void Start()
         {
+            _menuMusicTimeline = GetComponent<MenuMusicTimeline>();
+            if (_menuMusicTimeline == null) _menuMusicTimeline = gameObject.AddComponent<MenuMusicTimeline>();
+            AudioSource elevatorSpeakerSource = CreateElevatorSpeakerSource();
+            if (menuMusicSource != null && menuHorrorBedClip != null) menuMusicSource.clip = menuHorrorBedClip;
+            _menuMusicTimeline.Configure(elevatorSpeakerSource, menuButtonSource,
+                menuHorrorBedClip != null ? menuMusicSource : null);
+
             if (!_startGameplayOnNextLoad && menuCamera != null && gameplayCamera != null)
             {
                 _gameplayCameraWasEnabled = gameplayCamera.enabled;
@@ -124,7 +185,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _menu.transform.SetParent(transform, false);
             _menu.ConfigureViewPrefab(menuViewPrefab);
             _menu.ConfigureAudio(menuAmbientClip, menuButtonHoverClip, menuButtonClickClip,
-                menuMusicSource, menuButtonSource);
+                elevatorSpeakerSource, menuButtonSource);
             _menu.Initialize(this);
             GameObject bridgeObject = new GameObject("GameplaySaveBridge");
             bridgeObject.transform.SetParent(transform, false);

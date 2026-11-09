@@ -1,0 +1,64 @@
+{
+  "model": "effnet",
+  "run": "effnet_ft",
+  "epoch": 1,
+  "threshold": 0.41,
+  "input_size": 96,
+  "input": {
+    "name": "eyes",
+    "shape": [
+      "N",
+      1,
+      96,
+      96
+    ],
+    "range": [
+      0,
+      1
+    ],
+    "format": "grayscale eye crop, eye corners horizontal, square side = crop_scale x corner distance"
+  },
+  "output": {
+    "name": "p_closed",
+    "shape": [
+      "N"
+    ],
+    "meaning": "probability that the eye is closed"
+  },
+  "crop_scale": 1.6,
+  "opset": 15,
+  "onnx_cpu_ms_per_frame": 2.92,
+  "test_metrics": {
+    "datasets": {
+      "mrl": {
+        "images": 7569,
+        "accuracy": 0.9782005548949663,
+        "precision": 0.9816014511531485,
+        "recall": 0.975785677485832,
+        "f1": 0.9786849244283684,
+        "auc": 0.9970962627229328
+      },
+      "cew": {
+        "images": 726,
+        "accuracy": 0.9752066115702479,
+        "precision": 0.975,
+        "recall": 0.975,
+        "f1": 0.975,
+        "auc": 0.9919816332726169
+      }
+    },
+    "robustness": {
+      "clean": 0.9768424622141842,
+      "dark": 0.9352353814213081,
+      "very_dark": 0.812550351869393,
+      "glare": 0.9385414222221592,
+      "glasses": 0.9670278722565421,
+      "narrow_eye": 0.9731144251856387,
+      "head_angle": 0.973133658345805,
+      "low_res": 0.9716818555243499,
+      "blur": 0.977921146953405,
+      "noise": 0.945709362490985
+    },
+    "robustness_mean": 0.9438794973632874
+  }
+}

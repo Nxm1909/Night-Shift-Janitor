@@ -17,10 +17,10 @@ namespace NightShiftJanitor.UI
         private static readonly Color Background = new Color32(8, 13, 17, 255);
         private static readonly Color PanelColor = new Color32(10, 16, 20, 255);
         private static readonly Color ButtonColor = new Color32(19, 28, 33, 255);
-        private static readonly Color Gold = new Color32(245, 245, 239, 255);
-        private static readonly Color PrimaryText = new Color32(245, 245, 239, 255);
-        private static readonly Color SecondaryText = new Color32(210, 210, 208, 255);
-        private static readonly Color ErrorText = new Color32(255, 210, 210, 255);
+        private static readonly Color Gold = Color.white;
+        private static readonly Color PrimaryText = Color.white;
+        private static readonly Color SecondaryText = Color.white;
+        private static readonly Color ErrorText = new Color32(220, 111, 100, 255);
 
         private DayBootstrapper _bootstrapper;
         private MenuScreenView _menuViewPrefab;
@@ -66,6 +66,11 @@ namespace NightShiftJanitor.UI
         private int _draftLanguage;
         private float _draftSensitivity;
         private float _draftVolume;
+        private float _draftBrightness;
+        private float _committedBrightness;
+        private Slider _brightnessSlider;
+        private readonly List<Canvas> _settingsHiddenHUD = new();
+        private readonly List<bool> _settingsHUDStates = new();
         private int _draftResolution;
         private int _previousWidth;
         private int _previousHeight;
@@ -94,8 +99,8 @@ namespace NightShiftJanitor.UI
                 _menuMusicSource.Stop();
                 _menuMusicSource.clip = ambient;
                 _menuMusicSource.playOnAwake = false;
-                _menuMusicSource.loop = true;
-                _menuMusicSource.spatialBlend = 0f;
+                _menuMusicSource.loop = false;
+                // Spatial blend is owned by the bootstrapper: the song plays from the elevator speaker.
                 _menuMusicSource.ignoreListenerPause = true;
             }
             if (_menuButtonSource != null)
@@ -118,13 +123,26 @@ namespace NightShiftJanitor.UI
                 PlayerInputs.Instance.OnCancelPressed += HandleCancel;
             ShowMain();
             if (!DayBootstrapper.StartGameplayOnNextLoad && _menuMusicSource != null && _menuAmbientClip != null)
-                _menuMusicSource.Play();
+            {
+                bool started = _bootstrapper != null && _bootstrapper.StartMenuMusicTimeline();
+                if (!started) _menuMusicSource.Play();
+            }
         }
 
         public void SetGameplayVisible(bool visible)
         {
-            if (visible && _menuMusicSource != null) _menuMusicSource.Stop();
+            if (visible)
+            {
+                if (_bootstrapper != null) _bootstrapper.StopMenuMusicTimeline();
+                else if (_menuMusicSource != null) _menuMusicSource.Stop();
+            }
+            else if (_menuMusicSource != null && _menuAmbientClip != null)
+            {
+                bool started = _bootstrapper != null && _bootstrapper.StartMenuMusicTimeline();
+                if (!started) _menuMusicSource.Play();
+            }
             _view?.BackgroundPresenter?.SetMenuVisible(false);
+            _bootstrapper?.SetMenuAtmosphereVisible(false);
             if (_titleBackground != null) _titleBackground.SetActive(!visible);
             if (_mainPanel != null) _mainPanel.SetActive(false);
             if (_loadPanel != null) _loadPanel.SetActive(false);
@@ -136,7 +154,9 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
+            HideHUDForSettings(false);
             NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
+            _bootstrapper?.StopMenuMusicTimeline();
             if (_menuMusicSource != null) _menuMusicSource.Stop();
             if (PlayerInputs.Instance != null)
                 PlayerInputs.Instance.OnCancelPressed -= HandleCancel;
@@ -218,6 +238,7 @@ namespace NightShiftJanitor.UI
             _sensitivitySlider = FindSlider("SensitivitySlider");
             _sensitivityInput = _view.Find<InputField>("SettingsPanel/ControlsPage/SensitivityValue");
             _soundSlider = FindSlider("VolumeSlider");
+            _brightnessSlider = FindSlider("BrightnessSlider");
 
             if (_titleBackground == null || _designRoot == null || _mainPanel == null || _loadPanel == null || _settingsPanel == null ||
                 _pausePanel == null || _pauseCard == null || _gameOverPanel == null || _status == null ||
@@ -313,7 +334,7 @@ namespace NightShiftJanitor.UI
             SetText("SettingsPanel/DisplayPage/ResolutionLabel", L("Độ phân giải", "Resolution"));
             SetText("SettingsPanel/DisplayPage/LanguageLabel", L("Ngôn ngữ", "Language"));
             SetText("SettingsPanel/DisplayPage/GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"));
-            SetText("SettingsPanel/DisplayPage/BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"));
+            SetText("SettingsPanel/DisplayPage/BrightnessLabel", L("\u0110\u1ed9 s\u00e1ng", "Brightness"));
             SetText("SettingsPanel/AudioPage/AudioNote", L("MỨC ÂM LƯỢNG ĐƯỢC LƯU KHI ÁP DỤNG", "VOLUME IS SAVED WHEN APPLIED"));
             SetButtonLabel("SettingsDefaults", L("Mặc định", "Defaults"));
             SetButtonLabel("SettingsApply", L("Áp dụng", "Apply"));
@@ -345,12 +366,15 @@ namespace NightShiftJanitor.UI
         {
             TrackPointerControl(_sensitivitySlider);
             TrackPointerControl(_soundSlider);
+            TrackPointerControl(_brightnessSlider);
             TrackPointerControl(_resolutionDropdown);
             TrackPointerControl(_languageDropdown);
             TrackDropdownOptions(_resolutionDropdown);
             TrackDropdownOptions(_languageDropdown);
             ConfigureSliderVisual(_sensitivitySlider);
             ConfigureSliderVisual(_soundSlider);
+            ConfigureSliderVisual(_brightnessSlider);
+            BindBrightness();
             _sensitivitySlider.SetValueWithoutNotify(_settingsEditing ? _draftSensitivity :
                 PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f));
             _sensitivityInput.SetTextWithoutNotify(_sensitivitySlider.value.ToString("0.###", CultureInfo.InvariantCulture));
@@ -382,6 +406,19 @@ namespace NightShiftJanitor.UI
                 _draftLanguage = value;
                 _settingsEditing = true;
                 NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
+            });
+        }
+
+        private void BindBrightness()
+        {
+            if (_brightnessSlider == null) return;
+            _brightnessSlider.interactable = true;
+            _brightnessSlider.SetValueWithoutNotify(_settingsEditing ? _draftBrightness : DisplayBrightness.Current);
+            _brightnessSlider.onValueChanged.AddListener(value =>
+            {
+                if (!_settingsEditing) return;
+                _draftBrightness = value;
+                DisplayBrightness.Set(value);
             });
         }
 
@@ -742,10 +779,12 @@ namespace NightShiftJanitor.UI
                 new Vector2(0, .23f), new Vector2(.46f, .38f), TextAnchor.MiddleLeft);
             Slider graphics = AddSlider(_settingsPages[2].transform, new Vector2(.48f, .23f), new Vector2(.98f, .35f), 0, 2, 1, true);
             graphics.interactable = false;
-            AddText(_settingsPages[2].transform, "BrightnessLabel", L("Độ sáng  •  Mua với 200 đô", "Brightness  •  Buy for $200"), 23, SecondaryText,
+            AddText(_settingsPages[2].transform, "BrightnessLabel", L("\u0110\u1ed9 s\u00e1ng", "Brightness"), 23, SecondaryText,
                 new Vector2(0, .04f), new Vector2(.46f, .19f), TextAnchor.MiddleLeft);
             Slider brightness = AddSlider(_settingsPages[2].transform, new Vector2(.48f, .04f), new Vector2(.98f, .16f), 0, 100, 50, true);
-            brightness.interactable = false;
+            brightness.name = "BrightnessSlider";
+            _brightnessSlider = brightness;
+            BindBrightness();
 
             AddButton(_settingsPanel.transform, L("Mặc định", "Defaults"), new Vector2(.20f, .06f), new Vector2(.39f, .15f), Vector2.zero, Vector2.zero, ResetSettings).name = "SettingsDefaults";
             AddButton(_settingsPanel.transform, L("Áp dụng", "Apply"), new Vector2(.41f, .06f), new Vector2(.60f, .15f), Vector2.zero, Vector2.zero, ApplySettings).name = "SettingsApply";
@@ -860,8 +899,11 @@ namespace NightShiftJanitor.UI
                 PlayerLook.MinimumSensitivityMultiplier, PlayerLook.MaximumSensitivityMultiplier);
             _committedVolume = Mathf.Clamp(AudioListener.volume * 100f, 0f, 100f);
             _committedLanguage = Language;
+            _committedBrightness = DisplayBrightness.Current;
+            _draftBrightness = _committedBrightness;
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
+            _draftBrightness = _committedBrightness;
             _draftLanguage = _committedLanguage;
             _previousWidth = Screen.width;
             _previousHeight = Screen.height;
@@ -874,6 +916,7 @@ namespace NightShiftJanitor.UI
             if (_sensitivitySlider != null) _sensitivitySlider.SetValueWithoutNotify(_draftSensitivity);
             if (_sensitivityInput != null) _sensitivityInput.SetTextWithoutNotify(_draftSensitivity.ToString("0.###", CultureInfo.InvariantCulture));
             if (_soundSlider != null) _soundSlider.SetValueWithoutNotify(_draftVolume);
+            if (_brightnessSlider != null) _brightnessSlider.SetValueWithoutNotify(_draftBrightness);
             SetPanels(_settingsPanel);
         }
 
@@ -900,7 +943,8 @@ namespace NightShiftJanitor.UI
 
         private bool SettingsDirty()
         {
-            return Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
+            return Mathf.Abs(_draftBrightness - _committedBrightness) > .01f ||
+                   Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
                    Mathf.Abs(_draftVolume - _committedVolume) > .1f || _draftLanguage != _committedLanguage ||
                    (_resolutions.Count > 0 && _draftResolution >= 0 && _draftResolution < _resolutions.Count &&
                     (_resolutions[_draftResolution].width != _previousWidth || _resolutions[_draftResolution].height != _previousHeight));
@@ -910,10 +954,12 @@ namespace NightShiftJanitor.UI
         {
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
+            _draftBrightness = _committedBrightness;
             _draftLanguage = _committedLanguage;
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
             AudioListener.volume = _committedVolume / 100f;
+            DisplayBrightness.Set(_committedBrightness);
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(_committedSensitivity);
             RebuildKeepingMode();
             if (_settingsFromPause) ShowPause(); else ShowMain();
@@ -970,6 +1016,8 @@ namespace NightShiftJanitor.UI
         {
             PlayerPrefs.SetFloat("NSJ.Settings.Sensitivity", _draftSensitivity);
             PlayerPrefs.SetFloat("NSJ.Settings.Volume", _draftVolume);
+            PlayerPrefs.SetFloat(DisplayBrightness.PreferenceKey, _draftBrightness);
+            DisplayBrightness.Set(_draftBrightness);
             PlayerPrefs.SetInt("NSJ.Settings.Language", _draftLanguage);
             if (_resolutions.Count > 0 && _draftResolution >= 0 && _draftResolution < _resolutions.Count)
             {
@@ -979,6 +1027,7 @@ namespace NightShiftJanitor.UI
             PlayerPrefs.Save();
             _committedSensitivity = _draftSensitivity;
             _committedVolume = _draftVolume;
+            _committedBrightness = _draftBrightness;
             _committedLanguage = _draftLanguage;
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_draftLanguage);
@@ -992,6 +1041,8 @@ namespace NightShiftJanitor.UI
             _settingsEditing = true;
             _draftSensitivity = 1f;
             _draftVolume = 100f;
+            _draftBrightness = 50f;
+            DisplayBrightness.Set(50f);
             // Defaults reset gameplay preferences, not the player's chosen language.
             _draftLanguage = Language;
             _draftResolution = _resolutions.FindIndex(r => r.width == Screen.currentResolution.width && r.height == Screen.currentResolution.height);
@@ -1135,8 +1186,20 @@ namespace NightShiftJanitor.UI
         {
             if (_dialog != null) Destroy(_dialog);
             _focusBeforeDialog = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            _dialog = Rect("ConfirmationDialog", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, .72f));
-            GameObject card = Rect("DialogPanel", _dialog.transform, new Vector2(.20f, .23f), new Vector2(.80f, .77f), Vector2.zero, Vector2.zero, PanelColor);
+            // Same dimmed full-screen backdrop as the settings panel, so menu text behind the dialog cannot bleed through.
+            _dialog = Rect("ConfirmationDialog", _canvasRoot.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color32(4, 6, 8, 222));
+            GameObject card = Rect("DialogPanel", _dialog.transform, new Vector2(.20f, .23f), new Vector2(.80f, .77f), Vector2.zero, Vector2.zero, new Color32(10, 16, 20, 250));
+            Outline frame = card.AddComponent<Outline>();
+            frame.effectColor = new Color32(174, 179, 179, 230);
+            frame.effectDistance = new Vector2(2, -2);
+            Sprite glass = Resources.Load<Sprite>("UI/Worn Glass");
+            if (glass != null)
+            {
+                // Grain only: the glass sprite is mostly transparent, so it sits on top of the opaque card.
+                Image grain = Rect("DialogGlass", card.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Color.white).GetComponent<Image>();
+                grain.sprite = glass;
+                grain.raycastTarget = false;
+            }
             AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), 60, new Color32(176, 31, 35, 255),
                 new Vector2(.08f, .72f), new Vector2(.92f, .89f), TextAnchor.MiddleCenter, FontStyle.Normal);
             AddText(card.transform, "DialogMessage", message, 34, PrimaryText,
@@ -1291,14 +1354,37 @@ namespace NightShiftJanitor.UI
             }
         }
 
+        private void HideHUDForSettings(bool hidden)
+        {
+            if (hidden && _settingsHiddenHUD.Count == 0)
+            {
+                foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                    if (canvas.name == "HUD" || canvas.name == "TimerUI")
+                    {
+                        _settingsHiddenHUD.Add(canvas);
+                        _settingsHUDStates.Add(canvas.enabled);
+                        canvas.enabled = false;
+                    }
+            }
+            else if (!hidden)
+            {
+                for (int i = 0; i < _settingsHiddenHUD.Count; i++)
+                    if (_settingsHiddenHUD[i] != null) _settingsHiddenHUD[i].enabled = _settingsHUDStates[i];
+                _settingsHiddenHUD.Clear();
+                _settingsHUDStates.Clear();
+            }
+        }
+
         private void SetPanels(GameObject active)
         {
+            HideHUDForSettings(active != null && active == _settingsPanel);
             if (_mainPanel != null) _mainPanel.SetActive(_mainPanel == active);
             if (_loadPanel != null) _loadPanel.SetActive(_loadPanel == active);
             if (_settingsPanel != null) _settingsPanel.SetActive(_settingsPanel == active);
             if (_pausePanel != null) _pausePanel.SetActive(_pausePanel == active);
             if (_gameOverPanel != null) _gameOverPanel.SetActive(_gameOverPanel == active);
             _view?.BackgroundPresenter?.SetMenuVisible(active == _mainPanel);
+            _bootstrapper?.SetMenuAtmosphereVisible(active == _mainPanel, _view?.Find<Image>("NightShade"));
             _pointerHoverSelectable = null;
             if (EventSystem.current == null) return;
             Button focus = active == _mainPanel ? _mainNewGameButton :
@@ -1356,7 +1442,7 @@ namespace NightShiftJanitor.UI
                 parent.GetComponent<Button>() != null;
             text.font = heading && _headingFont != null ? _headingFont :
                 _menuFont != null ? _menuFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.text = value; text.fontSize = Mathf.Max(size, 30); text.color = color; text.alignment = alignment;
+            text.text = value; text.fontSize = Mathf.Max(size, 36); text.color = color; text.alignment = alignment;
             text.fontStyle = style;
             text.horizontalOverflow = HorizontalWrapMode.Wrap; text.verticalOverflow = VerticalWrapMode.Overflow; text.raycastTarget = false;
             return text;

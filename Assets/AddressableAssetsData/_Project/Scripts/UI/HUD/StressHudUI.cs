@@ -26,8 +26,6 @@ namespace NightShiftJanitor.UI
 
         private void Awake()
         {
-            if (stressText != null)
-                _restPosition = stressText.rectTransform.anchoredPosition;
 
             // Support the existing hand-authored HUD before Inspector wiring is saved.
             if (brainRoot == null)
@@ -41,6 +39,21 @@ namespace NightShiftJanitor.UI
                 Transform background = brainRoot.Find("BrainBackground");
                 if (background != null)
                     background.SetAsFirstSibling();
+            }
+
+            if (brainRoot != null && stressText != null && brainFill != null)
+            {
+                RectTransform label = stressText.rectTransform;
+                label.SetParent(brainFill.transform, false);
+                label.anchorMin = Vector2.zero;
+                label.anchorMax = Vector2.one;
+                label.offsetMin = label.offsetMax = Vector2.zero;
+                stressText.alignment = TextAlignmentOptions.Center;
+                stressText.margin = Vector4.zero;
+                stressText.enableAutoSizing = false;
+                stressText.fontSize = 44;
+                stressText.raycastTarget = false;
+                _restPosition = brainRoot.anchoredPosition;
             }
 
             if (brainFill != null)
@@ -76,8 +89,8 @@ namespace NightShiftJanitor.UI
                 stressSystem.StressChanged -= OnStressChanged;
             }
 
-            if (stressText != null)
-                stressText.rectTransform.anchoredPosition = _restPosition;
+            if (brainRoot != null)
+                brainRoot.anchoredPosition = _restPosition;
         }
 
         private void OnStressChanged(StressChange change)
@@ -103,12 +116,12 @@ namespace NightShiftJanitor.UI
 
         private void Update()
         {
-            if (stressText == null)
+            if (stressText == null || brainRoot == null)
                 return;
 
             if (Time.timeScale <= 0f)
             {
-                stressText.rectTransform.anchoredPosition = _restPosition;
+                brainRoot.anchoredPosition = _restPosition;
                 return;
             }
 
@@ -122,7 +135,7 @@ namespace NightShiftJanitor.UI
                     (float)(_shakeRandom.NextDouble() * 2.0 - 1.0));
             }
 
-            stressText.rectTransform.anchoredPosition = _restPosition + _shakeOffset * (maxShake * intensity);
+            brainRoot.anchoredPosition = _restPosition + _shakeOffset * (maxShake * intensity);
         }
     }
 }

@@ -30,9 +30,9 @@ Material:
     - _FarBlurRadius: 3
     - _FarBlurStart: 6
     - _FarBlurStrength: 1
-    - _FogDensity: 0.024
-    - _FogMaxOpacity: 0.75
-    - _FogStart: 5
+    - _FogDensity: 0.02
+    - _FogMaxOpacity: 0.85
+    - _FogStart: 3
     - _Grain: 0.008
     - _ShadowBands: 8
     - _ShadowStylization: 0.45

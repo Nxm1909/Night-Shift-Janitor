@@ -9,7 +9,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneHasSixStandardStressEmitterTargetsAndBleedingController()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
 
             Assert.That(Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEmitter"), Is.EqualTo(6));
             Assert.That(CountEmitterTargets(scene, "1568236650"), Is.EqualTo(6));
@@ -27,7 +27,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneBleedingVisualsAndOverlayAreWiredWithoutRedLight()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
 
             Assert.That(scene, Does.Not.Contain("m_Name: BloodBleeding"));
             Assert.That(scene, Does.Not.Contain("m_Color: {r: 1, g: 0, b: 0, a: 1}"));
@@ -43,7 +43,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneHasDirectorAndPhaseThreeEventWiring()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity").Replace("\r\n", "\n");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity").Replace("\r\n", "\n");
 
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEventAnimationDriver"),
@@ -114,7 +114,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneWiresStressPresentationAndSeparateGameOverCanvas()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
 
             Assert.That(
                 Count(scene, "m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StressEffectsController"),
@@ -138,7 +138,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneClockAnimationUsesAValidLandingColliderAndConfiguredSlide()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity").Replace("\r\n", "\n");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity").Replace("\r\n", "\n");
 
             Assert.That(scene, Does.Contain("visualTarget: {fileID: 15314672}"));
             Match landingSurface = Regex.Match(scene, @"landingSurface: \{fileID: (\d+)\}");
@@ -160,7 +160,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneHasDedicatedAudioSourcesForAllDirectorEvents()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity").Replace("\r\n", "\n");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity").Replace("\r\n", "\n");
 
             Assert.That(Count(scene, "eventAudioSource: {fileID: 310000040"), Is.EqualTo(6));
             Assert.That(Count(scene, "--- !u!82 &310000040"), Is.EqualTo(6));

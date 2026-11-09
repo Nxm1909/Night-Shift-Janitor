@@ -14,9 +14,10 @@ namespace NightShiftJanitor.UI
         private void Awake()
         {
             if (panel == null || !(panel.transform is RectTransform rect)) return;
-            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-            rect.pivot = new Vector2(0.5f, 1f);
-            rect.anchoredPosition = new Vector2(0f, -70f);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = new Vector2(1500f, 240f);
         }
 
         private void LateUpdate()
@@ -29,6 +30,8 @@ namespace NightShiftJanitor.UI
                     text = GameLocalization.Pair(text, "Something just appeared"); break;
                 case "Marce đã giận":
                     text = GameLocalization.Pair(text, "Marce is angry"); break;
+                case "Marce đã buồn":
+                    text = GameLocalization.Pair(text, "Marce is sad"); break;
                 case "hãy nói chuyện với cô ấy":
                     text = GameLocalization.Pair(text, "Talk to her"); break;
                 default:
@@ -38,7 +41,8 @@ namespace NightShiftJanitor.UI
                     break;
             }
             message.text = text;
-            panel.alpha = string.IsNullOrEmpty(text) ? 0f : 1f;
+            message.fontSize = 72f;
+            panel.alpha = string.IsNullOrEmpty(text) ? 0f : encounter.NotificationAlpha;
         }
     }
 }

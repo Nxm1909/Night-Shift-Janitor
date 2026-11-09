@@ -108,7 +108,7 @@ namespace NightShiftJanitor.EditorTools
         public static void BindGameplayLabels()
         {
             var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            if (scene.path != "Assets/Scenes/SampleScene.unity" || EditorApplication.isPlaying)
+            if (scene.path != "Assets/Scenes/MainScene.unity" || EditorApplication.isPlaying)
                 throw new InvalidOperationException("Open SampleScene in Edit mode first. No other scenes will be modified.");
             var translations = ReadTranslations();
             var dynamicLabels = new HashSet<UnityEngine.Object>();

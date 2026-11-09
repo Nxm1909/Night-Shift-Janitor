@@ -32,6 +32,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private SkyPreset _current;
         private bool      _initialised;
+        private bool _startTransitionPending;
+        private float _lastProgress;
 
         public SkyPreset CurrentPreset { get { return _current; } }
 
@@ -57,6 +59,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnDisable()
         {
+            _startTransitionPending = false;
+            if (skyRenderer != null) skyRenderer.CancelShiftTransition();
             if (eventChannel == null) return;
             eventChannel.OnPhaseChanged -= HandlePhaseChanged;
             eventChannel.OnTimeProgress -= HandleTimeProgress;
@@ -66,11 +70,20 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (phase == ShiftPhase.PREPARING && shiftConfig != null)
                 ApplyPreset(shiftConfig.PreShiftSky);
+            _startTransitionPending = phase == ShiftPhase.IN_PROGRESS;
         }
 
         private void HandleTimeProgress(TimePayload payload)
         {
             if (shiftConfig == null) return;
+            if (_startTransitionPending)
+            {
+                _startTransitionPending = false;
+                if (payload.Progress <= 0f && skyRenderer != null) skyRenderer.BeginShiftTransition();
+            }
+            else if (Mathf.Abs(payload.Progress - _lastProgress) > 0.01f && skyRenderer != null)
+                skyRenderer.CancelShiftTransition();
+            _lastProgress = payload.Progress;
             SkyPreset target = shiftConfig.GetSkyPresetForHour(payload.GameHour);
             if (!_initialised || target != _current) ApplyPreset(target);
             if (skyRenderer != null)

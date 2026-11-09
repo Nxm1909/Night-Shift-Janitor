@@ -95,7 +95,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [Test]
         public void SampleSceneRegistersTheDayOneProfileAndContextReferences()
         {
-            string scene = File.ReadAllText("Assets/Scenes/SampleScene.unity");
+            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
 
             Assert.That(scene, Does.Contain("dayBootstrapper: {fileID: 2116133371}"));
             Assert.That(scene, Does.Contain("playerCamera: {fileID: 330585545}"));

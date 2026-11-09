@@ -66,6 +66,48 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             }
         }
 
+        [Test]
+        public void BloodStainHoldProgressUsesBloodArtworkAndRestoresOnCancel()
+        {
+            GameObject stainObject = new("BloodArtworkHoldTest");
+            _owned.Add(stainObject);
+            SpriteRenderer sourceRenderer = stainObject.AddComponent<SpriteRenderer>();
+            sourceRenderer.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/AddressableAssetsData/_Project/Textures/UI/blood_splat.png");
+            Assert.That(sourceRenderer.sprite, Is.Not.Null, "The existing blood splat art should be available.");
+
+            BoxCollider collider = stainObject.AddComponent<BoxCollider>();
+            GameObject poolObject = new("BloodPoolVisual");
+            poolObject.transform.SetParent(stainObject.transform, false);
+            MeshRenderer poolRenderer = poolObject.AddComponent<MeshRenderer>();
+            BleedingFloorStain stain = stainObject.AddComponent<BleedingFloorStain>();
+
+            stain.BeginActivation(false);
+            stain.ShowAt(Vector3.zero, Quaternion.identity);
+            Transform artwork = stainObject.transform.Find("BloodArtworkVisual");
+            NightShiftJanitor.Core.Interfaces.IHoldInteractionProgress progress =
+                stainObject.GetComponent<NightShiftJanitor.Core.Interfaces.IHoldInteractionProgress>();
+            Assert.That(artwork, Is.Not.Null, "The blood image should render on its own cleanable transform.");
+            Assert.That(progress, Is.SameAs(stain), "The normal hold target lookup should find the stain progress handler.");
+            Assert.That(poolRenderer.enabled, Is.False, "The red tinted water mesh should stay hidden.");
+
+            Vector3 originalScale = artwork.localScale;
+            Vector3 originalColliderSize = collider.bounds.size;
+            progress.SetHoldProgress(0.25f);
+            float earlyScale = artwork.localScale.x;
+            progress.SetHoldProgress(0.6f);
+            Assert.That(artwork.localScale.x, Is.LessThan(earlyScale), "The image should shrink continuously during the hold.");
+            Assert.That(collider.bounds.size, Is.EqualTo(originalColliderSize), "Visual progress must not shrink the interaction collider.");
+
+            progress.SetHoldProgress(0f);
+            Assert.That(artwork.localScale, Is.EqualTo(originalScale), "Releasing E should restore the stain for a later attempt.");
+            progress.SetHoldProgress(0.5f);
+            progress.SetHoldProgress(1f);
+            stain.CleanByPlayer();
+            Assert.That(stain.IsVisible, Is.False, "Completion should hide the already-shrunk blood image without popping it back in.");
+            Assert.That(collider.enabled, Is.False);
+        }
+
         [UnityTest]
         public IEnumerator BleedingTimelineStartsAtImpactEscalatesAndHonorsCooldown()
         {
@@ -99,19 +141,56 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(_stressSystem.CurrentStress, Is.GreaterThanOrEqualTo(6), "The +4 escalation must begin at the configured threshold.");
 
             yield return WaitForFrames(25);
-            Assert.That(_overlay.alpha, Is.EqualTo(1f).Within(0.05f));
+            Assert.That(_overlay.alpha, Is.EqualTo(0.75f).Within(0.05f));
 
             int stressAtExit = _stressSystem.CurrentStress;
             _controller.Exit();
+            Assert.That(_controller.IsSessionActive, Is.True, "Leaving cannot clean the blood source.");
+            _floorStain.SetHoldProgress(1f);
+            _floorStain.CleanByPlayer();
             yield return WaitForFrames(8);
             Assert.That(_stressSystem.CurrentStress, Is.EqualTo(stressAtExit));
             Assert.That(_overlay.alpha, Is.EqualTo(0f).Within(0.05f));
-            Assert.That(_floorStain.IsVisible, Is.True, "The floor stain is intentionally preserved after exit.");
+            Assert.That(_ceilingBlood.enabled, Is.False, "Cleaning also removes the ceiling blood.");
 
             _controller.Enter(_player);
             yield return WaitForFrames(8);
             Assert.That(_stressSystem.CurrentStress, Is.EqualTo(stressAtExit), "Cooldown must block a new activation.");
 
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator CleaningBloodCancelsDripsStressOverlayAndCeilingImmediately()
+        {
+            yield return new EnterPlayMode();
+            Time.timeScale = 1f;
+            Time.captureFramerate = 60;
+            CreateFixture(0f, 0.04f, 0.08f, 0.12f);
+            SerializedObject settings = new(_controller);
+            settings.FindProperty("dropInterval").floatValue = 0.05f;
+            settings.ApplyModifiedPropertiesWithoutUndo();
+            _controller.Enter(_player);
+            yield return WaitForFrames(20);
+            Assert.That(_floorStain.IsVisible, Is.True);
+            Assert.That(_controller.CanResetNow(), Is.False, "The event must not time out before cleaning.");
+            Assert.That(_overlay.alpha, Is.GreaterThan(0f));
+            SpriteRenderer falling = (SpriteRenderer)settings.FindProperty("fallingBlood").objectReferenceValue;
+            int beforeCleaning = _stressSystem.CurrentStress;
+
+            _floorStain.SetHoldProgress(1f);
+            _floorStain.CleanByPlayer();
+            Assert.That(_controller.IsSessionActive, Is.False);
+            Assert.That(_controller.IsResetComplete, Is.True);
+            Assert.That(_overlay.alpha, Is.Zero);
+            Assert.That(_ceilingBlood.enabled, Is.False);
+            Assert.That(falling.enabled, Is.False);
+            yield return WaitForFrames(150);
+            Assert.That(_stressSystem.CurrentStress, Is.EqualTo(beforeCleaning));
+            Assert.That(_overlay.alpha, Is.Zero);
+            Assert.That(_floorStain.IsVisible, Is.False);
+            Assert.That(falling.enabled, Is.False, "A queued repeat drop must not restart after cleaning.");
+            Assert.That(_ceilingBlood.enabled, Is.False);
             yield return new ExitPlayMode();
         }
 
@@ -220,7 +299,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return new EnterPlayMode();
             Time.timeScale = 1f;
             Time.captureFramerate = 60;
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity");
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity");
             yield return WaitForFrames(2);
 
             BleedingEventController controller = Object.FindFirstObjectByType<BleedingEventController>();
