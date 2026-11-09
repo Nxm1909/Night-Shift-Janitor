@@ -468,6 +468,7 @@ MonoBehaviour:
   - {fileID: -6288072647309666549}
   - {fileID: 7518938298396184218}
   - {fileID: -1410297666881709256}
+  - {fileID: 3953887101562797572}
 --- !u!114 &853819529557874667
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -776,6 +777,61 @@ MonoBehaviour:
     m_Value: {fileID: 0}
     dimension: 1
   contribution:
+    m_OverrideState: 1
+    m_Value: 0
+--- !u!114 &3953887101562797572
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e59a00505c9fc194989e062d7aeaa589, type: 3}
+  m_Name: VHSVolumeComponent
+  m_EditorClassIdentifier: Assembly-CSharp::VHSVolumeComponent
+  active: 1
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0
+  colorBleedingIntensity:
+    m_OverrideState: 1
+    m_Value: 0.5
+  colorBleedRadius:
+    m_OverrideState: 1
+    m_Value: 0.5
+  colorBleedDirection:
+    m_OverrideState: 1
+    m_Value: 0
+  grainScale:
+    m_OverrideState: 1
+    m_Value: 0.1
+  grainIntensity:
+    m_OverrideState: 1
+    m_Value: 0.1
+  smearIntensity:
+    m_OverrideState: 1
+    m_Value: 0
+  stripeNoiseDensity:
+    m_OverrideState: 1
+    m_Value: 0.1
+  stripeNoiseOpacity:
+    m_OverrideState: 1
+    m_Value: 1
+  edgeIntensity:
+    m_OverrideState: 1
+    m_Value: 0.5
+  edgeDistance:
+    m_OverrideState: 1
+    m_Value: 0.002
+  crtSize:
+    m_OverrideState: 1
+    m_Value: 1
+  crtPixelIntensity:
+    m_OverrideState: 1
+    m_Value: 0
+  crtScanLineIntensity:
     m_OverrideState: 1
     m_Value: 0
 --- !u!114 &3959858460715838825

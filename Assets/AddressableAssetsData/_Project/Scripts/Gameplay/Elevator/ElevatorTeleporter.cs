@@ -21,6 +21,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Tooltip("Reference point used to preserve each passenger's position inside the cabin. Defaults to this transform.")]
         [SerializeField] private Transform cabinAnchor;
 
+        [Header("Doors")]
+        [Tooltip("Door controller of THIS elevator. Auto-found on this object or its parents if left empty.")]
+        [SerializeField] private ElevatorDoorController doorController;
+
         [Header("Passengers")]
         [Tooltip("The player is detected by this tag, including when one of their child colliders enters the cabin.")]
         [SerializeField] private string playerTag = "Player";
@@ -39,6 +43,22 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             new Dictionary<Collider, Transform>();
 
         private float blockedUntil;
+
+        /// <summary>The paired elevator at the other end of this trip.</summary>
+        public ElevatorTeleporter DestinationElevator => destinationElevator;
+
+        /// <summary>Door controller of this elevator (assigned, or found on this object / parents).</summary>
+        public ElevatorDoorController DoorController
+        {
+            get
+            {
+                if (doorController == null)
+                    doorController = GetComponentInParent<ElevatorDoorController>();
+                if (doorController == null)
+                    doorController = GetComponentInChildren<ElevatorDoorController>();
+                return doorController;
+            }
+        }
 
         public bool CanTravel => isActiveAndEnabled && destinationElevator != null &&
                                  destinationElevator != this &&
@@ -94,7 +114,6 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public bool TryTravel()
         {
             if (!isActiveAndEnabled) return false;
-            if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
             if (destinationElevator == null || destinationElevator == this)
             {
                 Debug.LogWarning("[ElevatorTeleporter] A different destination elevator must be assigned.", this);
@@ -111,6 +130,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             {
                 return false;
             }
+
+            // Checked after the cheap validations so it has no side effects on a failed trip.
+            if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
 
             float cooldownEnd = Time.time + travelCooldown;
             blockedUntil = cooldownEnd;
@@ -385,6 +407,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             {
                 Debug.LogWarning("[ElevatorTeleporter] Destination cannot be this same component.", this);
             }
+
+            if (doorController == null)
+                doorController = GetComponentInParent<ElevatorDoorController>();
 
             travelCooldown = Mathf.Max(0.05f, travelCooldown);
         }

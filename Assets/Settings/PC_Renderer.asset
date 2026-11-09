@@ -1,5 +1,18 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-7288759807969022423
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 183c42a8228234249933e8889a39563d, type: 3}
+  m_Name: VHSRendererFeature
+  m_EditorClassIdentifier: Assembly-CSharp::VHSRendererFeature
+  m_Active: 1
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -31,7 +44,8 @@ MonoBehaviour:
   - {fileID: 7028630741208911809}
   - {fileID: 1998663928222425651}
   - {fileID: 3358761474954148838}
-  m_RendererFeatureMap: ad6b866f10d7b46c3482110462d00a66db09f15afe1f6e75c1cf257b6bb68a6133a215db40aebc1be6bbe817c4b79c2e
+  - {fileID: -7288759807969022423}
+  m_RendererFeatureMap: ad6b866f10d7b46c3482110462d00a66db09f15afe1f6e75c1cf257b6bb68a6133a215db40aebc1be6bbe817c4b79c2e29aedc78921fd99a
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -72,7 +86,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8576a26e4a06c8046b36a5de7b2638a9, type: 3}
   m_Name: Horror Visual Style
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Rendering.HorrorStyleRendererFeature
-  m_Active: 1
+  m_Active: 0
   injectionPoint: 550
   fetchColorBuffer: 1
   requirements: 1
@@ -119,7 +133,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dfd05e80bd1af9f46bb4f0370793471c, type: 3}
   m_Name: Horror Distance Fog
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Rendering.HorrorFogRendererFeature
-  m_Active: 1
+  m_Active: 0
   injectionPoint: 450
   fetchColorBuffer: 1
   requirements: 1
