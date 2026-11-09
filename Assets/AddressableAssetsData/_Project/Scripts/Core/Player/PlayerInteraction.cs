@@ -24,6 +24,7 @@ public class PlayerInteraction : MonoBehaviour
     private bool _hasInteractedThisHeld;
     private bool _isHeldUseAudioPlaying;
     private IInteractable _currentHoldTarget;
+    private IInteractable _temporaryTarget;
     private IHoldInteractionProgress _holdProgressTarget;
     private IHoldInteractionAudio _activeHoldAudio;
     private string _feedbackMessage;
@@ -31,6 +32,28 @@ public class PlayerInteraction : MonoBehaviour
     private Ray _debugRay;
 
     public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
+
+    public void SetTemporaryTarget(IInteractable target)
+    {
+        _temporaryTarget = target;
+        if (target != null && !ReferenceEquals(_currentHoldTarget, target))
+        {
+            ResetHold();
+            if (promptText != null) promptText.gameObject.SetActive(false);
+        }
+    }
+
+    public void ClearTemporaryTarget(IInteractable expectedTarget = null)
+    {
+        if (expectedTarget != null && !ReferenceEquals(_temporaryTarget, expectedTarget)) return;
+        IInteractable previousTarget = _temporaryTarget;
+        _temporaryTarget = null;
+        if (previousTarget != null && ReferenceEquals(_currentHoldTarget, previousTarget))
+        {
+            ResetHold();
+            if (promptText != null) promptText.gameObject.SetActive(false);
+        }
+    }
 
     public void CancelCurrentInteraction()
     {
@@ -77,7 +100,7 @@ public class PlayerInteraction : MonoBehaviour
     {
         _feedbackRemaining = Mathf.Max(0f, _feedbackRemaining - Time.deltaTime);
 
-        if (PushableCart.Active != null)
+        if (PushableCart.Active != null && _temporaryTarget == null)
         {
             if (!isInteractHeld) _hasInteractedThisHeld = false;
             if (promptText != null)
@@ -207,6 +230,10 @@ public class PlayerInteraction : MonoBehaviour
 
     private IInteractable ResolveInteractable(Ray ray)
     {
+        if (_temporaryTarget is Behaviour targetBehaviour && targetBehaviour != null && targetBehaviour.isActiveAndEnabled)
+            return _temporaryTarget;
+
+        _temporaryTarget = null;
         if (Physics.Raycast(ray, out RaycastHit hit, interactionDistance, interactableLayer, QueryTriggerInteraction.Collide) &&
             hit.collider.GetComponentInParent<IInteractable>() is IInteractable worldInteractable)
         {
@@ -269,6 +296,7 @@ public class PlayerInteraction : MonoBehaviour
 
     private void OnDisable()
     {
+        ClearTemporaryTarget();
         StopHeldUseAudio();
         StopTaskHoldAudio();
         ResetHold();

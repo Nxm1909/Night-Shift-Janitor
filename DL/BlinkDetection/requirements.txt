@@ -1,0 +1,14 @@
+# Python 3.11. Install torch first from the CUDA 12.8 index (required for RTX 50-series GPUs):
+#   uv pip install --python .venv\Scripts\python.exe torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# then the rest:
+#   uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+# Do not install opencv-python separately: mediapipe already brings opencv-contrib-python.
+mediapipe
+onnx
+onnxruntime
+onnxscript
+scikit-learn
+matplotlib
+pandas
+tqdm
+tensorboard

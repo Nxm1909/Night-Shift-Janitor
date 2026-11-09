@@ -32,6 +32,7 @@ namespace NightShiftjanitor.UI
         public void ClearSlot()
         {
             itemIconImage.sprite = null;
+            itemIconImage.enabled = false;
             itemCountText.text = "";
         }
 

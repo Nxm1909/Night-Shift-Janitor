@@ -132,7 +132,7 @@ public sealed class CleaningAndDoorTests
     [Test]
     public void SampleScene_ConfiguresOnlyRequestedDoorAndPuddle()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
         var puddle = GameObject.Find("PuddleColor");
         Assert.That(puddle.GetComponent<PuddleCleaningVisual>(), Is.Not.Null);
         Assert.That(puddle.GetComponent<BoxCollider>(), Is.Not.Null);

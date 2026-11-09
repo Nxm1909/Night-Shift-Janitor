@@ -77,10 +77,10 @@ namespace NightShiftJanitor.UI
         private void RefreshTextContrast()
         {
             CacheNormalTextColors();
-            bool lightSurface = _pointerInside || _isSelected ||
+            bool lightSurface = (_pointerInside && (button == null || button.interactable)) ||
                 (button != null && EventSystem.current != null &&
                  EventSystem.current.currentSelectedGameObject == button.gameObject);
-            Color textColor = lightSurface ? new Color32(12, 12, 12, 255) : Color.clear;
+            Color textColor = lightSurface ? new Color32(8, 8, 8, 255) : Color.clear;
             if (titleText != null) titleText.color = lightSurface ? textColor : _titleNormalColor;
             if (detailText != null) detailText.color = lightSurface ? textColor : _detailNormalColor;
             if (badgeText != null) badgeText.color = lightSurface ? textColor : _badgeNormalColor;

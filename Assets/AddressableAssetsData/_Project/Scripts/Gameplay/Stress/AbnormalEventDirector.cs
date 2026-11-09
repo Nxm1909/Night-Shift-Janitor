@@ -389,7 +389,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
                 rule.placementPosition = completedTask.transform.position;
                 rule.armed = true;
-                rule.retryAt = 0f;
+                // Let the player finish wiping before the first blood drop appears.
+                rule.retryAt = Time.time + (rule.objectiveId == ObjectiveId.CleanPuddle
+                    ? SamplePostCleaningDelay() : 0f);
                 rule.issueReported = false;
                 TraceAttempt($"ObjectiveEncounterArmed:{rule.objectiveId}", rule.abnormalEvent);
                 return;
@@ -545,6 +547,10 @@ namespace NightShiftJanitor.Gameplay.Stress
                 TraceAttempt("NoWeightedEvent", null);
             }
         }
+
+        private float SamplePostCleaningDelay() => _random == null
+            ? UnityEngine.Random.Range(2f, 3f)
+            : 2f + (float)_random.NextDouble();
 
         private AbnormalEvent FindEligibleImmediateEvent(IReadOnlyList<AbnormalEvent> activeEvents)
         {

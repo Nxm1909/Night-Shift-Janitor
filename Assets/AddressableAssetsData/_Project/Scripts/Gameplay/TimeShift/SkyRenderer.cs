@@ -34,6 +34,34 @@ public sealed class SkyRenderer : MonoBehaviour
     private SkyPresetData _current;
     private Coroutine _fadeRoutine;
     private float _nextEnvironmentUpdate;
+    private bool _shiftTransition;
+    private float _shiftTransitionStart;
+    private Color _startTop, _startHorizon, _startSun, _startAmbient, _startFog;
+    private float _startIntensity, _startRotation, _startFogDensity;
+
+    public void BeginShiftTransition()
+    {
+        _shiftTransition = crossfadeDuration > 0f;
+        _shiftTransitionStart = Time.time;
+        if (skyboxMaterial != null)
+        {
+            _startTop = skyboxMaterial.GetColor("_TopColor");
+            _startHorizon = skyboxMaterial.GetColor("_HorizonColor");
+        }
+        if (sunLight != null)
+        {
+            _startSun = sunLight.color;
+            _startIntensity = sunLight.intensity;
+            _startRotation = sunLight.transform.eulerAngles.x;
+        }
+        _startAmbient = RenderSettings.ambientLight;
+        _startFog = RenderSettings.fogColor;
+        _startFogDensity = RenderSettings.fogDensity;
+    }
+
+    public void CancelShiftTransition() => _shiftTransition = false;
+
+    private void OnDisable() => CancelShiftTransition();
 
     public static float EvaluateDuskBlend(float progress, float power)
     {
@@ -115,6 +143,20 @@ public sealed class SkyRenderer : MonoBehaviour
         Color ambient = Color.Lerp(from.ambientColor, to.ambientColor, t);
         Color fog = Color.Lerp(from.fogColor, to.fogColor, t);
         float fogDensity = Mathf.Lerp(from.fogDensity, to.fogDensity, t);
+
+        if (_shiftTransition)
+        {
+            float weight = Mathf.Clamp01((Time.time - _shiftTransitionStart) / Mathf.Max(0.01f, crossfadeDuration));
+            top = Color.Lerp(_startTop, top, weight);
+            horizon = Color.Lerp(_startHorizon, horizon, weight);
+            sunColor = Color.Lerp(_startSun, sunColor, weight);
+            sunIntensity = Mathf.Lerp(_startIntensity, sunIntensity, weight);
+            sunRotX = Mathf.LerpAngle(_startRotation, sunRotX, weight);
+            ambient = Color.Lerp(_startAmbient, ambient, weight);
+            fog = Color.Lerp(_startFog, fog, weight);
+            fogDensity = Mathf.Lerp(_startFogDensity, fogDensity, weight);
+            if (weight >= 1f) _shiftTransition = false;
+        }
 
         if (skyboxMaterial != null)
         {

@@ -133,7 +133,7 @@ public sealed class JanitorGameplayTests
     [Test]
     public void Scene_HasCartPrefab_TwoSockets_Bin_GuidanceAndStamina()
     {
-        EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity");
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
         var cart = Object.FindFirstObjectByType<PushableCart>();
         Assert.That(cart, Is.Not.Null);
         Assert.That(PrefabUtility.IsPartOfPrefabInstance(cart), Is.True);

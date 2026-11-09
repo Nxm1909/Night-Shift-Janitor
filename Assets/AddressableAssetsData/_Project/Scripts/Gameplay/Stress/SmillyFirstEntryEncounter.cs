@@ -92,8 +92,32 @@ namespace NightShiftJanitor.Gameplay.Stress
             smilly.SetActive(true);
             sfxSource.PlayOneShot(entrySfx);
             if (Application.isPlaying)
-                _dialogue = PlayerDialogueUI.Show("gì vậy nhỉ?", "mình nên bật đèn lên để kiểm tra");
+            {
+                Collider switchCollider = classroomSwitch.GetComponent<Collider>();
+                Vector3 switchFocusPoint = switchCollider != null ? switchCollider.bounds.center : classroomSwitch.transform.position;
+                Vector3 smillyFocusPoint = ResolveSmillyFocusPoint();
+                _dialogue = PlayerDialogueUI.ShowWithCameraTargets(smillyFocusPoint, switchFocusPoint, classroomSwitch,
+                    "gì thế nhỉ", "mình cần bật đèn...");
+            }
             return true;
+        }
+
+        private Vector3 ResolveSmillyFocusPoint()
+        {
+            Renderer[] renderers = smilly.GetComponentsInChildren<Renderer>(true);
+            Bounds visibleBounds = default;
+            bool hasVisibleBounds = false;
+            foreach (Renderer targetRenderer in renderers)
+            {
+                if (targetRenderer == null || !targetRenderer.enabled || !targetRenderer.gameObject.activeInHierarchy) continue;
+                if (!hasVisibleBounds)
+                {
+                    visibleBounds = targetRenderer.bounds;
+                    hasVisibleBounds = true;
+                }
+                else visibleBounds.Encapsulate(targetRenderer.bounds);
+            }
+            return hasVisibleBounds ? visibleBounds.center : smilly.transform.position;
         }
 
         private void OnLightsChanged(bool lightsOn)

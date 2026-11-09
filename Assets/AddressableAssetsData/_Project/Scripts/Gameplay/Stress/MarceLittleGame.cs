@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using NightShiftJanitor.Gameplay.TimeShift;
 using UnityEngine;
 using UnityEngine.Video;
+using System.Collections;
+using NightShiftJanitor.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -33,7 +35,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         private string _notification;
         private float _notificationRemaining;
         private bool _cloudSuppressed;
-        public bool CanShowNotification => CanPlay;
+        private Coroutine _sadJumpscare;
+        private Coroutine _angryDeath;
+        public bool CanShowNotification => CanPlay && (IsMarceDayAvailable() || _state.sad || _state.angry);
+        public float NotificationAlpha => _notificationRemaining > 0f ? Mathf.Clamp01(_notificationRemaining / 0.8f) : 0f;
         public string NotificationText
         {
             get
@@ -50,7 +55,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public string EncounterId => encounterId;
         public bool IsAngry => _state.angry;
         public bool IsComplete => _state.completed;
-        public bool IsActive => _state.started && !_state.completed;
+        public bool IsActive => _state.started && !_state.completed && !_state.sad;
         public bool IsCloudAbnormalActive => _state.cloudTriggered && _state.angry;
         public int SuccessCount => _state.successes;
         public int MissCount => _state.misses;
@@ -78,6 +83,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (classroomSwitch != null) classroomSwitch.LightsChanged -= OnLightsChanged;
             if (sfxSource != null) sfxSource.Stop();
             ReleaseExternalReservation();
+            StopPresentationRoutines();
         }
 
         private void Start()
@@ -117,6 +123,12 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
             if (!CanPlay || _cloudSuppressed) return;
+            if (!IsMarceDayAvailable() && !_state.sad && !_state.angry)
+            {
+                HideAll();
+                ReleaseExternalReservation();
+                return;
+            }
             if (classroomSwitch != null && classroomSwitch.LightsOn) _state.lightsUnlocked = true;
             Advance(Time.deltaTime);
         }
@@ -126,7 +138,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_cloudSuppressed || !_state.lightsUnlocked || seconds <= 0f) return;
             _notificationRemaining = Mathf.Max(0f, _notificationRemaining - seconds);
-            if (_state.completed) return;
+            if (_state.completed || _state.sad) return;
             if (!_state.started)
             {
                 _state.started = true;
@@ -145,13 +157,29 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
                 _state.visibleIndices.Clear();
                 _state.misses++;
-                Notify($"Bạn vừa bỏ lỡ điều gì đó ({_state.misses}/3)");
                 if (_state.misses >= 3)
                 {
-                    _state.angry = true;
-                    Play(angrySfx, missedPosition);
+                    RunSaveData run = PlayerDataManager.Instance?.Data?.run;
+                    if (!_state.sad && !_state.angry)
+                    {
+                        _state.sad = true;
+                        if (run != null) run.marceSadEvents = Mathf.Max(0, run.marceSadEvents) + 1;
+                    }
+                    if (run != null && run.marceSadEvents >= 3)
+                    {
+                        _state.angry = true;
+                        Notify("Marce đã giận", 2.5f);
+                        Play(angrySfx, missedPosition);
+                        _angryDeath = StartCoroutine(PlayAngryDeathAfterNotice());
+                    }
+                    else
+                    {
+                        Notify("Marce đã buồn", 3.5f);
+                        _sadJumpscare = StartCoroutine(PlaySadJumpscare());
+                    }
                 }
-                ScheduleSpawn();
+                else Notify($"Bạn vừa bỏ lỡ điều gì đó ({_state.misses}/3)");
+                if (!_state.sad) ScheduleSpawn();
                 return;
             }
             _state.spawnRemaining = Mathf.Max(0f, _state.spawnRemaining - seconds);
@@ -163,8 +191,20 @@ namespace NightShiftJanitor.Gameplay.Stress
             _state.spawnRemaining = _state.angry ? angrySpawnDelay : UnityEngine.Random.Range(spawnDelay.x, spawnDelay.y);
         }
 
+        private bool IsMarceDayAvailable()
+        {
+            RunSaveData run = PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data?.run : null;
+            if (run == null) return !Application.isPlaying;
+
+            if (run.marceAppearanceDay <= 0)
+                run.marceAppearanceDay = UnityEngine.Random.Range(1, 6);
+
+            return run.currentDay == run.marceAppearanceDay && run.marceSadEvents == 0;
+        }
+
         private void Spawn()
         {
+            if (!IsMarceDayAvailable() || _state.sad || _state.completed) return;
             var available = new List<int>();
             int limit = _state.angry ? characters.Length : Math.Min(7, characters.Length);
             for (int i = _state.hasSpawned && !_state.angry ? 1 : 0; i < limit; i++)
@@ -192,7 +232,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             else if (!_state.angry) stress.SetStress(stress.CurrentStress + 5, this);
         }
 
-        public bool CanInteract(int index) => CanPlay && !_state.angry && !_state.completed &&
+        public bool CanInteract(int index) => CanPlay && IsMarceDayAvailable() && !_state.sad && !_state.angry && !_state.completed &&
             _state.visibleIndices.Contains(index);
 
         public bool TryDismiss(int index)
@@ -230,6 +270,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                     : Time.timeScale <= 0f ? "Gameplay is paused."
                     : stress == null || !stress.IsReady ? "Stress system is not ready."
                     : "Player is fainted.";
+                return false;
+            }
+            if (!IsMarceDayAvailable())
+            {
+                rejectionReason = "Marce is not scheduled for this day or has already become sad.";
                 return false;
             }
             if (_state.completed)
@@ -310,6 +355,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void ResetEncounter()
         {
             ReleaseExternalReservation();
+            StopPresentationRoutines();
             _cloudSuppressed = false;
             _state = new MarceGameSaveData { encounterId = encounterId };
             _notification = string.Empty;
@@ -322,7 +368,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             encounterId = encounterId, lightsUnlocked = _state.lightsUnlocked, started = _state.started,
             hasSpawned = _state.hasSpawned,
-            angry = _state.angry, cloudTriggered = _state.cloudTriggered, completed = _state.completed, successes = _state.successes,
+            angry = _state.angry, sad = _state.sad, cloudTriggered = _state.cloudTriggered, completed = _state.completed, successes = _state.successes,
             misses = _state.misses, spawnRemaining = _state.spawnRemaining,
             searchRemaining = _state.searchRemaining, visibleIndices = new List<int>(_state.visibleIndices)
         };
@@ -331,7 +377,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (data == null || data.encounterId != encounterId || data.visibleIndices == null ||
                 data.successes < 0 || data.successes > 5 || data.misses < 0 || data.misses > 3 ||
-                data.angry != (data.cloudTriggered || data.misses == 3) || (data.angry && data.successes >= 5) ||
+                (data.angry && !data.cloudTriggered && data.misses != 3) ||
+                (!data.angry && !data.sad && !data.cloudTriggered && data.misses == 3) ||
+                (data.sad && data.misses != 3) || (data.angry && data.successes >= 5) ||
                 !FiniteTimer(data.spawnRemaining) || !FiniteTimer(data.searchRemaining) ||
                 (!data.angry && data.visibleIndices.Count > 1) ||
                 (data.started && !data.lightsUnlocked) ||
@@ -346,6 +394,34 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private static bool FiniteTimer(float timer) => !float.IsNaN(timer) && !float.IsInfinity(timer) && timer >= 0f;
 
+        private IEnumerator PlaySadJumpscare()
+        {
+            yield return new WaitForSeconds(3.5f);
+            yield return new WaitForSeconds(UnityEngine.Random.Range(2f, 5f));
+            if (CanPlay) FindAnyObjectByType<RushJumpscareOverlay>()?.Play();
+            _sadJumpscare = null;
+        }
+
+        private IEnumerator PlayAngryDeathAfterNotice()
+        {
+            yield return new WaitForSeconds(2.5f);
+            if (CanPlay)
+            {
+                StressEffectsController effects = FindAnyObjectByType<StressEffectsController>();
+                if (effects == null || !effects.PlayMarcileDeath(deathVideo, deathVideoMaterial))
+                    Debug.LogError("[Marcile] Assign the death video, green-screen material and stress effects controller.", this);
+            }
+            _angryDeath = null;
+        }
+
+        private void StopPresentationRoutines()
+        {
+            if (_sadJumpscare != null) StopCoroutine(_sadJumpscare);
+            if (_angryDeath != null) StopCoroutine(_angryDeath);
+            _sadJumpscare = null;
+            _angryDeath = null;
+        }
+
         public bool RestoreSaveData(MarceGameSaveData data)
         {
             if (!CanRestoreSaveData(data)) return false;
@@ -354,7 +430,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 encounterId = encounterId, lightsUnlocked = data.lightsUnlocked, started = data.started,
                 hasSpawned = data.hasSpawned || data.successes > 0 || data.misses > 0 || data.visibleIndices.Count > 0,
-                angry = data.angry, cloudTriggered = data.cloudTriggered, completed = data.completed, successes = data.successes, misses = data.misses,
+                angry = data.angry, sad = data.sad, cloudTriggered = data.cloudTriggered, completed = data.completed, successes = data.successes, misses = data.misses,
                 spawnRemaining = data.spawnRemaining, searchRemaining = data.searchRemaining,
                 visibleIndices = new List<int>(data.visibleIndices)
             };

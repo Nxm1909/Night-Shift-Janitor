@@ -97,7 +97,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         [Test]
         public void SampleSceneWiresDayOneMissionTasksAndSwitches()
         {
-            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            const string scenePath = "Assets/Scenes/MainScene.unity";
             AssetDatabase.ImportAsset(
                 scenePath,
                 ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
@@ -165,7 +165,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         [Test]
         public void SampleSceneArmsBleedingFromTheCompletedPuddleAndUsesItsX1007Surface()
         {
-            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            const string scenePath = "Assets/Scenes/MainScene.unity";
             AssetDatabase.ImportAsset(
                 scenePath,
                 ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
@@ -238,7 +238,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         public IEnumerator ExistingGameplayBleedingActivationPreventsDuplicatePuddleEncounter()
         {
             yield return new EnterPlayMode();
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity", LoadSceneMode.Single);
             for (int frame = 0; frame < 3; frame++) yield return null;
 
             MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();
@@ -269,7 +269,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         public IEnumerator AlreadyActivatedCleanBloodObjectivePreventsDuplicatePuddleEncounter()
         {
             yield return new EnterPlayMode();
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity", LoadSceneMode.Single);
             for (int frame = 0; frame < 3; frame++) yield return null;
 
             MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();
@@ -295,7 +295,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         public IEnumerator PuddleBleedingStartsWhileClockStillOwnsTheRandomEventSlot()
         {
             yield return new EnterPlayMode();
-            SceneManager.LoadScene("Assets/Scenes/SampleScene.unity", LoadSceneMode.Single);
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity", LoadSceneMode.Single);
             for (int frame = 0; frame < 3; frame++) yield return null;
 
             MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();

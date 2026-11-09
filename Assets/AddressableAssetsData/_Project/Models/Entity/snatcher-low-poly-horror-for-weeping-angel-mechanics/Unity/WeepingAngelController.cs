@@ -26,6 +26,47 @@ public class WeepingAngelController : MonoBehaviour
     [Range(0f, 0.3f)] public float viewportMargin = 0.08f;
     [Tooltip("Drive from your blink / eyes-closed / lights-out system.")]
     public bool playerEyesClosed;
+    public Light observationLight;
+    public UnityEvent onFinished = new UnityEvent();
+    public bool IsKilling => state == State.Killing;
+    public bool IsHunting => state == State.Hunting;
+    bool encounterEnabled;
+    bool paused;
+    float animatorSpeedBeforePause;
+    readonly RaycastHit[] sightHits = new RaycastHit[32];
+
+    public void BeginEncounter()
+    {
+        ResetEncounter();
+        encounterEnabled = true;
+        awake = true;
+    }
+
+    public void ResetEncounter()
+    {
+        StopAllCoroutines();
+        encounterEnabled = false;
+        paused = false;
+        awake = false;
+        lastPose = -1;
+        headDelta = Quaternion.identity;
+        state = State.Dormant;
+        if (!agent) agent = GetComponent<NavMeshAgent>();
+        if (agent && agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); }
+        if (animator) FreezeOn(dormantState);
+    }
+
+    public void SetPaused(bool value)
+    {
+        if (paused == value) return;
+        paused = value;
+        if (animator)
+        {
+            if (value) { animatorSpeedBeforePause = animator.speed; animator.speed = 0f; }
+            else animator.speed = animatorSpeedBeforePause;
+        }
+        if (agent && agent.enabled && agent.isOnNavMesh) agent.isStopped = value || state != State.Hunting;
+    }
 
     [Header("Movement (unobserved)")]
     public float huntSpeed = 9f;
@@ -66,6 +107,7 @@ public class WeepingAngelController : MonoBehaviour
     {
         agent = GetComponent<NavMeshAgent>();
         if (!animator) animator = GetComponentInChildren<Animator>();
+        if (!animator) { Debug.LogError("[Weeping Angel] Animator is required.", this); enabled = false; return; }
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.applyRootMotion = false;
         agent.speed = huntSpeed; agent.acceleration = 999f; agent.angularSpeed = 2000f;
@@ -76,7 +118,7 @@ public class WeepingAngelController : MonoBehaviour
 
     void Update()
     {
-        if (state == State.Killing || !player) return;
+        if (!encounterEnabled || paused || Time.timeScale <= 0f || state == State.Killing || !player || !agent.enabled || !agent.isOnNavMesh) return;
         bool seen = IsObserved();
         float dist = Vector3.Distance(Flat(transform.position), Flat(player.position));
 
@@ -106,10 +148,11 @@ public class WeepingAngelController : MonoBehaviour
             agent.isStopped = false;
             onStartHunting.Invoke();
         }
-        agent.SetDestination(player.position);
+        if (!NavMesh.SamplePosition(player.position, out var destination, 2f, NavMesh.AllAreas) ||
+            !agent.SetDestination(destination.position)) { agent.isStopped = true; return; }
         Vector3 v = agent.velocity; v.y = 0;
         if (v.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(v);
-        if (dist <= killDistance) StartCoroutine(Kill());
+        if (dist <= killDistance && ClearLine(playerCamera.transform.position, transform.position + Vector3.up)) StartCoroutine(Kill());
     }
 
     void LateUpdate()
@@ -167,6 +210,7 @@ public class WeepingAngelController : MonoBehaviour
         var cam = playerCamera ? playerCamera.transform : null;
         while (t < killDuration)
         {
+            if (paused || Time.timeScale <= 0f) { yield return null; continue; }
             t += Time.deltaTime;
             if (!grabbed && t >= grabTime) { grabbed = true; onGrab.Invoke(); }
             if (!lifted && t >= liftTime) { lifted = true; onLift.Invoke(); }
@@ -188,11 +232,12 @@ public class WeepingAngelController : MonoBehaviour
             }
             yield return null;
         }
+        onFinished.Invoke();
     }
 
     public bool IsObserved()
     {
-        if (playerEyesClosed || !playerCamera) return false;
+        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera || !observationLight || !observationLight.enabled || !observationLight.gameObject.activeInHierarchy) return false;
         GeometryUtility.CalculateFrustumPlanes(playerCamera, planes);
         Vector3 cam = playerCamera.transform.position;
         if (sightPoints == null || sightPoints.Length == 0) return PointSeen(transform.position + Vector3.up * 1.2f, cam);
@@ -204,8 +249,24 @@ public class WeepingAngelController : MonoBehaviour
     {
         Vector3 vp = playerCamera.WorldToViewportPoint(p);
         if (vp.z <= 0f || vp.x < -viewportMargin || vp.x > 1f + viewportMargin || vp.y < -viewportMargin || vp.y > 1f + viewportMargin) return false;
-        if (Physics.Linecast(cam, p, out RaycastHit hit, occluders, QueryTriggerInteraction.Ignore))
-            return hit.transform.IsChildOf(transform) || (player && hit.transform.IsChildOf(player));
+        Vector3 beam = p - observationLight.transform.position;
+        if (beam.sqrMagnitude > observationLight.range * observationLight.range * 0.81f ||
+            Vector3.Angle(observationLight.transform.forward, beam) > observationLight.spotAngle * 0.5f) return false;
+        return ClearLine(cam, p) && ClearLine(observationLight.transform.position, p);
+    }
+
+    bool ClearLine(Vector3 from, Vector3 to)
+    {
+        Vector3 delta = to - from;
+        if (delta.sqrMagnitude < 0.0001f) return true;
+        int count = Physics.RaycastNonAlloc(from, delta.normalized, sightHits, delta.magnitude, occluders, QueryTriggerInteraction.Ignore);
+        if (count == sightHits.Length) return false;
+        for (int i = 0; i < count; i++)
+        {
+            var hit = sightHits[i].transform;
+            if (hit.IsChildOf(transform) || (player && hit.IsChildOf(player))) continue;
+            return false;
+        }
         return true;
     }
 

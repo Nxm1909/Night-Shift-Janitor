@@ -71,7 +71,7 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
         [Test]
         public void SampleSceneHasSevenExpectedBindingsAndExcludesAdjacentSwitch()
         {
-            const string scenePath = "Assets/Scenes/SampleScene.unity";
+            const string scenePath = "Assets/Scenes/MainScene.unity";
             Scene scene = SceneManager.GetSceneByPath(scenePath);
             bool openedForTest = !scene.IsValid() || !scene.isLoaded;
             if (openedForTest) scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
@@ -144,6 +144,8 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                 AssertReferenceId(bridge, "missionSystem", 39880699);
                 Assert.That(GetPrivateField<string>(bridge, "smillyTriggerFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.smilly-chase-trigger"));
                 Assert.That(GetPrivateField<string>(bridge, "marceTriggerFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.marce-trigger"));
+                Assert.That(GetPrivateField<string>(bridge, "weepingAngelTriggerFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.weeping-angel-trigger"));
+                Assert.That(GetPrivateField<WeepingAngelEncounter>(bridge, "weepingAngel"), Is.Not.Null);
                 Assert.That(GetPrivateField<string>(bridge, "dayProgressFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.day-progress"));
                 Assert.That(GetPrivateField<string>(bridge, "campaignProgressFeedKey"), Is.EqualTo("iot-cloud-night-shift-janitor.campaign-progress"));
 

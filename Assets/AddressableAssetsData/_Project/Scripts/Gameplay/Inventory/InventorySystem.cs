@@ -249,6 +249,9 @@ namespace NightShiftJanitor.Gameplay.Inventory
             if (itemToSpawn != null)
             {
                 activeItemOnHand = Instantiate(itemToSpawn, handPivot);
+                // The camera fill uses rendering-layer bit 2; world objects stay on Default.
+                foreach (Renderer renderer in activeItemOnHand.GetComponentsInChildren<Renderer>(true))
+                    renderer.renderingLayerMask |= 1u << 2;
                 ActiveItemOnHand = slots[activeSlotIndex].itemData;
             }
 

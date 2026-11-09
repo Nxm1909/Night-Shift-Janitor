@@ -141,10 +141,10 @@ MonoBehaviour:
   passIndex: 0
   bindDepthStencilAttachment: 0
   m_Version: 1
-  densityMultiplier: 1.7
-  minimumDensity: 0.024
-  clearNearDistance: 5
-  maximumOpacity: 0.75
+  densityMultiplier: 2
+  minimumDensity: 0.005
+  clearNearDistance: 3
+  maximumOpacity: 0.85
 --- !u!114 &7352918461029384756
 MonoBehaviour:
   m_ObjectHideFlags: 0

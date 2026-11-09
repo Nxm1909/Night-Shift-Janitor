@@ -16,6 +16,21 @@ namespace NightShiftJanitor.Gameplay.Items
         [SerializeField] private PlayerEffectManager effects;
         [SerializeField] private StressSystem stressSystem;
         [SerializeField] private AudioSource itemUseAudioSource;
+        [Header("Near-Player Visibility")]
+        [SerializeField] private Light nearVisibilityLight;
+        [SerializeField] private Light nearVisibilityBounceLight;
+        [SerializeField, Min(0.1f)] private float flashlightOnVisibilityRange = 2.7f;
+        [SerializeField, Min(0.1f)] private float flashlightOffVisibilityRange = 1f;
+        [SerializeField, Min(0f)] private float flashlightOnVisibilityIntensity = 2.9f;
+        [SerializeField, Min(0f)] private float flashlightOffVisibilityIntensity = 0.65f;
+        [SerializeField, Range(1f, 179f)] private float flashlightOnVisibilitySpotAngle = 75f;
+        [SerializeField, Range(1f, 179f)] private float flashlightOffVisibilitySpotAngle = 70f;
+        [SerializeField, Range(0f, 179f)] private float flashlightOnVisibilityInnerSpotAngle = 25f;
+        [SerializeField, Range(0f, 179f)] private float flashlightOffVisibilityInnerSpotAngle = 55f;
+        [SerializeField, Min(0.1f)] private float flashlightOnBounceRange = 1.5f;
+        [SerializeField, Min(0.1f)] private float flashlightOffBounceRange = 1f;
+        [SerializeField, Min(0f)] private float flashlightOnBounceIntensity = 0.35f;
+        [SerializeField, Min(0f)] private float flashlightOffBounceIntensity = 0.12f;
 
         public event Action<string> FeedbackRequested;
 
@@ -68,6 +83,10 @@ namespace NightShiftJanitor.Gameplay.Items
             inventory ??= GetComponent<InventorySystem>();
             effects ??= GetComponent<PlayerEffectManager>();
             itemUseAudioSource ??= GetComponent<AudioSource>();
+            if (nearVisibilityLight == null)
+                nearVisibilityLight = transform.Find("NearVisibilityLight")?.GetComponent<Light>();
+            if (nearVisibilityBounceLight == null)
+                nearVisibilityBounceLight = transform.Find("NearVisibilityBounceLight")?.GetComponent<Light>();
 
             if (itemUseAudioSource == null)
             {
@@ -78,6 +97,44 @@ namespace NightShiftJanitor.Gameplay.Items
 
             _sourceBaseVolume = itemUseAudioSource.volume;
             _sourceBasePitch = itemUseAudioSource.pitch;
+            ApplyNearVisibilityProfile(IsFlashlightOn());
+        }
+
+        private void OnEnable()
+        {
+            if (inventory != null) inventory.OnActiveSlotChanged += HandleActiveSlotChanged;
+            ApplyNearVisibilityProfile(IsFlashlightOn());
+        }
+
+        private void OnDisable()
+        {
+            if (inventory != null) inventory.OnActiveSlotChanged -= HandleActiveSlotChanged;
+            StopUseAudioImmediately();
+            ApplyNearVisibilityProfile(false);
+        }
+
+        private void HandleActiveSlotChanged(int _) => ApplyNearVisibilityProfile(IsFlashlightOn());
+
+        private bool IsFlashlightOn()
+        {
+            FlashlightHeldVisual visual = inventory != null && inventory.ActiveHeldVisual != null
+                ? inventory.ActiveHeldVisual.GetComponentInChildren<FlashlightHeldVisual>(true)
+                : null;
+            return visual != null && visual.IsOn;
+        }
+
+        private void ApplyNearVisibilityProfile(bool flashlightOn)
+        {
+            if (nearVisibilityLight == null) return;
+            nearVisibilityLight.range = flashlightOn ? flashlightOnVisibilityRange : flashlightOffVisibilityRange;
+            nearVisibilityLight.intensity = flashlightOn ? flashlightOnVisibilityIntensity : flashlightOffVisibilityIntensity;
+            nearVisibilityLight.spotAngle = flashlightOn ? flashlightOnVisibilitySpotAngle : flashlightOffVisibilitySpotAngle;
+            nearVisibilityLight.innerSpotAngle = flashlightOn ? flashlightOnVisibilityInnerSpotAngle : flashlightOffVisibilityInnerSpotAngle;
+            if (nearVisibilityBounceLight != null)
+            {
+                nearVisibilityBounceLight.range = flashlightOn ? flashlightOnBounceRange : flashlightOffBounceRange;
+                nearVisibilityBounceLight.intensity = flashlightOn ? flashlightOnBounceIntensity : flashlightOffBounceIntensity;
+            }
         }
 
         public void Interact(GameObject interactor)
@@ -226,6 +283,7 @@ namespace NightShiftJanitor.Gameplay.Items
             }
 
             visual.Toggle();
+            ApplyNearVisibilityProfile(visual.IsOn);
             return true;
         }
 
@@ -290,9 +348,5 @@ namespace NightShiftJanitor.Gameplay.Items
             _isUseSfxPlaying = false;
         }
 
-        private void OnDisable()
-        {
-            StopUseAudioImmediately();
-        }
     }
 }
