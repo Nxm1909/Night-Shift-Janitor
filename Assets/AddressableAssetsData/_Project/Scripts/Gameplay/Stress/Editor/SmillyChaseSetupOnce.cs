@@ -136,7 +136,14 @@ public static class SmillyChaseSetupOnce
                 if (destination != null && destination.transform.position.y < elevator.transform.position.y - 0.5f)
                 { Set(elevatorSettings, "chaseGate", chase); elevatorSettings.ApplyModifiedPropertiesWithoutUndo(); descending++; }
             }
-            if (descending == 0 || lights.Length == 0) throw new InvalidOperationException("Descending elevator or mission light switches missing.");
+            if (descending == 0 || lights.Length == 0)
+            {
+                string reason = descending == 0
+                    ? "no descending elevator found (need at least one ElevatorTeleporter whose destination is lower)"
+                    : "no mission light switches with ObjectiveId.TurnOffLights found near the classroom zone";
+                Debug.LogWarning("[Smilly Chase] Setup deferred: " + reason + ". Will retry on next editor restart.");
+                return;
+            }
             var canvas = all.Select(t => t.GetComponent<StressHudUI>()).First(t => t != null).GetComponentInParent<Canvas>(true).rootCanvas;
             TMP_FontAsset font = all.Select(t => t.GetComponent<TMP_Text>()).First(t => t != null && t.font != null).font;
             Transform uiRoot = canvas.transform.Find("Smilly Chase UI");

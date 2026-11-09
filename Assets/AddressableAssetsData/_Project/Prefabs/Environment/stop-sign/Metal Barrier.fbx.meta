@@ -3,7 +3,17 @@ guid: b5e67627560183f4f8a8a7ef439f8261
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CR_Metal Barrier-1
+    second: {fileID: 2100000, guid: 3e58ba24d39f8364f98739a1d51620ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CR_Metal Barrier-2
+    second: {fileID: 2100000, guid: d7e5e6ef67bc81a44a6666f23c7cc9ed, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
