@@ -16,12 +16,14 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private const float RetryDelay = 4f;
         private const float SpawnRadius = 0.38f;
+        private const float PlayBlackoutSeconds = 2f;
 
         [SerializeField] private GameObject deskBear;
         [SerializeField] private Vector3[] deskBearPositions = System.Array.Empty<Vector3>();
         [SerializeField] private ItemDataSO humbie;
         [SerializeField] private GameObject normalMarce;
         [SerializeField] private GameObject rageMarce;
+        [SerializeField] private AudioClip introductionSfx;
         [SerializeField] private AudioClip rageSfx;
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
@@ -47,10 +49,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private Stage _stage;
         private GameObject _marce;
-        private GameObject _departingMarce;
         private Transform _marceBear;
         private Coroutine _conversation;
         private PlayerDialogueUI _dialogue;
+        private PlayerController _controlledPlayer;
+        private PlayerInteraction _playerInteraction;
         private Vector3 _marcePosition;
         private float _marceYaw;
         private bool _spawnReady;
@@ -60,7 +63,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private static RunSaveData Run => PlayerDataManager.Instance?.Data?.run;
         private int Day => bootstrapper != null ? bootstrapper.CurrentDay : (Run?.currentDay ?? 1);
-        public bool IsComplete => _stage >= Stage.Complete || Run?.marceIntroductionComplete == true;
+        public bool IsComplete => _stage >= Stage.Invitation || Run?.marceIntroductionComplete == true;
         public bool IsActive => IsPlayable && _stage != Stage.BearOnDesk && _stage != Stage.Complete;
         public bool IsAngry => _stage == Stage.Haunt ||
             (_rageVisit && (_stage == Stage.RepeatInvitation || _stage == Stage.Farewell));
@@ -91,14 +94,14 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Update()
         {
-            if ((shift != null && shift.CurrentPhase == ShiftPhase.ENDED) ||
+            if ((shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
+                (bootstrapper != null && !bootstrapper.IsGameplayActive) ||
                 (stress != null && stress.CurrentLevel == StressLevel.Fainted))
             {
                 HidePresentation();
                 return;
             }
             if (!IsPlayable) return;
-            RemoveDepartingMarceWhenHidden();
 
             if (_stage == Stage.BearOnDesk && IsComplete)
                 ScheduleNextVisit();
@@ -117,6 +120,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             switch (_stage)
             {
                 case Stage.CarryingBear:
+                    if (_marce == null && InventorySystem.Instance != null)
+                        _conversation = StartCoroutine(PlayIntroduction(InventorySystem.Instance));
+                    break;
                 case Stage.Invitation:
                     if (_marce == null && EnsureSpawnPose())
                         SpawnMarce(normalMarce, _stage == Stage.Invitation);
@@ -163,35 +169,51 @@ namespace NightShiftJanitor.Gameplay.Stress
                     }
                     _stage = Stage.CarryingBear;
                     deskBear.SetActive(false);
-                    _conversation = StartCoroutine(PlayIntroduction());
+                    _conversation = StartCoroutine(PlayIntroduction(inventory));
                     break;
 
                 case Stage.CarryingBear:
-                    if (!inventory.TryConsumeActiveItem(humbie)) return;
+                    if (_marce == null || !inventory.TryConsumeActiveItem(humbie)) return;
                     _stage = Stage.Invitation;
+                    if (Run is RunSaveData run) run.marceIntroductionComplete = true;
+                    ReleasePlayer();
                     if (_marceBear != null) _marceBear.gameObject.SetActive(true);
                     _conversation = StartCoroutine(PlayInvitation());
                     break;
 
                 case Stage.Invitation:
                 case Stage.RepeatInvitation:
-                    PlayWithMarce();
+                    PlayWithMarce(inventory);
                     break;
             }
         }
 
-        private IEnumerator PlayIntroduction()
+        private IEnumerator PlayIntroduction(InventorySystem inventory)
         {
-            _dialogue = PlayerDialogueUI.Show(
-                GameLocalization.Pair("Marce: Chú ơi...", "Marce: Mister..."));
-            yield return new WaitForSeconds(1.05f);
+            TargetPlayer(inventory);
+            _dialogue = PlayerDialogueUI.ShowForSeconds(1.75f,
+                GameLocalization.Pair("Cái gì đây? Gấu bông à?", "What's this? A teddy bear?"));
+            yield return new WaitForSeconds(1.75f);
             while (!EnsureSpawnPose()) yield return new WaitForSeconds(1f);
             SpawnMarce(normalMarce, false);
-            Transform head = _marce != null ? FindChild(_marce, "YMr Head") : null;
-            _dialogue = PlayerDialogueUI.ShowWithCameraTargets(head, (Transform)null,
-                GameLocalization.Pair("Marce: Con gấu đó là của cháu. Nó tên là Humbie.", "Marce: That's my bear. His name is Humbie."),
-                GameLocalization.Pair("Marce: Chú trả Humbie cho cháu được không?", "Marce: Can I have Humbie back, please?"));
+            _controlledPlayer?.LockScriptedControls(this);
+            if (introductionSfx != null) AudioSource.PlayClipAtPoint(introductionSfx, _marcePosition, 0.55f);
+            _dialogue = PlayerDialogueUI.ShowForSeconds(1.9f,
+                GameLocalization.Pair("Marce: Đấy là bạn của cháu, Humbie.", "Marce: That's my friend, Humbie."));
+            yield return new WaitForSeconds(1.9f);
+
+            Transform head = FindChild(_marce, "Ymr-Head");
+            Vector3 focus = head != null && head.TryGetComponent(out Renderer face)
+                ? face.bounds.center : _marcePosition + Vector3.up * 1.5f;
+            _controlledPlayer?.GetComponent<PlayerLook>()?.FocusOn(focus, 0.55f);
+            yield return new WaitForSeconds(0.55f);
+            _dialogue = PlayerDialogueUI.Show(
+                GameLocalization.Pair("Cái quái? Nhóc chui từ đâu ra vậy?", "What the hell? Where did you come from, kid?"),
+                GameLocalization.Pair("Marce: Cháu là Marce. Chú cho cháu xin lại Humbie nhé.",
+                    "Marce: I'm Marce. Can I have Humbie back, please?"));
             yield return new WaitForSeconds(4f);
+            _dialogue = null;
+            _playerInteraction?.SetTemporaryTarget(this);
             _conversation = null;
         }
 
@@ -202,25 +224,52 @@ namespace NightShiftJanitor.Gameplay.Stress
                 GameLocalization.Pair("Player: Chú còn phải làm việc...", "Player: I've still got work to do..."),
                 GameLocalization.Pair("Marce: Một lát thôi. Năn nỉ chú đó!", "Marce: Just a little while. Pretty please?"));
             yield return new WaitForSeconds(6f);
+            _dialogue = null;
             _conversation = null;
         }
 
-        private void PlayWithMarce()
+        private void PlayWithMarce(InventorySystem inventory)
         {
             // Commit before broadcasting time or stress, so a save cannot award the encounter twice.
             if (Run is RunSaveData run)
             {
-                run.marceIntroductionComplete = true;
                 run.marceAcceptedVisits++;
             }
-            FinishVisit();
+            ScheduleNextVisit();
             int relief = Mathf.CeilToInt(stress.CurrentStress * 0.2f);
-            shift.TryAdvanceGameMinutes(15f);
             stress.SetStress(stress.CurrentStress - relief, this);
-            _dialogue = PlayerDialogueUI.Show(
-                GameLocalization.Pair("Player: Được rồi. Chơi một lát thôi nhé.", "Player: All right. Just for a little while."),
-                GameLocalization.Pair("Đã chơi với Marce · Giảm 20% stress · +15 phút",
-                    "Played with Marce · 20% stress relief · +15 minutes"));
+            shift.TryAdvanceGameMinutes(15f);
+            _conversation = StartCoroutine(PlayRestFeedback(inventory));
+        }
+
+        private IEnumerator PlayRestFeedback(InventorySystem inventory)
+        {
+            TargetPlayer(inventory);
+            _controlledPlayer?.LockScriptedControls(this);
+            _dialogue = PlayerDialogueUI.ShowBlackout(PlayBlackoutSeconds,
+                GameLocalization.Pair(
+                    "Bạn đã dành 1 ít thời gian với con bé, bạn cảm thấy tốt hơn và dường như đã sẵn sàng trở lại với cộng việc",
+                    "You spent a little time with her. You feel better and ready to get back to work."));
+            RemoveMarce();
+            yield return new WaitForSeconds(PlayBlackoutSeconds);
+            _dialogue = null;
+            ReleasePlayer();
+            _conversation = null;
+        }
+
+        private void TargetPlayer(InventorySystem inventory)
+        {
+            _controlledPlayer = inventory.GetComponent<PlayerController>();
+            _playerInteraction = inventory.GetComponent<PlayerInteraction>();
+            _playerInteraction?.SetTemporaryTarget(this);
+        }
+
+        private void ReleasePlayer()
+        {
+            _controlledPlayer?.UnlockScriptedControls(this);
+            _controlledPlayer = null;
+            _playerInteraction?.ClearTemporaryTarget(this);
+            _playerInteraction = null;
         }
 
         private void RefuseVisit()
@@ -261,7 +310,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (run.marceSpawnsThatDay >= maxSpawnsPerDay) return;
             }
             _visitTimer = Mathf.Max(0f, _visitTimer - Time.deltaTime);
-            if (_visitTimer > 0f || _departingMarce != null) return;
+            if (_visitTimer > 0f) return;
 
             if (InventorySystem.Instance == null || !TryFindSpawn(InventorySystem.Instance.transform))
             {
@@ -301,32 +350,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             _offerTimer = 0f;
             _visitTimer = waitSeconds ?? (ScaresUnlocked(Run) ? scareSpawnIntervalSeconds :
                 Random.Range(Mathf.Max(0.1f, visitDelaySeconds.x), Mathf.Max(0.1f, visitDelaySeconds.x, visitDelaySeconds.y)));
-        }
-
-        private void FinishVisit()
-        {
-            ScheduleNextVisit();
-            if (_marce == null) return;
-
-            if (_marce.TryGetComponent(out BoxCollider interactionCollider))
-                interactionCollider.enabled = false;
-            _departingMarce = _marce;
-            _marce = null;
-            _marceBear = null;
-        }
-
-        private void RemoveDepartingMarceWhenHidden()
-        {
-            if (_departingMarce == null) return;
-            var camera = InventorySystem.Instance?.GetComponentInChildren<Camera>();
-            if (camera == null) return;
-            Vector3 viewport = camera.WorldToViewportPoint(_departingMarce.transform.position + Vector3.up * 0.7f);
-            if (viewport.z > 0f && viewport.x > -0.15f && viewport.x < 1.15f &&
-                viewport.y > -0.15f && viewport.y < 1.15f)
-                return;
-
-            Destroy(_departingMarce);
-            _departingMarce = null;
         }
 
         private bool EnsureSpawnPose() => (_spawnReady && IsStandingSpaceClear(_marcePosition)) ||
@@ -398,8 +421,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private static Transform FindChild(GameObject root, string childName)
         {
+            if (root == null) return null;
             foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
-                if (child.name == childName) return child;
+                if (string.Equals(child.name, childName, System.StringComparison.OrdinalIgnoreCase)) return child;
             return null;
         }
 
@@ -407,18 +431,13 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void HidePresentation()
         {
+            ReleasePlayer();
             if (_conversation != null) StopCoroutine(_conversation);
             _conversation = null;
             if (_dialogue != null) _dialogue.Clear();
             _dialogue = null;
             if (deskBear != null) deskBear.SetActive(false);
             RemoveMarce();
-            if (_departingMarce != null)
-            {
-                _departingMarce.SetActive(false);
-                Destroy(_departingMarce);
-                _departingMarce = null;
-            }
         }
 
         private void RemoveMarce()
@@ -466,6 +485,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void Restore(MarceGameSaveData data)
         {
             _stage = (Stage)data.classroomStage;
+            if (_stage >= Stage.Invitation && Run is RunSaveData run)
+                run.marceIntroductionComplete = true;
             _marcePosition = data.classroomMarcePosition;
             _marceYaw = data.classroomMarceYaw;
             _spawnReady = data.classroomSpawnReady || _marcePosition != Vector3.zero;

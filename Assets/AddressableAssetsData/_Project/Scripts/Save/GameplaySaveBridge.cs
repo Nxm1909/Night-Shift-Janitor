@@ -145,6 +145,8 @@ namespace NightShiftJanitor.Save
                 reason = "Saving is unavailable during this shift transition.";
             else if (FindAnyObjectByType<DayTransitionController>()?.IsTransitioning == true)
                 reason = "The next day is loading. Wait for the transition to finish.";
+            else if (ElevatorRideInProgress())
+                reason = "Wait for the elevator to reach its destination before saving.";
             else if (_stressEffects != null && (_stressEffects.IsFaintSequenceStarted || _stressEffects.IsGameOverVisible))
                 reason = "Saving is unavailable during a faint or Game Over sequence.";
             else if (FindAnyObjectByType<RushJumpscareOverlay>()?.IsPlaying == true)
@@ -164,6 +166,13 @@ namespace NightShiftJanitor.Save
                 return false;
 
             return string.IsNullOrEmpty(reason);
+        }
+
+        private bool ElevatorRideInProgress()
+        {
+            foreach (ElevatorTeleporter teleporter in _teleporters.Values)
+                if (teleporter != null && teleporter.DoorController?.IsRideReserved == true) return true;
+            return false;
         }
 
         public bool TryCapture(PlayerSaveData data, out string error)

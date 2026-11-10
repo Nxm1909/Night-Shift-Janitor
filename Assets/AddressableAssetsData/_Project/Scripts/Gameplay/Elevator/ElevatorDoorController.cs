@@ -60,6 +60,18 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// <summary>True when the doors are in the open position.</summary>
         public bool IsOpen { get; private set; }
 
+        public bool IsRideReserved { get; private set; }
+
+        internal bool TryReserveRide()
+        {
+            if (!isActiveAndEnabled || IsAnimating || IsRideReserved) return false;
+            CancelAllPending();
+            IsRideReserved = true;
+            return true;
+        }
+
+        internal void ReleaseRide() => IsRideReserved = false;
+
         /// <summary>Raised after the open animation finishes.</summary>
         public event Action DoorOpened;
 
@@ -79,6 +91,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// <summary>Opens doors (fire-and-forget). Cancels any pending auto behavior.</summary>
         public void OpenDoors()
         {
+            if (IsRideReserved || (IsOpen && !IsAnimating)) return;
             CancelAllPending();
             _activeAnimation = StartCoroutine(RunOpen(null));
         }
@@ -107,6 +120,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// <summary>Opens doors and invokes <paramref name="onComplete"/> when done.</summary>
         public Coroutine OpenDoorsAsync(Action onComplete = null)
         {
+            if (IsRideReserved) return null;
             CancelAllPending();
             _activeAnimation = StartCoroutine(RunOpen(onComplete));
             return _activeAnimation;
@@ -126,6 +140,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// </summary>
         public void ScheduleAutoOpen()
         {
+            if (IsRideReserved) return;
             CancelAutoOpen();
             _autoOpenCoroutine = StartCoroutine(AutoOpenSequence());
         }
@@ -245,11 +260,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (cabinTrigger == null) return false;
 
-            Bounds bounds = cabinTrigger.bounds;
-            Collider[] hits = Physics.OverlapBox(
-                bounds.center, bounds.extents,
-                cabinTrigger.transform.rotation,
-                ~0, QueryTriggerInteraction.Ignore);
+            Collider[] hits = ElevatorTeleporter.FindCabinOverlaps(cabinTrigger, QueryTriggerInteraction.Ignore);
 
             foreach (Collider hit in hits)
             {
@@ -341,6 +352,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void OnDisable()
         {
             CancelAllPending();
+            IsRideReserved = false;
             IsOpen = false;
         }
     }

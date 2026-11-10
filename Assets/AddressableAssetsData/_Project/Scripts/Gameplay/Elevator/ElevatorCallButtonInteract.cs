@@ -26,7 +26,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         // ── IInteractable ───────────────────────────────────────────────────
 
         public string InteractionPrompt =>
-            isActiveAndEnabled && doorController != null && !doorController.IsAnimating
+            isActiveAndEnabled && doorController != null && !doorController.IsAnimating && !doorController.IsRideReserved
                 ? NightShiftJanitor.Localization.GameLocalization.Text(interactionPrompt)
                 : string.Empty;
 
@@ -34,7 +34,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void Interact(GameObject interactor)
         {
-            if (!isActiveAndEnabled || doorController == null || doorController.IsAnimating)
+            if (!isActiveAndEnabled || doorController == null || doorController.IsAnimating || doorController.IsRideReserved)
                 return;
 
             PlayButtonSound();

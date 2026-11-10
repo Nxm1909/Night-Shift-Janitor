@@ -1,16 +1,12 @@
 using System.Collections;
 using NightShiftJanitor.Core.Interfaces;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
     /// <summary>
-    /// Button inside the elevator cabin. When the player interacts:
-    ///   1. Doors close (animation).
-    ///   2. Passengers are teleported to the destination elevator.
-    ///   3. Destination doors auto-open after a short delay.
-    ///
-    /// If no door controller can be found the button falls back to instant teleport.
+    /// Runs a closed-door ride with a brief transfer mask and an arrival chime.
     /// </summary>
     [AddComponentMenu("Night Shift Janitor/Elevator/Elevator Button Interact")]
     public sealed class ElevatorButtonInteract : MonoBehaviour, IInteractable
@@ -24,19 +20,31 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Header("Interaction")]
         [SerializeField] private string interactionPrompt = "[E] Sử dụng thang máy";
 
+        [Header("Ride")]
+        [SerializeField, Min(0f)] private float rideSeconds = 10f;
+        [SerializeField, Min(0f)] private float transferFadeSeconds = 0.15f;
+
         [Header("Audio")]
         [SerializeField] private AudioClip buttonPressSfx;
         [SerializeField, Range(0f, 1f)] private float buttonPressVolume = 1f;
+        [SerializeField] private AudioClip rideMusic;
+        [SerializeField, Range(0f, 1f)] private float rideMusicVolume = 0.45f;
+        [SerializeField] private AudioClip arrivalSfx;
+        [SerializeField, Range(0f, 1f)] private float arrivalVolume = 1f;
 
-        private AudioSource _buttonAudioSource;
-        private bool _isTraveling;
+        private AudioSource _rideAudio;
+        private Coroutine _ride;
+        private ElevatorDoorController _sourceDoor;
+        private ElevatorDoorController _destinationDoor;
+        private CanvasGroup _transferMask;
+        private bool _didTransfer;
 
         // ── IInteractable ───────────────────────────────────────────────────
 
         public ElevatorTeleporter ControlledElevator => elevator;
 
         public string InteractionPrompt =>
-            isActiveAndEnabled && elevator != null && elevator.CanTravel && !_isTraveling
+            CanStartRide()
                 ? NightShiftJanitor.Localization.GameLocalization.Text(interactionPrompt)
                 : string.Empty;
 
@@ -44,52 +52,106 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void Interact(GameObject interactor)
         {
-            if (!isActiveAndEnabled || elevator == null || !elevator.CanTravel || _isTraveling)
-                return;
-
-            PlayButtonSound();
-
-            ElevatorDoorController door = ResolveDoorController();
-            if (door != null)
-                StartCoroutine(TravelWithDoorAnimation(door));
-            else
+            if (interactor == null || !CanStartRide()) return;
+            var source = ResolveDoorController();
+            var destination = elevator.DestinationElevator.DoorController;
+            if (source == null || destination == null)
+            {
                 elevator.TryTravel();
+                return;
+            }
+
+            if (!source.TryReserveRide()) return;
+            if (!destination.TryReserveRide())
+            {
+                source.ReleaseRide();
+                return;
+            }
+            _sourceDoor = source;
+            _destinationDoor = destination;
+            if (buttonPressSfx != null) RideAudio.PlayOneShot(buttonPressSfx, buttonPressVolume);
+            _ride = StartCoroutine(TravelWithDoorAnimation(interactor.transform));
         }
 
-        // ── Travel sequence ─────────────────────────────────────────────────
-
-        private IEnumerator TravelWithDoorAnimation(ElevatorDoorController sourceDoor)
+        private bool CanStartRide()
         {
-            _isTraveling = true;
-
-            // 1. Close doors at this elevator.
-            yield return sourceDoor.CloseDoorsRoutine();
-
-            // 2. Teleport all passengers. If it fails, reopen the doors and stop.
-            if (!elevator.TryTravel())
-            {
-                yield return sourceDoor.OpenDoorsRoutine();
-                _isTraveling = false;
-                yield break;
-            }
-
-            // 3. Schedule auto-open at the destination elevator.
-            ElevatorTeleporter destination = elevator.DestinationElevator;
-            ElevatorDoorController destDoor = destination != null ? destination.DoorController : null;
-
-            if (destDoor == null)
-            {
-                Debug.LogWarning("[ElevatorButton] Destination has no ElevatorDoorController.", this);
-            }
-            else if (!destDoor.IsOpen)
-            {
-                destDoor.ScheduleAutoOpen();
-            }
-
-            _isTraveling = false;
+            if (!isActiveAndEnabled || elevator == null || !elevator.CanTravel || _sourceDoor != null)
+                return false;
+            return DoorAvailable(ResolveDoorController()) && DoorAvailable(elevator.DestinationElevator.DoorController);
         }
 
-        // ── Internal ────────────────────────────────────────────────────────
+        private static bool DoorAvailable(ElevatorDoorController door) =>
+            door == null || (door.isActiveAndEnabled && !door.IsAnimating && !door.IsRideReserved);
+
+        private IEnumerator TravelWithDoorAnimation(Transform passenger)
+        {
+            if (_sourceDoor.IsOpen) yield return _sourceDoor.CloseDoorsRoutine();
+            if (_destinationDoor.IsOpen) yield return _destinationDoor.CloseDoorsRoutine();
+
+            yield return FadeTransfer(0f, 1f);
+            // Transfer between two rendered black frames so the camera never shows the jump.
+            yield return null;
+            elevator.RefreshOccupants();
+            _didTransfer = elevator.ContainsPassenger(passenger) && elevator.TryTravel();
+            float openAt = Time.time + rideSeconds;
+            if (_didTransfer && rideMusic != null)
+            {
+                RideAudio.clip = rideMusic;
+                RideAudio.volume = rideMusicVolume;
+                RideAudio.loop = true;
+                RideAudio.Play();
+            }
+            yield return null;
+            yield return FadeTransfer(1f, 0f);
+
+            if (_didTransfer)
+            {
+                yield return new WaitForSeconds(Mathf.Max(0f, openAt - Time.time));
+                if (_rideAudio != null) _rideAudio.Stop();
+                if (arrivalSfx != null)
+                {
+                    RideAudio.volume = 1f;
+                    RideAudio.PlayOneShot(arrivalSfx, arrivalVolume);
+                }
+                yield return _destinationDoor.OpenDoorsRoutine();
+            }
+            else
+            {
+                yield return _sourceDoor.OpenDoorsRoutine();
+            }
+
+            ReleaseRide();
+        }
+
+        private IEnumerator FadeTransfer(float from, float to)
+        {
+            if (_transferMask == null)
+            {
+                var root = new GameObject("Elevator Transfer Mask", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
+                root.transform.SetParent(transform, false);
+                var canvas = root.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 70;
+                _transferMask = root.GetComponent<CanvasGroup>();
+                _transferMask.blocksRaycasts = false;
+
+                var image = new GameObject("Black", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                image.rectTransform.SetParent(root.transform, false);
+                image.rectTransform.anchorMin = Vector2.zero;
+                image.rectTransform.anchorMax = Vector2.one;
+                image.rectTransform.offsetMin = image.rectTransform.offsetMax = Vector2.zero;
+                image.raycastTarget = false;
+                image.color = Color.black;
+            }
+
+            _transferMask.alpha = from;
+            for (float elapsed = 0f; elapsed < transferFadeSeconds; elapsed += Time.deltaTime)
+            {
+                _transferMask.alpha = Mathf.Lerp(from, to, elapsed / transferFadeSeconds);
+                yield return null;
+            }
+            _transferMask.alpha = to;
+        }
 
         private ElevatorDoorController ResolveDoorController()
         {
@@ -98,18 +160,38 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             return doorController;
         }
 
-        private void Awake()
+        private AudioSource RideAudio
         {
-            if (buttonPressSfx == null) return;
-            _buttonAudioSource = gameObject.AddComponent<AudioSource>();
-            _buttonAudioSource.playOnAwake = false;
-            _buttonAudioSource.spatialBlend = 0f;
+            get
+            {
+                if (_rideAudio == null)
+                {
+                    _rideAudio = gameObject.AddComponent<AudioSource>();
+                    _rideAudio.playOnAwake = false;
+                    _rideAudio.spatialBlend = 0f;
+                }
+                return _rideAudio;
+            }
         }
 
-        private void PlayButtonSound()
+        private void ReleaseRide()
         {
-            if (buttonPressSfx != null && _buttonAudioSource != null)
-                _buttonAudioSource.PlayOneShot(buttonPressSfx, buttonPressVolume);
+            if (_sourceDoor != null) _sourceDoor.ReleaseRide();
+            if (_destinationDoor != null) _destinationDoor.ReleaseRide();
+            _sourceDoor = _destinationDoor = null;
+            _ride = null;
+            _didTransfer = false;
+            if (_transferMask != null) _transferMask.alpha = 0f;
+        }
+
+        private void OnDisable()
+        {
+            if (_ride == null) return;
+            StopCoroutine(_ride);
+            var exitDoor = _didTransfer ? _destinationDoor : _sourceDoor;
+            if (_rideAudio != null) _rideAudio.Stop();
+            ReleaseRide();
+            if (exitDoor != null && exitDoor.isActiveAndEnabled) exitDoor.OpenDoors();
         }
 
         private void OnValidate()

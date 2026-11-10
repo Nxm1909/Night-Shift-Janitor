@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NightShiftJanitor.Core;
 using UnityEngine;
 using NightShiftJanitor.Save;
 using NightShiftJanitor.Gameplay.Stress;
@@ -18,7 +19,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Tooltip("The ElevatorTeleporter inside the receiving elevator. Link A to B and B to A.")]
         [SerializeField] private ElevatorTeleporter destinationElevator;
 
-        [Tooltip("Reference point used to preserve each passenger's position inside the cabin. Defaults to this transform.")]
+        [Tooltip("Matching reference point on both cabin floors. Passenger offsets are measured in world units.")]
         [SerializeField] private Transform cabinAnchor;
 
         [Header("Doors")]
@@ -97,15 +98,34 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             return true;
         }
 
-        public void RefreshOccupantsAfterRestore()
+        public void RefreshOccupantsAfterRestore() => RefreshOccupants();
+
+        internal void RefreshOccupants()
         {
             occupantColliders.Clear();
             colliderRoots.Clear();
             Collider cabinCollider = GetComponent<Collider>();
             if (cabinCollider == null || !cabinCollider.enabled) return;
-            Bounds bounds = cabinCollider.bounds;
-            foreach (Collider other in Physics.OverlapBox(bounds.center, bounds.extents, transform.rotation, ~0, QueryTriggerInteraction.Collide))
+            foreach (Collider other in FindCabinOverlaps(cabinCollider, QueryTriggerInteraction.Collide))
                 if (other != cabinCollider && other.enabled) RegisterCollider(other);
+        }
+
+        internal bool ContainsPassenger(Transform passenger) =>
+            passenger != null && occupantColliders.ContainsKey(passenger);
+
+        internal static Collider[] FindCabinOverlaps(Collider cabinCollider, QueryTriggerInteraction triggers)
+        {
+            Bounds bounds = cabinCollider.bounds;
+            Vector3 halfSize = bounds.extents;
+            Quaternion orientation = Quaternion.identity;
+            if (cabinCollider is BoxCollider box)
+            {
+                Vector3 scale = box.transform.lossyScale;
+                halfSize = Vector3.Scale(box.size * 0.5f,
+                    new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+                orientation = box.transform.rotation;
+            }
+            return Physics.OverlapBox(bounds.center, halfSize, orientation, ~0, triggers);
         }
 
         /// <summary>
@@ -140,6 +160,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             Transform sourceAnchor = CabinAnchor;
             Transform targetAnchor = destinationElevator.CabinAnchor;
+            Quaternion cabinRotation = targetAnchor.rotation * Quaternion.Inverse(sourceAnchor.rotation);
 
             foreach (Transform passenger in passengers)
             {
@@ -148,18 +169,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                     continue;
                 }
 
-                Vector3 localPosition = sourceAnchor.InverseTransformPoint(passenger.position);
-                Quaternion localRotation = Quaternion.Inverse(sourceAnchor.rotation) * passenger.rotation;
-
-                Vector3 targetPosition = targetAnchor.TransformPoint(localPosition);
-                Quaternion targetRotation = targetAnchor.rotation * localRotation;
-                MovePassenger(passenger, targetPosition, targetRotation);
+                Vector3 targetPosition = targetAnchor.position + cabinRotation * (passenger.position - sourceAnchor.position);
+                MovePassenger(passenger, targetPosition, cabinRotation);
             }
 
             Physics.SyncTransforms();
             occupantColliders.Clear();
             colliderRoots.Clear();
-            if (chaseGate != null && passengers.Exists(p => p != null && p.GetComponent<NightShiftJanitor.Core.PlayerController>() != null))
+            if (chaseGate != null && passengers.Exists(p => p != null && p.GetComponent<PlayerController>() != null))
                 chaseGate.NotifyEscaped();
             Travelled?.Invoke();
             return true;
@@ -306,35 +323,37 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             return snapshot;
         }
 
-        private static void MovePassenger(Transform passenger, Vector3 position, Quaternion rotation)
+        private static void MovePassenger(Transform passenger, Vector3 position, Quaternion cabinRotation)
         {
             CharacterController controller = passenger.GetComponent<CharacterController>();
             bool controllerWasEnabled = controller != null && controller.enabled;
+            PlayerMovement motor = passenger.GetComponent<PlayerMovement>();
+            Vector3 motorVelocity = motor != null ? motor.CurrentVelocity : Vector3.zero;
             if (controllerWasEnabled)
             {
                 controller.enabled = false;
             }
 
             Rigidbody body = passenger.GetComponent<Rigidbody>();
-            bool bodyWasKinematic = body != null && body.isKinematic;
-            if (body != null)
-            {
-                body.isKinematic = true;
-            }
-
+            Quaternion rotation = cabinRotation * passenger.rotation;
             passenger.SetPositionAndRotation(position, rotation);
 
             if (body != null)
             {
-                body.linearVelocity = Vector3.zero;
-                body.angularVelocity = Vector3.zero;
-                body.isKinematic = bodyWasKinematic;
+                body.position = position;
+                body.rotation = rotation;
+                if (!body.isKinematic)
+                {
+                    body.linearVelocity = cabinRotation * body.linearVelocity;
+                    body.angularVelocity = cabinRotation * body.angularVelocity;
+                }
             }
 
             if (controllerWasEnabled)
             {
                 controller.enabled = true;
             }
+            if (motor != null) motor.RestoreVelocity(cabinRotation * motorVelocity);
         }
 
         private bool HasOccupants()
