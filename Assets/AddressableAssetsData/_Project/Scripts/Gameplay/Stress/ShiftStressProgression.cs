@@ -121,9 +121,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             float progress = Mathf.Clamp01(payload.Progress);
-            if (shiftTimeManager.DevPaused || Time.timeScale <= 0f)
+            if (payload.IsTimeSkip || shiftTimeManager.DevPaused || Time.timeScale <= 0f)
             {
-                // DevSeek can publish even while paused. Consume that position without
+                // Consume skipped progress or paused seeks without
                 // charging stress now or replaying the skipped progress after resume.
                 _hasProgress = true;
                 _lastProgress = progress;

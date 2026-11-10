@@ -13,11 +13,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public float      GameHour { get; }
         public ShiftPhase Phase    { get; }
 
-        public TimePayload(float progress, float gameHour, ShiftPhase phase)
+        public bool IsTimeSkip { get; }
+
+        public TimePayload(float progress, float gameHour, ShiftPhase phase, bool isTimeSkip = false)
         {
             Progress = progress;
             GameHour = gameHour;
             Phase    = phase;
+            IsTimeSkip = isTimeSkip;
         }
     }
 

@@ -12,6 +12,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     [Tooltip("Scriptable object chứa data của item")]
     [SerializeField] private ItemDataSO itemData;
     [SerializeField, HideInInspector] private string runtimeSaveId;
+    [SerializeField, HideInInspector] private bool expandedCanPoolPosition;
 
     [Tooltip("Object gốc cần xóa sau khi nhặt. Để trống sẽ xóa GameObject đang gắn script này.")]
     [SerializeField] private GameObject pickupRoot;
@@ -32,6 +33,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     public ItemDataSO ItemData => itemData;
     public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash && itemData.ItemId == "lonnuocsoda1";
+    public bool IsExpandedCanPoolPosition => expandedCanPoolPosition;
     public string RuntimeSaveId => runtimeSaveId;
     public GameObject PersistenceRoot => pickupRoot != null ? pickupRoot : gameObject;
     public string PersistentId => PersistentWorldObject.EnsureIdentity(PersistenceRoot).StableId;

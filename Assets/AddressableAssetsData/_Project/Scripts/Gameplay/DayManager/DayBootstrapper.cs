@@ -234,7 +234,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             ShiftConfig config = registry != null ? registry.GetConfig(day) : null;
             if (config != null && shiftTimeManager != null) shiftTimeManager.InjectConfig(config);
             else Debug.LogWarning("[DayBootstrapper] Day configuration or ShiftTimeManager is missing.", this);
-            DailyCanTaskSetup.Configure(day, _mission);
+            var data = PlayerDataManager.Instance?.Data;
+            bool resumeLegacySelection = data?.gameplay?.hasResumeState == true && data.run?.usesExpandedCanPool == false;
+            DailyCanTaskSetup.Configure(day, _mission, resumeLegacySelection);
+            if (!resumeLegacySelection && data?.run != null) data.run.usesExpandedCanPool = true;
         }
 
         public bool BeginNewGame(out string error)

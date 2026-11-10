@@ -117,6 +117,13 @@ public sealed class GameplayWorldSaveData
 public sealed class MarceGameSaveData
 {
     public string encounterId;
+    public int classroomStage;
+    public UnityEngine.Vector3 classroomMarcePosition;
+    public float classroomMarceYaw;
+    public bool classroomSpawnReady;
+    public float classroomVisitTimer;
+    public float classroomOfferTimer;
+    public bool classroomRageVisit;
     public bool hasSpawned;
     public bool lightsUnlocked;
     public bool started;

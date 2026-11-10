@@ -109,6 +109,18 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             BroadcastProgress();
         }
 
+        public bool TryAdvanceGameMinutes(float minutes)
+        {
+            float shiftMinutes = (ShiftEndHour - ShiftStartHour) * 60f;
+            if (_phase != ShiftPhase.IN_PROGRESS || _clock == null || !IsFinite(minutes) ||
+                minutes <= 0f || shiftMinutes <= 0f)
+                return false;
+
+            _clock.Seek(NormalizedProgress + minutes / shiftMinutes);
+            BroadcastProgress(isTimeSkip: true);
+            return true;
+        }
+
         private void Awake()
         {
             if (shiftConfig == null)
@@ -256,11 +268,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             eventChannel.PublishPhaseChanged(next);
         }
 
-        private void BroadcastProgress()
+        private void BroadcastProgress(bool isTimeSkip = false)
         {
             float progress = _clock.GetNormalizedTime();
             float gameHour = shiftConfig.GetGameTimeFromProgress(progress);
-            eventChannel.PublishTimeProgress(new TimePayload(progress, gameHour, _phase));
+            eventChannel.PublishTimeProgress(new TimePayload(progress, gameHour, _phase, isTimeSkip));
         }
     }
 }

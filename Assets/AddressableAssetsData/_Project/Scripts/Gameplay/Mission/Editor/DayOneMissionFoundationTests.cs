@@ -392,9 +392,9 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(system.IsObjectiveVisible(lights), Is.False);
         }
 
-        [TestCase("Assets/Scenes/MainScene.unity")]
-        [TestCase("Assets/Scenes/SampleScene.unity")]
-        public void DailyCanSelectionUsesSceneTrashPickups(string scenePath)
+        [TestCase("Assets/Scenes/MainScene.unity", 18)]
+        [TestCase("Assets/Scenes/SampleScene.unity", 11)]
+        public void DailyCanSelectionUsesSceneTrashPickups(string scenePath, int expectedCans)
         {
             Scene scene = EditorSceneManager.OpenPreviewScene(scenePath);
             try
@@ -405,8 +405,13 @@ namespace NightShiftJanitor.Gameplay.Editor
                 GameObject trashItems = FindObject(scene, "TrashItems");
                 Assert.That(trashItems, Is.Not.Null);
                 WorldItemPickup[] cans = trashItems.GetComponentsInChildren<WorldItemPickup>(true);
-                Assert.That(cans.Length, Is.EqualTo(11));
+                Assert.That(cans.Length, Is.EqualTo(expectedCans));
                 Assert.That(cans.All(pickup => pickup.IsSodaCan), Is.True);
+                Assert.That(cans.All(pickup => pickup.GetComponent<Collider>()?.enabled == true &&
+                    !string.IsNullOrEmpty(pickup.InteractionPrompt)), Is.True);
+                if (scenePath == "Assets/Scenes/MainScene.unity")
+                    Assert.That(trashItems.GetComponentsInChildren<TaskInteractable>(true)
+                        .Count(task => task.Objective == ObjectiveId.SweepTrash), Is.EqualTo(3));
                 WorldItemPickup[] otherPickups = scene.GetRootGameObjects()
                     .SelectMany(root => root.GetComponentsInChildren<WorldItemPickup>(true))
                     .Where(pickup => !pickup.transform.IsChildOf(trashItems.transform)).ToArray();
@@ -419,12 +424,24 @@ namespace NightShiftJanitor.Gameplay.Editor
                 bool[] dayOneSelection = cans.Select(pickup => pickup.PersistenceRoot.activeSelf).ToArray();
                 Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(dayOneSelection.Count(active => active)));
 
-                DailyCanTaskSetup.Configure(2, system);
-                Assert.That(objective.Defintion.TargetAmount,
-                    Is.EqualTo(cans.Count(pickup => pickup.PersistenceRoot.activeSelf)));
+                int previousCount = dayOneSelection.Count(active => active);
+                Assert.That(previousCount, Is.InRange(3, expectedCans));
+                for (int day = 2; day <= 5; day++)
+                {
+                    DailyCanTaskSetup.Configure(day, system);
+                    int activeCount = cans.Count(pickup => pickup.PersistenceRoot.activeSelf);
+                    Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(activeCount));
+                    Assert.That(activeCount, Is.InRange(3, expectedCans).And.Not.EqualTo(previousCount));
+                    previousCount = activeCount;
+                }
 
                 DailyCanTaskSetup.Configure(1, system);
                 Assert.That(cans.Select(pickup => pickup.PersistenceRoot.activeSelf), Is.EqualTo(dayOneSelection));
+
+                DailyCanTaskSetup.Configure(1, system, legacySelection: true);
+                Assert.That(cans.Count(pickup => !pickup.IsExpandedCanPoolPosition), Is.EqualTo(11));
+                Assert.That(cans.Any(pickup => pickup.IsExpandedCanPoolPosition && pickup.PersistenceRoot.activeSelf), Is.False);
+                Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(new System.Random(7919 + 11 * 104729).Next(3, 12)));
             }
             finally
             {

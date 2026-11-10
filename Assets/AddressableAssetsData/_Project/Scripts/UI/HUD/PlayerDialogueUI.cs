@@ -34,6 +34,9 @@ namespace NightShiftJanitor.UI
         public static PlayerDialogueUI Show(params string[] lines)
             => ShowSequence(null, lines);
 
+        public static PlayerDialogueUI ShowForSeconds(float seconds, params string[] lines)
+            => ShowSequence(null, null, null, lines, lineSeconds: seconds);
+
         public static PlayerDialogueUI ShowWithCameraTargets(Transform first, Transform second, params string[] lines)
             => ShowSequence(new[] { first, second }, null, null, lines);
 
@@ -60,7 +63,8 @@ namespace NightShiftJanitor.UI
             Vector3[] points,
             bool[] usesPoints,
             string[] lines,
-            IInteractable secondLineInteractable = null)
+            IInteractable secondLineInteractable = null,
+            float lineSeconds = 2f)
         {
             var dialogue = FindAnyObjectByType<PlayerDialogueUI>();
             if (dialogue == null)
@@ -80,7 +84,7 @@ namespace NightShiftJanitor.UI
             dialogue._lookPoints = points;
             dialogue._usesLookPoints = usesPoints;
             dialogue._secondLineInteractable = secondLineInteractable;
-            dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines));
+            dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds));
             return dialogue;
         }
 
@@ -116,7 +120,7 @@ namespace NightShiftJanitor.UI
             _text.raycastTarget = false;
         }
 
-        private IEnumerator Play(string[] lines)
+        private IEnumerator Play(string[] lines, float lineSeconds)
         {
             for (int i = 0; i < lines.Length; i++)
             {
@@ -134,7 +138,7 @@ namespace NightShiftJanitor.UI
                 _currentLine = line;
                 LateUpdate();
                 _group.alpha = 1;
-                yield return new WaitForSeconds(2f);
+                yield return new WaitForSeconds(lineSeconds);
             }
             _group.alpha = 0;
             _text.text = string.Empty;
