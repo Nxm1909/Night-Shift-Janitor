@@ -13,6 +13,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     public sealed class MarceLittleGame : MonoBehaviour
     {
         [SerializeField] private string encounterId = "marce-classroom-game";
+        [SerializeField] private MarceClassroomEncounter classroomEncounter;
         [Tooltip("Index zero is the one-time guide and first angry spawn. Indices 1-6 are subsequent normal positions.")]
         [SerializeField] private GameObject[] characters = new GameObject[7];
         [SerializeField] private LightSwitchInteract classroomSwitch;
@@ -37,7 +38,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _cloudSuppressed;
         private Coroutine _sadJumpscare;
         private Coroutine _angryDeath;
-        public bool CanShowNotification => CanPlay && (IsMarceDayAvailable() || _state.sad || _state.angry);
+        public bool CanShowNotification => classroomEncounter == null && CanPlay && (IsMarceDayAvailable() || _state.sad || _state.angry);
         public float NotificationAlpha => _notificationRemaining > 0f ? Mathf.Clamp01(_notificationRemaining / 0.8f) : 0f;
         public string NotificationText
         {
@@ -53,9 +54,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private MarceGameSaveData _state = new MarceGameSaveData();
         public string EncounterId => encounterId;
-        public bool IsAngry => _state.angry;
-        public bool IsComplete => _state.completed;
-        public bool IsActive => _state.started && !_state.completed && !_state.sad;
+        public bool IsAngry => classroomEncounter != null ? classroomEncounter.IsAngry : _state.angry;
+        public bool IsComplete => classroomEncounter != null ? classroomEncounter.IsComplete : _state.completed;
+        public bool IsActive => classroomEncounter != null ? classroomEncounter.IsActive : _state.started && !_state.completed && !_state.sad;
         public bool IsCloudAbnormalActive => _state.cloudTriggered && _state.angry;
         public int SuccessCount => _state.successes;
         public int MissCount => _state.misses;
@@ -88,6 +89,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Start()
         {
+            if (classroomEncounter != null) return;
             if (player == null)
             {
                 var controller = FindAnyObjectByType<NightShiftJanitor.Core.PlayerController>();
@@ -110,6 +112,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Update()
         {
+            if (classroomEncounter != null) return;
             if (shift != null && shift.CurrentPhase == ShiftPhase.ENDED)
             {
                 HideAll();
@@ -232,7 +235,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             else if (!_state.angry) stress.SetStress(stress.CurrentStress + 5, this);
         }
 
-        public bool CanInteract(int index) => CanPlay && IsMarceDayAvailable() && !_state.sad && !_state.angry && !_state.completed &&
+        public bool CanInteract(int index) => classroomEncounter == null && CanPlay && IsMarceDayAvailable() && !_state.sad && !_state.angry && !_state.completed &&
             _state.visibleIndices.Contains(index);
 
         public bool TryDismiss(int index)
@@ -254,6 +257,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool SetCloudAbnormalActive(bool active, out string rejectionReason)
         {
             rejectionReason = null;
+            if (classroomEncounter != null)
+            {
+                if (active) rejectionReason = "The classroom introduction has no angry Marce encounter.";
+                return !active;
+            }
             if (!active)
             {
                 ResetEncounter();
@@ -358,13 +366,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             StopPresentationRoutines();
             _cloudSuppressed = false;
             _state = new MarceGameSaveData { encounterId = encounterId };
+            if (classroomEncounter != null) classroomEncounter.ResetEncounter();
             _notification = string.Empty;
             _notificationRemaining = 0f;
             HideAll();
             if (sfxSource != null) sfxSource.Stop();
         }
 
-        public MarceGameSaveData CaptureSaveData() => new MarceGameSaveData
+        public MarceGameSaveData CaptureSaveData() => classroomEncounter != null
+            ? classroomEncounter.CaptureSaveData(encounterId)
+            : new MarceGameSaveData
         {
             encounterId = encounterId, lightsUnlocked = _state.lightsUnlocked, started = _state.started,
             hasSpawned = _state.hasSpawned,
@@ -375,6 +386,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool CanRestoreSaveData(MarceGameSaveData data)
         {
+            if (classroomEncounter != null)
+                return data != null && data.encounterId == encounterId && MarceClassroomEncounter.CanRestore(data);
             if (data == null || data.encounterId != encounterId || data.visibleIndices == null ||
                 data.successes < 0 || data.successes > 5 || data.misses < 0 || data.misses > 3 ||
                 (data.angry && !data.cloudTriggered && data.misses != 3) ||
@@ -426,6 +439,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!CanRestoreSaveData(data)) return false;
             ResetEncounter();
+            if (classroomEncounter != null)
+            {
+                classroomEncounter.Restore(data);
+                return true;
+            }
             _state = new MarceGameSaveData
             {
                 encounterId = encounterId, lightsUnlocked = data.lightsUnlocked, started = data.started,

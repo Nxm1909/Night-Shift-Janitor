@@ -17,6 +17,6 @@ MonoBehaviour:
   sunColor: {r: 0.68235296, g: 0.72156864, b: 0.8392157, a: 1}
   sunIntensity: 0.015
   sunRotationX: -90
-  ambientColor: {r: 0.00364232384, g: 0.0050198037, b: 0.00777227506, a: 1}
+  ambientColor: {r: 0.025, g: 0.033, b: 0.048, a: 1}
   fogColor: {r: 0.0015176349, g: 0.0024282159, b: 0.004024717, a: 1}
   fogDensity: 0.027

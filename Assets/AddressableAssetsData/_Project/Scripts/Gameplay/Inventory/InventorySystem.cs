@@ -178,14 +178,28 @@ namespace NightShiftJanitor.Gameplay.Inventory
             _inputs.OnDropItemPressed -= HandleDropItemPressed;
         }
 
-        public bool TryAddItem(ItemDataSO itemData, int amount = 1)
+        public bool TryAddItem(ItemDataSO itemData, int amount = 1) =>
+            TryAddItem(itemData, amount, out _);
+
+        public bool TryAddItemToHand(ItemDataSO itemData)
         {
+            if (!TryAddItem(itemData, 1, out int slotIndex)) return false;
+            activeSlotIndex = slotIndex;
+            HandleHeldItem();
+            OnActiveSlotChanged?.Invoke(slotIndex);
+            return true;
+        }
+
+        private bool TryAddItem(ItemDataSO itemData, int amount, out int slotIndex)
+        {
+            slotIndex = -1;
             EnsureSlotsInitialized();
             for (int i=0; i<slots.Length; i++)
             {
                 if (slots[i].itemData == itemData)
                 {
                     slots[i].Add(amount);
+                    slotIndex = i;
                     OnSlotUpdate?.Invoke(i, slots[i]);
                     return true;
 
@@ -193,6 +207,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 {
                     slots[i].itemData = itemData;
                     slots[i].quantity = amount;
+                    slotIndex = i;
                     OnSlotUpdate?.Invoke(i, slots[i]);
                     return true;
                 }

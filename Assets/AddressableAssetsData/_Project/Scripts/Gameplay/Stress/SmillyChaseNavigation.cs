@@ -22,6 +22,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 var source = new NavMeshBuildSource { area = 0, component = collider };
                 if (collider is MeshCollider mesh && mesh.sharedMesh != null)
                 {
+                    // Runtime baking needs the original mesh geometry and a readable importer.
+                    if (!mesh.sharedMesh.isReadable) continue;
                     source.shape = NavMeshBuildSourceShape.Mesh;
                     source.sourceObject = mesh.sharedMesh;
                     source.transform = collider.transform.localToWorldMatrix;

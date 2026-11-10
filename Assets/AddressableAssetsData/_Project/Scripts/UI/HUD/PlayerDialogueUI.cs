@@ -13,6 +13,7 @@ namespace NightShiftJanitor.UI
     {
         private CanvasGroup _group;
         private TextMeshProUGUI _text;
+        private Image _blackout;
         private Coroutine _sequence;
         private string _currentLine = string.Empty;
         private Transform[] _lookTargets;
@@ -33,6 +34,12 @@ namespace NightShiftJanitor.UI
 
         public static PlayerDialogueUI Show(params string[] lines)
             => ShowSequence(null, lines);
+
+        public static PlayerDialogueUI ShowForSeconds(float seconds, params string[] lines)
+            => ShowSequence(null, null, null, lines, lineSeconds: seconds);
+
+        public static PlayerDialogueUI ShowBlackout(float seconds, string line)
+            => ShowSequence(null, null, null, new[] { line }, lineSeconds: seconds, blackout: true);
 
         public static PlayerDialogueUI ShowWithCameraTargets(Transform first, Transform second, params string[] lines)
             => ShowSequence(new[] { first, second }, null, null, lines);
@@ -60,7 +67,9 @@ namespace NightShiftJanitor.UI
             Vector3[] points,
             bool[] usesPoints,
             string[] lines,
-            IInteractable secondLineInteractable = null)
+            IInteractable secondLineInteractable = null,
+            float lineSeconds = 2f,
+            bool blackout = false)
         {
             var dialogue = FindAnyObjectByType<PlayerDialogueUI>();
             if (dialogue == null)
@@ -76,11 +85,12 @@ namespace NightShiftJanitor.UI
                 dialogue = root.AddComponent<PlayerDialogueUI>();
             }
             dialogue.Clear();
+            if (blackout) dialogue.SetBlackout(true);
             dialogue._lookTargets = targets;
             dialogue._lookPoints = points;
             dialogue._usesLookPoints = usesPoints;
             dialogue._secondLineInteractable = secondLineInteractable;
-            dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines));
+            dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds));
             return dialogue;
         }
 
@@ -116,7 +126,7 @@ namespace NightShiftJanitor.UI
             _text.raycastTarget = false;
         }
 
-        private IEnumerator Play(string[] lines)
+        private IEnumerator Play(string[] lines, float lineSeconds)
         {
             for (int i = 0; i < lines.Length; i++)
             {
@@ -134,7 +144,7 @@ namespace NightShiftJanitor.UI
                 _currentLine = line;
                 LateUpdate();
                 _group.alpha = 1;
-                yield return new WaitForSeconds(2f);
+                yield return new WaitForSeconds(lineSeconds);
             }
             _group.alpha = 0;
             _text.text = string.Empty;
@@ -145,6 +155,7 @@ namespace NightShiftJanitor.UI
             if (_secondLineInteractable != null)
                 FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
             _secondLineInteractable = null;
+            SetBlackout(false);
             _sequence = null;
         }
 
@@ -159,8 +170,34 @@ namespace NightShiftJanitor.UI
             if (_secondLineInteractable != null)
                 FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
             _secondLineInteractable = null;
+            SetBlackout(false);
             if (_group != null) _group.alpha = 0;
             if (_text != null) _text.text = string.Empty;
+        }
+
+        private void SetBlackout(bool visible)
+        {
+            if (_blackout == null)
+            {
+                if (!visible) return;
+                var background = new GameObject("Dialogue Blackout", typeof(RectTransform), typeof(Image));
+                _blackout = background.GetComponent<Image>();
+                _blackout.color = Color.black;
+                _blackout.raycastTarget = false;
+                var rect = _blackout.rectTransform;
+                rect.SetParent(transform, false);
+                rect.SetAsFirstSibling();
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+
+            _blackout.gameObject.SetActive(visible);
+            var frame = (RectTransform)_group.transform;
+            frame.anchorMin = frame.anchorMax = new Vector2(0.5f, visible ? 0.5f : 0f);
+            frame.anchoredPosition = visible ? Vector2.zero : new Vector2(0, 220);
+            frame.sizeDelta = visible ? new Vector2(1160, 160) : new Vector2(860, 104);
+            frame.GetComponent<Image>().enabled = !visible;
         }
 
         private void OnDisable() => Clear();

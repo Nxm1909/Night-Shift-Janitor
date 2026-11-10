@@ -9,6 +9,8 @@ namespace NightShiftJanitor.Rendering
         [SerializeField] private Light source;
         [SerializeField] private NightShiftJanitor.Gameplay.LightSwitchInteract owner;
         [SerializeField] private Renderer[] surfaces;
+        [SerializeField] private Light ceilingFill;
+        [SerializeField, Min(0f)] private float ceilingFillIntensityRatio = 0.1f;
         private MaterialPropertyBlock _block;
         private Color[][] _baseColors;
         private Color[][] _emissions;
@@ -47,6 +49,16 @@ namespace NightShiftJanitor.Rendering
             // An event restoring a cached light state must not override the player's off switch.
             if (owner != null && !owner.LightsOn && source != null) source.enabled = false;
             bool on = source != null && source.isActiveAndEnabled && source.intensity > .001f;
+            if (ceilingFill != null)
+            {
+                if (ceilingFill.enabled != on) ceilingFill.enabled = on;
+                if (on)
+                {
+                    float intensity = source.intensity * ceilingFillIntensityRatio;
+                    if (!Mathf.Approximately(ceilingFill.intensity, intensity))
+                        ceilingFill.intensity = intensity;
+                }
+            }
             if (_lastOn == on && on) return;
             _lastOn = on;
             for (int i = 0; i < surfaces.Length; i++)

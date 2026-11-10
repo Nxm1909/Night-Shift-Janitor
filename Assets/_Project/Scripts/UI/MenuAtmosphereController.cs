@@ -9,44 +9,24 @@ namespace NightShiftJanitor.UI
     [DisallowMultipleComponent]
     public sealed class MenuAtmosphereController : MonoBehaviour
     {
-        private enum ActorKind { Snatcher, Smilly, Marce }
-        private ActorKind? _lastCueActor;
-
-        private struct MusicCue
-        {
-            public readonly float StartSeconds;
-            public readonly float EndSeconds;
-
-            public MusicCue(float startSeconds, float endSeconds)
-            {
-                StartSeconds = startSeconds;
-                EndSeconds = endSeconds;
-            }
-        }
+        private enum ActorKind { Snatcher, Smilly, MarceNormal, MarceRage }
+        private ActorKind? _lastActor;
 
         // Seconds after the music cut at which the dying screen toggles: off, on, off, on, then stays off.
         private static readonly float[] ScreenOffFlickerToggles = { 0.06f, 0.11f, 0.19f, 0.23f };
-
-        private static readonly MusicCue[] MusicCues =
-        {
-            new MusicCue(31f, 32f),
-            new MusicCue(37f, 38f),
-            new MusicCue(42f, 44f),
-            new MusicCue(92f, 94f),
-            new MusicCue(111f, 112f)
-        };
 
         [Header("Shared")]
         [SerializeField] private Camera menuCamera;
         [SerializeField, Range(0.1f, 1f)] private float darkenMultiplier = 0.62f;
         [SerializeField, Range(0f, 2f)] private float cameraSwayDegrees = 0.65f;
         [SerializeField, Range(0f, 1f)] private float flickerFadeAlpha = 0.85f;
-        [SerializeField] private Vector2 actorHoldSeconds = new Vector2(0.2f, 0.35f);
+        [SerializeField, Min(1f)] private float flickerIntervalSeconds = 10f;
+        [SerializeField] private Vector2 actorHoldSeconds = new Vector2(2f, 3.5f);
         [SerializeField] private Vector2Int actorFlickerPulses = new Vector2Int(2, 4);
-        [Tooltip("Chance that a music cue reveals a monster; other cues only flicker the lights.")]
-        [SerializeField, Range(0f, 1f)] private float cueRevealChance = 0.5f;
-        [Tooltip("Minimum real seconds between two monster reveals, so clustered cues show at most one.")]
-        [SerializeField, Min(0f)] private float minSecondsBetweenReveals = 15f;
+        [Tooltip("Chance that a periodic flicker reveals a character.")]
+        [SerializeField, Range(0f, 1f)] private float actorRevealChance = 0.5f;
+        [Tooltip("Minimum real seconds between two character reveals.")]
+        [SerializeField, Min(0f)] private float minSecondsBetweenReveals = 8f;
         [Tooltip("Music time where the title track cuts to silence (measured at 116.00 s); the menu flickers off here until the loop restarts.")]
         [SerializeField, Min(0f)] private float screenOffStartSeconds = 116f;
         [SerializeField, Min(0f)] private float actorFillIntensity = 0.45f;
@@ -56,22 +36,9 @@ namespace NightShiftJanitor.UI
         [SerializeField] private GameObject snatcherVisual;
         [SerializeField] private RuntimeAnimatorController snatcherAnimator;
         [SerializeField] private Material snatcherMaterial;
-        [SerializeField] private Rect[] snatcherViewportRegions =
-        {
-            new Rect(0.4795f, 0.3973f, 0.0322f, 0.0842f),
-            new Rect(0.5423f, 0.0886f, 0.1144f, 0.4948f)
-        };
-        [SerializeField] private Vector2 snatcherFarDepth = new Vector2(11f, 15f);
-        [SerializeField] private Vector2 snatcherNearDepth = new Vector2(4.5f, 7f);
-        [SerializeField, Min(0.1f)] private float snatcherScale = 1.5f;
-        [SerializeField] private string[] snatcherFarPoses =
-        {
-            "WA_Pose_00_Weep", "WA_Pose_01_Lurk", "WA_Pose_02_Crawl", "WA_Pose_03_Stalk"
-        };
-        [SerializeField] private string[] snatcherNearPoses =
-        {
-            "WA_Pose_04_Charge", "WA_Pose_05_Lunge", "WA_Pose_06_Snatch"
-        };
+        [SerializeField] private Vector3 snatcherDoorPosition = new Vector3(-574.98f, 5.9f, 3.75f);
+        [SerializeField, Min(0.1f)] private float snatcherScale = 3.1f;
+        [SerializeField] private string snatcherPose = "WA_Pose_01_Lurk";
 
         [Header("Smilly ceiling reveal")]
         [SerializeField] private GameObject smillyVisual;
@@ -82,31 +49,12 @@ namespace NightShiftJanitor.UI
         [SerializeField, Min(0.1f)] private float smillyCeilingDepth = 5.5f;
         [SerializeField, Min(0.1f)] private float smillyCeilingScale = 1.5f;
 
-        [Header("Marce peeking")]
-        [SerializeField] private GameObject marceVisual;
-        [SerializeField] private RuntimeAnimatorController marceAnimator;
-        [SerializeField] private Material marceBearMaterial;
-        [SerializeField] private Material marceBodyMaterial;
-        [SerializeField] private Material marceHeadMaterial;
-        [SerializeField, Min(0f)] private float marceBearFillIntensity = 0.5f;
-        [SerializeField, Min(0.1f)] private float marceBearFillRange = 1.2f;
-        [SerializeField] private Rect[] marcePeekRegions =
-        {
-            new Rect(0.4795f, 0.3973f, 0.0322f, 0.0842f),
-            new Rect(0.5423f, 0.0886f, 0.1144f, 0.4948f)
-        };
-        [SerializeField] private Vector2 marceLeftAnchor = new Vector2(0.42f, 0.36f);
-        [SerializeField] private float marceLeftDepth = 7.2f;
-        [SerializeField] private float marceLeftRoll = 55f;
-        [SerializeField] private Vector2 marceRightAnchor = new Vector2(0.665f, 0.30f);
-        [SerializeField] private float marceRightDepth = 6f;
-        [SerializeField] private float marceRightRoll = -18f;
-        [SerializeField] private Vector2 marceRightPeekPoint = new Vector2(0.605f, 0.40f);
-        [SerializeField] private Vector2 marcePeekYaw = new Vector2(0f, 6f);
-        [SerializeField] private float marceFacingYawOffset = 0f;
-        [SerializeField] private Vector2 marceLeftRevealPoint = new Vector2(0.46f, 0.4394f);
-        [SerializeField] private Vector2 marceRightRevealPoint = new Vector2(0.905f, 0.3387f);
-        [SerializeField, Min(0f)] private float marceFaceFillIntensity = 0.9f;
+        [Header("Marce floor reveal")]
+        [SerializeField] private GameObject marceNormalVisual;
+        [SerializeField] private GameObject marceRageVisual;
+        [SerializeField] private Vector2 marceViewportX = new Vector2(0.66f, 0.82f);
+        [SerializeField] private Vector2 marceDepth = new Vector2(7.2f, 8f);
+        [SerializeField, Min(0f)] private float marceFaceFillIntensity = 0.28f;
         [SerializeField, Min(0.1f)] private float marceFaceFillRange = 1.4f;
 
         private readonly List<LightState> _lights = new List<LightState>();
@@ -119,10 +67,6 @@ namespace NightShiftJanitor.UI
         private Coroutine _actorRoutine;
         private float _lastRevealTime = float.NegativeInfinity;
         private MenuMusicTimeline _musicTimeline;
-        private int _scheduledCueSession = int.MinValue;
-        private int _scheduledCueLoop = int.MinValue;
-        private readonly float[] _cueRevealTimes = new float[5];
-        private readonly int[] _cueConsumedLoops = { int.MinValue, int.MinValue, int.MinValue, int.MinValue, int.MinValue };
         private bool _menuVisible;
         private bool _cameraPoseCached;
         private Vector3 _cameraStartLocalPosition;
@@ -168,6 +112,7 @@ namespace NightShiftJanitor.UI
             _cameraStartLocalPosition = menuCamera.transform.localPosition;
             _cameraStartLocalRotation = menuCamera.transform.localRotation;
             _cameraPoseCached = true;
+            _lastRevealTime = float.NegativeInfinity;
             CacheAndDimVisibleLights();
             _routine = StartCoroutine(AtmosphereLoop());
         }
@@ -190,7 +135,7 @@ namespace NightShiftJanitor.UI
             _lights.Clear();
             foreach (Light lightSource in FindObjectsByType<Light>(FindObjectsSortMode.None))
             {
-                if (lightSource == null || lightSource.type == LightType.Rectangle || lightSource.type == LightType.Directional) continue;
+                if (lightSource == null || !lightSource.isActiveAndEnabled || lightSource.type == LightType.Rectangle || lightSource.type == LightType.Directional) continue;
                 Vector3 view = menuCamera.WorldToViewportPoint(lightSource.transform.position);
                 if (view.z <= 0f || view.x < -0.15f || view.x > 1.15f || view.y < -0.2f || view.y > 1.2f) continue;
                 if (Vector3.Distance(menuCamera.transform.position, lightSource.transform.position) > 35f) continue;
@@ -202,84 +147,38 @@ namespace NightShiftJanitor.UI
 
         private IEnumerator AtmosphereLoop()
         {
+            float nextFlicker = Time.unscaledTime + flickerIntervalSeconds;
             while (_menuVisible)
             {
-                if (_musicTimeline == null || !_musicTimeline.IsRunning)
-                {
-                    SetScreenOff(false);
-                    CancelActorReveal();
-                    yield return null;
-                    continue;
-                }
-
-                int session = _musicTimeline.SessionId;
-                int loop = _musicTimeline.LoopIndex;
-                float musicTime = _musicTimeline.PlaybackSeconds;
-                if (session != _scheduledCueSession || loop != _scheduledCueLoop)
-                    ScheduleCueTimes(session, loop);
-
-                bool screenOff = IsScreenOff(musicTime);
+                bool screenOff = _musicTimeline != null && _musicTimeline.IsRunning
+                    && IsScreenOff(_musicTimeline.PlaybackSeconds);
                 SetScreenOff(screenOff);
                 if (screenOff)
                 {
-                    CancelActorReveal();
-                    yield return null;
-                    continue;
+                    if (_actorRoutine != null) CancelActorReveal();
                 }
-
-                for (int i = 0; i < MusicCues.Length; i++)
+                else if (_actorRoutine == null && Time.unscaledTime >= nextFlicker)
                 {
-                    if (_cueConsumedLoops[i] == loop) continue;
-
-                    MusicCue cue = MusicCues[i];
-                    if (musicTime >= cue.EndSeconds)
-                    {
-                        _cueConsumedLoops[i] = loop;
-                        continue;
-                    }
-
-                    if (musicTime < _cueRevealTimes[i]) continue;
-                    _cueConsumedLoops[i] = loop;
-                    if (_actorRoutine == null)
-                    {
-                        // Most cues stay light-only so a monster sighting remains rare and unpredictable.
-                        bool reveal = Time.unscaledTime - _lastRevealTime >= minSecondsBetweenReveals
-                            && Random.value < cueRevealChance;
-                        if (reveal) _lastRevealTime = Time.unscaledTime;
-                        _actorRoutine = StartCoroutine(RevealCueActor(reveal ? ChooseCueActor() : (ActorKind?)null));
-                    }
+                    nextFlicker = Time.unscaledTime + Mathf.Max(1f, flickerIntervalSeconds);
+                    bool reveal = Time.unscaledTime - _lastRevealTime >= minSecondsBetweenReveals
+                        && Random.value < actorRevealChance;
+                    if (reveal) _lastRevealTime = Time.unscaledTime;
+                    _actorRoutine = StartCoroutine(PlayFlicker(reveal ? ChooseActor() : (ActorKind?)null));
                 }
-
                 yield return null;
             }
         }
 
-        private void ScheduleCueTimes(int session, int loop)
+        private ActorKind ChooseActor()
         {
-            if (session != _scheduledCueSession)
-                for (int i = 0; i < _cueConsumedLoops.Length; i++)
-                    _cueConsumedLoops[i] = int.MinValue;
-
-            _scheduledCueSession = session;
-            _scheduledCueLoop = loop;
-            for (int i = 0; i < MusicCues.Length; i++)
-            {
-                MusicCue cue = MusicCues[i];
-                float jitter = Mathf.Min(0.3f, Mathf.Max(0f, cue.EndSeconds - cue.StartSeconds - 0.05f));
-                _cueRevealTimes[i] = cue.StartSeconds + Random.Range(0f, jitter);
-            }
+            const int actorCount = (int)ActorKind.MarceRage + 1;
+            int index = Random.Range(0, _lastActor.HasValue ? actorCount - 1 : actorCount);
+            if (_lastActor.HasValue && index >= (int)_lastActor.Value) index++;
+            _lastActor = (ActorKind)index;
+            return _lastActor.Value;
         }
 
-        private ActorKind ChooseCueActor()
-        {
-            // Choose either of the other two actors uniformly, including across music loops.
-            int index = Random.Range(0, _lastCueActor.HasValue ? 2 : 3);
-            if (_lastCueActor.HasValue && index >= (int)_lastCueActor.Value) index++;
-            _lastCueActor = (ActorKind)index;
-            return _lastCueActor.Value;
-        }
-
-        private IEnumerator RevealCueActor(ActorKind? kind)
+        private IEnumerator PlayFlicker(ActorKind? kind)
         {
             if (!_menuVisible)
             {
@@ -289,14 +188,8 @@ namespace NightShiftJanitor.UI
             }
 
             if (kind.HasValue) SpawnActor(kind.Value);
-            if (kind.HasValue && _actorRoot == null)
-            {
-                _actorRoutine = null;
-                yield return null;
-                yield break;
-            }
 
-            // Keep one selected actor visible through the cue's flicker, then hold it briefly.
+            // Keep one selected actor visible through the flicker, then leave it visible for a few seconds.
             SetFlickerDark(false);
             RestoreDimmedLights();
             yield return new WaitForSecondsRealtime(Random.Range(0.12f, 0.2f));
@@ -318,8 +211,8 @@ namespace NightShiftJanitor.UI
             {
                 SetFlickerDark(false);
                 RestoreDimmedLights();
-                float holdMin = Mathf.Clamp(Mathf.Min(actorHoldSeconds.x, actorHoldSeconds.y), 0.2f, 0.35f);
-                float holdMax = Mathf.Clamp(Mathf.Max(actorHoldSeconds.x, actorHoldSeconds.y), holdMin, 0.35f);
+                float holdMin = Mathf.Max(0f, Mathf.Min(actorHoldSeconds.x, actorHoldSeconds.y));
+                float holdMax = Mathf.Max(holdMin, Mathf.Max(actorHoldSeconds.x, actorHoldSeconds.y));
                 yield return new WaitForSecondsRealtime(Random.Range(holdMin, holdMax));
             }
 
@@ -334,7 +227,8 @@ namespace NightShiftJanitor.UI
             {
                 case ActorKind.Snatcher: SpawnSnatcher(); break;
                 case ActorKind.Smilly: SpawnSmilly(); break;
-                case ActorKind.Marce: SpawnMarce(); break;
+                case ActorKind.MarceNormal: SpawnMarce(marceNormalVisual); break;
+                case ActorKind.MarceRage: SpawnMarce(marceRageVisual); break;
             }
         }
 
@@ -348,20 +242,15 @@ namespace NightShiftJanitor.UI
                 foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
                     renderer.sharedMaterial = snatcherMaterial;
 
-            bool near = Random.value >= 0.5f;
-            Rect region = GetSnatcherRegion(near ? 1 : 0);
-            Vector2 viewport = RegionPoint(region);
-            float depth = Random.Range(near ? snatcherNearDepth.x : snatcherFarDepth.x,
-                near ? snatcherNearDepth.y : snatcherFarDepth.y);
-            string pose = Pick(near ? snatcherNearPoses : snatcherFarPoses);
-
-            // Keep Snatcher's body facing the menu viewer; its head bone is aligned below too.
-            PlaceActor(viewport, depth, snatcherScale, 0f);
-            ConfigureAnimator(actor, snatcherAnimator, pose, false, 0f, 0f);
+            _actorRoot.transform.position = snatcherDoorPosition;
+            _actorRoot.transform.localScale = Vector3.one * snatcherScale;
+            ConfigureAnimator(actor, snatcherAnimator, snatcherPose, false, 0f, 0f);
             FaceActorTowardCamera(Quaternion.identity);
+            Transform head = null;
             foreach (Transform bone in actor.GetComponentsInChildren<Transform>())
             {
                 if (bone.name != "mixamorig:Head") continue;
+                head = bone;
                 Vector3 forward = Vector3.ProjectOnPlane(bone.forward, Vector3.up);
                 Vector3 target = Vector3.ProjectOnPlane(menuCamera.transform.position - bone.position, Vector3.up);
                 if (forward.sqrMagnitude > 0.0001f && target.sqrMagnitude > 0.0001f)
@@ -369,7 +258,10 @@ namespace NightShiftJanitor.UI
                         * _actorRoot.transform.rotation;
                 break;
             }
-            GroundActor();
+            if (head != null)
+                _actorRoot.transform.position += Vector3.ProjectOnPlane(snatcherDoorPosition - head.position, Vector3.up);
+            if (!GroundActor()) { ClearActor(); return; }
+            if (head != null) AddFaceFill(head.position, 1.2f, 0.3f);
             SetActorVisible(true);
         }
 
@@ -440,33 +332,21 @@ namespace NightShiftJanitor.UI
                 _actorRoot.transform.position += Vector3.down * (highest - _smillyCeilingY);
         }
 
-        private void SpawnMarce()
+        private void SpawnMarce(GameObject source)
         {
-            if (marceVisual == null) return;
-            GameObject actor = CreateActorVisual(marceVisual);
-            if (actor == null) return;
+            if (source == null) return;
+            GameObject actor = CreateActorVisual(source);
+            Animator animator = actor.GetComponentInChildren<Animator>();
+            if (animator != null)
+                ConfigureAnimator(animator.gameObject, animator.runtimeAnimatorController, "Pose", false, 0f, 0f);
 
-            ApplyMarceMaterials(actor);
-            int regionIndex = marcePeekRegions != null && marcePeekRegions.Length > 0
-                ? Random.Range(0, Mathf.Min(2, marcePeekRegions.Length))
-                : 0;
-            Rect region = marcePeekRegions != null && marcePeekRegions.Length > 0
-                ? marcePeekRegions[regionIndex]
-                : new Rect(0.4795f, 0.3973f, 0.0322f, 0.0842f);
-            float depth = regionIndex == 0 ? marceLeftDepth : Mathf.Min(marceRightDepth, 4.2f);
-            float yaw = Random.Range(marcePeekYaw.x, marcePeekYaw.y);
-
-            // Establish the pose first; frame the head while keeping the feet on the floor.
-            PlaceActorEuler(region.center, depth, 1f, new Vector3(0f, yaw, 0f));
-            FaceMarceTowardCamera();
-            ConfigureAnimator(actor, marceAnimator, "Holding Bear", false, 0f, 0f);
-            ApplyMarceBearRig(actor);
-            AddMarceBearFill(actor);
-            AddMarceFaceFill(actor, marceFaceFillRange, marceFaceFillIntensity * 0.5f);
+            var viewport = new Vector2(Random.Range(marceViewportX.x, marceViewportX.y), 0.5f);
+            PlaceActorEuler(viewport, Random.Range(marceDepth.x, marceDepth.y), 1.5f, Vector3.zero);
+            FaceActorTowardCamera(Quaternion.identity);
+            if (!GroundActor()) { ClearActor(); return; }
+            _actorRoot.GetComponent<Light>().enabled = false;
+            AddMarceFaceFill(actor, marceFaceFillRange, marceFaceFillIntensity);
             SetActorVisible(true);
-            Vector2 reveal = regionIndex == 0 ? marceLeftRevealPoint : marceRightRevealPoint;
-            if (regionIndex != 0) reveal.y = 0.58f;
-            FrameGroundedMarce(actor, reveal, depth);
         }
 
         private bool TryActorBounds(out Bounds bounds)
@@ -525,156 +405,30 @@ namespace NightShiftJanitor.UI
             return true;
         }
 
-        private void FrameGroundedMarce(GameObject actor, Vector2 reveal, float depth)
-        {
-            if (!TryFloorHeight(out float floor) || !TryActorBounds(out Bounds bounds)) return;
-            Renderer head = null;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>())
-                if (renderer.name == "Ymr-Head") { head = renderer; break; }
-            if (head == null) { GroundActor(); return; }
-
-            Vector3 headTop = head.bounds.center;
-            headTop.y = head.bounds.max.y;
-            float desiredHeadY = menuCamera.ViewportToWorldPoint(new Vector3(reveal.x, reveal.y, depth)).y;
-            float height = Mathf.Max(0.01f, headTop.y - bounds.min.y);
-            float scale = Mathf.Clamp((desiredHeadY - floor) / height, 1f, 3f);
-            _actorRoot.transform.localScale *= scale;
-            GroundActor();
-            FaceMarceTowardCamera();
-
-            // Only move across the floor to align the head: never lift the feet to fit a viewport rectangle.
-            Vector3 headCenter = GetRendererCenter(head);
-            float headDepth = menuCamera.WorldToViewportPoint(headCenter).z;
-            Vector3 desired = menuCamera.ViewportToWorldPoint(new Vector3(reveal.x,
-                menuCamera.WorldToViewportPoint(headCenter).y, headDepth));
-            _actorRoot.transform.position += Vector3.ProjectOnPlane(desired - headCenter, Vector3.up);
-            FaceMarceTowardCamera();
-            GroundActor();
-        }
-
-        private void FaceMarceTowardCamera()
-        {
-            if (_actorRoot == null) return;
-            Vector3 direction = menuCamera.transform.position - _actorRoot.transform.position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude < 0.0001f) return;
-            _actorRoot.transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up)
-                * Quaternion.Euler(0f, marceFacingYawOffset, 0f);
-        }
-        private void AlignMarceHeadToRegion(GameObject actor, Rect region, float depth)
-        {
-            if (_actorRoot == null || actor == null) return;
-            Renderer head = null;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-                if (renderer.name == "Ymr-Head") { head = renderer; break; }
-            if (head == null) return;
-
-            Bounds bounds = head.bounds;
-            float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
-            float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(
-                    (i & 1) == 0 ? -1f : 1f,
-                    (i & 2) == 0 ? -1f : 1f,
-                    (i & 4) == 0 ? -1f : 1f));
-                Vector3 viewport = menuCamera.WorldToViewportPoint(corner);
-                minX = Mathf.Min(minX, viewport.x);
-                minY = Mathf.Min(minY, viewport.y);
-                maxX = Mathf.Max(maxX, viewport.x);
-                maxY = Mathf.Max(maxY, viewport.y);
-            }
-
-            float targetX = region.center.x;
-            float targetY = region.center.y;
-            Vector3 current = menuCamera.ViewportToWorldPoint(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, depth));
-            Vector3 target = menuCamera.ViewportToWorldPoint(new Vector3(targetX, targetY, depth));
-            _actorRoot.transform.position += target - current;
-        }
-
-        private void AlignMarceHeadToPoint(GameObject actor, Vector2 viewport, float depth)
-        {
-            if (_actorRoot == null || actor == null) return;
-            Renderer head = null;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-                if (renderer.name == "Ymr-Head") { head = renderer; break; }
-            if (head == null) return;
-
-            Vector3 target = menuCamera.ViewportToWorldPoint(new Vector3(viewport.x, viewport.y, depth));
-            Vector3 current = menuCamera.ViewportToWorldPoint(menuCamera.WorldToViewportPoint(head.bounds.center));
-            _actorRoot.transform.position += target - current;
-        }
-
         private void AddMarceFaceFill(GameObject actor, float fillRange, float fillIntensity)
         {
             if (_actorRoot == null || fillIntensity <= 0f) return;
             Renderer head = null;
             foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
             {
-                if (renderer.name == "Ymr-Head") { head = renderer; break; }
+                if (string.Equals(renderer.name, "Ymr-Head", System.StringComparison.OrdinalIgnoreCase)) { head = renderer; break; }
             }
             if (head == null) return;
 
-            GameObject fillObject = new GameObject("MarceFaceFill");
+            AddFaceFill(head.bounds.center, fillRange, fillIntensity);
+        }
+
+        private void AddFaceFill(Vector3 facePosition, float fillRange, float fillIntensity)
+        {
+            GameObject fillObject = new GameObject("MenuActorFaceFill");
             fillObject.transform.SetParent(_actorRoot.transform, true);
-            fillObject.transform.position = head.bounds.center + head.transform.forward * 0.25f;
+            fillObject.transform.position = facePosition + (menuCamera.transform.position - facePosition).normalized * 0.35f;
             Light fill = fillObject.AddComponent<Light>();
             fill.type = LightType.Point;
             fill.color = new Color(1f, 0.9f, 0.78f);
             fill.intensity = Mathf.Max(0f, fillIntensity);
             fill.range = Mathf.Max(0.1f, fillRange);
             fill.shadows = LightShadows.None;
-        }
-
-        private static void ApplyMarceBearRig(GameObject actor)
-        {
-            Transform rig = actor.transform.Find("Hmb-Rig-Body");
-            if (rig == null) return;
-            rig.localPosition = new Vector3(0f, 0.84f, 0.13f);
-            rig.localEulerAngles = new Vector3(285f, 180f, 180f);
-            rig.localScale = new Vector3(0.9f, 0.9f, 0.9f);
-        }
-
-        private void AddMarceBearFill(GameObject actor)
-        {
-            if (_actorRoot == null || marceBearFillIntensity <= 0f) return;
-            Renderer bear = null;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-            {
-                if (renderer.name == "Hmb") { bear = renderer; break; }
-            }
-            if (bear == null) return;
-
-            GameObject fillObject = new GameObject("MarceBearFill");
-            fillObject.transform.SetParent(_actorRoot.transform, true);
-            fillObject.transform.position = bear.bounds.center;
-            Light fill = fillObject.AddComponent<Light>();
-            fill.type = LightType.Point;
-            fill.color = new Color(1f, 0.87f, 0.72f);
-            fill.intensity = Mathf.Max(0f, marceBearFillIntensity);
-            fill.range = Mathf.Max(0.1f, marceBearFillRange);
-            fill.shadows = LightShadows.None;
-        }
-
-        private void ApplyMarceMaterials(GameObject actor)
-        {
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-            {
-                switch (renderer.name)
-                {
-                    case "Hmb":
-                        if (marceBearMaterial != null) renderer.sharedMaterial = marceBearMaterial;
-                        break;
-                    case "YMr-Body":
-                        if (marceBodyMaterial != null) renderer.sharedMaterial = marceBodyMaterial;
-                        break;
-                    case "Ymr-Hair":
-                    case "Ymr-Head":
-                    case "Ymr-Inside":
-                        if (marceHeadMaterial != null) renderer.sharedMaterial = marceHeadMaterial;
-                        break;
-                }
-            }
         }
 
         private GameObject CreateActorVisual(GameObject source)
@@ -716,11 +470,6 @@ namespace NightShiftJanitor.UI
             }
         }
 
-        private void PlaceActor(Vector2 viewport, float depth, float scale, float yawOffset)
-        {
-            PlaceActorEuler(viewport, depth, scale, new Vector3(0f, 180f + yawOffset, 0f));
-        }
-
         private void PlaceActorEuler(Vector2 viewport, float depth, float scale, Vector3 euler)
         {
             if (_actorRoot == null) return;
@@ -728,48 +477,6 @@ namespace NightShiftJanitor.UI
             _actorRoot.transform.localPosition = menuCamera.transform.InverseTransformPoint(world);
             _actorRoot.transform.localRotation = Quaternion.Euler(euler);
             _actorRoot.transform.localScale = Vector3.one * scale;
-        }
-
-        private void AlignActorHead(GameObject actor, Vector2 viewport, float depth)
-        {
-            if (_actorRoot == null || actor == null) return;
-            Renderer head = null;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-            {
-                if (renderer.name == "Ymr-Head") { head = renderer; break; }
-            }
-            if (head == null) return;
-            Vector3 target = menuCamera.ViewportToWorldPoint(new Vector3(viewport.x, viewport.y, depth));
-            _actorRoot.transform.position += target - GetRendererCenter(head);
-        }
-
-        private static Vector3 GetRendererCenter(Renderer renderer)
-        {
-            if (renderer is SkinnedMeshRenderer skinned)
-            {
-                Mesh baked = new Mesh();
-                skinned.BakeMesh(baked, true);
-                Vector3 center = skinned.transform.TransformPoint(baked.bounds.center);
-                Destroy(baked);
-                return center;
-            }
-            return renderer.bounds.center;
-        }
-
-        private void CenterActorOnViewport(Vector2 viewport, float depth)
-        {
-            if (_actorRoot == null || _actorRenderers.Count == 0) return;
-            Bounds bounds = _actorRenderers[0] != null ? _actorRenderers[0].bounds : default;
-            bool hasBounds = _actorRenderers[0] != null;
-            for (int i = 1; i < _actorRenderers.Count; i++)
-            {
-                if (_actorRenderers[i] == null) continue;
-                if (!hasBounds) { bounds = _actorRenderers[i].bounds; hasBounds = true; }
-                else bounds.Encapsulate(_actorRenderers[i].bounds);
-            }
-            if (!hasBounds) return;
-            Vector3 target = menuCamera.ViewportToWorldPoint(new Vector3(viewport.x, viewport.y, depth));
-            _actorRoot.transform.position += target - bounds.center;
         }
 
         private static void ConfigureAnimator(GameObject actor, RuntimeAnimatorController controller, string state, bool loop, float speed, float normalizedStart)
@@ -788,26 +495,6 @@ namespace NightShiftJanitor.UI
             animator.speed = loop ? speed : 0f;
         }
 
-        private Rect GetSnatcherRegion(int index)
-        {
-            if (snatcherViewportRegions == null || snatcherViewportRegions.Length == 0)
-                return new Rect(0.45f, 0.30f, 0.10f, 0.25f);
-            return snatcherViewportRegions[Mathf.Clamp(index, 0, snatcherViewportRegions.Length - 1)];
-        }
-
-        private static Vector2 RegionPoint(Rect region)
-        {
-            return new Vector2(
-                Mathf.Lerp(region.xMin, region.xMax, Random.Range(0.3f, 0.7f)),
-                Mathf.Lerp(region.yMin, region.yMax, Random.Range(0.3f, 0.7f)));
-        }
-
-        private static string Pick(string[] values)
-        {
-            if (values == null || values.Length == 0) return null;
-            return values[Random.Range(0, values.Length)];
-        }
-
         private void SetActorVisible(bool visible)
         {
             foreach (Renderer renderer in _actorRenderers)
@@ -817,7 +504,11 @@ namespace NightShiftJanitor.UI
         private void ClearActor()
         {
             _smillyCeilingActive = false;
-            if (_actorRoot != null) Destroy(_actorRoot);
+            if (_actorRoot != null)
+            {
+                _actorRoot.SetActive(false);
+                Destroy(_actorRoot);
+            }
             _actorRoot = null;
             _actorInstance = null;
             _actorRenderers.Clear();

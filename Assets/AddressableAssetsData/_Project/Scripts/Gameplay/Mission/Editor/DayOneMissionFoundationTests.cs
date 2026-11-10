@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Stress;
@@ -115,19 +116,14 @@ namespace NightShiftJanitor.Gameplay.Editor
 
                 GameObject trashItems = FindObject(scene, "TrashItems");
                 Assert.That(trashItems, Is.Not.Null);
-                Assert.That(trashItems.transform.childCount, Is.EqualTo(8));
-                foreach (Transform child in trashItems.transform)
+                TaskInteractable[] sweepTasks = trashItems.GetComponentsInChildren<TaskInteractable>(true)
+                    .Where(task => task.Objective == ObjectiveId.SweepTrash).ToArray();
+                Assert.That(sweepTasks.Length, Is.GreaterThanOrEqualTo(3));
+                foreach (TaskInteractable task in sweepTasks)
                 {
-                    TaskInteractable[] tasks = child.GetComponents<TaskInteractable>();
-                    Assert.That(tasks.Length, Is.EqualTo(1), child.name);
-                    TaskInteractable task = tasks[0];
-                    Assert.That(task, Is.Not.Null, child.name);
-                    Assert.That(child.GetComponent<WorldItemPickup>(), Is.Null, child.name);
-                    SerializedObject serializedTask = new(task);
-                    Assert.That(serializedTask.FindProperty("objectiveId").intValue,
-                        Is.EqualTo((int)ObjectiveId.SweepTrash), child.name);
-                    Assert.That(serializedTask.FindProperty("requiredItem").objectReferenceValue,
-                        Is.Not.Null, child.name);
+                    Assert.That(task.GetComponent<WorldItemPickup>(), Is.Null, task.name);
+                    Assert.That(new SerializedObject(task).FindProperty("requiredItem").objectReferenceValue,
+                        Is.Not.Null, task.name);
                 }
 
                 int wiredSwitches = 0;
@@ -394,6 +390,63 @@ namespace NightShiftJanitor.Gameplay.Editor
             snapshot.objectives.Find(item => item.objectiveId == (int)ObjectiveId.CleanBlood).progress = 0f;
             Assert.That(system.RestoreSaveData(snapshot), Is.True);
             Assert.That(system.IsObjectiveVisible(lights), Is.False);
+        }
+
+        [TestCase("Assets/Scenes/MainScene.unity", 18)]
+        [TestCase("Assets/Scenes/SampleScene.unity", 11)]
+        public void DailyCanSelectionUsesSceneTrashPickups(string scenePath, int expectedCans)
+        {
+            Scene scene = EditorSceneManager.OpenPreviewScene(scenePath);
+            try
+            {
+                MissionSystem system = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<MissionSystem>(true)).Single();
+                InvokeLifecycle(system, "Awake");
+                GameObject trashItems = FindObject(scene, "TrashItems");
+                Assert.That(trashItems, Is.Not.Null);
+                WorldItemPickup[] cans = trashItems.GetComponentsInChildren<WorldItemPickup>(true);
+                Assert.That(cans.Length, Is.EqualTo(expectedCans));
+                Assert.That(cans.All(pickup => pickup.IsSodaCan), Is.True);
+                Assert.That(cans.All(pickup => pickup.GetComponent<Collider>()?.enabled == true &&
+                    !string.IsNullOrEmpty(pickup.InteractionPrompt)), Is.True);
+                if (scenePath == "Assets/Scenes/MainScene.unity")
+                    Assert.That(trashItems.GetComponentsInChildren<TaskInteractable>(true)
+                        .Count(task => task.Objective == ObjectiveId.SweepTrash), Is.EqualTo(3));
+                WorldItemPickup[] otherPickups = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<WorldItemPickup>(true))
+                    .Where(pickup => !pickup.transform.IsChildOf(trashItems.transform)).ToArray();
+                Assert.That(otherPickups.Any(pickup => pickup.ItemData != null &&
+                    pickup.ItemData.ItemId == "colacan" && !pickup.IsSodaCan), Is.True);
+
+                MissionObjectiveState objective = system.ObjectiveStates.Single(
+                    state => state.Defintion.ObjectiveId == ObjectiveId.CollectCan);
+                DailyCanTaskSetup.Configure(1, system);
+                bool[] dayOneSelection = cans.Select(pickup => pickup.PersistenceRoot.activeSelf).ToArray();
+                Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(dayOneSelection.Count(active => active)));
+
+                int previousCount = dayOneSelection.Count(active => active);
+                Assert.That(previousCount, Is.InRange(3, expectedCans));
+                for (int day = 2; day <= 5; day++)
+                {
+                    DailyCanTaskSetup.Configure(day, system);
+                    int activeCount = cans.Count(pickup => pickup.PersistenceRoot.activeSelf);
+                    Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(activeCount));
+                    Assert.That(activeCount, Is.InRange(3, expectedCans).And.Not.EqualTo(previousCount));
+                    previousCount = activeCount;
+                }
+
+                DailyCanTaskSetup.Configure(1, system);
+                Assert.That(cans.Select(pickup => pickup.PersistenceRoot.activeSelf), Is.EqualTo(dayOneSelection));
+
+                DailyCanTaskSetup.Configure(1, system, legacySelection: true);
+                Assert.That(cans.Count(pickup => !pickup.IsExpandedCanPoolPosition), Is.EqualTo(11));
+                Assert.That(cans.Any(pickup => pickup.IsExpandedCanPoolPosition && pickup.PersistenceRoot.activeSelf), Is.False);
+                Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(new System.Random(7919 + 11 * 104729).Next(3, 12)));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
         }
 
         private MissionSystem CreateMissionSystem()
