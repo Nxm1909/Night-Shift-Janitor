@@ -18,7 +18,7 @@ public sealed class SaveSlotInfo
         {
             GameplayClockSaveData clock = DataClock;
             if (clock == null || !clock.captured || clock.shiftDurationSeconds <= 0f) return "--:--";
-            float progress = (float)Math.Max(0d, Math.Min(1d, clock.elapsedSeconds / clock.shiftDurationSeconds));
+            float progress = Math.Max(0f, clock.elapsedSeconds / clock.shiftDurationSeconds);
             float hour = clock.startHour + progress * (clock.endHour - clock.startHour);
             int minutes = (int)Math.Round((hour - Math.Floor(hour)) * 60f);
             int hours = ((int)Math.Floor(hour) + (minutes >= 60 ? 1 : 0)) % 24;

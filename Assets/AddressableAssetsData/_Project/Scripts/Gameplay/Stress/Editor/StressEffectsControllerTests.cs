@@ -228,8 +228,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(_controller.IsGameOverVisible, Is.False, "Repeated faint notifications must not restart or skip the sequence.");
             Assert.That(Time.timeScale, Is.EqualTo(0.65f).Within(0.001f));
 
-            yield return new WaitForSecondsRealtime(1.5f);
+            float endingDeadline = Time.realtimeSinceStartup + 3f;
+            while (!_controller.IsGameOverVisible && Time.realtimeSinceStartup < endingDeadline)
+                yield return null;
             Assert.That(_controller.IsGameOverVisible, Is.True);
+            Assert.That(_controller.GameOverHint, Is.Not.Empty);
             Assert.That(_gameOverPanel.alpha, Is.EqualTo(1f));
             Assert.That(_gameOverPanel.blocksRaycasts, Is.True);
             Assert.That(_blinkOverlay.alpha, Is.EqualTo(1f), "The final blink must cover the screen before the panel is revealed.");
@@ -242,6 +245,27 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(Time.timeScale, Is.EqualTo(0.65f).Within(0.001f), "Disabling the controller restores the captured time scale.");
 
             Time.timeScale = _timeScaleBeforeTest;
+            yield return new ExitPlayMode();
+            CleanupHarness();
+        }
+
+        [UnityTest]
+        public IEnumerator StressRestoredAtTheTitleScreenCannotRestartShiftOver()
+        {
+            yield return new EnterPlayMode();
+            CreateHarness(initialStress: 0);
+            ConfigureShortFaintSequence();
+            _controller.UseMenuGameOver();
+
+            _stressSystem.SetStress(100);
+            yield return null;
+            Assert.That(_controller.IsFaintSequenceStarted, Is.False);
+            Assert.That(_controller.IsGameOverVisible, Is.False);
+
+            _stressSystem.SetStress(0);
+            _controller.SetGameplaySessionActive(true);
+            _stressSystem.SetStress(100);
+            Assert.That(_controller.IsFaintSequenceStarted, Is.True);
             yield return new ExitPlayMode();
             CleanupHarness();
         }

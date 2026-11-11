@@ -93,32 +93,36 @@ namespace NightShiftJanitor.UI
 
         private void RefreshObjectiveTexts()
         {
-
             foreach (TMP_Text objectiveText in objectiveTexts)
+            {
+                objectiveText.gameObject.SetActive(false);
                 Destroy(objectiveText.gameObject);
+            }
             objectiveTexts.Clear();
 
-            foreach (var objective in missionDefinition.objectives.OrderBy(
-                item => item.ShowAfterObjectivesCompleted?.Length > 0))
+            IEnumerable<MissionObjectiveDefinition> definitions;
+            if (missionSystem != null && missionSystem.ObjectiveStates.Count > 0)
             {
-                if (missionSystem != null && missionSystem.IsAccepted)
-                {
-                    bool visible = false;
-                    foreach (MissionObjectiveState state in missionSystem.ObjectiveStates)
-                        if (state.Defintion.ObjectiveId == objective.ObjectiveId)
-                            visible = missionSystem.IsObjectiveVisible(state);
-                    if (!visible) continue;
-                }
-                else if (objective.HiddenUntilActivated ||
-                    (objective.ShowAfterObjectivesCompleted != null && objective.ShowAfterObjectivesCompleted.Length > 0)) continue;
+                definitions = missionSystem.IsAccepted
+                    ? missionSystem.ObjectiveStates.Where(missionSystem.IsObjectiveVisible).Select(state => state.Defintion)
+                    : missionSystem.ObjectiveStates.Select(state => state.Defintion).Where(VisibleBeforeAcceptance);
+            }
+            else
+            {
+                definitions = missionDefinition.objectives.Where(VisibleBeforeAcceptance);
+            }
 
+            foreach (var objective in definitions.OrderBy(item => item.ShowAfterObjectivesCompleted?.Length > 0))
+            {
                 TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
-                objectiveText.text = NightShiftJanitor.Localization.GameLocalization.Text(objective.Description);
+                objectiveText.text = objective.LocalizedDescription;
                 objectiveText.gameObject.SetActive(true);
                 objectiveTexts.Add(objectiveText);
             }
-
         }
+
+        private static bool VisibleBeforeAcceptance(MissionObjectiveDefinition objective) =>
+            !objective.HiddenUntilActivated && (objective.ShowAfterObjectivesCompleted?.Length ?? 0) == 0;
 
         public void Close()
         {

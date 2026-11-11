@@ -28,20 +28,26 @@ public sealed class GuidanceTarget : MonoBehaviour
         foreach (var source in GetComponentsInChildren<MeshFilter>(true))
         {
             if (source.name == "GuidanceOutline" || source.sharedMesh == null || source.GetComponent<MeshRenderer>() == null) continue;
-            var glow = new GameObject("GuidanceOutline", typeof(MeshFilter), typeof(MeshRenderer));
-            glow.transform.SetParent(source.transform, false);
-            glow.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
-            var renderer = glow.GetComponent<MeshRenderer>();
-            var materials = new Material[source.sharedMesh.subMeshCount];
-            for (int i=0; i<materials.Length; i++) materials[i]=outlineMaterial;
-            renderer.sharedMaterials = materials;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            glow.SetActive(false);
-            _outlines.Add(glow);
+            var renderer = CreateOutlineRenderer(source, outlineMaterial, "GuidanceOutline");
+            renderer.gameObject.SetActive(false);
+            _outlines.Add(renderer.gameObject);
             _outlineRenderers.Add(renderer);
         }
     }
+    internal static MeshRenderer CreateOutlineRenderer(MeshFilter source, Material material, string objectName)
+    {
+        var outline = new GameObject(objectName, typeof(MeshFilter), typeof(MeshRenderer));
+        outline.transform.SetParent(source.transform, false);
+        outline.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+        var renderer = outline.GetComponent<MeshRenderer>();
+        var materials = new Material[source.sharedMesh.subMeshCount];
+        System.Array.Fill(materials, material);
+        renderer.sharedMaterials = materials;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return renderer;
+    }
+
     public void SetHighlighted(bool value)
     {
         foreach (var outline in _outlines)

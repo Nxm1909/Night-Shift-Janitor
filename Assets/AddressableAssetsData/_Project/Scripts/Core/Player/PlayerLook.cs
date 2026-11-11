@@ -15,6 +15,7 @@ namespace NightShiftJanitor.Core
         [Header("References")]
         [Tooltip("The camera transform to rotate vertically. If not assigned, will attempt to find Main Camera or child Camera.")]
         [SerializeField] private Transform playerCamera;
+        [SerializeField] private Transform firstPersonBody;
 
         [Header("Sensitivity & Control")]
         [SerializeField] private float mouseSensitivityX = 15f;
@@ -40,8 +41,11 @@ namespace NightShiftJanitor.Core
         private float _authoredSensitivityY;
         private float _sensitivityMultiplier = 1f;
         private Coroutine _focusRoutine;
+        private bool _focusIsInterruptible;
+        private bool _scriptedView;
 
         public Transform PlayerCamera => playerCamera;
+        public bool IsFocusing => _focusRoutine != null;
         public float SensitivityMultiplier => _sensitivityMultiplier;
         public float CameraPitch => _cameraPitch;
 
@@ -83,6 +87,14 @@ namespace NightShiftJanitor.Core
                     }
                 }
             }
+            int bodyLayer = LayerMask.NameToLayer("FirstPersonBody");
+            if (firstPersonBody != null && bodyLayer >= 0 && playerCamera != null &&
+                playerCamera.TryGetComponent(out Camera view))
+            {
+                foreach (var renderer in firstPersonBody.GetComponentsInChildren<Renderer>(true))
+                    renderer.gameObject.layer = bodyLayer;
+                view.cullingMask &= ~(1 << bodyLayer);
+            }
         }
 
         private void OnDestroy()
@@ -121,8 +133,13 @@ namespace NightShiftJanitor.Core
 
         public void ProcessLook(Vector2 lookInput)
         {
-            if (_focusRoutine != null) return;
             if (lookInput == Vector2.zero) return;
+            if (_focusRoutine != null)
+            {
+                if (!_focusIsInterruptible) return;
+                StopCoroutine(_focusRoutine);
+                _focusRoutine = null;
+            }
 
             float mouseX = lookInput.x * mouseSensitivityX ;
             float mouseY = lookInput.y * mouseSensitivityY ;
@@ -158,9 +175,28 @@ namespace NightShiftJanitor.Core
 
         public void FocusOn(Vector3 targetPoint, float duration = 0.5f)
         {
-            if (playerCamera == null) return;
-            if (_focusRoutine != null) StopCoroutine(_focusRoutine);
+            FocusOn(targetPoint, duration, interruptible: false);
+        }
+
+        public void FocusOn(Vector3 targetPoint, float duration, bool interruptible)
+        {
+            if (playerCamera == null || _scriptedView) return;
+            CancelFocus();
+            _focusIsInterruptible = interruptible;
             _focusRoutine = StartCoroutine(FocusRoutine(targetPoint, Mathf.Max(0f, duration)));
+        }
+
+        public void CancelFocus()
+        {
+            if (_focusRoutine == null) return;
+            StopCoroutine(_focusRoutine);
+            _focusRoutine = null;
+        }
+
+        public void SetScriptedView(bool active)
+        {
+            _scriptedView = active;
+            if (active) CancelFocus();
         }
 
         private IEnumerator FocusRoutine(Vector3 targetPoint, float duration)

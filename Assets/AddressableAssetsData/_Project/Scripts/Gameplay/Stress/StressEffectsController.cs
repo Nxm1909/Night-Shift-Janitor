@@ -7,6 +7,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.Video;
 using NightShiftJanitor.UI;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
@@ -51,6 +52,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Range(0f, 1f)] private float breathingVolume = 0.75f;
         [SerializeField, Range(0f, 1f)] private float heartbeatVolume = 1f;
         [SerializeField] private ShiftTimeManager heartbeatShift;
+        [SerializeField] private SmillyChaseEncounter nightHunt;
+        private bool _useMenuGameOver;
+        private bool _gameplaySessionActive;
         [SerializeField, Min(0f)] private float breathingFadeSeconds = 0.6f;
         [SerializeField, Min(0f)] private float heartbeatFadeSeconds = 0.4f;
 
@@ -117,6 +121,15 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool IsStressVisionActive => _targetBlurStrength > 0f || _targetDistortionStrength > 0f;
         public bool IsFaintSequenceStarted => _faintSequenceStarted;
         public bool IsGameOverVisible => _gameOverVisible;
+        public string GameOverHint { get; private set; }
+
+        public void UseMenuGameOver() => _useMenuGameOver = true;
+
+        public void SetGameplaySessionActive(bool active)
+        {
+            _gameplaySessionActive = active;
+            if (active && stressSystem != null) EvaluateStress(stressSystem.CurrentStress);
+        }
         public float CurrentBlurStrength => _currentBlurStrength;
         public float CurrentDistortionStrength => _currentDistortionStrength;
 
@@ -186,11 +199,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             _heartbeatTargetActive = !_faintSequenceStarted && heartbeatShift != null &&
                 heartbeatShift.CurrentPhase == ShiftPhase.IN_PROGRESS;
             UpdateAudio(breathingAudioSource, _breathingTargetActive, breathingVolume, breathingFadeSeconds, ref _breathingCurrentVolume, deltaTime);
-            float stressVolume = Mathf.Lerp(0.1f, heartbeatVolume, stressSystem != null ? stressSystem.NormalizedStress : 0f);
+            float normalizedStress = stressSystem != null ? stressSystem.NormalizedStress : 0f;
+            float proximity = nightHunt != null ? nightHunt.HunterProximity : 0f;
+            float stressVolume = Mathf.Lerp(0.1f, heartbeatVolume, normalizedStress);
+            float stressPitch = Mathf.Lerp(0.5f, 2f, Mathf.Clamp01(normalizedStress / 0.8f));
             if (heartbeatAudioSource != null)
-                heartbeatAudioSource.pitch = Mathf.Lerp(0.5f, 2f,
-                    Mathf.Clamp01((stressSystem != null ? stressSystem.NormalizedStress : 0f) / 0.8f));
-            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, stressVolume, heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
+                heartbeatAudioSource.pitch = Mathf.Lerp(stressPitch, 2.35f, proximity);
+            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, Mathf.Lerp(stressVolume, 1f, proximity),
+                heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
             UpdateFieldOfView(deltaTime);
             UpdateStressVision(deltaTime);
 
@@ -280,15 +296,15 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void HandleStressChanged(StressChange change)
         {
-            EvaluateStress(change.Current);
+            EvaluateStress(change.Current, change.Source);
         }
 
-        private void HandleFainted(StressChange _)
+        private void HandleFainted(StressChange change)
         {
-            BeginFaintSequence();
+            BeginFaintSequence(hint: DeathHint(change.Source));
         }
 
-        private void EvaluateStress(int stress)
+        private void EvaluateStress(int stress, Object source = null)
         {
             if (_faintSequenceStarted)
             {
@@ -316,20 +332,46 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             if (stress >= faintedThreshold)
             {
-                BeginFaintSequence();
+                BeginFaintSequence(hint: DeathHint(source));
             }
         }
 
         public bool PlayMarcileDeath(VideoClip clip, Material greenScreen)
         {
             if (_faintSequenceStarted || clip == null || greenScreen == null) return false;
-            BeginFaintSequence(clip, greenScreen);
+            BeginFaintSequence(clip, greenScreen, MarceDeathHint());
             return true;
         }
 
-        private void BeginFaintSequence(VideoClip deathClip = null, Material greenScreen = null)
+        public bool PlayTheThingDeath(bool caughtInClassroom, IEnumerator capture)
         {
-            if (_faintSequenceStarted)
+            if (_faintSequenceStarted || !isActiveAndEnabled) return false;
+            string hint = caughtInClassroom
+                ? GameLocalization.Pair("Đừng trốn khi nó đã ở quá gần.", "Don't hide when it's too close.")
+                : GameLocalization.Pair("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help.");
+            BeginFaintSequence(hint: hint, capture: capture);
+            return true;
+        }
+
+        private static string MarceDeathHint() =>
+            GameLocalization.Pair("Lẽ ra bạn nên chơi với cô bé.", "You should have played with her.");
+
+        private static string DeathHint(Object source) => source switch
+        {
+            MarceClassroomEncounter or MarceLittleGame => MarceDeathHint(),
+            SmillyChaseEncounter chase when chase.UsesNightHunter =>
+                GameLocalization.Pair("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help."),
+            SmillyChaseEncounter =>
+                GameLocalization.Pair("Hãy tắt đèn trước khi chạy đến thang máy.", "Turn off the lights before heading for the elevator."),
+            WeepingAngelEncounter =>
+                GameLocalization.Pair("Đừng rời mắt khỏi bức tượng.", "Keep your eyes on the statue."),
+            _ => GameLocalization.Pair("Đừng để căng thẳng lên tới 100.", "Don't let your stress reach 100.")
+        };
+
+        private void BeginFaintSequence(VideoClip deathClip = null, Material greenScreen = null, string hint = null,
+            IEnumerator capture = null)
+        {
+            if (_faintSequenceStarted || (_useMenuGameOver && !_gameplaySessionActive))
             {
                 return;
             }
@@ -366,12 +408,22 @@ namespace NightShiftJanitor.Gameplay.Stress
                 playerInputs.enabled = false;
             }
 
-            _faintSequence = StartCoroutine(deathClip != null ? VideoDeathRoutine(deathClip, greenScreen) : FaintSequenceRoutine());
+            _faintSequence = StartCoroutine(capture != null ? CaptureDeathRoutine(capture, hint) : deathClip != null
+                ? VideoDeathRoutine(deathClip, greenScreen, hint)
+                : FaintSequenceRoutine(hint));
         }
 
         private Coroutine _videoFall;
 
-        private IEnumerator VideoDeathRoutine(VideoClip clip, Material greenScreen)
+        private IEnumerator CaptureDeathRoutine(IEnumerator capture, string hint)
+        {
+            yield return capture;
+            SetCanvasGroup(blinkOverlay, 1f, false);
+            nightHunt?.FinishCapture();
+            yield return ShowGameOver(hint);
+        }
+
+        private IEnumerator VideoDeathRoutine(VideoClip clip, Material greenScreen, string hint)
         {
             SetCanvasGroup(blinkOverlay, 0f, false);
             yield return DeathVideoUI.Play(clip, greenScreen, () => _videoFall = StartCoroutine(FallCamera()));
@@ -379,23 +431,29 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_videoFall != null) yield return _videoFall;
             else yield return FallCamera();
             _videoFall = null;
-            yield return FadeCanvasGroup(blinkOverlay, 1f, finalFadeSeconds);
-            SetCanvasGroup(gameOverPanel, 1f, true);
-            _gameOverVisible = true;
-            Time.timeScale = 0f;
-            _faintSequence = null;
+            yield return ShowGameOver(hint);
         }
 
-        private IEnumerator FaintSequenceRoutine()
+        private IEnumerator FaintSequenceRoutine(string hint)
         {
             SetCanvasGroup(blinkOverlay, 0f, false);
             yield return FadeCanvasGroup(blinkOverlay, 1f, blinkCloseSeconds);
             yield return WaitUnscaled(blinkHoldSeconds);
             yield return FadeCanvasGroup(blinkOverlay, 0f, blinkOpenSeconds);
             yield return FallCamera();
-            yield return FadeCanvasGroup(blinkOverlay, 1f, finalFadeSeconds);
+            yield return ShowGameOver(hint);
+        }
 
-            SetCanvasGroup(gameOverPanel, 1f, true);
+        private IEnumerator ShowGameOver(string hint)
+        {
+            yield return FadeCanvasGroup(blinkOverlay, 1f, finalFadeSeconds);
+            GameOverHint = hint;
+            if (!_useMenuGameOver)
+            {
+                SetCanvasGroup(gameOverPanel, 1f, true);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
             _gameOverVisible = true;
             Time.timeScale = 0f;
             _faintSequence = null;

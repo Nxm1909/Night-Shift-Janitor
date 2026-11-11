@@ -113,6 +113,28 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         internal bool ContainsPassenger(Transform passenger) =>
             passenger != null && occupantColliders.ContainsKey(passenger);
 
+        internal bool TryGetCabinBounds(out Bounds bounds)
+        {
+            var cabin = GetComponent<Collider>();
+            bounds = cabin != null ? cabin.bounds : default;
+            return cabin != null && cabin.enabled && cabin.gameObject.activeInHierarchy;
+        }
+
+        public bool IsInsideCabin(Vector3 point)
+        {
+            var cabin = GetComponent<Collider>();
+            return cabin != null && cabin.enabled && cabin.gameObject.activeInHierarchy &&
+                (cabin.ClosestPoint(point) - point).sqrMagnitude < 0.0001f;
+        }
+
+        internal bool TryAuthorizePlayerRide(Transform passenger)
+        {
+            if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
+            var controller = passenger.GetComponent<CharacterController>();
+            if (controller == null || !IsInsideCabin(controller.bounds.center)) return false;
+            return chaseGate.TryAllowElevatorTravel();
+        }
+
         internal static Collider[] FindCabinOverlaps(Collider cabinCollider, QueryTriggerInteraction triggers)
         {
             Bounds bounds = cabinCollider.bounds;
@@ -153,6 +175,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             // Checked after the cheap validations so it has no side effects on a failed trip.
             if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
+            bool playerEscapes = passengers.Exists(passenger => passenger != null &&
+                passenger.GetComponent<PlayerController>() != null &&
+                (chaseGate == null || !chaseGate.UsesNightHunter || TryAuthorizePlayerRide(passenger)));
 
             float cooldownEnd = Time.time + travelCooldown;
             blockedUntil = cooldownEnd;
@@ -176,7 +201,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Physics.SyncTransforms();
             occupantColliders.Clear();
             colliderRoots.Clear();
-            if (chaseGate != null && passengers.Exists(p => p != null && p.GetComponent<PlayerController>() != null))
+            if (chaseGate != null && playerEscapes)
                 chaseGate.NotifyEscaped();
             Travelled?.Invoke();
             return true;

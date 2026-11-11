@@ -22,6 +22,8 @@ namespace NightShiftJanitor.Gameplay
         [Tooltip("Các object glow/emission chỉ nên hiện khi đèn bật. Không kéo parent của cả dãy đèn vào đây.")]
         [SerializeField] private GameObject[] visualsEnabledWhileOn = new GameObject[0];
 
+        [SerializeField] private Material buttonGlowMaterial;
+
         [Header("Initial State")]
         [SerializeField] private bool startWithLightsOn = true;
 
@@ -38,23 +40,61 @@ namespace NightShiftJanitor.Gameplay
         private readonly List<Light> _controlledLights = new List<Light>();
         private bool _lightsOn;
         private bool _warnedMissingLights;
+        private bool _powerCut;
+        private bool _lightsBeforePowerCut;
+        private bool _canCheckPower;
 
-        public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn ? turnOffPrompt : turnOnPrompt);
+        public string InteractionPrompt => _powerCut
+            ? (_canCheckPower
+                ? NightShiftJanitor.Localization.GameLocalization.Pair("[E] Kiểm tra công tắc", "[E] Check switch")
+                : NightShiftJanitor.Localization.GameLocalization.Pair("Mất điện", "Power is off"))
+            : NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn ? turnOffPrompt : turnOnPrompt);
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn;
         public event System.Action<bool> LightsChanged;
+        public event System.Action<GameObject> PowerChecked;
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
 
-        public void ResetToAuthoredState() => SetLights(startWithLightsOn);
+        public void ResetToAuthoredState()
+        {
+            _powerCut = false;
+            _canCheckPower = false;
+            SetLights(startWithLightsOn);
+        }
+
+        public void SetPowerCut(bool powerCut)
+        {
+            if (_powerCut == powerCut) return;
+            if (powerCut) _lightsBeforePowerCut = _lightsOn;
+            _powerCut = powerCut;
+            SetLights(!powerCut && _lightsBeforePowerCut);
+        }
+
+        public void SetPowerCheckAvailable(bool available) => _canCheckPower = available;
 
         private void Awake()
         {
+            if (buttonGlowMaterial != null)
+            {
+                foreach (var button in GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (button.transform == transform || button.name != "Switch") continue;
+                    var materials = button.sharedMaterials;
+                    System.Array.Fill(materials, buttonGlowMaterial);
+                    button.sharedMaterials = materials;
+                }
+            }
             ResolveControlledLights();
             SetLights(startWithLightsOn);
         }
 
         public void Interact(GameObject interactor)
         {
+            if (_powerCut)
+            {
+                if (_canCheckPower) PowerChecked?.Invoke(interactor);
+                return;
+            }
             if (_controlledLights.Count == 0)
             {
                 WarnMissingLights();
@@ -88,13 +128,25 @@ namespace NightShiftJanitor.Gameplay
         /// </summary>
         public void SetLights(bool lightsOn)
         {
+            lightsOn &= !_powerCut;
             bool changed = _lightsOn != lightsOn;
             _lightsOn = lightsOn;
+            ApplyOutputs(lightsOn);
+            if (changed) LightsChanged?.Invoke(lightsOn);
+        }
 
+        private void LateUpdate()
+        {
+            // Flicker animations also write directly to the fixture Light components.
+            if (_powerCut) ApplyOutputs(false);
+        }
+
+        private void ApplyOutputs(bool lightsOn)
+        {
             for (int i = 0; i < _controlledLights.Count; i++)
             {
                 Light controlledLight = _controlledLights[i];
-                if (controlledLight != null)
+                if (controlledLight != null && controlledLight.enabled != lightsOn)
                 {
                     controlledLight.enabled = lightsOn;
                 }
@@ -103,13 +155,12 @@ namespace NightShiftJanitor.Gameplay
             for (int i = 0; i < visualsEnabledWhileOn.Length; i++)
             {
                 GameObject visual = visualsEnabledWhileOn[i];
-                if (visual != null)
+                if (visual != null && visual.activeSelf != lightsOn)
                 {
                     visual.SetActive(lightsOn);
                 }
             }
 
-            if (changed) LightsChanged?.Invoke(lightsOn);
         }
 
         private void ResolveControlledLights()

@@ -5,16 +5,23 @@ public class RunSaveData
     public bool completed;
     public bool smillyClassroomVisited;
     public bool smillyChaseCompleted;
+    public bool theThingIntroductionComplete;
+    public int theThingEscapedDay;
+    public int theThingBlackoutDay;
+    public int theThingLightCheckedDay;
     public int marceAppearanceDay; // 0 until the run's one random appearance day is chosen.
     public int marceSadEvents;
     public bool marceIntroductionComplete;
     public int marceAcceptedVisits;
     public int marceDeclinedVisits;
     public int marceMissedVisits;
+    public bool marceRageUnlocked;
     public int marceRefusalDay;
     public int marceRefusalsThatDay;
     public int marceSpawnDay;
     public int marceSpawnsThatDay;
     public bool usesExpandedCanPool;
+    public bool usesProgressiveCanSchedule;
+    public int canScheduleSeed;
     public float[] dailyMissionProgress = new float[5];
 }

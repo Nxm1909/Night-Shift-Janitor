@@ -35,6 +35,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private DaySplashUI      daySplashUI;
         [SerializeField] private ScreenFader      screenFader;
 
+        [Header("Classroom Tasks")]
+        [SerializeField] private ShiftEventChannel classroomShiftEvents;
+        [SerializeField] private GameObject classroomTrashRoot;
+        [SerializeField] private TaskInteractable classroomPuddle;
+        [SerializeField] private Shader classroomCanOutlineShader;
+        private Material _classroomCanOutline;
+
         [Header("Menu Audio")]
         [SerializeField] private MenuScreenView menuViewPrefab;
         [Tooltip("Song heard from the elevator's small LCD speaker; it drives the menu music timeline cues.")]
@@ -141,6 +148,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void Awake()
         {
+            if (classroomCanOutlineShader != null)
+            {
+                _classroomCanOutline = new Material(classroomCanOutlineShader);
+                _classroomCanOutline.SetFloat("_Width", 0.006f);
+                _classroomCanOutline.SetColor("_Color", new Color(0.25f, 0.9f, 0.7f, 0.75f));
+            }
+            SetClassroomTasksVisible(ShiftPhase.PREPARING);
             _timeScaleBeforePause = Time.timeScale > 0f ? Time.timeScale : 1f;
             PlayerInputs.MenuEntryRequested = !_startGameplayOnNextLoad;
             Time.timeScale = 0f;
@@ -187,6 +201,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _menu.ConfigureAudio(menuAmbientClip, menuButtonHoverClip, menuButtonClickClip,
                 elevatorSpeakerSource, menuButtonSource);
             _menu.Initialize(this);
+            _stressEffects?.UseMenuGameOver();
             GameObject bridgeObject = new GameObject("GameplaySaveBridge");
             bridgeObject.transform.SetParent(transform, false);
             _saveBridge = bridgeObject.AddComponent<GameplaySaveBridge>();
@@ -217,6 +232,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void Update()
         {
+            if (!_gameplayActive) return;
             if (_stressEffects != null && (_stressEffects.IsFaintSequenceStarted || _stressEffects.IsGameOverVisible))
             {
                 ClearThreatSlowPauseParticipants();
@@ -225,7 +241,15 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (!_gameOverMenuShown && _stressEffects != null && _stressEffects.IsGameOverVisible)
             {
                 _gameOverMenuShown = true;
-                _menu?.ShowGameOver();
+                var inputs = PlayerInputs.Instance;
+                if (inputs != null)
+                {
+                    inputs.SwitchUIActionMap();
+                    inputs.enabled = true;
+                }
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                _menu?.ShowGameOver(_stressEffects.GameOverHint);
             }
         }
 
@@ -235,9 +259,21 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (config != null && shiftTimeManager != null) shiftTimeManager.InjectConfig(config);
             else Debug.LogWarning("[DayBootstrapper] Day configuration or ShiftTimeManager is missing.", this);
             var data = PlayerDataManager.Instance?.Data;
-            bool resumeLegacySelection = data?.gameplay?.hasResumeState == true && data.run?.usesExpandedCanPool == false;
-            DailyCanTaskSetup.Configure(day, _mission, resumeLegacySelection);
-            if (!resumeLegacySelection && data?.run != null) data.run.usesExpandedCanPool = true;
+            RunSaveData run = data?.run;
+            var schedule = DailyCanTaskSetup.CanSchedule.Progressive;
+            if (run != null && data.gameplay?.hasResumeState == true && !run.usesProgressiveCanSchedule)
+            {
+                schedule = run.usesExpandedCanPool
+                    ? DailyCanTaskSetup.CanSchedule.PreviousExpanded
+                    : DailyCanTaskSetup.CanSchedule.Legacy;
+            }
+            if (run != null && schedule == DailyCanTaskSetup.CanSchedule.Progressive)
+            {
+                if (run.canScheduleSeed == 0) run.canScheduleSeed = Guid.NewGuid().GetHashCode() | 1;
+                run.usesExpandedCanPool = true;
+                run.usesProgressiveCanSchedule = true;
+            }
+            DailyCanTaskSetup.Configure(day, _mission, schedule, _classroomCanOutline, run?.canScheduleSeed ?? 0);
         }
 
         public bool BeginNewGame(out string error)
@@ -323,6 +359,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void EnterGameplay(bool showDaySplash)
         {
             ReleaseMenuCamera();
+            if (shiftTimeManager != null) SetClassroomTasksVisible(shiftTimeManager.CurrentPhase);
             _gameplayActive = true;
             _paused = false;
             PlayerInputs.MenuEntryRequested = false;
@@ -335,6 +372,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Time.timeScale = _timeScaleBeforePause > 0f ? _timeScaleBeforePause : 1f;
             if (showDaySplash && daySplashUI != null) daySplashUI.Show(GetCurrentDay());
             if (screenFader != null) StartCoroutine(screenFader.FadeIn());
+            _stressEffects?.SetGameplaySessionActive(true);
             GameplaySessionStarted?.Invoke();
         }
 
@@ -351,10 +389,33 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _ownsMenuCamera = false;
         }
 
+        private void OnEnable()
+        {
+            if (classroomShiftEvents != null) classroomShiftEvents.OnPhaseChanged += SetClassroomTasksVisible;
+            if (shiftTimeManager != null) SetClassroomTasksVisible(shiftTimeManager.CurrentPhase);
+        }
+
+        private void SetClassroomTasksVisible(ShiftPhase phase)
+        {
+            bool visible = phase == ShiftPhase.IN_PROGRESS;
+            if (classroomTrashRoot != null) classroomTrashRoot.SetActive(visible);
+            if (classroomPuddle != null)
+            {
+                GameObject puddle = classroomPuddle.gameObject;
+                puddle.SetActive(visible && !PersistentWorldObject.IsRemoved(PersistentWorldObject.EnsureIdentity(puddle).StableId));
+            }
+        }
+
         private void OnDisable()
         {
+            if (classroomShiftEvents != null) classroomShiftEvents.OnPhaseChanged -= SetClassroomTasksVisible;
             ClearThreatSlowPauseParticipants();
             ReleaseMenuCamera();
+        }
+
+        private void OnDestroy()
+        {
+            if (_classroomCanOutline != null) Destroy(_classroomCanOutline);
         }
 
         private void BeginThreatSlowPause()
@@ -427,6 +488,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             ClearThreatSlowPauseParticipants();
             _gameplayActive = false;
+            _stressEffects?.SetGameplaySessionActive(false);
             _paused = false;
             _startGameplayOnNextLoad = false;
             _showCompletionNoticeOnNextMenu = showCompletionNotice;

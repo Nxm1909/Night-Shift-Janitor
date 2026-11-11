@@ -69,8 +69,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// </summary>
         public static string FormatHour(float hour)
         {
-            hour = Mathf.Clamp(hour, 0f, 23.999f);
-            int total  = Mathf.FloorToInt(hour * 60f);
+            int total  = Mathf.FloorToInt(Mathf.Repeat(Mathf.Max(0f, hour), 24f) * 60f) % 1440;
             int hh24   = total / 60;
             int mm     = total % 60;
             int hh12   = hh24 % 12;

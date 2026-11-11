@@ -20,6 +20,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         [Header("Baseline Stress")]
         [SerializeField, Range(0f, 100f)] private float baselineStressPercentPerShift = 40f;
+        [SerializeField, Range(0f, 24f)] private float automaticStressEndHour = 23.5f;
 
         [Header("High Stress Slowdown")]
         [SerializeField, Min(0)] private int highStressThreshold = 70;
@@ -149,10 +150,19 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
-            double progressDelta = (double)progress - _highestProcessedProgress;
+            float chargeableProgress = progress;
+            bool stressWindowEnded = payload.GameHour >= automaticStressEndHour;
+            if (stressWindowEnded)
+            {
+                chargeableProgress = Mathf.Min(progress, Mathf.InverseLerp(shiftTimeManager.ShiftStartHour,
+                    shiftTimeManager.ShiftEndHour, automaticStressEndHour));
+            }
+            double progressDelta = (double)chargeableProgress - _highestProcessedProgress;
             _lastProgress = progress;
+            _highestProcessedProgress = Mathf.Max(_highestProcessedProgress, progress);
             if (progressDelta <= Mathf.Epsilon)
             {
+                if (stressWindowEnded) _darknessExposureSeconds = 0f;
                 return;
             }
 
@@ -178,6 +188,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 _darknessExposureSeconds = 0f;
             }
+            if (stressWindowEnded) _darknessExposureSeconds = 0f;
 
             double budget = stressSystem.MaximumStress * (double)baselineStressPercentPerShift / 100d;
             double stressIncrement = budget * progressDelta;
@@ -197,7 +208,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             double acceptedIncrease = System.Math.Min(System.Math.Max(0d, stressIncrement), remainingBudget);
             _automaticStressUsedThisShift += acceptedIncrease;
             _fractionalStress += acceptedIncrease;
-            _highestProcessedProgress = progress;
 
             // Double precision preserves small frame deltas. The tiny tolerance avoids
             // losing a whole point to round-off at an exact integer budget boundary.

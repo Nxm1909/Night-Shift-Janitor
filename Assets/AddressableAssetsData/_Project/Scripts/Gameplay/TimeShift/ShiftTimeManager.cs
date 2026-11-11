@@ -14,6 +14,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         [Header("Configuration")]
         [SerializeField] private ShiftConfig shiftConfig;
+        [SerializeField] private bool continueAfterEnd;
 
         [Header("Event Channel")]
         [SerializeField] private ShiftEventChannel eventChannel;
@@ -43,13 +44,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public float ShiftStartHour => shiftConfig != null ? shiftConfig.StartShiftHour : 18f;
         public float ShiftEndHour => shiftConfig != null ? shiftConfig.EndShiftHour : 23f;
         public float ShiftDuration => shiftConfig != null ? shiftConfig.ShiftDuration : 0f;
+        public bool ContinueAfterEnd => continueAfterEnd;
 
         public float CurrentGameHour
         {
             get
             {
                 if (shiftConfig == null || _clock == null) return ShiftStartHour;
-                return shiftConfig.GetGameTimeFromProgress(_clock.GetNormalizedTime());
+                return shiftConfig.GetGameTimeFromProgress(_clock.Elapsed / _clock.Duration);
             }
         }
 
@@ -86,7 +88,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 !IsFinite(data.elapsedSeconds) || !IsFinite(data.shiftDurationSeconds) ||
                 !IsFinite(data.startHour) || !IsFinite(data.endHour) ||
                 Mathf.Abs(data.shiftDurationSeconds - _clock.Duration) > .01f ||
-                data.elapsedSeconds < 0f || data.elapsedSeconds > data.shiftDurationSeconds ||
+                data.elapsedSeconds < 0f || (!continueAfterEnd && data.elapsedSeconds > data.shiftDurationSeconds) ||
                 Mathf.Abs(data.startHour - ShiftStartHour) > .01f || Mathf.Abs(data.endHour - ShiftEndHour) > .01f)
                 return false;
 
@@ -98,14 +100,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void DevSeekToHour(float hour)
         {
-            if (_clock == null || shiftConfig == null) return;
+            if (_clock == null || shiftConfig == null || !IsFinite(hour)) return;
             float start = shiftConfig.StartShiftHour;
             float end = shiftConfig.EndShiftHour;
             float total = end - start;
             if (total <= 0f) return;
 
-            float norm = Mathf.Clamp01((hour - start) / total);
-            _clock.Seek(norm);
+            _clock.Seek((hour - start) / total);
             BroadcastProgress();
         }
 
@@ -116,7 +117,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 minutes <= 0f || shiftMinutes <= 0f)
                 return false;
 
-            _clock.Seek(NormalizedProgress + minutes / shiftMinutes);
+            _clock.Seek(_clock.Elapsed / _clock.Duration + minutes / shiftMinutes);
             BroadcastProgress(isTimeSkip: true);
             return true;
         }
@@ -136,7 +137,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 return;
             }
 
-            _clock = new GameClock(shiftConfig.ShiftDuration);
+            _clock = new GameClock(shiftConfig.ShiftDuration, continueAfterEnd);
         }
 
         private void OnEnable()
@@ -198,7 +199,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (_phase != ShiftPhase.IN_PROGRESS) return;
             if (_devPaused) return;
-            if (_clock.IsFinished())
+            if (!continueAfterEnd && _clock.IsFinished())
             {
                 _clock.Stop();
                 return;
@@ -207,7 +208,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _clock.UpdateTime(Time.deltaTime * _devTimeScale);
             BroadcastProgress();
 
-            if (_clock.IsFinished())
+            if (!continueAfterEnd && _clock.IsFinished())
             {
                 _clock.Stop();
                 Debug.Log("[ShiftTimeManager] Shift clock reached its end time. Waiting for the player to end the shift.");
@@ -226,7 +227,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 return;
             }
             shiftConfig = config;
-            _clock = new GameClock(shiftConfig.ShiftDuration);
+            _clock = new GameClock(shiftConfig.ShiftDuration, continueAfterEnd);
             Debug.Log($"[ShiftTimeManager] Config injected: {config.name}");
         }
 
@@ -271,8 +272,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void BroadcastProgress(bool isTimeSkip = false)
         {
             float progress = _clock.GetNormalizedTime();
-            float gameHour = shiftConfig.GetGameTimeFromProgress(progress);
-            eventChannel.PublishTimeProgress(new TimePayload(progress, gameHour, _phase, isTimeSkip));
+            eventChannel.PublishTimeProgress(new TimePayload(progress, CurrentGameHour, _phase, isTimeSkip));
         }
     }
 }

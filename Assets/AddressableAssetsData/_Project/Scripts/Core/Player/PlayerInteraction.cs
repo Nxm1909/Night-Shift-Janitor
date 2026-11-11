@@ -30,6 +30,7 @@ public class PlayerInteraction : MonoBehaviour
     private string _feedbackMessage;
     private float _feedbackRemaining;
     private Ray _debugRay;
+    private RectTransform _promptBackdrop;
 
     public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
 
@@ -39,7 +40,7 @@ public class PlayerInteraction : MonoBehaviour
         if (target != null && !ReferenceEquals(_currentHoldTarget, target))
         {
             ResetHold();
-            if (promptText != null) promptText.gameObject.SetActive(false);
+            ShowPrompt(null);
         }
     }
 
@@ -51,7 +52,7 @@ public class PlayerInteraction : MonoBehaviour
         if (previousTarget != null && ReferenceEquals(_currentHoldTarget, previousTarget))
         {
             ResetHold();
-            if (promptText != null) promptText.gameObject.SetActive(false);
+            ShowPrompt(null);
         }
     }
 
@@ -61,13 +62,18 @@ public class PlayerInteraction : MonoBehaviour
         StopHeldUseAudio();
         StopTaskHoldAudio();
         ResetHold();
-        if (promptText != null) promptText.gameObject.SetActive(false);
+        ShowPrompt(null);
     }
 
     private void Awake()
     {
         NightShiftJanitor.Localization.GameLocalization.Changed += ClearLocalizedFeedback;
         heldItemUseController ??= GetComponent<PlayerItemUseController>();
+        if (promptText != null)
+        {
+            promptText.verticalAlignment = VerticalAlignmentOptions.Middle;
+            promptText.raycastTarget = false;
+        }
         if (cleaningAudioSource != null)
         {
             cleaningAudioSource.playOnAwake = false;
@@ -96,18 +102,14 @@ public class PlayerInteraction : MonoBehaviour
         _feedbackRemaining = 0f;
     }
 
-    public void ProcessInteraction(bool isInteractHeld, bool isAttackPressed)
+    public void ProcessInteraction(bool isInteractHeld, bool isAttackPressed, IInteractable onlyInteraction = null)
     {
         _feedbackRemaining = Mathf.Max(0f, _feedbackRemaining - Time.deltaTime);
 
-        if (PushableCart.Active != null && _temporaryTarget == null)
+        if (onlyInteraction == null && PushableCart.Active != null && _temporaryTarget == null)
         {
             if (!isInteractHeld) _hasInteractedThisHeld = false;
-            if (promptText != null)
-            {
-                promptText.gameObject.SetActive(true);
-                promptText.text = PushableCart.StopPrompt;
-            }
+            ShowPrompt(PushableCart.StopPrompt);
             if (isInteractHeld && !_hasInteractedThisHeld)
             {
                 PushableCart.Active.Release();
@@ -132,10 +134,10 @@ public class PlayerInteraction : MonoBehaviour
         Ray ray = new Ray(playerCamera.position, playerCamera.forward);
         _debugRay = ray;
 
-        IInteractable interactable = ResolveInteractable(ray);
+        IInteractable interactable = onlyInteraction ?? ResolveInteractable(ray);
         if (interactable == null)
         {
-            promptText?.gameObject.SetActive(false);
+            ShowPrompt(null);
             StopHeldUseAudio();
             StopTaskHoldAudio();
             ResetHold();
@@ -149,7 +151,7 @@ public class PlayerInteraction : MonoBehaviour
 
         if (string.IsNullOrEmpty(prompt))
         {
-            promptText?.gameObject.SetActive(false);
+            ShowPrompt(null);
             StopHeldUseAudio();
             StopTaskHoldAudio();
             ResetHold();
@@ -165,11 +167,7 @@ public class PlayerInteraction : MonoBehaviour
             _holdProgressTarget = (interactable as Component)?.GetComponent<IHoldInteractionProgress>();
         }
 
-        promptText?.gameObject.SetActive(true);
-        if (promptText != null)
-        {
-            promptText.text = NightShiftJanitor.Localization.GameLocalization.Text(prompt);
-        }
+        ShowPrompt(NightShiftJanitor.Localization.GameLocalization.Text(prompt));
 
         if (!isInteractHeld || _hasInteractedThisHeld)
         {
@@ -226,6 +224,37 @@ public class PlayerInteraction : MonoBehaviour
             _hasInteractedThisHeld = true;
             _isHeldUseAudioPlaying = false;
         }
+    }
+
+    private void ShowPrompt(string message)
+    {
+        if (promptText == null) return;
+        bool visible = !string.IsNullOrEmpty(message);
+        if (visible && _promptBackdrop == null)
+        {
+            var backdrop = new GameObject("Interaction Prompt Backdrop", typeof(RectTransform), typeof(Image));
+            var label = promptText.rectTransform;
+            _promptBackdrop = backdrop.GetComponent<RectTransform>();
+            _promptBackdrop.SetParent(label.parent, false);
+            _promptBackdrop.SetSiblingIndex(label.GetSiblingIndex());
+            _promptBackdrop.anchorMin = label.anchorMin;
+            _promptBackdrop.anchorMax = label.anchorMax;
+            _promptBackdrop.pivot = label.pivot;
+            _promptBackdrop.anchoredPosition = label.anchoredPosition;
+            var image = backdrop.GetComponent<Image>();
+            image.color = new Color(0.035f, 0.035f, 0.035f, 0.88f);
+            image.raycastTarget = false;
+        }
+
+        if (visible && (!promptText.gameObject.activeSelf || promptText.text != message))
+        {
+            promptText.text = message;
+            var label = promptText.rectTransform;
+            Vector2 size = promptText.GetPreferredValues(message, label.rect.width, 0f);
+            _promptBackdrop.sizeDelta = size + new Vector2(28f, 12f);
+        }
+        if (_promptBackdrop != null) _promptBackdrop.gameObject.SetActive(visible);
+        promptText.gameObject.SetActive(visible);
     }
 
     private IInteractable ResolveInteractable(Ray ray)
@@ -296,6 +325,7 @@ public class PlayerInteraction : MonoBehaviour
 
     private void OnDisable()
     {
+        ShowPrompt(null);
         ClearTemporaryTarget();
         StopHeldUseAudio();
         StopTaskHoldAudio();

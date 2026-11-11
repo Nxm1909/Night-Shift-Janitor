@@ -36,6 +36,7 @@ namespace NightShiftJanitor.UI
         private GameObject _pausePanel;
         private GameObject _pauseCard;
         private GameObject _gameOverPanel;
+        private string _gameOverHint;
         private GameObject _dialog;
         private Text _status;
         private Text _availability;
@@ -180,7 +181,7 @@ namespace NightShiftJanitor.UI
             if (!visible) { BuildHiddenLanguage(); return; }
             RebuildKeepingMode();
             if (load) OpenLoad();
-            if (gameOver) ShowGameOver();
+            if (gameOver) ShowGameOver(_gameOverHint);
         }
 
         private void BuildHiddenLanguage()
@@ -345,7 +346,7 @@ namespace NightShiftJanitor.UI
             SetButtonLabel("PauseSave", L("Lưu trò chơi", "Save Game"));
             SetButtonLabel("PauseReturn", L("Trở về menu", "Return to Menu"));
             SetText("GameOverMenu/GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"));
-            SetText("GameOverMenu/GameOverMessage", L("Bạn đã gục ngã trong ca đêm.", "You fainted during the night shift."));
+            SetText("GameOverMenu/GameOverMessage", string.Empty);
             SetButtonLabel("GameOverReturn", L("Trở về menu", "Return to Menu"));
         }
 
@@ -832,8 +833,8 @@ namespace NightShiftJanitor.UI
             _gameOverPanel = Panel("GameOverMenu");
             AddText(_gameOverPanel.transform, "GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"), 42, Gold,
                 new Vector2(.15f, .58f), new Vector2(.85f, .76f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            AddText(_gameOverPanel.transform, "GameOverMessage", L("Bạn đã gục ngã trong ca đêm.", "You fainted during the night shift."), 24, PrimaryText,
-                new Vector2(.15f, .45f), new Vector2(.85f, .58f), TextAnchor.MiddleCenter);
+            AddText(_gameOverPanel.transform, "GameOverMessage", string.Empty, 28, PrimaryText,
+                new Vector2(.15f, .44f), new Vector2(.85f, .58f), TextAnchor.MiddleCenter);
             AddButton(_gameOverPanel.transform, L("Trở về menu", "Return to Menu"), new Vector2(.36f, .30f), new Vector2(.64f, .40f), Vector2.zero, Vector2.zero,
                 () => _bootstrapper?.ReturnToMenu()).name = "GameOverReturn";
         }
@@ -1119,21 +1120,27 @@ namespace NightShiftJanitor.UI
                     LocalizeRuntimeMessage(reason, L("Hiện chưa thể lưu ở trạng thái này.", "Saving is unavailable in the current state."));
         }
 
-        public void ShowGameOver()
+        public void ShowGameOver(string hint = null)
         {
+            _gameOverHint = hint;
             if (_titleBackground != null) _titleBackground.SetActive(false);
-            if (_gameOverPanel == null)
-            {
-                _gameOverPanel = Panel("GameOverMenu");
-                AddText(_gameOverPanel.transform, "GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"), 42, Gold,
-                    new Vector2(.15f, .58f), new Vector2(.85f, .76f), TextAnchor.MiddleCenter, FontStyle.Bold);
-                AddText(_gameOverPanel.transform, "GameOverMessage", L("Bạn đã gục ngã trong ca đêm.", "You fainted during the night shift."), 24, PrimaryText,
-                    new Vector2(.15f, .45f), new Vector2(.85f, .58f), TextAnchor.MiddleCenter);
-                AddButton(_gameOverPanel.transform, L("Trở về menu", "Return to Menu"), new Vector2(.36f, .30f), new Vector2(.64f, .40f), Vector2.zero, Vector2.zero,
-                    () => _bootstrapper?.ReturnToMenu());
-            }
+            if (_gameOverPanel == null) BuildGameOverPanel();
+
+            string message = string.IsNullOrEmpty(hint) ? string.Empty : L("Gợi ý: ", "Tips: ") + hint;
+            Transform panel = _gameOverPanel.transform;
+            Text tip = panel.Find("GameOverMessage")?.GetComponent<Text>();
+            if (tip != null) tip.text = message;
             SetPanels(_gameOverPanel);
-            _gameOverPanel.SetActive(true);
+
+            if (EventSystem.current != null)
+            {
+                foreach (Button button in _gameOverPanel.GetComponentsInChildren<Button>())
+                {
+                    if (button.name != "GameOverReturn") continue;
+                    EventSystem.current.SetSelectedGameObject(button.gameObject);
+                    break;
+                }
+            }
         }
 
         public void ShowCompletionNotice()

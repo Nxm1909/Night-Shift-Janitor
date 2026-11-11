@@ -52,7 +52,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void Interact(GameObject interactor)
         {
-            if (interactor == null || !CanStartRide()) return;
+            if (interactor == null || !CanStartRide() || !elevator.TryAuthorizePlayerRide(interactor.transform)) return;
             var source = ResolveDoorController();
             var destination = elevator.DestinationElevator.DoorController;
             if (source == null || destination == null)

@@ -85,6 +85,23 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
+        public void AutomaticStressStopsAt2330DuringAnExtendedShift()
+        {
+            ShiftStressProgression progression = CreateProgression(out StressSystem stressSystem, out ShiftTimeManager time);
+            var config = CreateAsset<ShiftConfig>();
+            SetField(config, "startShiftHour", 18f);
+            SetField(config, "endShiftHour", 24f);
+            time.InjectConfig(config);
+
+            InvokePrivate(progression, "OnTimeProgress", new TimePayload(0f, 18f, ShiftPhase.IN_PROGRESS));
+            InvokePrivate(progression, "OnTimeProgress", new TimePayload(0.95f, 23.7f, ShiftPhase.IN_PROGRESS));
+            Assert.That(progression.AutomaticStressUsedThisShift, Is.EqualTo(40f * (5.5f / 6f)).Within(0.0001f));
+            int stressAtCutoff = stressSystem.CurrentStress;
+            InvokePrivate(progression, "OnTimeProgress", new TimePayload(1f, 24f, ShiftPhase.IN_PROGRESS));
+            Assert.That(stressSystem.CurrentStress, Is.EqualTo(stressAtCutoff));
+        }
+
+        [Test]
         public void BaselineProgressIsAppliedOnceAcrossForwardAndReverseSeek()
         {
             ShiftStressProgression progression = CreateProgression(out StressSystem stressSystem, out _);

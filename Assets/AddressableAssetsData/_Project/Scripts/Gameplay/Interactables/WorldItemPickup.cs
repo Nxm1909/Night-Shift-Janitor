@@ -31,6 +31,19 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     private bool CanInteract => requiredItem == null ||
         (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem);
 
+    private bool _hasClassroomOutline;
+
+    public void AddClassroomOutline(Material material)
+    {
+        if (material == null || _hasClassroomOutline) return;
+        _hasClassroomOutline = true;
+        foreach (var mesh in PersistenceRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mesh.sharedMesh != null && mesh.TryGetComponent<MeshRenderer>(out _))
+                GuidanceTarget.CreateOutlineRenderer(mesh, material, "Classroom Can Outline");
+        }
+    }
+
     public ItemDataSO ItemData => itemData;
     public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash && itemData.ItemId == "lonnuocsoda1";
     public bool IsExpandedCanPoolPosition => expandedCanPoolPosition;
