@@ -23,6 +23,7 @@ public sealed class PlayerRuntimeSaveData
     public Quaternion rotation = Quaternion.identity;
     public float cameraPitch;
     public Vector3 motorVelocity;
+    public bool hidingInClassroom;
 }
 
 [Serializable]

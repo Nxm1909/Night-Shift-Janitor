@@ -1,4 +1,5 @@
 using UnityEngine;
+using NightShiftJanitor.Core.Interfaces;
 
 namespace NightShiftJanitor.Core
 {
@@ -17,16 +18,26 @@ namespace NightShiftJanitor.Core
         private PlayerLook _look;
         private PlayerInteraction _interaction;
         private Object _scriptedControlOwner;
+        private bool _blockScriptedInteraction;
+        private IInteractable _scriptedInteraction;
+        private bool _waitForInteractRelease;
 
-        public void LockScriptedControls(Object owner)
+        public void LockScriptedControls(Object owner, bool blockInteraction = false, IInteractable scriptedInteraction = null)
         {
             _scriptedControlOwner = owner;
+            _blockScriptedInteraction = blockInteraction;
+            _scriptedInteraction = scriptedInteraction;
+            _waitForInteractRelease = scriptedInteraction != null && _inputs != null && _inputs.IsInteractHeld;
+            if (_inputs != null) _inputs.InventoryInputBlocked = blockInteraction || scriptedInteraction != null;
             _movement?.RestoreVelocity(Vector3.zero);
         }
 
         public void UnlockScriptedControls(Object owner)
         {
-            if (_scriptedControlOwner == owner) _scriptedControlOwner = null;
+            if (_scriptedControlOwner != owner) return;
+            _scriptedControlOwner = null;
+            _scriptedInteraction = null;
+            if (_inputs != null) _inputs.InventoryInputBlocked = false;
         }
 
         private void Awake()
@@ -50,7 +61,13 @@ namespace NightShiftJanitor.Core
             }
 
             // Process Interaction
-            _interaction.ProcessInteraction(_inputs.IsInteractHeld, !controlsLocked && _inputs.AttackPressed);
+            if (controlsLocked && _scriptedInteraction != null)
+            {
+                if (!_inputs.IsInteractHeld) _waitForInteractRelease = false;
+                _interaction.ProcessInteraction(_inputs.IsInteractHeld && !_waitForInteractRelease, false, _scriptedInteraction);
+            }
+            else if (!controlsLocked || !_blockScriptedInteraction)
+                _interaction.ProcessInteraction(_inputs.IsInteractHeld, !controlsLocked && _inputs.AttackPressed);
 
             // 3. Reset trigger inputs after consumption
             _inputs.ConsumeJump();

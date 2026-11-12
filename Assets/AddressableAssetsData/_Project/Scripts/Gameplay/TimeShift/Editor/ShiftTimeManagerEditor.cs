@@ -70,7 +70,7 @@ namespace NightShiftJanitor.Editor
             // ── Section 2: Seek Time / Hour Control ──
             EditorGUILayout.LabelField("Seek Shift Time", EditorStyles.boldLabel);
             float startHour = manager.ShiftStartHour;
-            float endHour = manager.ShiftEndHour;
+            float endHour = manager.ContinueAfterEnd ? Mathf.Max(25f, manager.CurrentGameHour) : manager.ShiftEndHour;
 
             if (_targetHour < startHour || _targetHour > endHour)
                 _targetHour = manager.CurrentGameHour;

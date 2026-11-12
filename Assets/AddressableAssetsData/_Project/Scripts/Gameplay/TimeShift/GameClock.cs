@@ -9,12 +9,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     public sealed class GameClock
     {
         private float _elapsed;
-        private float _duration;
+        private readonly float _duration;
+        private readonly bool _allowOvertime;
         private bool  _running;
 
-        public GameClock(float duration)
+        public GameClock(float duration, bool allowOvertime = false)
         {
             _duration = Mathf.Max(1f, duration);
+            _allowOvertime = allowOvertime;
         }
 
         public bool  IsRunning => _running;
@@ -23,7 +25,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public void Restore(float elapsed, bool running)
         {
-            _elapsed = Mathf.Clamp(elapsed, 0f, _duration);
+            _elapsed = _allowOvertime ? Mathf.Max(0f, elapsed) : Mathf.Clamp(elapsed, 0f, _duration);
             _running = running;
         }
 
@@ -51,19 +53,19 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public void UpdateTime(float deltaTime)
         {
             if (!_running) return;
-            _elapsed = Mathf.Min(_elapsed + deltaTime, _duration);
+            Restore(_elapsed + deltaTime, _running);
         }
 
-        /// <summary>Jump to a normalised position [0,1] without stopping the clock.</summary>
+        /// <summary>Jump to a position relative to the scheduled duration without stopping the clock.</summary>
         public void Seek(float normalizedTime)
         {
-            _elapsed = Mathf.Clamp01(normalizedTime) * _duration;
+            Restore(normalizedTime * _duration, _running);
         }
 
         /// <summary>Normalised progress [0, 1].</summary>
         public float GetNormalizedTime()
         {
-            return _elapsed / _duration;
+            return Mathf.Clamp01(_elapsed / _duration);
         }
 
         /// <summary>True when elapsed >= duration.</summary>

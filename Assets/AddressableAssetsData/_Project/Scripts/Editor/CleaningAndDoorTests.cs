@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Core;
 using NUnit.Framework;
@@ -133,7 +134,9 @@ public sealed class CleaningAndDoorTests
     public void SampleScene_ConfiguresOnlyRequestedDoorAndPuddle()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
-        var puddle = GameObject.Find("PuddleColor");
+        var puddle = Object.FindObjectsByType<TaskInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Single(task => task.name == "PuddleColor").gameObject;
+        Assert.That(puddle.activeInHierarchy, Is.False, "The puddle is hidden before the shift starts.");
         Assert.That(puddle.GetComponent<PuddleCleaningVisual>(), Is.Not.Null);
         Assert.That(puddle.GetComponent<BoxCollider>(), Is.Not.Null);
         Assert.That(puddle.GetComponent<MeshFilter>(), Is.Null);

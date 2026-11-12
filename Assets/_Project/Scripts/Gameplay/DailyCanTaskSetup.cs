@@ -10,7 +10,10 @@ namespace NightShiftJanitor.Gameplay
         private const int MinimumCans = 3;
         private const string TrashItemsRootName = "TrashItems";
 
-        public static void Configure(int day, MissionSystem mission, bool legacySelection = false)
+        public enum CanSchedule { Progressive, PreviousExpanded, Legacy }
+
+        public static void Configure(int day, MissionSystem mission, CanSchedule schedule = CanSchedule.Progressive,
+            Material canOutline = null, int runSeed = 0)
         {
             if (mission == null) return;
 
@@ -21,7 +24,7 @@ namespace NightShiftJanitor.Gameplay
             foreach (WorldItemPickup pickup in trashRoot.GetComponentsInChildren<WorldItemPickup>(true))
             {
                 if (!pickup.IsSodaCan || !string.IsNullOrEmpty(pickup.RuntimeSaveId)) continue;
-                if (legacySelection && pickup.IsExpandedCanPoolPosition)
+                if (schedule == CanSchedule.Legacy && pickup.IsExpandedCanPoolPosition)
                     pickup.PersistenceRoot.SetActive(false);
                 else
                     candidates.Add(pickup);
@@ -45,11 +48,16 @@ namespace NightShiftJanitor.Gameplay
             });
 
             // A day always loads the same selection when resumed, without perturbing Unity's global RNG.
-            var random = new System.Random(unchecked(day * 7919 + candidates.Count * 104729));
+            int seed = unchecked(day * 7919 + candidates.Count * 104729);
+            if (schedule == CanSchedule.Progressive) seed ^= runSeed;
+            var random = new System.Random(seed);
             int minimum = Mathf.Min(MinimumCans, candidates.Count);
-            int canCount = legacySelection
-                ? random.Next(minimum, candidates.Count + 1)
-                : ChooseCanCount(day, minimum, candidates.Count);
+            int canCount = schedule switch
+            {
+                CanSchedule.Legacy => random.Next(minimum, candidates.Count + 1),
+                CanSchedule.PreviousExpanded => ChoosePreviousCanCount(day, minimum, candidates.Count),
+                _ => ChooseProgressiveCanCount(day, candidates.Count, random)
+            };
             for (int i = candidates.Count - 1; i > 0; i--)
             {
                 int j = random.Next(i + 1);
@@ -57,17 +65,29 @@ namespace NightShiftJanitor.Gameplay
             }
 
             for (int i = 0; i < candidates.Count; i++)
-                candidates[i].PersistenceRoot.SetActive(i < canCount &&
-                    !PersistentWorldObject.IsRemoved(candidates[i].PersistentId));
+            {
+                WorldItemPickup pickup = candidates[i];
+                bool selected = i < canCount && !PersistentWorldObject.IsRemoved(pickup.PersistentId);
+                if (selected) pickup.AddClassroomOutline(canOutline);
+                pickup.PersistenceRoot.SetActive(selected);
+            }
 
-            string description = NightShiftJanitor.Localization.GameLocalization.Pair(
-                $"Nhặt {canCount} lon nước bỏ vào thùng rác",
-                $"Pick up {canCount} cans and put them in the trash bin");
-            mission.SetObjectiveTarget(ObjectiveId.CollectCan, canCount, description);
+            mission.SetObjectiveTarget(ObjectiveId.CollectCan, canCount);
             Debug.Log($"[Daily Can Task] Day {day}: selected {canCount} soda cans from {candidates.Count} positions.");
         }
 
-        private static int ChooseCanCount(int day, int minimum, int maximum)
+        private static int ChooseProgressiveCanCount(int day, int capacity, System.Random random)
+        {
+            if (day <= 1) return Mathf.Min(MinimumCans, capacity);
+
+            int increase = Mathf.Min(day - 2, capacity);
+            int min = Mathf.Min(MinimumCans + increase, capacity);
+            int max = Mathf.Min(7 + increase, capacity);
+            return random.Next(min, max + 1);
+        }
+
+        // Resume saves made before the progressive schedule with their exact count and shuffle.
+        private static int ChoosePreviousCanCount(int day, int minimum, int maximum)
         {
             if (minimum == maximum) return maximum;
 

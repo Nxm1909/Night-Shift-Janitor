@@ -14,27 +14,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool hasBounds = false;
             foreach (Collider collider in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
             {
-                if (collider.gameObject.scene != excludedRoot.scene || !collider.enabled || collider.isTrigger ||
-                    collider.GetComponentInParent<InteractableDoor>() != null ||
-                    collider is CharacterController || collider.gameObject.layer == 2 || collider.gameObject.layer == 6 ||
-                    collider.transform.IsChildOf(excludedRoot.transform) ||
-                    (collider.attachedRigidbody != null && !collider.attachedRigidbody.isKinematic)) continue;
-                var source = new NavMeshBuildSource { area = 0, component = collider };
-                if (collider is MeshCollider mesh && mesh.sharedMesh != null)
-                {
-                    // Runtime baking needs the original mesh geometry and a readable importer.
-                    if (!mesh.sharedMesh.isReadable) continue;
-                    source.shape = NavMeshBuildSourceShape.Mesh;
-                    source.sourceObject = mesh.sharedMesh;
-                    source.transform = collider.transform.localToWorldMatrix;
-                }
-                else if (collider is BoxCollider box)
-                {
-                    source.shape = NavMeshBuildSourceShape.Box;
-                    source.transform = collider.transform.localToWorldMatrix * Matrix4x4.Translate(box.center);
-                    source.size = box.size;
-                }
-                else continue;
+                if (!TryGetSource(collider, excludedRoot, out var source)) continue;
                 sources.Add(source);
                 if (!hasBounds) { bounds = collider.bounds; hasBounds = true; }
                 else bounds.Encapsulate(collider.bounds);
@@ -50,6 +30,59 @@ namespace NightShiftJanitor.Gameplay.Stress
             NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
             if (data != null) data.name = "SmillyChaseNavigation";
             return data;
+        }
+
+        public static NavMeshData BuildForHunt(GameObject hunter, Bounds area, IReadOnlyList<Bounds> shelters, int agentTypeId)
+        {
+            var sources = new List<NavMeshBuildSource>();
+            foreach (var collider in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
+                if (collider.bounds.Intersects(area) && TryGetSource(collider, hunter, out var source))
+                    sources.Add(source);
+
+            foreach (Bounds shelter in shelters)
+            {
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox,
+                    area = 1, // Unity's built-in Not Walkable area.
+                    transform = Matrix4x4.Translate(shelter.center),
+                    size = shelter.size
+                });
+            }
+
+            var settings = NavMesh.GetSettingsByID(agentTypeId);
+            settings.overrideVoxelSize = true;
+            settings.voxelSize = 0.16f;
+            var data = NavMeshBuilder.BuildNavMeshData(settings, sources, area, Vector3.zero, Quaternion.identity);
+            if (data != null) data.name = "X10 Hunt Navigation";
+            return data;
+        }
+
+        private static bool TryGetSource(Collider collider, GameObject excludedRoot, out NavMeshBuildSource source)
+        {
+            source = default;
+            if (collider.gameObject.scene != excludedRoot.scene || !collider.enabled || collider.isTrigger ||
+                collider.GetComponentInParent<InteractableDoor>() != null ||
+                collider is CharacterController || collider.gameObject.layer == 2 || collider.gameObject.layer == 6 ||
+                collider.transform.IsChildOf(excludedRoot.transform) ||
+                (collider.attachedRigidbody != null && !collider.attachedRigidbody.isKinematic)) return false;
+
+            source.component = collider;
+            if (collider is MeshCollider mesh && mesh.sharedMesh != null && mesh.sharedMesh.isReadable)
+            {
+                source.shape = NavMeshBuildSourceShape.Mesh;
+                source.sourceObject = mesh.sharedMesh;
+                source.transform = collider.transform.localToWorldMatrix;
+                return true;
+            }
+            if (collider is BoxCollider box)
+            {
+                source.shape = NavMeshBuildSourceShape.Box;
+                source.transform = collider.transform.localToWorldMatrix * Matrix4x4.Translate(box.center);
+                source.size = box.size;
+                return true;
+            }
+            return false;
         }
     }
 }

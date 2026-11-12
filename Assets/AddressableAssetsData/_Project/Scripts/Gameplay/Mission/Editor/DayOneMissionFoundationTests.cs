@@ -126,17 +126,20 @@ namespace NightShiftJanitor.Gameplay.Editor
                         Is.Not.Null, task.name);
                 }
 
-                int wiredSwitches = 0;
-                foreach (GameObject root in scene.GetRootGameObjects())
+                SmillyChaseEncounter chase = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<SmillyChaseEncounter>(true))
+                    .Single(item => item.UsesNightHunter);
+                SerializedProperty switches = new SerializedObject(chase).FindProperty("requiredLights");
+                Assert.That(switches.arraySize, Is.EqualTo(6));
+                int groups = 0;
+                for (int i = 0; i < switches.arraySize; i++)
                 {
-                    foreach (LightSwitchInteract lightSwitch in root.GetComponentsInChildren<LightSwitchInteract>(true))
-                    {
-                        wiredSwitches++;
-                        Assert.That(new SerializedObject(lightSwitch).FindProperty("objectiveId").intValue,
-                            Is.EqualTo((int)ObjectiveId.TurnOffLights), lightSwitch.name);
-                    }
+                    var light = switches.GetArrayElementAtIndex(i).objectReferenceValue as LightSwitchInteract;
+                    Assert.That(light, Is.Not.Null);
+                    groups += light.ControlledGroupCount;
                 }
-                Assert.That(wiredSwitches, Is.EqualTo(8));
+                Assert.That(groups, Is.EqualTo(definition.objectives
+                    .Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).TargetAmount));
 
                 BleedingFloorStain stain = FindObject(scene, "FloorBloodStain").GetComponent<BleedingFloorStain>();
                 Assert.That(stain, Is.Not.Null);
@@ -307,8 +310,16 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(clock, Is.Not.Null);
             Assert.That(bleeding, Is.Not.Null);
 
+            var trash = FindObject(SceneManager.GetActiveScene(), "TrashItems");
+            Assert.That(trash.activeInHierarchy, Is.False);
+            Assert.That(puddle.gameObject.activeInHierarchy, Is.False);
             Assert.That(mission.AcceptMission(), Is.True);
             time.TryStartShift();
+            Assert.That(trash.activeInHierarchy, Is.True);
+            Assert.That(puddle.gameObject.activeInHierarchy, Is.True);
+            Assert.That(trash.GetComponentsInChildren<WorldItemPickup>().All(can =>
+                can.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name == "Classroom Can Outline")),
+                Is.True, "Spawned classroom cans have an outline.");
             MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
 
             typeof(AbnormalEvent).GetField("_isActive", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -424,21 +435,26 @@ namespace NightShiftJanitor.Gameplay.Editor
                 bool[] dayOneSelection = cans.Select(pickup => pickup.PersistenceRoot.activeSelf).ToArray();
                 Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(dayOneSelection.Count(active => active)));
 
-                int previousCount = dayOneSelection.Count(active => active);
-                Assert.That(previousCount, Is.InRange(3, expectedCans));
-                for (int day = 2; day <= 5; day++)
+                Assert.That(dayOneSelection.Count(active => active), Is.EqualTo(3));
+                int fullPoolDay = expectedCans - 1;
+                for (int day = 2; day <= fullPoolDay + 2; day++)
                 {
                     DailyCanTaskSetup.Configure(day, system);
                     int activeCount = cans.Count(pickup => pickup.PersistenceRoot.activeSelf);
                     Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(activeCount));
-                    Assert.That(activeCount, Is.InRange(3, expectedCans).And.Not.EqualTo(previousCount));
-                    previousCount = activeCount;
+                    Assert.That(activeCount, Is.InRange(Mathf.Min(day + 1, expectedCans),
+                        Mathf.Min(day + 5, expectedCans)));
+                    StringAssert.Contains(activeCount.ToString(), objective.Defintion.LocalizedDescription);
                 }
+
+                DailyCanTaskSetup.Configure(1, system, DailyCanTaskSetup.CanSchedule.PreviousExpanded);
+                Assert.That(objective.Defintion.TargetAmount,
+                    Is.EqualTo(new System.Random(expectedCans * 104729).Next(3, expectedCans + 1)));
 
                 DailyCanTaskSetup.Configure(1, system);
                 Assert.That(cans.Select(pickup => pickup.PersistenceRoot.activeSelf), Is.EqualTo(dayOneSelection));
 
-                DailyCanTaskSetup.Configure(1, system, legacySelection: true);
+                DailyCanTaskSetup.Configure(1, system, DailyCanTaskSetup.CanSchedule.Legacy);
                 Assert.That(cans.Count(pickup => !pickup.IsExpandedCanPoolPosition), Is.EqualTo(11));
                 Assert.That(cans.Any(pickup => pickup.IsExpandedCanPoolPosition && pickup.PersistenceRoot.activeSelf), Is.False);
                 Assert.That(objective.Defintion.TargetAmount, Is.EqualTo(new System.Random(7919 + 11 * 104729).Next(3, 12)));

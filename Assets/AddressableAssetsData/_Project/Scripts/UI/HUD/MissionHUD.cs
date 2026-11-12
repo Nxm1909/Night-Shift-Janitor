@@ -17,6 +17,39 @@ namespace NightShiftJanitor.UI
         private readonly Dictionary<MissionObjectiveState, TMP_Text> objectiveTexts =
             new Dictionary<MissionObjectiveState, TMP_Text>();
 
+        private TMP_Text _lightCheckText;
+        private bool _lightCheckPending;
+
+        public void SetLightCheckObjective(bool pending)
+        {
+            if (_lightCheckPending == pending) return;
+            _lightCheckPending = pending;
+            RefreshLightCheckObjective();
+        }
+
+        private void RefreshLightCheckObjective()
+        {
+            if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
+            if (_lightCheckPending)
+            {
+                if (_lightCheckText == null)
+                    _lightCheckText = Instantiate(objectiveTextTemplate, objectivesHolder);
+                _lightCheckText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Kiểm tra đèn", "Check the light");
+                _lightCheckText.color = Color.white;
+                _lightCheckText.fontStyle = FontStyles.Normal;
+                _lightCheckText.transform.SetAsLastSibling();
+                _lightCheckText.gameObject.SetActive(true);
+            }
+            else if (_lightCheckText != null)
+            {
+                _lightCheckText.gameObject.SetActive(false);
+            }
+
+            if (_lightCheckPending) hudPanel.SetActive(true);
+            else if (missionSystem == null || !missionSystem.IsAccepted) hudPanel.SetActive(false);
+        }
+
         private void Awake()
         {
             if (hudPanel != null)
@@ -56,7 +89,7 @@ namespace NightShiftJanitor.UI
             if (missionSystem == null || hudPanel == null) return;
             if (!missionSystem.IsAccepted)
             {
-                hudPanel.SetActive(false);
+                RefreshLightCheckObjective();
                 return;
             }
             Show();
@@ -86,6 +119,7 @@ namespace NightShiftJanitor.UI
             }
 
             hudPanel.SetActive(true);
+            RefreshLightCheckObjective();
         }
         
         private void HandleAllObjectivesCompleted()
@@ -125,7 +159,7 @@ namespace NightShiftJanitor.UI
                     break;
             }
 
-            objectiveText.text = NightShiftJanitor.Localization.GameLocalization.Text(definition.Description) + progress;
+            objectiveText.text = definition.LocalizedDescription + progress;
             objectiveText.color = Color.white;
             objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
         }

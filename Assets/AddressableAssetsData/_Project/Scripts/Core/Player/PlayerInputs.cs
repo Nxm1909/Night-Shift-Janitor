@@ -19,6 +19,7 @@ namespace NightShiftJanitor.Core
         public bool AttackPressed { get; private set; }
         public bool SprintHeld { get; private set; }
         public bool IsInteractHeld { get; private set; }
+        internal bool InventoryInputBlocked { get; set; }
 
         public event Action<int> OnSlotSelected;
         public event Action OnDropItemPressed;
@@ -192,13 +193,21 @@ namespace NightShiftJanitor.Core
         private void OnSprintCanceled(InputAction.CallbackContext ctx) => SprintHeld = false;
 
         //Callbacks cho hotbars
-        private void OnHotbar1Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(0);
-        private void OnHotbar2Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(1);
-        private void OnHotbar3Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(2);
-        private void OnHotbar4Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(3);
-        private void OnHotbar5Performed(InputAction.CallbackContext ctx) => OnSlotSelected?.Invoke(4);
+        private void OnHotbar1Performed(InputAction.CallbackContext ctx) => SelectSlot(0);
+        private void OnHotbar2Performed(InputAction.CallbackContext ctx) => SelectSlot(1);
+        private void OnHotbar3Performed(InputAction.CallbackContext ctx) => SelectSlot(2);
+        private void OnHotbar4Performed(InputAction.CallbackContext ctx) => SelectSlot(3);
+        private void OnHotbar5Performed(InputAction.CallbackContext ctx) => SelectSlot(4);
 
-        private void OnItemDropPerformed(InputAction.CallbackContext ctx) => OnDropItemPressed?.Invoke();
+        private void SelectSlot(int slot)
+        {
+            if (!InventoryInputBlocked) OnSlotSelected?.Invoke(slot);
+        }
+
+        private void OnItemDropPerformed(InputAction.CallbackContext ctx)
+        {
+            if (!InventoryInputBlocked) OnDropItemPressed?.Invoke();
+        }
         /// <summary>
         /// Call this after consumption of jump input in Update or FixedUpdate.
         /// </summary>

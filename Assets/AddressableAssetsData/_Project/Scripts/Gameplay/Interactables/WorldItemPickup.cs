@@ -27,9 +27,40 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     [Header("Required ItemDataSO to be interacted")]
     [Tooltip("Item cần thiết để có thể được interact")]
     [SerializeField] private ItemDataSO requiredItem;
+
+    [Header("World Visibility")]
+    [SerializeField] private Material worldOutlineMaterial;
     
     private bool CanInteract => requiredItem == null ||
         (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem);
+
+    private bool _hasClassroomOutline;
+
+    private void Start()
+    {
+        if (worldOutlineMaterial == null) return;
+        var properties = new MaterialPropertyBlock();
+        properties.SetColor("_Color", new Color(1f, 0.78f, 0.4f, 0.32f));
+        properties.SetFloat("_Width", 0.008f);
+        CreateOutline(worldOutlineMaterial, "World Pickup Outline", properties);
+    }
+
+    public void AddClassroomOutline(Material material)
+    {
+        if (material == null || _hasClassroomOutline) return;
+        _hasClassroomOutline = true;
+        CreateOutline(material, "Classroom Can Outline");
+    }
+
+    private void CreateOutline(Material material, string outlineName, MaterialPropertyBlock properties = null)
+    {
+        foreach (var mesh in PersistenceRoot.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mesh.sharedMesh == null || !mesh.TryGetComponent<MeshRenderer>(out _)) continue;
+            var outline = GuidanceTarget.CreateOutlineRenderer(mesh, material, outlineName);
+            if (properties != null) outline.SetPropertyBlock(properties);
+        }
+    }
 
     public ItemDataSO ItemData => itemData;
     public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash && itemData.ItemId == "lonnuocsoda1";

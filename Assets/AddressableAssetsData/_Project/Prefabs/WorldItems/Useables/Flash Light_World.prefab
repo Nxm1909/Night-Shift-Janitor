@@ -226,3 +226,4 @@ MonoBehaviour:
   holdDuration: 0.4
   objectiveId: 0
   requiredItem: {fileID: 0}
+  worldOutlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}

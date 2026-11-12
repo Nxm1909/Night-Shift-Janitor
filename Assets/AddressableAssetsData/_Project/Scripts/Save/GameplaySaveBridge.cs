@@ -151,8 +151,8 @@ namespace NightShiftJanitor.Save
                 reason = "Saving is unavailable during a faint or Game Over sequence.";
             else if (FindAnyObjectByType<RushJumpscareOverlay>()?.IsPlaying == true)
                 reason = "Saving is unavailable during a jumpscare.";
-            else if (FindAnyObjectByType<SmillyChaseEncounter>()?.IsActive == true)
-                reason = "Saving is unavailable during the Smilly chase.";
+            else if (FindAnyObjectByType<SmillyChaseEncounter>()?.BlocksSave == true)
+                reason = "Saving is unavailable during a chase.";
             else if (_abnormalDirector != null && !_abnormalDirector.IsStableForSaveForDay(
                 PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data.run.currentDay : 1))
                 reason = "Saving is unavailable while an abnormal event is active or resetting.";
@@ -192,6 +192,7 @@ namespace NightShiftJanitor.Save
             player.rotation = _player.transform.rotation;
             player.cameraPitch = _look.CameraPitch;
             player.motorVelocity = _movement.CurrentVelocity;
+            player.hidingInClassroom = FindAnyObjectByType<SmillyChaseEncounter>()?.IsHidingInClassroom == true;
             _clock.CaptureState(data.gameplay.clock);
             _inventory.CaptureSaveData(data.gameplay.inventory);
             _mission.CaptureSaveData(data.gameplay.mission);
@@ -266,6 +267,8 @@ namespace NightShiftJanitor.Save
                 error = "The abnormal-event scheduler rejected the saved state.";
                 return false;
             }
+            if (gameplay.player.hidingInClassroom)
+                FindAnyObjectByType<SmillyChaseEncounter>()?.RestoreHidingSpot();
             error = null;
             return true;
         }
@@ -357,7 +360,7 @@ namespace NightShiftJanitor.Save
             foreach (KeyValuePair<string, LightSwitchInteract> pair in _switches)
             {
                 if (pair.Value != null)
-                    data.lightSwitches.Add(new WorldSwitchSaveData { stableId = pair.Key, lightsOn = pair.Value.LightsOn });
+                    data.lightSwitches.Add(new WorldSwitchSaveData { stableId = pair.Key, lightsOn = pair.Value.SwitchOn });
             }
             foreach (KeyValuePair<string, BleedingFloorStain> pair in _stains)
             {

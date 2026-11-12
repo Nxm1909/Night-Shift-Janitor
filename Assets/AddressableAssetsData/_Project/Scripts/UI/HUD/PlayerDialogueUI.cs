@@ -11,6 +11,7 @@ namespace NightShiftJanitor.UI
     /// <summary>Short player thoughts shown above the hotbar without blocking controls.</summary>
     public sealed class PlayerDialogueUI : MonoBehaviour
     {
+        private static PlayerDialogueUI _gameplayDialogue;
         private CanvasGroup _group;
         private TextMeshProUGUI _text;
         private Image _blackout;
@@ -71,19 +72,8 @@ namespace NightShiftJanitor.UI
             float lineSeconds = 2f,
             bool blackout = false)
         {
-            var dialogue = FindAnyObjectByType<PlayerDialogueUI>();
-            if (dialogue == null)
-            {
-                var root = new GameObject("Player Dialogue", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-                var canvas = root.GetComponent<Canvas>();
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                canvas.sortingOrder = 50;
-                var scaler = root.GetComponent<CanvasScaler>();
-                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new Vector2(1920, 1080);
-                scaler.matchWidthOrHeight = 0.5f;
-                dialogue = root.AddComponent<PlayerDialogueUI>();
-            }
+            if (_gameplayDialogue == null) _gameplayDialogue = CreateOverlay("Player Dialogue", 50);
+            var dialogue = _gameplayDialogue;
             dialogue.Clear();
             if (blackout) dialogue.SetBlackout(true);
             dialogue._lookTargets = targets;
@@ -92,6 +82,19 @@ namespace NightShiftJanitor.UI
             dialogue._secondLineInteractable = secondLineInteractable;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds));
             return dialogue;
+        }
+
+        private static PlayerDialogueUI CreateOverlay(string name, int sortingOrder)
+        {
+            var root = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            var canvas = root.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = sortingOrder;
+            var scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+            return root.AddComponent<PlayerDialogueUI>();
         }
 
         private void Awake()
