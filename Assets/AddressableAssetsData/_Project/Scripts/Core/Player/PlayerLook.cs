@@ -131,6 +131,8 @@ namespace NightShiftJanitor.Core
             }
         }
 
+        public float GetLookYawDelta(float inputX) => inputX * mouseSensitivityX;
+
         public void ProcessLook(Vector2 lookInput)
         {
             if (lookInput == Vector2.zero) return;
@@ -141,7 +143,7 @@ namespace NightShiftJanitor.Core
                 _focusRoutine = null;
             }
 
-            float mouseX = lookInput.x * mouseSensitivityX ;
+            float mouseX = GetLookYawDelta(lookInput.x);
             float mouseY = lookInput.y * mouseSensitivityY ;
 
             if(_isUsingCart == true)

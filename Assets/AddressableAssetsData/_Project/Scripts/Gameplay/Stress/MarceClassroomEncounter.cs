@@ -37,6 +37,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private AudioSource spawnAudio;
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
+        [SerializeField] private SmillyChaseEncounter blackoutEncounter;
         [SerializeField] private StressSystem stress;
 
         [Header("Classroom Spawn")]
@@ -84,9 +85,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool IsAngry => _stage == Stage.Haunt ||
             (_rageVisit && (_stage == Stage.RepeatInvitation || _stage == Stage.Farewell));
         private GameObject VisitingMarce => _rageVisit && rageMarce != null ? rageMarce : normalMarce;
-        private const float LastAppearanceHour = 23f;
+        private bool BlackoutStarted => blackoutEncounter != null && blackoutEncounter.HasBlackoutThisShift;
         private bool IsPlayable => isActiveAndEnabled && Time.timeScale > 0f &&
-            shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS && shift.CurrentGameHour < LastAppearanceHour &&
+            shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS && !BlackoutStarted &&
             (bootstrapper == null || bootstrapper.IsGameplayActive) && stress != null &&
             stress.IsReady && stress.CurrentLevel != StressLevel.Fainted;
 
@@ -118,7 +119,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 HidePresentation();
                 return;
             }
-            if (shift != null && shift.CurrentGameHour >= LastAppearanceHour)
+            if (BlackoutStarted)
             {
                 if (_controlledPlayer == null &&
                     (_marce != null || _conversation != null || (deskBear != null && deskBear.activeSelf)))

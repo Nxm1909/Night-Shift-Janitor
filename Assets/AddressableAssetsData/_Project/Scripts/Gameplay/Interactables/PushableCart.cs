@@ -34,6 +34,10 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public static PushableCart Active { get; private set; }
     public static event Action<bool> PushingStateChanged;
     public bool IsPushing => _player != null;
+    public bool IsRolling => IsPushing && Time.timeScale > 0f && Time.unscaledTime < _rollingUntil;
+    public bool IsPushedBy(Transform player) => player != null && _player == player;
+    public bool HasAllTools => _toolSlots != null && _toolSlots.Length > 0 &&
+        Array.TrueForAll(_toolSlots, slot => slot != null && slot.Occupied);
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
     public float HoldDuration => 0f;
     public string InteractionPrompt
@@ -112,14 +116,14 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     }
     private void Update()
     {
-        if (_rollingSource == null) return;
         float speed = Vector3.Distance(_body.position, _lastAudioPosition) / Mathf.Max(Time.deltaTime, .0001f);
         float turning = Quaternion.Angle(_body.rotation, _lastAudioRotation) / Mathf.Max(Time.deltaTime, .0001f);
         _lastAudioPosition = _body.position;
         _lastAudioRotation = _body.rotation;
         if (IsPushing && speed < 15f && (speed > .03f || turning > 2f))
             _rollingUntil = Time.unscaledTime + .1f; // Render frames between physics ticks are not stops.
-        bool rolling = IsPushing && Time.timeScale > 0f && Time.unscaledTime < _rollingUntil;
+        if (_rollingSource == null) return;
+        bool rolling = IsRolling;
         float desiredVolume = rolling ? rollingVolume : 0f;
         _rollingSource.volume = Mathf.MoveTowards(_rollingSource.volume, desiredVolume, Time.unscaledDeltaTime * 4f);
         if (rolling && !_rollingSource.isPlaying) _rollingSource.Play();

@@ -13,7 +13,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const float StrikeSeconds = 0.18f;
 
         public static IEnumerator Play(Transform hunter, Animator animator, CharacterController body, Transform camera,
-            ClassroomHidingDoor door, AudioClip strikeSfx)
+            ClassroomHidingDoor door, AudioClip strikeSfx, float strikeVolume)
         {
             Transform victim = body.transform;
             Vector3 originalPosition = victim.position;
@@ -127,7 +127,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     yield return null;
                 }
                 arm.Reach(chest, 1f, 48f, hunter.right);
-                if (strikeSfx != null) AudioSource.PlayClipAtPoint(strikeSfx, hunter.position);
+                if (strikeSfx != null) AudioSource.PlayClipAtPoint(strikeSfx, hunter.position, strikeVolume);
                 yield return new WaitForSecondsRealtime(0.15f);
                 completed = true;
             }

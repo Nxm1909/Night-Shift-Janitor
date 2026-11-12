@@ -196,16 +196,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_gameplayPaused)
                 return;
             float deltaTime = Time.unscaledDeltaTime;
-            _heartbeatTargetActive = !_faintSequenceStarted && heartbeatShift != null &&
+            _heartbeatTargetActive = !_faintSequenceStarted && (nightHunt == null || !nightHunt.HasNightHeartbeat) &&
+                heartbeatShift != null &&
                 heartbeatShift.CurrentPhase == ShiftPhase.IN_PROGRESS;
             UpdateAudio(breathingAudioSource, _breathingTargetActive, breathingVolume, breathingFadeSeconds, ref _breathingCurrentVolume, deltaTime);
             float normalizedStress = stressSystem != null ? stressSystem.NormalizedStress : 0f;
-            float proximity = nightHunt != null ? nightHunt.HunterProximity : 0f;
             float stressVolume = Mathf.Lerp(0.1f, heartbeatVolume, normalizedStress);
             float stressPitch = Mathf.Lerp(0.5f, 2f, Mathf.Clamp01(normalizedStress / 0.8f));
-            if (heartbeatAudioSource != null)
-                heartbeatAudioSource.pitch = Mathf.Lerp(stressPitch, 2.35f, proximity);
-            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, Mathf.Lerp(stressVolume, 1f, proximity),
+            bool hunterNearby = nightHunt != null && nightHunt.HasNightHunterInArea;
+            if (heartbeatAudioSource != null) heartbeatAudioSource.pitch = hunterNearby ? 1f : stressPitch;
+            float targetHeartbeatVolume = hunterNearby ? heartbeatVolume * nightHunt.HunterHeartbeatGain * 0.5f : stressVolume;
+            UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, targetHeartbeatVolume,
                 heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
             UpdateFieldOfView(deltaTime);
             UpdateStressVision(deltaTime);
@@ -343,10 +344,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             return true;
         }
 
-        public bool PlayTheThingDeath(bool caughtInClassroom, IEnumerator capture)
+        public bool PlayTheThingDeath(bool caughtInClassroom, IEnumerator capture, bool caughtWhilePeeking = false)
         {
             if (_faintSequenceStarted || !isActiveAndEnabled) return false;
-            string hint = caughtInClassroom
+            string hint = caughtWhilePeeking
+                ? GameLocalization.Pair("Đừng hé cửa khi nó còn quá gần.", "Don't peek when it too near")
+                : caughtInClassroom
                 ? GameLocalization.Pair("Đừng trốn khi nó đã ở quá gần.", "Don't hide when it's too close.")
                 : GameLocalization.Pair("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help.");
             BeginFaintSequence(hint: hint, capture: capture);

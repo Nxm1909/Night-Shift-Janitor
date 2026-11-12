@@ -13,7 +13,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     [DefaultExecutionOrder(-100)]
     public sealed partial class SmillyChaseEncounter : MonoBehaviour, IThreatSlowPauseParticipant
     {
-        public enum ChasePhase { Idle, Introduction, BlackFlash, Chasing, Escaped, Caught, Patrolling, Capturing, AwaitingReveal, Revealing }
+        public enum ChasePhase { Idle, Introduction, BlackFlash, Chasing, Escaped, Caught, Patrolling, Capturing, AwaitingReveal, Revealing, InvestigatingNoise, Alerted }
         [SerializeField] private GameObject chaser;
         [SerializeField] private NavMeshAgent agent;
         [SerializeField] private PlayerController player;
@@ -44,6 +44,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.1f)] private float patrolSpeed = 2.6f;
         [SerializeField, Min(1f)] private float sightDistance = 40f;
         [SerializeField, Min(0f)] private float closeAwarenessRadius = 5f;
+        [Header("The Thing Hearing")]
+        [SerializeField, Min(0f)] private float cartHearingDistance = 22f;
+        [SerializeField, Min(0f)] private float sprintHearingDistance = 14f;
+        [SerializeField, Min(0f)] private float noiseSearchSeconds = 1.4f;
+        [SerializeField, Min(0f)] private float sightScreamSeconds = 0.85f;
         [Tooltip("Optional one-shot sound when the X10 floor loses power.")]
         [SerializeField] private AudioClip breakerSfx;
         [Tooltip("Optional one-shot played when The Thing strikes the player.")]
@@ -80,8 +85,14 @@ namespace NightShiftJanitor.Gameplay.Stress
         private CharacterController _playerBody;
         private Transform _hunterVisual;
         private float _lostSightSeconds;
+        private PlayerFootstepAudio _footsteps;
+        private Vector3 _noiseDestination;
+        private float _noiseSearchElapsed;
+        private Vector3 _visualAlertTarget;
         private int _powerCutDay;
         private int _lightCheckedDay;
+        private float _blackoutDialogueEndsAt;
+        private bool _lightCheckDialoguePending;
         private MissionHUD _missionHud;
         private float _patrolPauseUntil;
         private Vector3? _lastPatrolOrigin;
@@ -97,6 +108,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _hidingCameraNearClip;
         private bool _isPeeking;
         private float _peekOpening;
+        private float _peekYaw;
         private Coroutine _doorTransit;
         private bool _enteringClassroom;
         private float _ignoreSightUntil;
@@ -107,19 +119,41 @@ namespace NightShiftJanitor.Gameplay.Stress
         public ChasePhase Phase => _phase;
         public bool IsActive => _phase == ChasePhase.Introduction || _phase == ChasePhase.BlackFlash ||
             _phase == ChasePhase.Chasing || _phase == ChasePhase.Patrolling || _phase == ChasePhase.AwaitingReveal ||
-            _phase == ChasePhase.Revealing || _phase == ChasePhase.Capturing;
+            _phase == ChasePhase.Revealing || _phase == ChasePhase.Capturing ||
+            _phase == ChasePhase.InvestigatingNoise || _phase == ChasePhase.Alerted;
         public bool BlocksSave => UsesNightHunter
-            ? IsThreatActive || _doorTransit != null || _nightRevealRoutine != null || _phase == ChasePhase.Revealing || _phase == ChasePhase.Capturing : IsActive;
+            ? IsThreatActive || _doorTransit != null || _nightRevealRoutine != null || _phase == ChasePhase.Revealing ||
+                _phase == ChasePhase.Capturing || _phase == ChasePhase.InvestigatingNoise || _phase == ChasePhase.Alerted
+            : IsActive;
         public bool UsesNightHunter => nightHunterPrefab != null;
         public bool IsHidingInClassroom => _hidingDoor != null;
         public bool IsThreatActive => _phase == ChasePhase.Chasing && isActiveAndEnabled && chaser != null && chaser.activeInHierarchy;
         public bool ShowBlackFlash => _phase == ChasePhase.BlackFlash;
         public bool ShowChaseBanner => _phase == ChasePhase.Chasing && GameplayRunning;
         public bool ShowElevatorWarning => _warningRemaining > 0f && GameplayRunning;
-        public float HunterProximity => UsesNightHunter && chaser != null && chaser.activeInHierarchy &&
-            player != null && huntArea.Contains(PlayerTarget)
-            ? 1f - Mathf.InverseLerp(2f, sightDistance, Vector3.Distance(chaser.transform.position, PlayerTarget))
+        private const float FastestHeartbeatDistance = 5f;
+        private const float PeekCaptureDistance = 2f;
+
+        public bool HasNightHunterInArea => UsesNightHunter && chaser != null && chaser.activeInHierarchy &&
+            player != null && huntArea.Contains(PlayerTarget);
+
+        public float HunterProximity => HasNightHunterInArea
+            ? 1f - Mathf.InverseLerp(FastestHeartbeatDistance, Mathf.Max(sightDistance, FastestHeartbeatDistance + 1f),
+                Mathf.Sqrt(HunterDistanceSquared(PlayerTarget)))
             : 0f;
+
+        // The Inspector volume is the 2x ceiling. A gain of 1x is half that setting.
+        public float HunterHeartbeatGain => Mathf.Lerp(0.3f, 2f, HunterProximity);
+        private float NightHeartbeatSourceVolume => HasNightHunterInArea
+            ? nightRevealHeartbeatVolume * HunterHeartbeatGain * 0.5f : 0f;
+
+        private int NightHuntDay => Run?.currentDay ?? bootstrapper?.CurrentDay ?? 1;
+        public bool HasBlackoutThisShift => _powerCutDay == NightHuntDay || Run?.theThingBlackoutDay == NightHuntDay;
+        private bool HasCheckedBlackout => (Run?.theThingLightCheckedDay ?? _lightCheckedDay) == NightHuntDay;
+        private const float BlackoutDialogueSeconds = 8f;
+
+        private float HunterDistanceSquared(Vector3 target) =>
+            Vector3.ProjectOnPlane(chaser.transform.position - target, Vector3.up).sqrMagnitude;
         private bool GameplayRunning => Time.timeScale > 0f && shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS &&
             (bootstrapper == null || bootstrapper.IsGameplayActive);
         private RunSaveData Run => Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
@@ -244,7 +278,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             introductionCamera.depth = playerCamera.depth + 1f;
             PositionIntroductionCamera(spawn.position);
             introductionCamera.fieldOfView = 60f;
-            source.PlayOneShot(scream);
+            source.PlayOneShot(scream, screamVolume);
             return true;
         }
 
@@ -367,6 +401,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (chaseMusicSource != null && chaseMusic != null)
                     {
                         chaseMusicSource.clip = chaseMusic;
+            chaseMusicSource.volume = chaseMusicVolume;
                         chaseMusicSource.loop = true;
                         chaseMusicSource.Play();
                     }
@@ -556,6 +591,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             _cloudSuppressed = false;
             _warningRemaining = 0;
             _powerCutDay = 0;
+            _blackoutDialogueEndsAt = 0f;
+            _lightCheckDialoguePending = false;
             _lastPatrolOrigin = null;
             _ignoreSightUntil = 0f;
             _lastSighting = float.NegativeInfinity;
@@ -614,6 +651,18 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void PrepareNightHunt()
         {
+            // MainScene originally shared one source for the scream and the chase loop.
+            if (source != null && source == chaseMusicSource)
+            {
+                chaseMusicSource = source.gameObject.AddComponent<AudioSource>();
+                chaseMusicSource.playOnAwake = false;
+                chaseMusicSource.outputAudioMixerGroup = source.outputAudioMixerGroup;
+                chaseMusicSource.spatialBlend = source.spatialBlend;
+                chaseMusicSource.rolloffMode = source.rolloffMode;
+                chaseMusicSource.minDistance = source.minDistance;
+                chaseMusicSource.maxDistance = source.maxDistance;
+            }
+
             if (huntMap == null || huntElevator == null || !huntElevator.TryGetCabinBounds(out var cabin))
             {
                 Debug.LogError("[The Thing] Assign the X10 map and its elevator cabin.", this);
@@ -621,6 +670,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             _playerBody = player.GetComponent<CharacterController>();
+            _footsteps = player.GetComponent<PlayerFootstepAudio>();
             _stressEffects = player.GetComponent<StressEffectsController>();
             _huntPath = new NavMeshPath();
             var roofs = new List<MeshRenderer>();
@@ -699,25 +749,28 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
             agent.updateRotation = false;
             StartNightAmbience();
-            if (!HasSeenNightReveal) BeginNightReveal();
+            StartNightHeartbeat();
+            if (ShouldPlayNightReveal) BeginNightReveal();
             else LeaveShelter(_spawnPosition);
             return true;
         }
 
         private void UpdateNightHunt()
         {
+            if (_nightRevealAudio != null) _nightRevealAudio.volume = nightAmbienceVolume;
+            if (_nightRevealHeartbeatAudio != null) _nightRevealHeartbeatAudio.volume = NightHeartbeatSourceVolume;
+            if (chaseMusicSource != null && chaseMusicSource != source) chaseMusicSource.volume = chaseMusicVolume;
             bool powerCut = shift.CurrentGameHour >= huntStartHour;
-            int day = Run?.currentDay ?? bootstrapper?.CurrentDay ?? 1;
-            bool needsCheck = powerCut && (Run?.theThingLightCheckedDay ?? _lightCheckedDay) != day;
-            UpdateLightCheckObjective(powerCut, needsCheck);
-            if (powerCut) AnnounceBlackout(day);
+            UpdateLightCheckObjective(powerCut, powerCut && !HasCheckedBlackout);
+            if (powerCut) AnnounceBlackout(NightHuntDay);
+            if (_lightCheckDialoguePending && Time.time >= _blackoutDialogueEndsAt) ShowLightCheckDialogue();
             bool showDoorOutlines = powerCut && _phase != ChasePhase.Escaped;
             if (_showBlackoutDoorOutlines != showDoorOutlines)
             {
                 _showBlackoutDoorOutlines = showDoorOutlines;
                 foreach (var door in _classroomDoors) door.SetBlackoutOutline(showDoorOutlines);
             }
-            if (!HasSeenNightReveal && IsClassroomShelter(PlayerTarget))
+            if (ShouldPlayNightReveal && IsClassroomShelter(PlayerTarget))
                 _revealRoomPosition = player.transform.position;
             if (_phase == ChasePhase.Idle)
             {
@@ -740,8 +793,14 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             Vector3 target = PlayerTarget;
             bool protectedPlayer = IsSheltered(target) || !huntArea.Contains(target);
+            if (_phase == ChasePhase.Alerted)
+            {
+                UpdateSightAlert(target, protectedPlayer);
+                return;
+            }
             if (_phase == ChasePhase.Chasing && protectedPlayer && _transitDoor == null) LeaveShelter(target);
-            UpdateNightHunterMotion(_phase == ChasePhase.Chasing);
+            UpdateNightHunterMotion(_phase == ChasePhase.Chasing,
+                _phase == ChasePhase.InvestigatingNoise ? patrolSpeed : (float?)null);
 
             _pathTimer -= Time.deltaTime;
             if (_pathTimer > 0f) return;
@@ -749,7 +808,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             if (!protectedPlayer && Time.time >= _ignoreSightUntil && CanSeePlayer(target))
             {
-                if (_phase != ChasePhase.Chasing) BeginPursuit();
+                if (_phase != ChasePhase.Chasing)
+                {
+                    BeginSightAlert(target);
+                    return;
+                }
                 _lostSightSeconds = 0f;
                 _lastSighting = Time.time;
                 if (NavMesh.SamplePosition(target, out var hit, 2.5f, HuntFilter)) SetHuntDestination(hit.position);
@@ -767,6 +830,20 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (_lostSightSeconds >= 5f) BeginPatrol();
             }
 
+            if ((_phase == ChasePhase.Patrolling || _phase == ChasePhase.InvestigatingNoise) &&
+                !protectedPlayer && TryInvestigateNoise(target))
+                return;
+
+            if (_phase == ChasePhase.InvestigatingNoise)
+            {
+                if (!agent.pathPending && (!agent.hasPath || agent.remainingDistance <= agent.stoppingDistance))
+                {
+                    _noiseSearchElapsed += 0.18f;
+                    if (_noiseSearchElapsed >= noiseSearchSeconds) BeginPatrol();
+                }
+                return;
+            }
+
             if (_phase == ChasePhase.Patrolling && !agent.pathPending &&
                 (!agent.hasPath || agent.remainingDistance <= agent.stoppingDistance))
             {
@@ -778,6 +855,76 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
                 if (Time.time >= _patrolPauseUntil) PickPatrolDestination();
             }
+        }
+
+        private bool TryInvestigateNoise(Vector3 target)
+        {
+            var cart = PushableCart.Active;
+            bool hearingCart = cart != null && cart.IsPushedBy(player.transform) && cart.IsRolling;
+            if (!hearingCart && (_footsteps == null || !_footsteps.IsPlayingSprint)) return false;
+
+            Vector3 sound = hearingCart ? cart.Center : target;
+            float radius = hearingCart ? cartHearingDistance : sprintHearingDistance;
+            if (radius <= 0f || HunterDistanceSquared(sound) > radius * radius || !huntArea.Contains(sound) ||
+                IsSheltered(sound) || !NavMesh.SamplePosition(sound, out var hit, 2f, HuntFilter))
+                return false;
+
+            if (_phase == ChasePhase.InvestigatingNoise && (hit.position - _noiseDestination).sqrMagnitude < 1f)
+                return false;
+
+            if (!agent.CalculatePath(hit.position, _huntPath) || _huntPath.status != NavMeshPathStatus.PathComplete)
+                return false;
+
+            // Use the hallway route, so a nearby sound on the far side of a wall is harder to hear.
+            var corners = _huntPath.corners;
+            float pathLength = 0f;
+            for (int i = 1; i < corners.Length; i++)
+                pathLength += Vector3.Distance(corners[i - 1], corners[i]);
+            if (pathLength > radius || !agent.SetPath(_huntPath)) return false;
+
+            _noiseDestination = hit.position;
+            _noiseSearchElapsed = 0f;
+            _phase = ChasePhase.InvestigatingNoise;
+            agent.isStopped = false;
+            return true;
+        }
+
+        private void BeginSightAlert(Vector3 target)
+        {
+            _phase = ChasePhase.Alerted;
+            _visualAlertTarget = target;
+            _lastSighting = Time.time;
+            _timer = sightScreamSeconds;
+            agent.ResetPath();
+            agent.isStopped = true;
+            if (_chaserAnimator != null) _chaserAnimator.speed = 0f;
+            if (source != null && scream != null) source.PlayOneShot(scream, screamVolume);
+        }
+
+        private void UpdateSightAlert(Vector3 target, bool protectedPlayer)
+        {
+            if (!protectedPlayer && CanSeePlayer(target))
+            {
+                _visualAlertTarget = target;
+                _lastSighting = Time.time;
+            }
+
+            Vector3 direction = Vector3.ProjectOnPlane(_visualAlertTarget - agent.nextPosition, Vector3.up);
+            if (direction.sqrMagnitude > 0.01f)
+                chaser.transform.rotation = Quaternion.RotateTowards(chaser.transform.rotation,
+                    Quaternion.LookRotation(direction), 300f * Time.deltaTime);
+
+            _timer -= Time.deltaTime;
+            if (_timer > 0f) return;
+            if (protectedPlayer && _transitDoor == null)
+            {
+                BeginPatrol();
+                return;
+            }
+
+            BeginPursuit();
+            if (NavMesh.SamplePosition(_visualAlertTarget, out var hit, 2.5f, HuntFilter))
+                SetHuntDestination(hit.position);
         }
 
         private void UpdateLightCheckObjective(bool powerCut, bool needsCheck)
@@ -798,11 +945,17 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!GameplayRunning || interactor != player.gameObject) return;
             var run = Run;
-            int day = run?.currentDay ?? bootstrapper?.CurrentDay ?? 1;
+            int day = NightHuntDay;
             _lightCheckedDay = day;
             if (run != null) run.theThingLightCheckedDay = day;
             UpdateLightCheckObjective(true, false);
-            PlayerDialogueUI.ShowForSeconds(5f, GameLocalization.Pair(
+            _lightCheckDialoguePending = true;
+        }
+
+        private void ShowLightCheckDialogue()
+        {
+            _lightCheckDialoguePending = false;
+            PlayerDialogueUI.ShowForSeconds(BlackoutDialogueSeconds, GameLocalization.Pair(
                 "Mất điện rồi. Công tắc không bật được đèn.",
                 "The power's out. The switch won't turn the lights back on."));
         }
@@ -814,7 +967,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             _powerCutDay = day;
             if (run != null) run.theThingBlackoutDay = day;
-            PlayerDialogueUI.ShowForSeconds(5f, GameLocalization.Pair(
+            _blackoutDialogueEndsAt = Time.time + BlackoutDialogueSeconds;
+            PlayerDialogueUI.ShowForSeconds(BlackoutDialogueSeconds, GameLocalization.Pair(
                 "Ơ, sao đèn tự nhiên tắt vậy?", "Huh? Why did the lights suddenly go out?"));
             if (breakerSfx == null) return;
             if (_breakerAudio == null)
@@ -823,7 +977,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _breakerAudio.playOnAwake = false;
                 _breakerAudio.spatialBlend = 0f;
             }
-            _breakerAudio.PlayOneShot(breakerSfx);
+            _breakerAudio.PlayOneShot(breakerSfx, breakerVolume);
         }
 
         private bool IsSheltered(Vector3 target)
@@ -964,14 +1118,17 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void BeginPursuit()
         {
+            bool alreadyScreamed = _phase == ChasePhase.Alerted;
             _phase = ChasePhase.Chasing;
+            _lostSightSeconds = 0f;
             agent.speed = chaseSpeed;
             agent.isStopped = false;
             abnormalDirector?.TryReserveExternalEncounter(this);
             stress.LockIncreases(this);
-            if (source != null && scream != null) source.PlayOneShot(scream);
+            if (!alreadyScreamed && source != null && scream != null) source.PlayOneShot(scream, screamVolume);
             if (chaseMusicSource == null || chaseMusic == null) return;
             chaseMusicSource.clip = chaseMusic;
+            chaseMusicSource.volume = chaseMusicVolume;
             chaseMusicSource.loop = true;
             chaseMusicSource.Play();
         }
@@ -1020,8 +1177,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (interactor != player.gameObject || string.IsNullOrEmpty(ClassroomDoorPrompt(door))) return;
             Vector3 target = PlayerTarget;
             bool entering = _hidingDoor != door && !door.IsInside(target);
-            bool seen = entering && _phase != ChasePhase.AwaitingReveal && Time.time >= _ignoreSightUntil &&
-                Vector3.Distance(chaser.transform.position, target) <= sightDistance * 0.25f &&
+            bool seen = entering && _phase != ChasePhase.AwaitingReveal && _phase != ChasePhase.Alerted &&
+                Time.time >= _ignoreSightUntil &&
+                HunterDistanceSquared(target) <= FastestHeartbeatDistance * FastestHeartbeatDistance &&
                 (CanSeePlayer(target) || (_phase == ChasePhase.Chasing && Time.time - _lastSighting < 0.4f));
             if (_hidingDoor == door)
             {
@@ -1061,27 +1219,21 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield break;
             }
 
-            if (seen)
+            if (seen && TrySetDoorCaptureApproach(door))
             {
-                Vector3 outside = door.Center - door.Inward * 1.25f;
-                outside.y = agent.nextPosition.y;
-                if (agent.isOnNavMesh && NavMesh.SamplePosition(outside, out var approach, 1.3f, HuntFilter) &&
-                    SetHuntDestination(approach.position))
-                {
-                    BeginCapture(door);
-                    yield break;
-                }
+                BeginCapture(door);
+                yield break;
             }
 
             if (_phase == ChasePhase.Chasing) LeaveShelter(PlayerTarget, door);
             HoldHidingSpot(door);
         }
 
-        private void HoldHidingSpot(ClassroomHidingDoor door)
+        private void HoldHidingSpot(ClassroomHidingDoor door, bool scripted = false)
         {
             _hidingDoor = door;
             player.GetComponent<PlayerInteraction>()?.CancelCurrentInteraction();
-            player.LockScriptedControls(this, forwardInteraction: door);
+            player.LockScriptedControls(this, blockInteraction: scripted, forwardInteraction: scripted ? null : door);
             var look = player.GetComponent<PlayerLook>();
             if (look == null || look.PlayerCamera == null) return;
             look.SetScriptedView(true);
@@ -1095,6 +1247,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
             _isPeeking = false;
             _peekOpening = 0f;
+            _peekYaw = -35f;
         }
 
         private void ReleaseHidingSpot()
@@ -1107,7 +1260,23 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void UpdateHidingView()
         {
             if (_hidingCamera == null) return;
-            if (Keyboard.current?.eKey.wasPressedThisFrame == true) _isPeeking = !_isPeeking;
+            if (!_revealPeek)
+            {
+                if (Keyboard.current?.eKey.wasPressedThisFrame == true) _isPeeking = !_isPeeking;
+                if (_isPeeking && PlayerLook.Instance != null && PlayerInputs.Instance != null)
+                    _peekYaw = Mathf.Clamp(_peekYaw +
+                        PlayerLook.Instance.GetLookYawDelta(PlayerInputs.Instance.LookInput.x), -45f, 45f);
+            }
+
+            if (_isPeeking && !_revealPeek && _nightRevealRoutine == null &&
+                (_phase == ChasePhase.Patrolling || _phase == ChasePhase.InvestigatingNoise || _phase == ChasePhase.Chasing) &&
+                HasNightHunterInArea &&
+                HunterDistanceSquared(PlayerTarget) <= PeekCaptureDistance * PeekCaptureDistance &&
+                !_hidingDoor.IsInside(chaser.transform.position) && TrySetDoorCaptureApproach(_hidingDoor))
+            {
+                BeginCapture(_hidingDoor, caughtWhilePeeking: true);
+                return;
+            }
 
             float blend = 1f - Mathf.Exp(-15f * Time.deltaTime);
             float opening = _isPeeking ? 0.75f : 0f;
@@ -1135,7 +1304,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                         distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - 0.02f));
                 offset = direction * distance;
             }
-            Vector3 lookDirection = Vector3.Slerp(outward, outward * 0.16f - right - Vector3.up * 0.08f, lean);
+            Vector3 peekDirection = Quaternion.AngleAxis(_peekYaw, Vector3.up) * outward - Vector3.up * 0.08f;
+            if (_revealPeek && chaser != null)
+            {
+                Vector3 towardHunter = (ChaserBounds().center - (home + offset)).normalized;
+                peekDirection = towardHunter + outward * Mathf.Max(0f, 0.12f - Vector3.Dot(towardHunter, outward));
+            }
+            Vector3 lookDirection = Vector3.Slerp(outward, peekDirection, lean);
             Quaternion viewRotation = Quaternion.LookRotation(lookDirection) *
                 Quaternion.AngleAxis(13f * lean, Vector3.forward);
             _hidingCamera.position = Vector3.Lerp(_hidingCamera.position, home + offset, blend);
@@ -1191,7 +1366,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             player.UnlockScriptedControls(this);
         }
 
-        private void BeginCapture(ClassroomHidingDoor door = null)
+        private bool TrySetDoorCaptureApproach(ClassroomHidingDoor door)
+        {
+            if (agent == null || !agent.isOnNavMesh) return false;
+            Vector3 outside = door.Center - door.Inward * 1.25f;
+            outside.y = agent.nextPosition.y;
+            return NavMesh.SamplePosition(outside, out var approach, 1.3f, HuntFilter) &&
+                !door.IsInside(approach.position) && SetHuntDestination(approach.position);
+        }
+
+        private void BeginCapture(ClassroomHidingDoor door = null, bool caughtWhilePeeking = false)
         {
             if (_phase == ChasePhase.Capturing) return;
             CancelDoorTransit();
@@ -1200,8 +1384,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             _phase = ChasePhase.Capturing;
             player.GetComponent<PlayerInteraction>()?.CancelCurrentInteraction();
             if (chaseMusicSource != null) chaseMusicSource.Stop();
+            if (_nightRevealHeartbeatAudio != null) _nightRevealHeartbeatAudio.Stop();
             stress.LockIncreases(this);
-            if (_stressEffects != null && _stressEffects.PlayTheThingDeath(door != null, CapturePlayer(door))) return;
+            if (_stressEffects != null &&
+                _stressEffects.PlayTheThingDeath(door != null, CapturePlayer(door), caughtWhilePeeking)) return;
             Finish(ChasePhase.Caught);
             stress.SetStress(stress.MaximumStress, this);
         }
@@ -1226,7 +1412,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             agent.enabled = false;
             yield return TheThingCaptureAnimation.Play(chaser.transform, _chaserAnimator, _playerBody,
                 playerCamera != null ? playerCamera.transform : player.GetComponent<PlayerLook>()?.PlayerCamera,
-                door, captureSfx);
+                door, captureSfx, captureVolume);
             // The blackout routine covers the last pose before the monster is hidden.
             stress.UnlockIncreases(this);
             stress.SetStress(stress.MaximumStress, this);

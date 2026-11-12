@@ -3,6 +3,8 @@ using NightShiftJanitor.Core;
 using UnityEngine;
 using NightShiftJanitor.Save;
 using NightShiftJanitor.Gameplay.Stress;
+using NightShiftJanitor.Localization;
+using NightShiftJanitor.UI;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
@@ -37,6 +39,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Tooltip("Briefly blocks both elevator buttons after travelling to prevent accidental double input.")]
         [SerializeField, Min(0.05f)] private float travelCooldown = 0.5f;
         [SerializeField] private SmillyChaseEncounter chaseGate;
+        [SerializeField] private PushableCart nightEscapeCart;
 
         private readonly Dictionary<Transform, HashSet<Collider>> occupantColliders =
             new Dictionary<Transform, HashSet<Collider>>();
@@ -131,8 +134,27 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
             var controller = passenger.GetComponent<CharacterController>();
-            if (controller == null || !IsInsideCabin(controller.bounds.center)) return false;
+            if (controller == null || !IsInsideCabin(controller.bounds.center))
+            {
+                if (chaseGate.HasBlackoutThisShift)
+                    PlayerDialogueUI.Show(GameLocalization.Pair("Mình phải vào hẳn trong thang máy.",
+                        "I need to step fully inside the elevator."));
+                return false;
+            }
+            if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart()) return false;
             return chaseGate.TryAllowElevatorTravel();
+        }
+
+        private bool HasLoadedEscapeCart(List<Transform> passengers = null)
+        {
+            if (nightEscapeCart != null && IsInsideCabin(nightEscapeCart.Center) && nightEscapeCart.HasAllTools &&
+                (passengers == null || passengers.Contains(nightEscapeCart.transform)))
+                return true;
+
+            PlayerDialogueUI.Show(GameLocalization.Pair(
+                "Mình phải đưa xe đẩy và đủ dụng cụ vào thang máy.",
+                "I need to bring the cart and all its tools into the elevator."));
+            return false;
         }
 
         internal static Collider[] FindCabinOverlaps(Collider cabinCollider, QueryTriggerInteraction triggers)
@@ -175,9 +197,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             // Checked after the cheap validations so it has no side effects on a failed trip.
             if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
-            bool playerEscapes = passengers.Exists(passenger => passenger != null &&
-                passenger.GetComponent<PlayerController>() != null &&
-                (chaseGate == null || !chaseGate.UsesNightHunter || TryAuthorizePlayerRide(passenger)));
+            Transform playerPassenger = passengers.Find(passenger => passenger != null &&
+                passenger.GetComponent<PlayerController>() != null);
+            if (chaseGate != null && chaseGate.UsesNightHunter)
+            {
+                if (playerPassenger == null && chaseGate.HasBlackoutThisShift) return false;
+                if (playerPassenger != null && !TryAuthorizePlayerRide(playerPassenger)) return false;
+                if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart(passengers)) return false;
+            }
 
             float cooldownEnd = Time.time + travelCooldown;
             blockedUntil = cooldownEnd;
@@ -201,7 +228,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Physics.SyncTransforms();
             occupantColliders.Clear();
             colliderRoots.Clear();
-            if (chaseGate != null && playerEscapes)
+            if (chaseGate != null && playerPassenger != null)
                 chaseGate.NotifyEscaped();
             Travelled?.Invoke();
             return true;

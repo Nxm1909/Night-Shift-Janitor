@@ -20,6 +20,9 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button declineButton;
         [SerializeField] private Button endShiftButton;
+        [SerializeField] private PushableCart shiftCart;
+        [SerializeField] private ShiftNotebook shiftReturnPoint;
+        [SerializeField, Min(0.1f)] private float cartReturnRadius = 10f;
 
         private readonly List<TMP_Text> objectiveTexts = new List<TMP_Text>();
         public bool IsOpen => previewPanel != null && previewPanel.activeSelf;
@@ -87,6 +90,7 @@ namespace NightShiftJanitor.UI
             missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
 
             RefreshObjectiveTexts();
+            if (missionSystem != null && missionSystem.AreAllObjectivesCompleted) ShowEndShiftButton();
             previewPanel.SetActive(true);
             PlayerInputs.Instance?.SwitchUIActionMap();
         }
@@ -159,6 +163,16 @@ namespace NightShiftJanitor.UI
 
         private void EndShift()
         {
+            if (missionSystem != null && !missionSystem.AreAllObjectivesCompleted) return;
+            if (shiftReturnPoint != null && (shiftCart == null ||
+                (shiftCart.Center - shiftReturnPoint.transform.position).sqrMagnitude > cartReturnRadius * cartReturnRadius))
+            {
+                PlayerDialogueUI.Show(NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Mình phải đưa xe đẩy về gần sổ giao ca trước.",
+                    "I need to bring the cart back near the shift notebook first."));
+                return;
+            }
+
             ShiftTimeManager shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
             if (shiftTimeManager == null)
             {

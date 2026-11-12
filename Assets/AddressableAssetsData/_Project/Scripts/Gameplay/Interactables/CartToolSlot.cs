@@ -10,7 +10,7 @@ public sealed class CartToolSlot : MonoBehaviour, IInteractable
     [SerializeField] private Transform socket;
     [SerializeField] private GameObject storedTool;
     [SerializeField] private Vector3 storedLocalScale = Vector3.one;
-    private bool Occupied => storedTool != null && storedTool.activeInHierarchy;
+    public bool Occupied => storedTool != null && storedTool.activeInHierarchy;
     public bool CanReturn(InventorySystem inventory) => !Occupied && item != null && inventory != null && inventory.ActiveItemData == item;
     private void Awake() { if (storedTool != null) PrepareStoredTool(storedTool); }
     private void PrepareStoredTool(GameObject tool)

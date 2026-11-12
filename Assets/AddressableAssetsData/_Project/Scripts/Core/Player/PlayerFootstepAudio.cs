@@ -15,6 +15,9 @@ namespace NightShiftJanitor.Core
         private PlayerInputs _inputs;
         private float _walkPitch;
 
+        public bool IsPlayingSprint => isActiveAndEnabled && footstepSource != null &&
+            footstepSource.isPlaying && _movement.IsSprinting;
+
         private void Awake()
         {
             _playerController = GetComponent<PlayerController>();

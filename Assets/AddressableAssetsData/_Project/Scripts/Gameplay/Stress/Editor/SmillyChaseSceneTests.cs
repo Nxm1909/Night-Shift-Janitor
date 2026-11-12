@@ -133,16 +133,25 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             agent.ResetPath();
             agent.transform.rotation = Quaternion.identity;
             Assert.That(chase.HunterProximity, Is.Zero);
+            Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(0.3f).Within(0.001f));
+            Place(player, new Vector3(-506f, 2.74f, -74f));
+            Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(2f).Within(0.001f));
             Place(player, new Vector3(-506f, 2.74f, -57f));
             Set(chase, "_ignoreSightUntil", 0f);
             Set(chase, "_pathTimer", 0f);
             yield return null;
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Alerted));
+            Assert.That(agent.isStopped, Is.True, "The Thing screams before moving.");
+            float screamDeadline = Time.realtimeSinceStartup + 3f;
+            while (chase.Phase == SmillyChaseEncounter.ChasePhase.Alerted && Time.realtimeSinceStartup < screamDeadline)
+                yield return null;
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Chasing));
             Assert.That(chase.HunterProximity, Is.GreaterThan(0f));
-            var effects = Object.FindAnyObjectByType<StressEffectsController>();
-            var heartbeat = (AudioSource)Get(effects, "heartbeatAudioSource");
+            var heartbeat = (AudioSource)Get(chase, "_nightRevealHeartbeatAudio");
             Assert.That(heartbeat.spatialBlend, Is.Zero);
-            Assert.That(heartbeat.pitch, Is.GreaterThan(0.5f));
+            Assert.That(heartbeat.pitch, Is.EqualTo(1f));
+            Assert.That(heartbeat.volume, Is.EqualTo((float)Get(chase, "nightRevealHeartbeatVolume") *
+                chase.HunterHeartbeatGain * 0.5f).Within(0.05f));
             Assert.That(music.isPlaying, Is.True);
             Assert.That(agent.hasPath, Is.True, "The Thing can chase a distant player in X10.");
             float initialDistance = Vector3.Distance(agent.transform.position, player.transform.position);
@@ -169,6 +178,25 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 if (candidate.ControlledElevator == elevator) { button = candidate; break; }
             Assert.That(button, Is.Not.Null);
             Set(button, "rideSeconds", 0f);
+
+            button.Interact(player.gameObject);
+            Assert.That(elevator.DoorController.IsRideReserved, Is.False,
+                "The player alone cannot escape during the blackout.");
+            var cart = (PushableCart)Get(elevator, "nightEscapeCart");
+            Assert.That(cart, Is.Not.Null);
+            Rigidbody cartBody = cart.GetComponent<Rigidbody>();
+            cartBody.position += cabinFloor - cart.Center;
+            cart.transform.position = cartBody.position;
+            Physics.SyncTransforms();
+            elevator.RefreshOccupantsAfterRestore();
+
+            var slot = cart.GetComponentInChildren<CartToolSlot>();
+            var tool = (GameObject)Get(slot, "storedTool");
+            tool.SetActive(false);
+            button.Interact(player.gameObject);
+            Assert.That(elevator.DoorController.IsRideReserved, Is.False,
+                "A cart with an empty tool slot cannot escape.");
+            tool.SetActive(true);
             var nightAmbience = (AudioSource)Get(chase, "_nightRevealAudio");
             Assert.That(nightAmbience.isPlaying, Is.True);
             button.Interact(player.gameObject);
@@ -182,6 +210,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(agent.gameObject.activeSelf, Is.False);
             Assert.That(music.isPlaying, Is.False);
             Assert.That(nightAmbience.isPlaying, Is.False);
+            Assert.That(heartbeat.isPlaying, Is.False);
         }
 
         private static void Place(PlayerController player, Vector3 floor)
