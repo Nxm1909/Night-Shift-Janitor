@@ -131,6 +131,15 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (active && stressSystem != null) EvaluateStress(stressSystem.CurrentStress);
         }
         public float CurrentBlurStrength => _currentBlurStrength;
+
+        /// <summary>
+        /// Hides the fallback "GAME OVER" text panel once the menu's own game-over screen takes over,
+        /// so only one message is visible. The black fade overlay and game-over state are kept.
+        /// </summary>
+        public void HandOffGameOverToMenu()
+        {
+            SetCanvasGroup(gameOverPanel, 0f, false);
+        }
         public float CurrentDistortionStrength => _currentDistortionStrength;
 
         private void Awake()

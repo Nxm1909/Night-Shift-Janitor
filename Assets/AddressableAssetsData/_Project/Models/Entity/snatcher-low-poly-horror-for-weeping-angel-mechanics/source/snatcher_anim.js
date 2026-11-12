@@ -305,3 +305,31 @@
 
   G.SnatcherAnim = { POSES: P, CLIPS, FPS, bake, sampleClip, makeRig };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+// Movement-only override. Keep the original poses and kill; replace only the hunt loop.
+(function (G) {
+  if (typeof require !== 'undefined') require('./snatcher_run.js');
+  const original = G.SnatcherAnim, sprint = G.SnatcherRun, M = G.RigMath;
+  if (!sprint) throw new Error('Load snatcher_run.js before the movement-only animation set.');
+  const clips = original.CLIPS.map(c => c.name === 'WA_Hunt_Loop' ? sprint.CLIPS[0] : c);
+  G.SnatcherAnim = { ...original, CLIPS: clips, RUN: sprint.RUN,
+    sampleClip: (rig, clip, t) => clip.name === 'WA_Hunt_Loop' ? sprint.sampleClip(rig, sprint.CLIPS[0], t) : original.sampleClip(rig, clip, t),
+    bake: nodes => {
+      const baked = original.bake(nodes), running = sprint.bake(nodes).clips[0], rig = baked.rig;
+      const watch = ['LeftToeBase', 'RightToeBase', 'LeftToe_End', 'RightToe_End', 'LeftFoot', 'RightFoot', 'Head', 'LeftHand', 'RightHand', 'Hips'];
+      baked.clips = baked.clips.map(c => {
+        if (c.name === 'WA_Hunt_Loop') return running;
+        c.points = Object.fromEntries([...watch, 'Mouth'].map(k => [k, []]));
+        const clip = original.CLIPS.find(k => k.name === c.name);
+        for (const t of c.times) {
+          const F = M.fk(rig.nodes, original.sampleClip(rig, clip, t));
+          watch.forEach(k => c.points[k].push(F[rig.idx[k]].p));
+          const H = F[rig.idx.Head];
+          c.points.Mouth.push(M.add(H.p, M.scl(M.qrot(H.r, [0, 3.5, 7]), H.s)));
+        }
+        return c;
+      });
+      return baked;
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

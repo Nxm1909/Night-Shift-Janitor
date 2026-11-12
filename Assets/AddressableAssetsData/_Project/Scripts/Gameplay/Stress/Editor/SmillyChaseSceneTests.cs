@@ -162,7 +162,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var route = (Vector3[])escapeArgs[2];
             var departure = (Vector3)escapeArgs[3];
             Vector3 markedCorner = (Vector3)Get(chase, "nightRevealRunCorner");
-            Assert.That(route.Any(corner => Vector3.Distance(corner, markedCorner) <= 2f), Is.True);
+            // Captured locals in an iterator closure do not survive EnterPlayMode's domain reload.
+            bool passesMarkedCorner = false;
+            foreach (Vector3 corner in route)
+                passesMarkedCorner |= Vector3.Distance(corner, markedCorner) <= 2f;
+            Assert.That(passesMarkedCorner, Is.True);
             Assert.That(Vector3.Dot(departure - revealDoor.Center, Vector3.right), Is.GreaterThan(7f));
 
             var crossMap = new NavMeshPath();
@@ -173,15 +177,21 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             agent.ResetPath();
             agent.transform.rotation = Quaternion.identity;
             Assert.That(chase.HunterProximity, Is.Zero);
-            Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(0.3f).Within(0.001f));
+            Set(chase, "_heartbeatProximity", 0f);
+            Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(0.25f).Within(0.001f));
             Place(player, new Vector3(-506f, 2.74f, -74f));
+            yield return null;
+            Assert.That(chase.HunterHeartbeatGain, Is.GreaterThan(0.25f),
+                "The heartbeat starts climbing as soon as The Thing is close.");
+            // The climb is smoothed over a fraction of a second; jump to its end to check the ceiling.
+            Set(chase, "_heartbeatProximity", 1f);
             Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(2f).Within(0.001f));
             var nearbyHeartbeat = (AudioSource)Get(chase, "_nightRevealHeartbeatAudio");
             nearbyHeartbeat.Stop();
             yield return null;
             Assert.That(nearbyHeartbeat.isPlaying, Is.True, "An interrupted heartbeat resumes during the hunt.");
             Assert.That(nearbyHeartbeat.clip.length, Is.EqualTo(1f).Within(0.001f));
-            Assert.That(nearbyHeartbeat.pitch, Is.EqualTo(1.65f).Within(0.05f));
+            Assert.That(nearbyHeartbeat.pitch, Is.EqualTo(2.05f).Within(0.05f));
             Assert.That(nearbyHeartbeat.volume, Is.EqualTo((float)Get(chase, "nightRevealHeartbeatVolume")).Within(0.05f));
             Place(player, new Vector3(-506f, 2.74f, -57f));
             Set(chase, "_ignoreSightUntil", 0f);

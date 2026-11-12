@@ -197,6 +197,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             player.LockScriptedControls(this, blockInteraction: true);
             stress.LockIncreases(this);
             abnormalDirector?.TryReserveExternalEncounter(this);
+            SetThreatHud(MissionHUD.ThreatStage.TheThing);
 
             if (playerCamera != null && introductionCamera != null)
             {
@@ -226,6 +227,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void UpdateNightHeartbeat()
         {
+            UpdateHeartbeatProximity();
             if (!IsActive || !HasNightHunterInArea)
             {
                 if (_nightRevealHeartbeatAudio != null && _nightRevealHeartbeatAudio.isPlaying)
@@ -421,10 +423,18 @@ namespace NightShiftJanitor.Gameplay.Stress
 
                 Vector3 outside = door.Center - door.Inward * Mathf.Max(2f, door.LeafWidth + _playerBody.radius);
                 yield return RunRevealLeg(outside, true);
-                yield return door.Swing(true, 0.3f);
+                if (eyes != null) eyes.localPosition = eyeHome;
+                // Look at the door, open it, go in, turn round and close it, then back away from it.
+                // The Thing keeps coming (a little slower) so the gap stays the same as before.
+                System.Action keepComing = () => UpdateNightHunterMotion(true, 5f);
+                yield return TurnPlayerToward(door.Inward, 0.3f, keepComing);
+                yield return Ticking(door.Swing(true, 0.45f), keepComing);
                 Vector3 inside = door.Center + door.Inward * Mathf.Max(1.1f, _playerBody.radius + 0.55f);
                 yield return RunRevealLeg(inside, false);
-                yield return door.Swing(false, 0.3f);
+                if (eyes != null) eyes.localPosition = eyeHome;
+                yield return TurnPlayerToward(-door.Inward, 0.35f, keepComing);
+                yield return Ticking(door.Swing(false, 0.35f), keepComing);
+                yield return Ticking(WalkTo(StancePoint(door)), keepComing);
             }
             finally
             {

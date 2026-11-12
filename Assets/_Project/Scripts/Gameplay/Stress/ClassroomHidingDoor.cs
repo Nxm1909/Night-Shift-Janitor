@@ -19,6 +19,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         public Vector3 Inward { get; private set; }
         public Vector3 TowardFreeEdge { get; private set; }
         public float LeafWidth { get; private set; }
+
+        /// <summary>Free floor straight in from the doorway, measured once the map is ready (desks, chairs...).</summary>
+        public float InsideClearance { get; internal set; } = float.PositiveInfinity;
+        public const float MinimumHidingClearance = 1.2f;
+        /// <summary>Furniture right behind the door: it cannot be opened far enough to slip in.</summary>
+        public bool IsBlockedInside => InsideClearance < MinimumHidingClearance;
         internal bool IsPrimaryLeaf => _primaryLeaf == null;
         private ClassroomHidingDoor _primaryLeaf;
         private ClassroomHidingDoor _otherLeaf;
@@ -169,6 +175,19 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void SetPeekOpening(float fraction)
         {
             _hinge.rotation = Quaternion.Slerp(_closed, _open, fraction);
+        }
+
+        /// <summary>A jammed door: it shudders a few centimetres and falls shut again.</summary>
+        public IEnumerator Rattle(float duration = 0.4f)
+        {
+            for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+            {
+                SetPeekOpening(Mathf.Abs(Mathf.Sin(elapsed * 55f)) * 0.035f * (1f - elapsed / duration));
+                if (_otherLeaf != null) _otherLeaf.SetPeekOpening(Mathf.Abs(Mathf.Cos(elapsed * 49f)) * 0.025f * (1f - elapsed / duration));
+                yield return null;
+            }
+            CloseImmediately();
+            if (_otherLeaf != null) _otherLeaf.CloseImmediately();
         }
     }
 }

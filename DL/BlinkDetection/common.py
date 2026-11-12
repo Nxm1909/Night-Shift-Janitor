@@ -4,7 +4,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DATA_RAW = ROOT / "data" / "raw" / "mrlEyes_2018_01"
 DATA_RAW_CEW = ROOT / "data" / "raw" / "cew"
+DATA_RAW_RTBENE = ROOT / "data" / "raw" / "rtbene"
 DATA_PROCESSED = ROOT / "data" / "processed"
+RTBENE_SEQ = DATA_PROCESSED / "rtbene_seq.npz"     # full RT-BENE frame sequences (both eyes) for temporal / event eval
 RUNS = ROOT / "runs"
 MODELS = ROOT / "models"
 

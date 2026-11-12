@@ -31,10 +31,10 @@ from sklearn.metrics import f1_score, roc_auc_score
 from tqdm import tqdm
 
 from common import RUNS, STORE_SIZE
-from data import GpuAugment, corrupt, load_processed, split_indices, to_float
+from data import GpuAugment, clahe, corrupt, load_processed, split_indices, to_float
 from models import MODELS, build_model, count_parameters
 
-DOMAINS = ("mrl", "cew")
+DOMAINS = ("mrl", "cew", "rtbene")
 
 
 def set_seed(seed):
@@ -45,13 +45,16 @@ def set_seed(seed):
 
 
 @torch.no_grad()
-def predict(model, images_gpu, idx, device, amp_dtype, size, corruption="clean", batch=1024, tta=False):
-    """P(closed) for images_gpu[idx]; optional corruption (robustness benchmark) and flip test-time augmentation."""
+def predict(model, images_gpu, idx, device, amp_dtype, size, corruption="clean", batch=1024, tta=False, use_clahe=False):
+    """P(closed) for images_gpu[idx]; optional corruption (robustness benchmark), CLAHE preprocessing (applied after
+    the corruption, as it would be on a live crop) and flip test-time augmentation."""
     model.eval()
     probs = []
     for start in range(0, len(idx), batch):
         sel = torch.as_tensor(idx[start:start + batch], device=device)
         x = corrupt(to_float(images_gpu[sel]), corruption, seed=start)
+        if use_clahe:
+            x = clahe(x)
         if size != x.shape[-1]:
             x = F.interpolate(x, size=(size, size), mode="bilinear", align_corners=False, antialias=True)
         with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None and device.type == "cuda"):
@@ -103,7 +106,8 @@ def plot_curves(rows, out_path):
     axes[1].plot(ep, [r["train_acc"] for r in rows], label="train (augmented)")
     axes[1].plot(ep, [r["val_acc"] for r in rows], label="val")
     axes[1].set_title("Accuracy")
-    for key, label in (("val_f1_mrl", "val F1 MRL"), ("val_f1_cew", "val F1 CEW"), ("val_mean_f1", "val mean F1")):
+    for key, label in (("val_f1_mrl", "val F1 MRL"), ("val_f1_cew", "val F1 CEW"), ("val_f1_rtbene", "val F1 RT-BENE"),
+                       ("val_mean_f1", "val mean F1")):
         if key in rows[0]:
             axes[2].plot(ep, [r[key] for r in rows], label=label)
     axes[2].set_title("Validation F1")
@@ -125,10 +129,22 @@ def main():
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--lr", type=float, help="default 1e-3 (cnn) / 6e-4 (pretrained)")
     ap.add_argument("--wd", type=float, default=1e-4)
-    ap.add_argument("--aug", choices=["strong", "basic"], default="strong")
+    ap.add_argument("--aug", choices=["strong2", "strong", "basic"], default="strong")
     ap.add_argument("--cew-repeat", type=int, default=4, help="times the CEW train set is repeated per epoch")
     ap.add_argument("--mrl-frac", type=float, default=1.0, help="fraction of MRL train images used per epoch")
     ap.add_argument("--no-cew", action="store_true", help="train on MRL only")
+    ap.add_argument("--no-rtbene-train", action="store_true",
+                    help="do not train on RT-BENE (it is still used for validation when present, like for every run)")
+    ap.add_argument("--no-rtbene-val", action="store_true",
+                    help="original recipe: validate (model selection, threshold) on MRL + CEW only")
+    ap.add_argument("--rt-frac", type=float, default=1.0, help="fraction of RT-BENE open train images used per epoch")
+    ap.add_argument("--rt-closed-repeat", type=int, default=2, help="times RT-BENE blink images are repeated per epoch")
+    ap.add_argument("--init-backbone", help="run folder whose matching weights (e.g. the first EfficientNet stages) "
+                                            "initialise this model")
+    ap.add_argument("--teacher", help="run folder of the teacher model for knowledge distillation")
+    ap.add_argument("--kd-alpha", type=float, default=0.5, help="weight of the distillation loss (0..1)")
+    ap.add_argument("--kd-T", type=float, default=2.0, help="distillation temperature")
+    ap.add_argument("--clahe-p", type=float, default=0.0, help="probability of CLAHE on a training image (after augmentation)")
     ap.add_argument("--label-smoothing", type=float, default=0.05)
     ap.add_argument("--patience", type=int, default=5, help="early stopping on validation mean F1")
     ap.add_argument("--limit", type=int, help="use only N MRL training images (smoke test)")
@@ -152,12 +168,18 @@ def main():
     domains_np = meta["dataset"].to_numpy()
     mrl_train = split_indices(meta, "train", args.limit, args.seed, dataset="mrl")
     cew_train = np.array([], dtype=np.int64) if args.no_cew else split_indices(meta, "train", dataset="cew")
+    empty = np.array([], dtype=np.int64)
+    rt_all = empty if args.no_rtbene_train else split_indices(meta, "train", dataset="rtbene")
+    rt_closed = rt_all[labels_np[rt_all] == 1]
+    rt_open = rt_all[labels_np[rt_all] == 0]
     val_idx = np.concatenate([split_indices(meta, "val", args.limit // 4 if args.limit else None, args.seed, dataset="mrl"),
-                              np.array([], dtype=np.int64) if args.no_cew else split_indices(meta, "val", dataset="cew")])
+                              empty if args.no_cew else split_indices(meta, "val", dataset="cew"),
+                              empty if args.no_rtbene_val else split_indices(meta, "val", dataset="rtbene")])
 
     def epoch_indices(rng):
         mrl = mrl_train if args.mrl_frac >= 1 else rng.choice(mrl_train, int(len(mrl_train) * args.mrl_frac), replace=False)
-        return rng.permutation(np.concatenate([mrl] + [cew_train] * args.cew_repeat))
+        rt_o = rt_open if args.rt_frac >= 1 else rng.choice(rt_open, int(len(rt_open) * args.rt_frac), replace=False)
+        return rng.permutation(np.concatenate([mrl] + [cew_train] * args.cew_repeat + [rt_o] + [rt_closed] * args.rt_closed_repeat))
 
     images_gpu = torch.from_numpy(images).to(device)          # ~0.8 GB uint8 at 96x96, stays on the GPU
     labels_gpu = torch.from_numpy(labels_np).to(device)
@@ -170,6 +192,21 @@ def main():
         if init["model"] != args.model:
             raise SystemExit(f"--init run is a '{init['model']}' model, not '{args.model}'.")
         model.load_state_dict(init["state_dict"])
+    if args.init_backbone:
+        src = torch.load(RUNS / args.init_backbone / "best.pt", map_location="cpu", weights_only=False)["state_dict"]
+        own = model.state_dict()
+        matched = {k: v for k, v in src.items() if k in own and own[k].shape == v.shape}
+        model.load_state_dict(matched, strict=False)
+        print(f" Init      : {len(matched)}/{len(own)} tensors copied from runs/{args.init_backbone}")
+    teacher = None
+    if args.teacher:
+        tck = torch.load(RUNS / args.teacher / "best.pt", map_location="cpu", weights_only=False)
+        teacher = build_model(tck["model"], pretrained=False)
+        teacher.load_state_dict(tck["state_dict"])
+        teacher = teacher.to(device).eval().to(memory_format=torch.channels_last)
+        for p in teacher.parameters():
+            p.requires_grad_(False)
+        teacher_size = tck.get("input_size", teacher.input_size)
     model = model.to(memory_format=torch.channels_last)
     lr = args.lr or (1e-3 if args.model == "cnn" else 6e-4)
     groups = [{"params": g["params"], "lr": lr * g["lr_scale"]} for g in model.parameter_groups()]
@@ -201,9 +238,12 @@ def main():
           + (f" | fine-tuning from runs/{args.init}" if args.init else " | ImageNet init" if args.model != "cnn" else " | from scratch"))
     print(f" GPU       : {torch.cuda.get_device_name(0)}   AMP: {amp_dtype}")
     print(f" Data      : MRL train {len(mrl_train):,} x frac {args.mrl_frac} + CEW train {len(cew_train):,} x {args.cew_repeat} "
-          f"-> {steps_per_epoch * args.batch:,}/epoch | val {len(val_idx):,} (MRL + CEW)")
+          f"+ RT-BENE open {len(rt_open):,} x frac {args.rt_frac} + blink {len(rt_closed):,} x {args.rt_closed_repeat} "
+          f"-> {steps_per_epoch * args.batch:,}/epoch | val {len(val_idx):,} ({', '.join(sorted(set(domains_np[val_idx])))})")
     print(f" Training  : AdamW lr={lr:g} (backbone x0.3) wd={args.wd:g} | batch {args.batch} | {args.epochs} epochs | "
-          f"aug {args.aug} | label smoothing {args.label_smoothing} | early stop {args.patience}")
+          f"aug {args.aug} | label smoothing {args.label_smoothing} | early stop {args.patience} | seed {args.seed}"
+          + (f" | CLAHE p={args.clahe_p}" if args.clahe_p else "")
+          + (f" | KD from runs/{args.teacher} alpha={args.kd_alpha} T={args.kd_T}" if args.teacher else ""))
     print(f" Output    : {run_dir}")
     print("=" * 110)
 
@@ -220,6 +260,11 @@ def main():
             if len(sel) == 0:
                 break
             x = augment(to_float(images_gpu[sel]))
+            if args.clahe_p > 0:
+                m = torch.rand(len(sel), device=device) < args.clahe_p
+                if m.any():
+                    x[m] = clahe(x[m])
+            x_full = x
             if size != STORE_SIZE:
                 x = F.interpolate(x, size=(size, size), mode="bilinear", align_corners=False, antialias=True)
             x = x.contiguous(memory_format=torch.channels_last)
@@ -228,6 +273,14 @@ def main():
             with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_dtype is not None):
                 logits = model(x)
                 loss = criterion(logits.float(), y_smooth)
+                if teacher is not None:
+                    with torch.no_grad():
+                        xt = x_full if teacher_size == STORE_SIZE else F.interpolate(
+                            x_full, size=(teacher_size, teacher_size), mode="bilinear", align_corners=False, antialias=True)
+                        t_logits = teacher(xt.contiguous(memory_format=torch.channels_last)).float()
+                    T = args.kd_T
+                    kd = F.binary_cross_entropy_with_logits(logits.float() / T, torch.sigmoid(t_logits / T)) * T * T
+                    loss = (1 - args.kd_alpha) * loss + args.kd_alpha * kd
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)

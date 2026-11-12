@@ -1,6 +1,6 @@
-// Weeping-Angel brain for the Snatcher. Moves ONLY while not observed; when observed it is frozen
-// in a pose chosen by distance (escalating, never the same twice). Works with the
-// Snatcher_WeepingAngel.controller produced by SnatcherAnimJsonImporter (state names = clip names).
+// Weeping-Angel brain for the Snatcher. Moves ONLY while not observed; when observed its body is frozen
+// at its current movement frame, while its head keeps turning to follow the player.
+// Works with the Snatcher_WeepingAngel.controller produced by SnatcherAnimJsonImporter (state names = clip names).
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
@@ -27,6 +27,12 @@ public class WeepingAngelController : MonoBehaviour
     [Tooltip("Drive from your blink / eyes-closed / lights-out system.")]
     public bool playerEyesClosed;
     public Light observationLight;
+    [Tooltip("Within this distance the player can make out its shape without any light: looking at it is enough.")]
+    [Min(0f)] public float dimSightDistance = 10f;
+    [Tooltip("Farther away it must be lit by the observation light: share of the light's range that counts.")]
+    [Range(0.1f, 1.5f)] public float beamRangeFactor = 1f;
+    [Tooltip("Scales the light's cone: 1.25 also counts the dimmer edge just outside the spot.")]
+    [Range(0.5f, 2f)] public float beamConeScale = 1.25f;
     public UnityEvent onFinished = new UnityEvent();
     public bool IsKilling => state == State.Killing;
     public bool IsHunting => state == State.Hunting;
@@ -50,8 +56,13 @@ public class WeepingAngelController : MonoBehaviour
         awake = false;
         lastPose = -1;
         headDelta = Quaternion.identity;
+        headYawSide = 0f;
+        nextRepathAt = 0f;
         state = State.Dormant;
+        menace = 0f;
+        if (hasMenace && animator) animator.SetFloat(menaceHash, 0f);
         if (!agent) agent = GetComponent<NavMeshAgent>();
+        ApplyAgentSettings();
         if (agent && agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); }
         if (animator) FreezeOn(dormantState);
     }
@@ -70,7 +81,58 @@ public class WeepingAngelController : MonoBehaviour
 
     [Header("Movement (unobserved)")]
     public float huntSpeed = 9f;
-    public float killDistance = 1.0f;
+    [Tooltip("m/s^2. It needs huntSpeed / huntAcceleration seconds to reach full speed, so a short blink moves it "
+             + "less than a long look away. 999 = the old instant start.")]
+    public float huntAcceleration = 40f;
+    [Tooltip("Degrees per second the body turns toward its movement direction (was an instant snap).")]
+    public float turnSpeed = 720f;
+    [Tooltip("Seconds to blend from the frozen pose into the hunt loop (was an instant cut).")]
+    public float huntBlendTime = 0.12f;
+    [Tooltip("Hunt loop playback speed while it is still accelerating (1 at full speed), so the legs do not race on the spot.")]
+    [Range(0.2f, 1f)] public float huntAnimMinSpeed = 0.55f;
+    [Tooltip("Seconds between path updates; also updated when the player moves more than 0.3 m.")]
+    public float repathInterval = 0.1f;
+    [Tooltip("Seen again after moving less than this (a one-frame flicker of the beam or of the blink detector): "
+             + "keep the same pose and facing instead of jumping to a new pose.")]
+    public float minRepositionDistance = 0.35f;
+    [Tooltip("Lit again while the player could already see it moving (in view, outside the beam): blend into the pose "
+             + "and turn to face the player over this time. A reveal after a blink or a look away always cuts. 0 = always cut.")]
+    public float freezeBlendTime = 0.12f;
+
+    [Header("Menace: calm stalk far away -> feral stalk up close")]
+    [Tooltip("Float parameter of the hunt blend tree: 0 = WA_Hunt_Loop (tall, arms hanging), 1 = WA_Hunt_Feral (folded forward, claws reaching).")]
+    public string menaceParameter = "Menace";
+    [Tooltip("At or beyond this distance it moves calmly.")]
+    public float menaceFarDistance = 14f;
+    [Tooltip("At or within this distance it is fully feral.")]
+    public float menaceNearDistance = 4f;
+    [Tooltip("Seconds to turn fully feral while closing in.")]
+    [Min(0.05f)] public float menaceRiseSeconds = 1.2f;
+    [Tooltip("Seconds to settle back to calm once the player has got away. Slower than the rise on purpose.")]
+    [Min(0.05f)] public float menaceFallSeconds = 3.5f;
+    public float Menace => menace;
+    int menaceHash;
+    bool hasMenace;
+    float menace;
+
+    [Header("Shared hunt (set at runtime by the night hunt)")]
+    [Tooltip("Multiplies huntSpeed and huntAcceleration. The night hunt raises it during its rage phase.")]
+    [Min(0.1f)] public float speedMultiplier = 1f;
+    [Tooltip("Another hunter. While farther than flankUntilDistance, the Snatcher aims for the side of the player "
+             + "opposite this transform so both monsters do not arrive along the same corridor.")]
+    public Transform flankAvoid;
+    public float flankOffset = 7f;
+    public float flankUntilDistance = 9f;
+
+    [Header("Catch (tune these when the model or its size changes; shown as gizmos when selected)")]
+    [Tooltip("Red circle. It grabs the player when its root gets this close while unobserved.")]
+    public float catchDistance = 1.0f;
+    [Tooltip("Yellow circle. Distance the kill animation was made for. Caught closer than this, it steps back to it while coiling.")]
+    public float killStandDistance = 1.0f;
+    [Tooltip("When it freezes, no bone of the model may be closer to the player's camera than this; it is set back along "
+             + "the line to the player until that holds. Use the camera near plane + half the body thickness. "
+             + "Works for any model, size and pose. 0 = off.")]
+    public float cameraClearance = 0.6f;
 
     [Header("Pose escalation (far -> near)")]
     public string[] poseStates = { "WA_Pose_01_Lurk", "WA_Pose_02_Crawl", "WA_Pose_03_Stalk", "WA_Pose_04_Charge", "WA_Pose_05_Lunge", "WA_Pose_06_Snatch" };
@@ -88,9 +150,23 @@ public class WeepingAngelController : MonoBehaviour
     [Tooltip("Fade to black this long after the bite lands.")]
     public float blackoutDelay = 0.04f;
 
-    [Header("Head snap toward player on each freeze")]
+    [Header("Head follows the player while frozen")]
+    [Tooltip("Off = the old behaviour: the head snaps toward the player once per freeze and then stays still.")]
+    public bool headFollowsPlayer = true;
     [Range(0f, 1f)] public float headLookWeight = 0.85f;
+    [Tooltip("Largest turn left / right from the frozen pose, in degrees.")]
     public float headMaxAngle = 75f;
+    [Tooltip("Largest tilt up / down from the frozen pose, in degrees.")]
+    public float headMaxPitchUp = 35f, headMaxPitchDown = 60f;
+    [Tooltip("Seconds the head needs to settle on a new target (smaller = snappier).")]
+    public float headSmoothTime = 0.16f;
+    [Tooltip("Top speed of the head turn, degrees per second.")]
+    public float headTurnSpeed = 240f;
+    [Tooltip("Bones that share the turn, counted from the head upward: 2 = head + neck. A long-necked model can use 3-5. "
+             + "Found by walking up from the head bone, so it does not depend on bone names.")]
+    [Range(1, 6)] public int lookChainLength = 2;
+    [Tooltip("Share of the turn taken by the bones below the head (spread evenly); the head does the rest.")]
+    [Range(0f, 0.8f)] public float neckShare = 0.35f;
 
     [Header("Events (audio stingers, light flicker, camera shake)")]
     public UnityEvent onFirstSeen, onRepositioned, onStartHunting, onKill, onGrab, onLift, onHeadTilt, onHeadReturn, onBite, onBlackout;
@@ -101,6 +177,13 @@ public class WeepingAngelController : MonoBehaviour
     bool awake;
     int lastPose = -1;
     Quaternion headDelta = Quaternion.identity;
+    float headYawSide;                // which shoulder it looks over when the player is behind it
+    float nextRepathAt;
+    Vector3 lastRepathTarget;
+    float huntClipLength = 0.6f;
+    Transform[] lookChain = new Transform[0];      // neck ... head (head last)
+    Quaternion[] lookPosed = new Quaternion[0];
+    Transform[] bodyBones = new Transform[0];
     Plane[] planes = new Plane[6];
 
     void Awake()
@@ -110,10 +193,38 @@ public class WeepingAngelController : MonoBehaviour
         if (!animator) { Debug.LogError("[Weeping Angel] Animator is required.", this); enabled = false; return; }
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         animator.applyRootMotion = false;
-        agent.speed = huntSpeed; agent.acceleration = 999f; agent.angularSpeed = 2000f;
-        agent.updateRotation = false; agent.autoBraking = false;
+        BuildLookChain();
+        var bones = new System.Collections.Generic.HashSet<Transform>();
+        foreach (var skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            foreach (var bone in skin.bones) if (bone) bones.Add(bone);
+        if (bones.Count == 0) foreach (var t in animator.GetComponentsInChildren<Transform>(true)) bones.Add(t);
+        bodyBones = new Transform[bones.Count];
+        bones.CopyTo(bodyBones);
+        if (animator.runtimeAnimatorController)
+            foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                if (clip && clip.name == huntState && clip.length > 0.01f) huntClipLength = clip.length;
+        menaceHash = Animator.StringToHash(menaceParameter);
+        foreach (var parameter in animator.parameters)
+            if (parameter.nameHash == menaceHash && parameter.type == AnimatorControllerParameterType.Float) hasMenace = true;
+        ApplyAgentSettings();
         FreezeOn(dormantState);
         state = State.Dormant;
+    }
+
+    void BuildLookChain()
+    {
+        var chain = new System.Collections.Generic.List<Transform>();
+        for (Transform t = headBone; t && t != animator.transform && chain.Count < lookChainLength; t = t.parent) chain.Insert(0, t);
+        lookChain = chain.ToArray();
+        lookPosed = new Quaternion[lookChain.Length];
+    }
+
+    void ApplyAgentSettings()
+    {
+        if (!agent) return;
+        agent.speed = HuntSpeedNow; agent.acceleration = Mathf.Max(1f, huntAcceleration * speedMultiplier); agent.angularSpeed = 2000f;
+        agent.updateRotation = false; agent.autoBraking = false;
+        agent.stoppingDistance = Mathf.Max(0.1f, catchDistance - 0.3f);   // must end up inside catchDistance
     }
 
     void Update()
@@ -128,11 +239,7 @@ public class WeepingAngelController : MonoBehaviour
             if (state == State.Hunting)
             {
                 agent.isStopped = true; agent.velocity = Vector3.zero;
-                FacePlayer();
-                int p = PickPose(dist);
-                FreezeOn(poseStates[p]);
-                lastPose = p;
-                state = State.Frozen;
+                FreezeCurrentMotion();
                 onRepositioned.Invoke();
             }
             return;
@@ -141,53 +248,150 @@ public class WeepingAngelController : MonoBehaviour
         if (!awake) return;
         if (state != State.Hunting)
         {
+            bool resumeFrozenMotion = state == State.Frozen;
             state = State.Hunting;
-            headDelta = Quaternion.identity;
-            animator.speed = 1f;
-            animator.Play(huntState, 0, Random.value);
+                headDelta = Quaternion.identity;
+            nextRepathAt = 0f;
+            animator.speed = huntAnimMinSpeed;
+            if (!resumeFrozenMotion)
+            {
+                if (huntBlendTime > 0f) animator.CrossFadeInFixedTime(huntState, huntBlendTime, 0, Random.value * huntClipLength);
+                else animator.Play(huntState, 0, Random.value);
+            }
             agent.isStopped = false;
             onStartHunting.Invoke();
         }
-        if (!NavMesh.SamplePosition(player.position, out var destination, 2f, NavMesh.AllAreas) ||
-            !agent.SetDestination(destination.position)) { agent.isStopped = true; return; }
-        Vector3 v = agent.velocity; v.y = 0;
-        if (v.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(v);
-        if (dist <= killDistance && ClearLine(playerCamera.transform.position, transform.position + Vector3.up)) StartCoroutine(Kill());
+        agent.speed = HuntSpeedNow;
+        agent.acceleration = Mathf.Max(1f, huntAcceleration * speedMultiplier);
+        UpdateMenace(dist);
+        // Asking for a new path every frame makes the agent hesitate; ask on a timer or when the player has moved.
+        if (Time.time >= nextRepathAt || (player.position - lastRepathTarget).sqrMagnitude > 0.09f)
+        {
+            nextRepathAt = Time.time + repathInterval;
+            lastRepathTarget = player.position;
+            if (!TryGetHuntDestination(dist, out Vector3 destination) || !agent.SetDestination(destination))
+            { agent.isStopped = true; return; }
+            agent.isStopped = false;
+        }
+        Vector3 v = agent.desiredVelocity; v.y = 0;
+        if (v.sqrMagnitude < 0.01f) { v = agent.velocity; v.y = 0; }
+        if (v.sqrMagnitude > 0.01f)
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(v), turnSpeed * Time.deltaTime);
+        // Faster than its authored speed (rage): the hunt loop plays faster too instead of sliding.
+        animator.speed = Mathf.Lerp(huntAnimMinSpeed, 1f, Mathf.Clamp01(agent.velocity.magnitude / Mathf.Max(0.01f, huntSpeed)))
+            * Mathf.Max(1f, Mathf.Min(speedMultiplier, agent.velocity.magnitude / Mathf.Max(0.01f, huntSpeed)));
+        if (dist <= catchDistance && ClearLine(playerCamera.transform.position, transform.position + Vector3.up)) StartCoroutine(Kill());
     }
 
     void LateUpdate()
     {
-        if (state == State.Frozen && headBone) headBone.rotation = headDelta * headBone.rotation;
+        if (state != State.Frozen || !headBone) return;
+        if (headFollowsPlayer && playerCamera && !paused && Time.deltaTime > 0f)
+        {
+            // The animator (speed 0) has just rewritten the frozen pose, so the bones are back at the pose here.
+            Quaternion target = HeadLookDelta();
+            Quaternion eased = Quaternion.Slerp(headDelta, target, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, headSmoothTime)));
+            headDelta = Quaternion.RotateTowards(headDelta, eased, headTurnSpeed * Time.deltaTime);
+        }
+        // Spread the turn along the chain: each bone below the head takes an equal part of neckShare, the head ends
+        // exactly on the target. World rotations are read first because turning a parent also turns its children.
+        int n = lookChain.Length;
+        for (int i = 0; i < n; i++) lookPosed[i] = lookChain[i].rotation;
+        for (int i = 0; i < n; i++)
+        {
+            float share = i == n - 1 ? 1f : neckShare * (i + 1) / (n - 1);
+            lookChain[i].rotation = Quaternion.Slerp(Quaternion.identity, headDelta, share) * lookPosed[i];
+        }
+    }
+
+    // Stop at the exact current run/transition frame. Do not Play, CrossFade, face the
+    // player or push the actor back: each would replace the posture/position just seen.
+    void FreezeCurrentMotion()
+    {
+        state = State.Frozen;
+        animator.speed = 0f;
+        headDelta = Quaternion.identity;
+        headYawSide = 0f;
     }
 
     void FreezeOn(string st)
     {
         animator.speed = 1f;
         animator.Play(st, 0, 0f);
-        animator.Update(0f);          // pose is applied THIS frame -> the player never sees a blend
+        animator.Update(0f);
         animator.speed = 0f;
         ComputeHeadSnap();
+    }
+
+    /// <summary>
+    /// Sets the body back along the line to the player until no bone is closer to the camera than cameraClearance,
+    /// so a pose that reaches forward never ends up inside the camera, whatever the model, its size or the pose.
+    /// </summary>
+    void KeepCameraClear()
+    {
+        if (cameraClearance <= 0f || bodyBones.Length == 0 || !playerCamera || !agent.enabled || !agent.isOnNavMesh) return;
+        Vector3 cam = playerCamera.transform.position;
+        Vector3 away = Flat(transform.position) - Flat(cam);
+        if (away.sqrMagnitude < 0.0001f) away = -transform.forward;
+        away.Normalize();
+        float push = 0f;
+        for (int pass = 0; pass < 4; pass++)   // stepping back by the shortfall gains less than the step for bones above / beside the camera
+        {
+            float nearest = float.MaxValue;
+            Vector3 offset = away * push;
+            foreach (var bone in bodyBones)
+                if (bone) nearest = Mathf.Min(nearest, (bone.position + offset - cam).sqrMagnitude);
+            float shortfall = cameraClearance - Mathf.Sqrt(nearest);
+            if (shortfall <= 0.005f) break;
+            push += shortfall;
+        }
+        if (push > 0.005f) agent.Move(away * Mathf.Min(push, 2f));
     }
 
     int PickPose(float d)
     {
         int i = 0;
         for (int k = 0; k < bandMax.Length && k < poseStates.Length; k++) if (d <= bandMax[k]) i = k;
-        if (i == lastPose) i = (i > 0 && Random.value < 0.5f) ? i - 1 : Mathf.Min(i + 1, poseStates.Length - 1);
+        int last = Mathf.Min(bandMax.Length, poseStates.Length) - 1;
+        // Nearest band: stay on its pose. The pose before it reaches further forward and would end up inside the camera.
+        if (i == lastPose && i < last) i = (i > 0 && Random.value < 0.5f) ? i - 1 : i + 1;
         return i;
     }
 
+    // Called right after a pose is applied: the head already looks at the player on the first frame it is seen.
     void ComputeHeadSnap()
     {
         headDelta = Quaternion.identity;
+        headYawSide = 0f;
         if (!headBone || !playerCamera) return;
-        Vector3 f = headBone.TransformDirection(headForwardLocal);
-        Vector3 to = (playerCamera.transform.position - headBone.position).normalized;
-        Quaternion d = Quaternion.FromToRotation(f, to);
-        d.ToAngleAxis(out float ang, out Vector3 axis);
-        if (ang > 180f) ang -= 360f;
-        ang = Mathf.Clamp(ang, -headMaxAngle, headMaxAngle) * headLookWeight;
-        headDelta = Quaternion.AngleAxis(ang, axis);
+        headDelta = HeadLookDelta();
+    }
+
+    /// <summary>
+    /// World-space rotation that turns the posed head toward the player's camera: a turn left / right about the
+    /// body's up axis and a tilt up / down, each limited, so the head never twists further than a neck could.
+    /// </summary>
+    public Quaternion HeadLookDelta()
+    {
+        Vector3 up = transform.up;
+        Vector3 facing = headBone.TransformDirection(headForwardLocal).normalized;
+        Vector3 to = playerCamera.transform.position - headBone.position;
+        if (to.sqrMagnitude < 0.0001f) return headDelta;
+        to.Normalize();
+        Vector3 facingFlat = Vector3.ProjectOnPlane(facing, up), toFlat = Vector3.ProjectOnPlane(to, up);
+        if (facingFlat.sqrMagnitude < 0.0001f) facingFlat = Vector3.ProjectOnPlane(transform.forward, up);   // head pointing straight up / down
+        facingFlat.Normalize();
+        float yaw = toFlat.sqrMagnitude > 0.0001f ? Vector3.SignedAngle(facingFlat, toFlat, up) : 0f;
+        // Player almost directly behind: keep looking over the same shoulder instead of flipping side every frame.
+        if (Mathf.Abs(yaw) > 155f && headYawSide != 0f) yaw = Mathf.Abs(yaw) * headYawSide;
+        else if (Mathf.Abs(yaw) > 1f) headYawSide = Mathf.Sign(yaw);
+        float pitchNow = Mathf.Asin(Mathf.Clamp(Vector3.Dot(facing, up), -1f, 1f)) * Mathf.Rad2Deg;
+        float pitchTo = Mathf.Asin(Mathf.Clamp(Vector3.Dot(to, up), -1f, 1f)) * Mathf.Rad2Deg;
+        yaw = Mathf.Clamp(yaw, -headMaxAngle, headMaxAngle) * headLookWeight;
+        float pitch = Mathf.Clamp(pitchTo - pitchNow, -headMaxPitchDown, headMaxPitchUp) * headLookWeight;
+        Quaternion turn = Quaternion.AngleAxis(yaw, up);
+        Vector3 right = Vector3.Cross(up, turn * facingFlat);
+        return Quaternion.AngleAxis(-pitch, right) * turn;     // Unity: a positive angle about +right tilts down
     }
 
     void FacePlayer()
@@ -235,9 +439,13 @@ public class WeepingAngelController : MonoBehaviour
         onFinished.Invoke();
     }
 
+    /// <summary>
+    /// Seen = eyes open, in the camera view, not behind a wall, and either close enough to make out without light
+    /// (dimSightDistance) or lit by the observation light (its full range, a slightly wider cone).
+    /// </summary>
     public bool IsObserved()
     {
-        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera || !observationLight || !observationLight.enabled || !observationLight.gameObject.activeInHierarchy) return false;
+        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera) return false;
         GeometryUtility.CalculateFrustumPlanes(playerCamera, planes);
         Vector3 cam = playerCamera.transform.position;
         if (sightPoints == null || sightPoints.Length == 0) return PointSeen(transform.position + Vector3.up * 1.2f, cam);
@@ -245,14 +453,43 @@ public class WeepingAngelController : MonoBehaviour
         return false;
     }
 
-    bool PointSeen(Vector3 p, Vector3 cam)
+    /// <summary>True when the player could see it right now, lit or not: eyes open, in view, not behind a wall.</summary>
+    public bool InPlayerView()
+    {
+        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera) return false;
+        Vector3 cam = playerCamera.transform.position;
+        if (sightPoints == null || sightPoints.Length == 0)
+        {
+            Vector3 centre = transform.position + Vector3.up * 1.2f;
+            return InViewport(centre) && ClearLine(cam, centre);
+        }
+        foreach (var p in sightPoints) if (p && InViewport(p.position) && ClearLine(cam, p.position)) return true;
+        return false;
+    }
+
+    bool InViewport(Vector3 p)
     {
         Vector3 vp = playerCamera.WorldToViewportPoint(p);
-        if (vp.z <= 0f || vp.x < -viewportMargin || vp.x > 1f + viewportMargin || vp.y < -viewportMargin || vp.y > 1f + viewportMargin) return false;
+        return vp.z > 0f && vp.x >= -viewportMargin && vp.x <= 1f + viewportMargin && vp.y >= -viewportMargin && vp.y <= 1f + viewportMargin;
+    }
+
+    bool PointSeen(Vector3 p, Vector3 cam)
+    {
+        if (!InViewport(p) || !ClearLine(cam, p)) return false;
+        if ((p - cam).sqrMagnitude <= dimSightDistance * dimSightDistance) return true;
+        return LitByObservationLight(p);
+    }
+
+    bool LitByObservationLight(Vector3 p)
+    {
+        if (!observationLight || !observationLight.enabled || !observationLight.gameObject.activeInHierarchy) return false;
         Vector3 beam = p - observationLight.transform.position;
-        if (beam.sqrMagnitude > observationLight.range * observationLight.range * 0.81f ||
-            Vector3.Angle(observationLight.transform.forward, beam) > observationLight.spotAngle * 0.5f) return false;
-        return ClearLine(cam, p) && ClearLine(observationLight.transform.position, p);
+        float range = observationLight.range * beamRangeFactor;
+        if (beam.sqrMagnitude > range * range) return false;
+        if (observationLight.type == LightType.Spot &&
+            Vector3.Angle(observationLight.transform.forward, beam) > observationLight.spotAngle * 0.5f * beamConeScale)
+            return false;
+        return ClearLine(observationLight.transform.position, p);
     }
 
     bool ClearLine(Vector3 from, Vector3 to)
@@ -271,4 +508,52 @@ public class WeepingAngelController : MonoBehaviour
     }
 
     static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
+    float HuntSpeedNow => huntSpeed * Mathf.Max(0.1f, speedMultiplier);
+
+    /// <summary>
+    /// Only while it moves unseen: the closer it gets the more it folds into the feral stalk, and it eases back to
+    /// the calm one slowly when the player gets away. While observed the parameter is left alone, so the frozen pose
+    /// keeps exactly the blend it was caught in.
+    /// </summary>
+    void UpdateMenace(float distanceToPlayer)
+    {
+        if (!hasMenace) return;
+        float near = Mathf.Min(menaceNearDistance, menaceFarDistance - 0.01f);
+        float target = 1f - Mathf.InverseLerp(near, menaceFarDistance, distanceToPlayer);
+        target = target * target * (3f - 2f * target);
+        float seconds = target > menace ? menaceRiseSeconds : menaceFallSeconds;
+        menace = Mathf.MoveTowards(menace, target, Time.deltaTime / Mathf.Max(0.05f, seconds));
+        animator.SetFloat(menaceHash, menace);
+    }
+
+    NavMeshQueryFilter AgentFilter => new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+
+    /// <summary>
+    /// Straight at the player when close. Farther away and with another hunter assigned, aim for the side of the
+    /// player opposite that hunter so the two arrive from different directions.
+    /// </summary>
+    bool TryGetHuntDestination(float distanceToPlayer, out Vector3 destination)
+    {
+        destination = default;
+        if (!NavMesh.SamplePosition(player.position, out var direct, 2f, AgentFilter)) return false;
+        destination = direct.position;
+        if (!flankAvoid || !flankAvoid.gameObject.activeInHierarchy || distanceToPlayer <= flankUntilDistance) return true;
+
+        Vector3 away = Flat(player.position - flankAvoid.position);
+        if (away.sqrMagnitude < 0.25f) return true;
+        Vector3 flank = player.position + away.normalized * Mathf.Min(flankOffset, distanceToPlayer * 0.6f);
+        if (NavMesh.SamplePosition(flank, out var side, 3f, AgentFilter) &&
+            !NavMesh.Raycast(side.position, direct.position, out _, AgentFilter))
+            destination = side.position;
+        return true;
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.matrix = Matrix4x4.TRS(transform.position, Quaternion.identity, new Vector3(1f, 0.01f, 1f));
+        Gizmos.color = Color.red; Gizmos.DrawWireSphere(Vector3.zero, catchDistance);
+        Gizmos.color = Color.yellow; Gizmos.DrawWireSphere(Vector3.zero, killStandDistance);
+        Gizmos.matrix = Matrix4x4.identity;
+    }
 }
