@@ -130518,10 +130518,16 @@ MonoBehaviour:
   chaseMusicFadeSeconds: 2
   captureVolume: 1
   nightRevealHeartbeat: {fileID: 8300000, guid: 7e4dbf71c122cc4428ef75a27c15db5e, type: 3}
-  nightRevealHeartbeatVolume: 0.7
-  nightRevealHallway: {fileID: 1404690103}
-  revealFleeDistance: 30
-  nightRevealFallbackFloor: {x: -561.9, y: 2.82, z: -92.28}
+  nightRevealHeartbeatVolume: 0.95
+  revealObstacleClearance: 1.4
+  nightRevealTriggerFloor: {x: -586.6, y: 2.82, z: -79}
+  nightRevealTriggerDirection: {x: 0, y: 0, z: 1}
+  nightRevealTriggerHalfWidth: 7.4
+  nightRevealTriggerDepth: 3
+  nightRevealRunCorner: {x: -580.8, y: 2.82, z: -77.8}
+  nightRevealHideDoor: {x: -575.7, y: 2.82, z: -74.85}
+  nightRevealDepartureDirection: {x: 1, y: 0, z: 0}
+  nightRevealPeekAfterPassDistance: 2
 --- !u!1 &2079346956
 GameObject:
   m_ObjectHideFlags: 0

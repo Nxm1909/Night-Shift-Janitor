@@ -144,6 +144,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         // The Inspector volume is the 2x ceiling. A gain of 1x is half that setting.
         public float HunterHeartbeatGain => Mathf.Lerp(0.3f, 2f, HunterProximity);
+        public float HunterHeartbeatPitch => Mathf.Lerp(0.85f, 1.65f, HunterProximity);
         private float NightHeartbeatSourceVolume => HasNightHunterInArea
             ? nightRevealHeartbeatVolume * HunterHeartbeatGain * 0.5f : 0f;
 
@@ -644,6 +645,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_navigation != null && _ownsNavigation) Destroy(_navigation);
             if (_huntNavigation != null) Destroy(_huntNavigation);
             if (_blackoutDoorOutline != null) Destroy(_blackoutDoorOutline);
+            if (_nightHeartbeatLoop != null) Destroy(_nightHeartbeatLoop);
         }
 
         private Vector3 PlayerTarget => _playerBody != null ? _playerBody.bounds.center : player.transform.position;
@@ -775,8 +777,6 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _showBlackoutDoorOutlines = showDoorOutlines;
                 foreach (var door in _classroomDoors) door.SetBlackoutOutline(showDoorOutlines);
             }
-            if (ShouldPlayNightReveal && IsClassroomShelter(PlayerTarget))
-                _revealRoomPosition = player.transform.position;
             if (_phase == ChasePhase.Idle)
             {
                 if (!_cloudSuppressed) TryStartNightHunt();

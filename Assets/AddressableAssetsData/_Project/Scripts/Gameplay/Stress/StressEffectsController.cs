@@ -204,7 +204,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float stressVolume = Mathf.Lerp(0.1f, heartbeatVolume, normalizedStress);
             float stressPitch = Mathf.Lerp(0.5f, 2f, Mathf.Clamp01(normalizedStress / 0.8f));
             bool hunterNearby = nightHunt != null && nightHunt.HasNightHunterInArea;
-            if (heartbeatAudioSource != null) heartbeatAudioSource.pitch = hunterNearby ? 1f : stressPitch;
+            if (heartbeatAudioSource != null) heartbeatAudioSource.pitch = hunterNearby ? nightHunt.HunterHeartbeatPitch : stressPitch;
             float targetHeartbeatVolume = hunterNearby ? heartbeatVolume * nightHunt.HunterHeartbeatGain * 0.5f : stressVolume;
             UpdateAudio(heartbeatAudioSource, _heartbeatTargetActive, targetHeartbeatVolume,
                 heartbeatFadeSeconds, ref _heartbeatCurrentVolume, deltaTime);
