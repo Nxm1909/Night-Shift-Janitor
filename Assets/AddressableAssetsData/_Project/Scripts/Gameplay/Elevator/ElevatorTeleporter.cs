@@ -145,10 +145,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             return chaseGate.TryAllowElevatorTravel();
         }
 
-        private bool HasLoadedEscapeCart(List<Transform> passengers = null)
+        private bool HasLoadedEscapeCart()
         {
-            if (nightEscapeCart != null && IsInsideCabin(nightEscapeCart.Center) && nightEscapeCart.HasAllTools &&
-                (passengers == null || passengers.Contains(nightEscapeCart.transform)))
+            if (nightEscapeCart != null && nightEscapeCart.isActiveAndEnabled && nightEscapeCart.HasAllTools &&
+                IsInsideCabin(nightEscapeCart.BodyCenter))
                 return true;
 
             PlayerDialogueUI.Show(GameLocalization.Pair(
@@ -203,7 +203,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             {
                 if (playerPassenger == null && chaseGate.HasBlackoutThisShift) return false;
                 if (playerPassenger != null && !TryAuthorizePlayerRide(playerPassenger)) return false;
-                if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart(passengers)) return false;
+                // Authorization already checked the physical cart and tool slots. Carry it even
+                // when its kinematic Rigidbody did not generate a cabin trigger callback.
+                if (chaseGate.HasBlackoutThisShift && !passengers.Contains(nightEscapeCart.transform))
+                    passengers.Add(nightEscapeCart.transform);
             }
 
             float cooldownEnd = Time.time + travelCooldown;

@@ -126,17 +126,20 @@ namespace NightShiftJanitor.Gameplay.Editor
                         Is.Not.Null, task.name);
                 }
 
-                int wiredSwitches = 0;
-                foreach (GameObject root in scene.GetRootGameObjects())
+                SmillyChaseEncounter chase = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<SmillyChaseEncounter>(true))
+                    .Single(item => item.UsesNightHunter);
+                SerializedProperty switches = new SerializedObject(chase).FindProperty("requiredLights");
+                Assert.That(switches.arraySize, Is.EqualTo(6));
+                int groups = 0;
+                for (int i = 0; i < switches.arraySize; i++)
                 {
-                    foreach (LightSwitchInteract lightSwitch in root.GetComponentsInChildren<LightSwitchInteract>(true))
-                    {
-                        wiredSwitches++;
-                        Assert.That(new SerializedObject(lightSwitch).FindProperty("objectiveId").intValue,
-                            Is.EqualTo((int)ObjectiveId.TurnOffLights), lightSwitch.name);
-                    }
+                    var light = switches.GetArrayElementAtIndex(i).objectReferenceValue as LightSwitchInteract;
+                    Assert.That(light, Is.Not.Null);
+                    groups += light.ControlledGroupCount;
                 }
-                Assert.That(wiredSwitches, Is.EqualTo(8));
+                Assert.That(groups, Is.EqualTo(definition.objectives
+                    .Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).TargetAmount));
 
                 BleedingFloorStain stain = FindObject(scene, "FloorBloodStain").GetComponent<BleedingFloorStain>();
                 Assert.That(stain, Is.Not.Null);

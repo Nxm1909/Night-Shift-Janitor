@@ -160,6 +160,15 @@ namespace NightShiftJanitor.Gameplay
             return true;
         }
 
+        internal void SyncLightsOffProgress(int off)
+        {
+            MissionObjectiveState state = objectiveStates.Find(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
+            if (state == null) return;
+            float change = Mathf.Min(off, state.Defintion.TargetAmount) - state.CurrentProgress;
+            if (change != 0f)
+                OnProgressReported(new ObjectiveProgressEvent(ObjectiveId.TurnOffLights, change));
+        }
+
         private void OnProgressReported(ObjectiveProgressEvent progressEvent)
         {
             if (!IsAccepted || completeReported) return;

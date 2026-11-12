@@ -19,14 +19,16 @@ namespace NightShiftJanitor.Core
         private PlayerInteraction _interaction;
         private Object _scriptedControlOwner;
         private bool _blockScriptedInteraction;
-        private IInteractable _forwardInteraction;
+        private IInteractable _scriptedInteraction;
+        private bool _waitForInteractRelease;
 
-        public void LockScriptedControls(Object owner, bool blockInteraction = false, IInteractable forwardInteraction = null)
+        public void LockScriptedControls(Object owner, bool blockInteraction = false, IInteractable scriptedInteraction = null)
         {
             _scriptedControlOwner = owner;
             _blockScriptedInteraction = blockInteraction;
-            _forwardInteraction = forwardInteraction;
-            if (_inputs != null) _inputs.InventoryInputBlocked = blockInteraction || forwardInteraction != null;
+            _scriptedInteraction = scriptedInteraction;
+            _waitForInteractRelease = scriptedInteraction != null && _inputs != null && _inputs.IsInteractHeld;
+            if (_inputs != null) _inputs.InventoryInputBlocked = blockInteraction || scriptedInteraction != null;
             _movement?.RestoreVelocity(Vector3.zero);
         }
 
@@ -34,7 +36,7 @@ namespace NightShiftJanitor.Core
         {
             if (_scriptedControlOwner != owner) return;
             _scriptedControlOwner = null;
-            _forwardInteraction = null;
+            _scriptedInteraction = null;
             if (_inputs != null) _inputs.InventoryInputBlocked = false;
         }
 
@@ -59,8 +61,11 @@ namespace NightShiftJanitor.Core
             }
 
             // Process Interaction
-            if (controlsLocked && _forwardInteraction != null)
-                _interaction.ProcessInteraction(_inputs.ForwardKeyPressed, false, _forwardInteraction);
+            if (controlsLocked && _scriptedInteraction != null)
+            {
+                if (!_inputs.IsInteractHeld) _waitForInteractRelease = false;
+                _interaction.ProcessInteraction(_inputs.IsInteractHeld && !_waitForInteractRelease, false, _scriptedInteraction);
+            }
             else if (!controlsLocked || !_blockScriptedInteraction)
                 _interaction.ProcessInteraction(_inputs.IsInteractHeld, !controlsLocked && _inputs.AttackPressed);
 

@@ -19,7 +19,6 @@ namespace NightShiftJanitor.Core
         public bool AttackPressed { get; private set; }
         public bool SprintHeld { get; private set; }
         public bool IsInteractHeld { get; private set; }
-        public bool ForwardKeyPressed => Keyboard.current?.wKey.wasPressedThisFrame == true;
         internal bool InventoryInputBlocked { get; set; }
 
         public event Action<int> OnSlotSelected;

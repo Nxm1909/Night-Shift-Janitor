@@ -16,22 +16,18 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Range(0f, 1f)] private float screamVolume = 1f;
         [SerializeField, Range(0f, 1f)] private float breakerVolume = 1f;
         [SerializeField, Range(0f, 1f)] private float chaseMusicVolume = 1f;
+        [SerializeField, Min(0.1f)] private float chaseMusicFadeSeconds = 2f;
         [SerializeField, Range(0f, 1f)] private float captureVolume = 1f;
         [SerializeField] private AudioClip nightRevealHeartbeat;
         [SerializeField, Range(0f, 1f)] private float nightRevealHeartbeatVolume = 0.7f;
 
         [Header("The Thing Introduction")]
-        [Tooltip("Signed local X cutoff toward the elevator end of the main hallway.")]
-        [SerializeField] private float revealHallEndLocalX = -14f;
-        [Tooltip("Minimum distance from any classroom doorway before the cutscene can begin.")]
-        [SerializeField, Min(0f)] private float revealDoorClearance = 10f;
-        [SerializeField, Min(1f)] private float revealFleeDistance = 30f;
         [SerializeField] private AbnormalArea nightRevealHallway;
+        [SerializeField, Min(1f)] private float revealFleeDistance = 30f;
         [SerializeField] private Vector3 nightRevealFallbackFloor = new(-561.9f, 2.82f, -92.28f);
 
         private const float NightRevealDialogueSeconds = 8f;
         private const float NightRevealDialogueDelay = BlackoutDialogueSeconds + 1.25f;
-        private const float NightRevealLeadIn = NightRevealDialogueDelay + NightRevealDialogueSeconds * 2f;
         private const float RevealRunSpeed = 7.5f;
         private AudioSource _nightRevealAudio;
         private AudioSource _nightRevealHeartbeatAudio;
@@ -76,8 +72,22 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void UpdateNightReveal()
         {
-            if (!HasCheckedBlackout || _lightCheckDialoguePending) return;
-            if (_nightRevealElapsed < NightRevealLeadIn)
+            Vector3 target = PlayerTarget;
+            if (_doorTransit == null && _hidingDoor == null && huntArea.Contains(target) && !IsSheltered(target) &&
+                IsClearOfNightRevealDoorways(target) && CanSeeNightRevealHunter() &&
+                NavMesh.SamplePosition(player.transform.position, out var hall, 4f, HuntFilter) &&
+                agent.CalculatePath(hall.position, _huntPath) && _huntPath.status == NavMeshPathStatus.PathComplete)
+            {
+                Vector3[] hallRoute = _huntPath.corners;
+                if (TryBuildRevealEscape(hall.position, out var door, out var escapeRoute))
+                {
+                    _phase = ChasePhase.Revealing;
+                    _nightRevealRoutine = StartCoroutine(PlayNightReveal(hall.position, hallRoute, door, escapeRoute));
+                    return;
+                }
+            }
+
+            if (HasCheckedBlackout && !_lightCheckDialoguePending && _nightRevealElapsed < NightRevealDialogueDelay)
             {
                 float previous = _nightRevealElapsed;
                 _nightRevealElapsed += Time.deltaTime;
@@ -89,33 +99,51 @@ namespace NightShiftJanitor.Gameplay.Stress
                         GameLocalization.Pair("Tiếng gì thế?", "What was that sound?"),
                         GameLocalization.Pair("Tốt nhất là nên ra khỏi đây.", "I'd better get out of here."));
                 }
-                if (_nightRevealElapsed < NightRevealLeadIn) return;
             }
+        }
 
-            Vector3 target = PlayerTarget;
-            var cart = PushableCart.Active;
-            Vector3 hallProbe = cart != null && cart.IsPushedBy(player.transform)
-                ? new Vector3(cart.Center.x, target.y, cart.Center.z) : target;
-            if (_doorTransit != null || _hidingDoor != null || nightRevealHallway == null ||
-                !nightRevealHallway.Contains(hallProbe) || !huntArea.Contains(target) || IsSheltered(target) ||
-                nightRevealHallway.transform.InverseTransformPoint(hallProbe).x > revealHallEndLocalX)
-                return;
+        private bool IsClearOfNightRevealDoorways(Vector3 target)
+        {
+            if (nightRevealHallway == null) return false;
+            Vector3 side = nightRevealHallway.transform.forward * 0.85f;
+            if (!nightRevealHallway.Contains(target - side) || !nightRevealHallway.Contains(target + side))
+                return false;
 
-            foreach (var classroomDoor in _classroomDoors)
+            foreach (var door in _classroomDoors)
             {
-                Vector3 offset = Vector3.ProjectOnPlane(target - classroomDoor.Center, Vector3.up);
-                if (offset.sqrMagnitude < revealDoorClearance * revealDoorClearance) return;
+                Vector3 offset = Vector3.ProjectOnPlane(target - door.Center, Vector3.up);
+                if (offset.sqrMagnitude < 2.25f * 2.25f) return false;
             }
+            return true;
+        }
 
-            if (!NavMesh.SamplePosition(target, out var hall, 2.5f, HuntFilter) ||
-                !agent.CalculatePath(hall.position, _huntPath) || _huntPath.status != NavMeshPathStatus.PathComplete)
-                return;
+        private bool CanSeeNightRevealHunter()
+        {
+            if (playerCamera == null) return false;
+            Bounds bounds = ChaserBounds();
+            Vector3 origin = playerCamera.transform.position;
+            var cart = PushableCart.Active;
+            Transform pushedCart = cart != null && cart.IsPushedBy(player.transform) ? cart.transform : null;
 
-            Vector3[] hallRoute = _huntPath.corners;
-            if (!TryBuildRevealEscape(hall.position, out var door, out var escapeRoute)) return;
+            return HasNightRevealView(origin, bounds.center, pushedCart) ||
+                HasNightRevealView(origin, bounds.center - Vector3.up * bounds.extents.y * 0.45f, pushedCart);
+        }
 
-            _phase = ChasePhase.Revealing;
-            _nightRevealRoutine = StartCoroutine(PlayNightReveal(hall.position, hallRoute, door, escapeRoute));
+        private bool HasNightRevealView(Vector3 origin, Vector3 target, Transform pushedCart)
+        {
+            Vector3 viewport = playerCamera.WorldToViewportPoint(target);
+            if (viewport.z <= 0f || viewport.x < 0f || viewport.x > 1f || viewport.y < 0f || viewport.y > 1f)
+                return false;
+
+            Vector3 offset = target - origin;
+            foreach (var hit in Physics.RaycastAll(origin, offset.normalized, offset.magnitude,
+                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (!hit.transform.IsChildOf(player.transform) && !hit.transform.IsChildOf(chaser.transform) &&
+                    (pushedCart == null || !hit.transform.IsChildOf(pushedCart)))
+                    return false;
+            }
+            return true;
         }
 
         private IEnumerator PlayNightReveal(Vector3 hall, Vector3[] hallRoute, ClassroomHidingDoor door, Vector3[] escapeRoute)
@@ -159,20 +187,28 @@ namespace NightShiftJanitor.Gameplay.Stress
             _nightRevealRoutine = null;
         }
 
-        private void StartNightHeartbeat()
+        private void UpdateNightHeartbeat()
         {
-            if (nightRevealHeartbeat == null) return;
+            if (!IsActive || !HasNightHunterInArea || nightRevealHeartbeat == null)
+            {
+                if (_nightRevealHeartbeatAudio != null && _nightRevealHeartbeatAudio.isPlaying)
+                    _nightRevealHeartbeatAudio.Stop();
+                return;
+            }
             if (_nightRevealHeartbeatAudio == null)
             {
                 _nightRevealHeartbeatAudio = gameObject.AddComponent<AudioSource>();
                 _nightRevealHeartbeatAudio.playOnAwake = false;
                 _nightRevealHeartbeatAudio.spatialBlend = 0f;
                 _nightRevealHeartbeatAudio.loop = true;
+                _nightRevealHeartbeatAudio.priority = 16;
+                _nightRevealHeartbeatAudio.pitch = 1f;
             }
-            _nightRevealHeartbeatAudio.clip = nightRevealHeartbeat;
+            if (_nightRevealHeartbeatAudio.clip != nightRevealHeartbeat)
+                _nightRevealHeartbeatAudio.clip = nightRevealHeartbeat;
             _nightRevealHeartbeatAudio.volume = NightHeartbeatSourceVolume;
-            _nightRevealHeartbeatAudio.pitch = 1f;
-            _nightRevealHeartbeatAudio.Play();
+            if (!_nightRevealHeartbeatAudio.isPlaying && !AudioListener.pause)
+                _nightRevealHeartbeatAudio.Play();
         }
 
         private IEnumerator WatchHunterLeave(ClassroomHidingDoor door, Vector3 hallPoint)
@@ -213,9 +249,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             _isPeeking = false;
-            if (_revealPeek) yield return new WaitForSeconds(0.35f);
+            bool keepHiding = _revealPeek;
+            if (keepHiding) yield return new WaitForSeconds(0.35f);
             _revealPeek = false;
             ReleaseHidingSpot();
+            if (keepHiding) HoldHidingSpot(door);
         }
 
         private bool TryBuildRevealEscape(Vector3 hall, out ClassroomHidingDoor door, out Vector3[] route)

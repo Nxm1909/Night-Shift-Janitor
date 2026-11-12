@@ -53,9 +53,17 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var classroomDoors = Object.FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None);
             Assert.That(classroomDoors.Length, Is.GreaterThanOrEqualTo(11),
                 "X10 should expose at least one left door leaf per classroom.");
-            Assert.That(classroomDoors.All(door => Vector3.Dot(door.TowardFreeEdge,
-                Vector3.Cross(Vector3.up, door.Inward)) > 0f), Is.True,
-                "Only left leaves, viewed from the hallway, should open.");
+            var primaryLeaves = (ClassroomHidingDoor[])Get(chase, "_classroomDoors");
+            Assert.That(primaryLeaves.Length, Is.GreaterThanOrEqualTo(11));
+            Assert.That(classroomDoors.Length, Is.EqualTo(primaryLeaves.Length * 2));
+            foreach (var door in primaryLeaves)
+            {
+                var other = (ClassroomHidingDoor)Get(door, "_otherLeaf");
+                Vector3 insideRight = Vector3.Cross(Vector3.up, -door.Inward);
+                Assert.That(Vector3.Dot(door.Center - other.Center, insideRight), Is.GreaterThan(0f));
+                Assert.That(Vector3.Dot(door.TowardFreeEdge, insideRight), Is.LessThan(0f));
+                Assert.That(Vector3.Dot(other.TowardFreeEdge, insideRight), Is.GreaterThan(0f));
+            }
             _previousVolume = AudioListener.volume;
             _muted = true;
             AudioListener.volume = 0;
@@ -94,26 +102,40 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                     Is.True, "The switch button has a visible emission material.");
                 light.SetLights(true);
             }
+            var mission = (MissionSystem)Get(chase, "mission");
+            Assert.That(mission.AcceptMission(), Is.True);
+            var lightsObjective = mission.ObjectiveStates.Single(item =>
+                item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
             Vector3 classroomFloor = new(-561.9f, 2.82f, -92.28f);
             Place(player, classroomFloor);
             shift.DevSeekToHour(22.9f);
             yield return null;
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Idle));
             Assert.That(lights.All(light => light.LightsOn), Is.True);
+            Assert.That(lightsObjective.CurrentProgress, Is.Zero);
+            lights[0].Interact(player.gameObject);
+            yield return null;
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(2f),
+                "The classroom switch controls two groups.");
             shift.DevSeekToHour(23f);
             yield return null;
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
             Assert.That(lights.All(light => !light.LightsOn), Is.True);
             Assert.That((bool)Get(lights[0], "_canCheckPower"), Is.True);
-            foreach (var light in lights)
-            {
-                light.Interact(player.gameObject);
-                light.SetLights(true);
-            }
-            Assert.That(lights.All(light => !light.LightsOn), Is.True,
-                "A player interaction and an external command both respect the breaker.");
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(2f), "The breaker does not move the switches.");
+            lights[1].Interact(player.gameObject);
             Assert.That(lights.All(light => !(bool)Get(light, "_canCheckPower")), Is.True,
                 "Checking one switch completes the objective for the floor.");
+            Assert.That(lights[1].SwitchOn, Is.True, "Checking the switch leaves its position alone.");
+            foreach (var light in lights.Skip(1))
+                light.Interact(player.gameObject);
+            yield return null;
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(7f));
+            lights[0].SetLights(true);
+            yield return null;
+            Assert.That(lights.All(light => !light.LightsOn), Is.True,
+                "A player interaction and an external command both respect the breaker.");
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(5f));
             Assert.That((float)Get(chase, "sightDistance"), Is.EqualTo(40f));
             Assert.That(agent.isOnNavMesh, Is.True);
             Assert.That(agent.GetComponentsInChildren<Light>().Any(light => light.color.r > 0.9f && light.color.g < 0.1f),
@@ -136,6 +158,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(0.3f).Within(0.001f));
             Place(player, new Vector3(-506f, 2.74f, -74f));
             Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(2f).Within(0.001f));
+            var nearbyHeartbeat = (AudioSource)Get(chase, "_nightRevealHeartbeatAudio");
+            nearbyHeartbeat.Stop();
+            yield return null;
+            Assert.That(nearbyHeartbeat.isPlaying, Is.True, "An interrupted heartbeat resumes during the hunt.");
+            Assert.That(nearbyHeartbeat.volume, Is.EqualTo((float)Get(chase, "nightRevealHeartbeatVolume")).Within(0.05f));
             Place(player, new Vector3(-506f, 2.74f, -57f));
             Set(chase, "_ignoreSightUntil", 0f);
             Set(chase, "_pathTimer", 0f);
@@ -164,7 +191,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return null;
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
             Assert.That(agent.isStopped, Is.False);
-            Assert.That(music.isPlaying, Is.False);
+            Assert.That(music.isPlaying, Is.True, "Entering cover starts a fade.");
+            float fullChaseVolume = (float)Get(chase, "chaseMusicVolume");
+            yield return null;
+            Assert.That(music.volume, Is.LessThan(fullChaseVolume));
+            float fadeDeadline = Time.time + (float)Get(chase, "chaseMusicFadeSeconds") + 1f;
+            while (music.isPlaying && Time.time < fadeDeadline) yield return null;
+            Assert.That(music.isPlaying, Is.False, "The music stops at the end of the fade.");
 
             Vector3 cabinFloor = elevator.GetComponent<Collider>().bounds.center;
             cabinFloor.y = 2.83f;
@@ -188,7 +221,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             cartBody.position += cabinFloor - cart.Center;
             cart.transform.position = cartBody.position;
             Physics.SyncTransforms();
-            elevator.RefreshOccupantsAfterRestore();
+            Assert.That(elevator.IsInsideCabin(cart.BodyCenter), Is.True);
+            Assert.That(cart.HasAllTools, Is.True);
 
             var slot = cart.GetComponentInChildren<CartToolSlot>();
             var tool = (GameObject)Get(slot, "storedTool");

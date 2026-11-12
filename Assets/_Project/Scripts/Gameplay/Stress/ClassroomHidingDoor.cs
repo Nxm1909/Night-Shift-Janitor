@@ -13,20 +13,36 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Quaternion _closed;
         private Quaternion _open;
         private MeshRenderer _blackoutOutline;
+        private Bounds _roomRoofBounds;
 
         public Vector3 Center { get; private set; }
         public Vector3 Inward { get; private set; }
         public Vector3 TowardFreeEdge { get; private set; }
         public float LeafWidth { get; private set; }
-        public bool IsInside(Vector3 point) => Vector3.Dot(point - Center, Inward) > 0.25f;
-        public float HoldDuration => 0f;
-        public string InteractionPrompt => _hunt != null ? _hunt.ClassroomDoorPrompt(this) : string.Empty;
+        internal bool IsPrimaryLeaf => _primaryLeaf == null;
+        private ClassroomHidingDoor _primaryLeaf;
+        private ClassroomHidingDoor _otherLeaf;
 
-        public void Interact(GameObject interactor) => _hunt.TryUseClassroomDoor(this, interactor);
+        // The player faces out of the classroom when peeking.
+        internal ClassroomHidingDoor GetPeekLeaf(bool leftFromInside) => leftFromInside && _otherLeaf != null
+            ? _otherLeaf : this;
+
+        internal Vector3 PeekPosition => Center + TowardFreeEdge * (LeafWidth * 0.35f) - Inward * 0.35f;
+        public bool IsInside(Vector3 point) => Vector3.Dot(point - Center, Inward) > 0.25f;
+        internal bool BelongsToRoomAt(Vector3 point)
+        {
+            point.y = _roomRoofBounds.center.y;
+            return _roomRoofBounds.Contains(point);
+        }
+        public float HoldDuration => 0f;
+        public string InteractionPrompt => _hunt != null ? _hunt.ClassroomDoorPrompt(_primaryLeaf ?? this) : string.Empty;
+
+        public void Interact(GameObject interactor) => _hunt.TryUseClassroomDoor(_primaryLeaf ?? this, interactor);
 
         public void SetBlackoutOutline(bool visible)
         {
             if (_blackoutOutline != null) _blackoutOutline.enabled = visible;
+            if (_otherLeaf != null) _otherLeaf.SetBlackoutOutline(visible);
         }
 
         public static void Install(SmillyChaseEncounter hunt, MeshRenderer roof, float verticalScale, Material outlineMaterial)
@@ -36,74 +52,85 @@ namespace NightShiftJanitor.Gameplay.Stress
             var parts = room.GetComponentsInChildren<MeshRenderer>();
             foreach (var leaf in parts)
             {
-                if (!IsLeaf(leaf, verticalScale)) continue;
+                if (!leaf.transform.IsChildOf(room) || !IsLeaf(leaf, verticalScale)) continue;
                 Bounds bounds = leaf.bounds;
                 bool alongX = bounds.size.x > bounds.size.z;
-                Vector3 tangent = alongX ? Vector3.right : Vector3.forward;
                 Vector3 normal = alongX ? Vector3.forward : Vector3.right;
                 float width = alongX ? bounds.size.x : bounds.size.z;
                 Vector3 inside = Vector3.Dot(roof.bounds.center - bounds.center, normal) > 0f ? normal : -normal;
 
-                // Left and right are measured from the corridor while facing into the classroom.
                 Vector3 corridorRight = Vector3.Cross(Vector3.up, inside);
-                bool isLeftLeaf = false;
+                MeshRenderer rightLeaf = null;
                 foreach (var other in parts)
                 {
-                    if (other == leaf || !IsLeaf(other, verticalScale)) continue;
+                    if (other == leaf || !other.transform.IsChildOf(room) || !IsLeaf(other, verticalScale)) continue;
                     Vector3 offset = other.bounds.center - bounds.center;
                     float separation = Vector3.Dot(offset, corridorRight);
                     if (Mathf.Abs(Vector3.Dot(offset, normal)) > width * 0.14f ||
                         Mathf.Abs(offset.y) > bounds.size.y * 0.1f ||
                         separation < width * 0.75f || separation > width * 1.25f) continue;
-                    isLeftLeaf = true;
+                    rightLeaf = other;
                     break;
                 }
-                if (!isLeftLeaf) continue;
-                tangent = -corridorRight;
+                if (rightLeaf == null) continue;
 
-                var root = new GameObject("Classroom Hiding Door");
-                root.transform.SetParent(room, true);
-                root.transform.position = bounds.center;
-                var door = root.AddComponent<ClassroomHidingDoor>();
-                door._hunt = hunt;
-                door.Center = bounds.center;
-                door.Inward = inside;
-                door.TowardFreeEdge = -tangent;
-                door.LeafWidth = width;
-
-                var hinge = new GameObject("Hinge").transform;
-                // Keep the rotating parts out of the non-uniformly scaled map hierarchy.
-                hinge.SetParent(hunt.transform, true);
-                hinge.position = bounds.center + tangent * (width * 0.5f);
-                door._hinge = hinge;
-                door._closed = hinge.rotation;
-                float swing = Mathf.Sign(Vector3.Dot(Vector3.Cross(Vector3.up, -tangent), -inside));
-                door._open = Quaternion.AngleAxis(90f * swing, Vector3.up) * door._closed;
-
-                foreach (var part in parts)
-                {
-                    if (part == null || !part.transform.IsChildOf(room)) continue;
-                    Vector3 offset = part.bounds.center - bounds.center;
-                    if (part != leaf && (!IsLeafDetail(part, bounds.size.y) ||
-                        Mathf.Abs(Vector3.Dot(offset, tangent)) > width * 0.24f ||
-                        Mathf.Abs(Vector3.Dot(offset, normal)) > width * 0.18f ||
-                        Mathf.Abs(offset.y) > bounds.extents.y)) continue;
-                    part.transform.SetParent(hinge, true);
-                }
-
-                if (outlineMaterial != null && leaf.TryGetComponent(out MeshFilter mesh) && mesh.sharedMesh != null)
-                {
-                    door._blackoutOutline = GuidanceTarget.CreateOutlineRenderer(mesh, outlineMaterial, "Blackout Door Outline");
-                    door.SetBlackoutOutline(false);
-                }
-
-                var interaction = new GameObject("Door Interaction") { layer = LayerMask.NameToLayer("Interactable") };
-                interaction.transform.SetParent(root.transform, true);
-                interaction.transform.position = bounds.center;
-                var trigger = interaction.AddComponent<BoxCollider>();
-                trigger.size = bounds.size + normal * 0.22f;
-                trigger.isTrigger = true;
+                var left = InstallLeaf(hunt, roof, leaf, parts, inside, -corridorRight, outlineMaterial);
+                var right = InstallLeaf(hunt, roof, rightLeaf, parts, inside, corridorRight, outlineMaterial);
+                left._otherLeaf = right;
+                right._primaryLeaf = left;
             }
+        }
+
+        private static ClassroomHidingDoor InstallLeaf(SmillyChaseEncounter hunt, MeshRenderer roof, MeshRenderer leaf,
+            MeshRenderer[] parts, Vector3 inside, Vector3 towardHinge, Material outlineMaterial)
+        {
+            Transform room = roof.transform.parent;
+            Bounds bounds = leaf.bounds;
+            float width = Mathf.Max(bounds.size.x, bounds.size.z);
+            var root = new GameObject("Classroom Hiding Door");
+            root.transform.SetParent(room, true);
+            root.transform.position = bounds.center;
+            var door = root.AddComponent<ClassroomHidingDoor>();
+            door._hunt = hunt;
+            door._roomRoofBounds = roof.bounds;
+            door.Center = bounds.center;
+            door.Inward = inside;
+            door.TowardFreeEdge = -towardHinge;
+            door.LeafWidth = width;
+
+            var hinge = new GameObject("Hinge").transform;
+            // Keep the rotating parts out of the non-uniformly scaled map hierarchy.
+            hinge.SetParent(hunt.transform, true);
+            hinge.position = bounds.center + towardHinge * (width * 0.5f);
+            door._hinge = hinge;
+            door._closed = hinge.rotation;
+            float swing = Mathf.Sign(Vector3.Dot(Vector3.Cross(Vector3.up, -towardHinge), -inside));
+            door._open = Quaternion.AngleAxis(90f * swing, Vector3.up) * door._closed;
+
+            foreach (var part in parts)
+            {
+                if (part == null || !part.transform.IsChildOf(room)) continue;
+                Vector3 offset = part.bounds.center - bounds.center;
+                if (part != leaf && (!IsLeafDetail(part, bounds.size.y) ||
+                    Mathf.Abs(Vector3.Dot(offset, towardHinge)) > width * 0.24f ||
+                    Mathf.Abs(Vector3.Dot(offset, inside)) > width * 0.18f ||
+                    Mathf.Abs(offset.y) > bounds.extents.y)) continue;
+                part.transform.SetParent(hinge, true);
+            }
+
+            if (outlineMaterial != null && leaf.TryGetComponent(out MeshFilter mesh) && mesh.sharedMesh != null)
+            {
+                door._blackoutOutline = GuidanceTarget.CreateOutlineRenderer(mesh, outlineMaterial, "Blackout Door Outline");
+                door.SetBlackoutOutline(false);
+            }
+
+            var interaction = new GameObject("Door Interaction") { layer = LayerMask.NameToLayer("Interactable") };
+            interaction.transform.SetParent(root.transform, true);
+            interaction.transform.position = bounds.center;
+            var trigger = interaction.AddComponent<BoxCollider>();
+            trigger.size = bounds.size + new Vector3(Mathf.Abs(inside.x), 0f, Mathf.Abs(inside.z)) * 0.22f;
+            trigger.isTrigger = true;
+            return door;
         }
 
         private static bool IsLeaf(MeshRenderer part, float verticalScale)

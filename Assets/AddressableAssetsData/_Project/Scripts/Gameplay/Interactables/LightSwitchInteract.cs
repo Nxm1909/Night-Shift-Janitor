@@ -41,16 +41,15 @@ namespace NightShiftJanitor.Gameplay
         private bool _lightsOn;
         private bool _warnedMissingLights;
         private bool _powerCut;
-        private bool _lightsBeforePowerCut;
         private bool _canCheckPower;
 
-        public string InteractionPrompt => _powerCut
-            ? (_canCheckPower
-                ? NightShiftJanitor.Localization.GameLocalization.Pair("[E] Kiểm tra công tắc", "[E] Check switch")
-                : NightShiftJanitor.Localization.GameLocalization.Pair("Mất điện", "Power is off"))
+        public string InteractionPrompt => _powerCut && _canCheckPower
+            ? NightShiftJanitor.Localization.GameLocalization.Pair("[E] Kiểm tra công tắc", "[E] Check switch")
             : NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn ? turnOffPrompt : turnOnPrompt);
         public float HoldDuration => 0f;
-        public bool LightsOn => _lightsOn;
+        public bool LightsOn => _lightsOn && !_powerCut;
+        public bool SwitchOn => _lightsOn;
+        public int ControlledGroupCount => controlledLightGroups.Length;
         public event System.Action<bool> LightsChanged;
         public event System.Action<GameObject> PowerChecked;
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
@@ -65,9 +64,9 @@ namespace NightShiftJanitor.Gameplay
         public void SetPowerCut(bool powerCut)
         {
             if (_powerCut == powerCut) return;
-            if (powerCut) _lightsBeforePowerCut = _lightsOn;
+            bool previous = LightsOn;
             _powerCut = powerCut;
-            SetLights(!powerCut && _lightsBeforePowerCut);
+            ApplyLightState(previous);
         }
 
         public void SetPowerCheckAvailable(bool available) => _canCheckPower = available;
@@ -90,9 +89,9 @@ namespace NightShiftJanitor.Gameplay
 
         public void Interact(GameObject interactor)
         {
-            if (_powerCut)
+            if (_powerCut && _canCheckPower)
             {
-                if (_canCheckPower) PowerChecked?.Invoke(interactor);
+                PowerChecked?.Invoke(interactor);
                 return;
             }
             if (_controlledLights.Count == 0)
@@ -128,11 +127,16 @@ namespace NightShiftJanitor.Gameplay
         /// </summary>
         public void SetLights(bool lightsOn)
         {
-            lightsOn &= !_powerCut;
-            bool changed = _lightsOn != lightsOn;
+            bool previous = LightsOn;
             _lightsOn = lightsOn;
+            ApplyLightState(previous);
+        }
+
+        private void ApplyLightState(bool previous)
+        {
+            bool lightsOn = LightsOn;
             ApplyOutputs(lightsOn);
-            if (changed) LightsChanged?.Invoke(lightsOn);
+            if (previous != lightsOn) LightsChanged?.Invoke(lightsOn);
         }
 
         private void LateUpdate()

@@ -360,7 +360,7 @@ namespace NightShiftJanitor.Save
             foreach (KeyValuePair<string, LightSwitchInteract> pair in _switches)
             {
                 if (pair.Value != null)
-                    data.lightSwitches.Add(new WorldSwitchSaveData { stableId = pair.Key, lightsOn = pair.Value.LightsOn });
+                    data.lightSwitches.Add(new WorldSwitchSaveData { stableId = pair.Key, lightsOn = pair.Value.SwitchOn });
             }
             foreach (KeyValuePair<string, BleedingFloorStain> pair in _stains)
             {
