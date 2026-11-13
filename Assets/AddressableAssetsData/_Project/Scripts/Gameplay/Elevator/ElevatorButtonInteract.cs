@@ -1,4 +1,5 @@
 using System.Collections;
+using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
 using UnityEngine;
 using UnityEngine.UI;
@@ -57,7 +58,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             var destination = elevator.DestinationElevator.DoorController;
             if (source == null || destination == null)
             {
-                elevator.TryTravel();
+                elevator.TryTravel(interactor.transform);
                 return;
             }
 
@@ -75,8 +76,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private bool CanStartRide()
         {
-            if (!isActiveAndEnabled || elevator == null || !elevator.CanTravel || _sourceDoor != null)
+            if (!isActiveAndEnabled || elevator == null || !elevator.IsReadyToTravel || _sourceDoor != null)
                 return false;
+            var player = PlayerInputs.Instance;
+            if (player != null && player.TryGetComponent<CharacterController>(out var body) &&
+                !elevator.IsInsideCabin(body.bounds.center)) return false;
             return DoorAvailable(ResolveDoorController()) && DoorAvailable(elevator.DestinationElevator.DoorController);
         }
 
@@ -91,8 +95,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             yield return FadeTransfer(0f, 1f);
             // Transfer between two rendered black frames so the camera never shows the jump.
             yield return null;
-            elevator.RefreshOccupants();
-            _didTransfer = elevator.ContainsPassenger(passenger) && elevator.TryTravel();
+            _didTransfer = elevator.TryTravel(passenger);
             float openAt = Time.time + rideSeconds;
             if (_didTransfer && rideMusic != null)
             {

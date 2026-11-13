@@ -13,6 +13,39 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Quaternion _closed;
         private Quaternion _open;
         private MeshRenderer _blackoutOutline;
+        private MeshFilter _leafMesh;
+        private int _openingVersion;
+        internal bool IsOpen { get; private set; }
+        internal bool IsOpening { get; private set; }
+        internal MeshFilter[] GuidanceMeshes => new[] { _leafMesh, _otherLeaf._leafMesh };
+
+        internal IEnumerator OpenBoth()
+        {
+            IsOpening = true;
+            int version = ++_openingVersion;
+            Quaternion first = _hinge.rotation;
+            Quaternion second = _otherLeaf._hinge.rotation;
+            const float duration = 0.65f;
+            for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+            {
+                if (version != _openingVersion) yield break;
+                float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+                _hinge.rotation = Quaternion.Slerp(first, _open, progress);
+                _otherLeaf._hinge.rotation = Quaternion.Slerp(second, _otherLeaf._open, progress);
+                yield return null;
+            }
+            if (version == _openingVersion) SetBothOpen(true);
+        }
+
+        internal void SetBothOpen(bool open)
+        {
+            _openingVersion++;
+            _hinge.rotation = open ? _open : _closed;
+            _otherLeaf._hinge.rotation = open ? _otherLeaf._open : _otherLeaf._closed;
+            IsOpen = open;
+            IsOpening = false;
+            Physics.SyncTransforms();
+        }
         private Bounds _roomRoofBounds;
 
         public Vector3 Center { get; private set; }
@@ -103,6 +136,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             door.Inward = inside;
             door.TowardFreeEdge = -towardHinge;
             door.LeafWidth = width;
+            door._leafMesh = leaf.GetComponent<MeshFilter>();
 
             var hinge = new GameObject("Hinge").transform;
             // Keep the rotating parts out of the non-uniformly scaled map hierarchy.

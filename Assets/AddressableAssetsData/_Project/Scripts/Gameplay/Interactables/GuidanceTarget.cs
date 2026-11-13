@@ -22,10 +22,19 @@ public sealed class GuidanceTarget : MonoBehaviour
     private void OnEnable() { if (!Targets.Contains(this)) Targets.Add(this); }
     private void OnDisable() { Targets.Remove(this); SetHighlighted(false); }
     public void NotifyInteraction() { Interacted = true; SetHighlighted(false); }
-    private void Start()
+    private void Start() => BuildOutlines(GetComponentsInChildren<MeshFilter>(true));
+
+    internal void Configure(GuidanceRole targetRole, Material material, IEnumerable<MeshFilter> sources)
     {
-        if (outlineMaterial == null) return;
-        foreach (var source in GetComponentsInChildren<MeshFilter>(true))
+        role = targetRole;
+        outlineMaterial = material;
+        BuildOutlines(sources);
+    }
+
+    private void BuildOutlines(IEnumerable<MeshFilter> sources)
+    {
+        if (outlineMaterial == null || _outlines.Count != 0) return;
+        foreach (var source in sources)
         {
             if (source.name == "GuidanceOutline" || source.sharedMesh == null || source.GetComponent<MeshRenderer>() == null) continue;
             var renderer = CreateOutlineRenderer(source, outlineMaterial, "GuidanceOutline");

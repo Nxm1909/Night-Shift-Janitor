@@ -64,10 +64,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
         }
 
-        public bool CanTravel => isActiveAndEnabled && destinationElevator != null &&
-                                 destinationElevator != this &&
-                                 Time.time >= blockedUntil &&
-                                 HasOccupants();
+        public bool CanTravel => IsReadyToTravel && HasOccupants();
+
+        internal bool IsReadyToTravel => isActiveAndEnabled && destinationElevator != null &&
+            destinationElevator != this && destinationElevator.isActiveAndEnabled && Time.time >= blockedUntil;
 
         public int OccupantCount
         {
@@ -132,15 +132,15 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         internal bool TryAuthorizePlayerRide(Transform passenger)
         {
-            if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
             var controller = passenger.GetComponent<CharacterController>();
             if (controller == null || !IsInsideCabin(controller.bounds.center))
             {
-                if (chaseGate.HasBlackoutThisShift)
+                if (chaseGate != null && chaseGate.HasBlackoutThisShift)
                     PlayerDialogueUI.Show(GameLocalization.Pair("Mình phải vào hẳn trong thang máy.",
                         "I need to step fully inside the elevator."));
                 return false;
             }
+            if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
             if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart()) return false;
             return chaseGate.TryAllowElevatorTravel();
         }
@@ -175,7 +175,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// <summary>
         /// Called by ElevatorButtonInteract. Entering the trigger alone never starts a trip.
         /// </summary>
-        public bool TryTravel()
+        public bool TryTravel() => TryTravel(null);
+
+        internal bool TryTravel(Transform requestedPassenger)
         {
             if (!isActiveAndEnabled) return false;
             if (destinationElevator == null || destinationElevator == this)
@@ -184,10 +186,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 return false;
             }
 
-            if (Time.time < blockedUntil)
+            if (!IsReadyToTravel)
             {
                 return false;
             }
+
+            Physics.SyncTransforms();
+            RefreshOccupants();
+            if (requestedPassenger != null && !ContainsPassenger(requestedPassenger)) return false;
 
             List<Transform> passengers = BuildPassengerSnapshot();
             if (passengers.Count == 0)
