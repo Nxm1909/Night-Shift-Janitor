@@ -691,6 +691,17 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Debug.LogError("[The Thing] No classroom roofs found in X10.", this);
                 return;
             }
+            float verticalScale = Mathf.Abs(huntMap.lossyScale.y);
+            if (blackoutDoorOutlineShader != null)
+            {
+                _blackoutDoorOutline = new Material(blackoutDoorOutlineShader);
+                _blackoutDoorOutline.SetFloat("_Width", 0.012f);
+                _blackoutDoorOutline.SetColor("_Color", new Color(0.25f, 0.9f, 0.7f, 0.65f));
+            }
+            foreach (var roof in roofs) ClassroomHidingDoor.Install(this, roof, verticalScale, _blackoutDoorOutline);
+            _classroomDoors = System.Array.FindAll(huntMap.GetComponentsInChildren<ClassroomHidingDoor>(),
+                door => door.IsPrimaryLeaf);
+            Physics.SyncTransforms();
             _huntCabinCenter = cabin.center;
             Vector3 cabinMin = cabin.min;
             cabinMin.y = huntArea.min.y;
@@ -720,17 +731,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             glow.range = 22f;
             glow.shadows = LightShadows.Soft;
 
-            float verticalScale = Mathf.Abs(huntMap.lossyScale.y);
-            if (blackoutDoorOutlineShader != null)
-            {
-                _blackoutDoorOutline = new Material(blackoutDoorOutlineShader);
-                _blackoutDoorOutline.SetFloat("_Width", 0.012f);
-                _blackoutDoorOutline.SetColor("_Color", new Color(0.25f, 0.9f, 0.7f, 0.65f));
-            }
-            foreach (var roof in roofs) ClassroomHidingDoor.Install(this, roof, verticalScale, _blackoutDoorOutline);
-            _classroomDoors = System.Array.FindAll(huntMap.GetComponentsInChildren<ClassroomHidingDoor>(),
-                door => door.IsPrimaryLeaf);
-            Physics.SyncTransforms();
         }
 
         private bool TryStartNightHunt()
@@ -775,7 +775,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_showBlackoutDoorOutlines != showDoorOutlines)
             {
                 _showBlackoutDoorOutlines = showDoorOutlines;
-                foreach (var door in _classroomDoors) door.SetBlackoutOutline(showDoorOutlines);
+                foreach (var door in _classroomDoors)
+                {
+                    if (showDoorOutlines && (door.IsOpen || door.IsOpening)) door.SetBothOpen(false);
+                    door.SetBlackoutOutline(showDoorOutlines);
+                }
             }
             if (_phase == ChasePhase.Idle)
             {
@@ -1212,6 +1216,22 @@ namespace NightShiftJanitor.Gameplay.Stress
             PickPatrolDestination(target, heading);
         }
 
+        internal ClassroomHidingDoor FindGuidanceDoor(Transform lightSwitch, Vector3 entrancePoint)
+        {
+            ClassroomHidingDoor closest = null;
+            float distance = float.PositiveInfinity;
+            foreach (var candidate in _classroomDoors)
+            {
+                if (!lightSwitch.IsChildOf(candidate.transform.parent) &&
+                    !candidate.BelongsToRoomAt(lightSwitch.position)) continue;
+                float score = Vector3.ProjectOnPlane(candidate.Center - entrancePoint, Vector3.up).sqrMagnitude;
+                if (score >= distance) continue;
+                closest = candidate;
+                distance = score;
+            }
+            return closest;
+        }
+
         public string ClassroomDoorPrompt(ClassroomHidingDoor door)
         {
             if (!GameplayRunning || _doorTransit != null || _phase == ChasePhase.Capturing ||
@@ -1221,6 +1241,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_hidingDoor == door)
                 return GameLocalization.Pair("[E] Ra ngoài\n[A/D] Hé cửa trái/phải",
                     "[E] Leave classroom\n[A/D] Peek left/right");
+            if (!HasBlackoutThisShift)
+                return door.IsOpen || door.IsOpening ? string.Empty : GameLocalization.Pair("[E] Mở cửa lớp", "[E] Open classroom door");
             if (door.IsInside(PlayerTarget))
                 return GameLocalization.Pair("[E] Ra hành lang", "[E] Leave classroom");
             return IsActive && shift.CurrentGameHour >= huntStartHour
@@ -1230,6 +1252,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void TryUseClassroomDoor(ClassroomHidingDoor door, GameObject interactor)
         {
             if (interactor != player.gameObject || string.IsNullOrEmpty(ClassroomDoorPrompt(door))) return;
+            if (!HasBlackoutThisShift)
+            {
+                StartCoroutine(door.OpenBoth());
+                return;
+            }
             Vector3 target = PlayerTarget;
             bool entering = _hidingDoor != door && !door.IsInside(target);
             bool seen = entering && _phase != ChasePhase.AwaitingReveal && _phase != ChasePhase.Alerted &&

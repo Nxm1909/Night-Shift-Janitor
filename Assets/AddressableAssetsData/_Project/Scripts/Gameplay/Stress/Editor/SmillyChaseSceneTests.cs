@@ -88,9 +88,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var agent = (NavMeshAgent)Get(chase, "agent");
             var music = (AudioSource)Get(chase, "chaseMusicSource");
             var lights = (LightSwitchInteract[])Get(chase, "requiredLights");
-            var elevator = Object.FindObjectsByType<ElevatorTeleporter>(FindObjectsSortMode.None)
-                .Single(candidate => candidate.transform.position.x < -500f);
+            var elevator = (ElevatorTeleporter)Get(chase, "huntElevator");
             Assert.That(elevator, Is.Not.Null);
+            VerifyElevatorRoundTrip(elevator, player);
             Assert.That(lights, Is.Not.Null);
             Assert.That(lights.Length, Is.EqualTo(6));
             Assert.That(lights.All(light => light != null), Is.True, "Every required light switch is wired.");
@@ -265,6 +265,51 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(music.isPlaying, Is.False);
             Assert.That(nightAmbience.isPlaying, Is.False);
             Assert.That(heartbeat.isPlaying, Is.False);
+        }
+
+        private static void VerifyElevatorRoundTrip(ElevatorTeleporter upper, PlayerController player)
+        {
+            var lower = upper.DestinationElevator;
+            Assert.That(lower, Is.Not.Null);
+            Assert.That(lower.DestinationElevator, Is.SameAs(upper));
+            Transform upperAnchor = (Transform)Get(upper, "cabinAnchor");
+            Transform lowerAnchor = (Transform)Get(lower, "cabinAnchor");
+            Vector3 lowerCenter = lower.GetComponent<BoxCollider>().bounds.center;
+            Quaternion relativeRotation = Quaternion.Inverse(lowerAnchor.rotation);
+            var cargo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                cargo.transform.localScale = Vector3.one * 0.2f;
+                var body = cargo.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                Place(player, lowerCenter - Vector3.up);
+                body.position = lowerCenter + Vector3.right * 0.65f;
+                body.rotation = Quaternion.Euler(0f, 37f, 0f);
+                Vector3 playerStart = player.transform.position;
+                Vector3 cargoStart = body.position;
+                Quaternion cargoRotation = body.rotation;
+                Vector3 playerOffset = relativeRotation * (playerStart - lowerAnchor.position);
+                Vector3 cargoOffset = relativeRotation * (cargoStart - lowerAnchor.position);
+
+                Assert.That(lower.TryTravel(), Is.True);
+                Assert.That(upper.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center), Is.True);
+                Assert.That(upper.IsInsideCabin(body.position), Is.True);
+                Assert.That(Vector3.Distance(player.transform.position, upperAnchor.position + upperAnchor.rotation * playerOffset), Is.LessThan(0.01f));
+                Assert.That(Vector3.Distance(body.position, upperAnchor.position + upperAnchor.rotation * cargoOffset), Is.LessThan(0.01f));
+                Set(upper, "blockedUntil", 0f);
+                Set(lower, "blockedUntil", 0f);
+
+                Assert.That(upper.TryTravel(), Is.True);
+                Assert.That(Vector3.Distance(player.transform.position, playerStart), Is.LessThan(0.01f));
+                Assert.That(Vector3.Distance(body.position, cargoStart), Is.LessThan(0.01f));
+                Assert.That(Quaternion.Angle(body.rotation, cargoRotation), Is.LessThan(0.01f));
+            }
+            finally
+            {
+                Set(upper, "blockedUntil", 0f);
+                Set(lower, "blockedUntil", 0f);
+                Object.Destroy(cargo);
+            }
         }
 
         private static void Place(PlayerController player, Vector3 floor)

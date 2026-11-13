@@ -35,7 +35,7 @@ namespace NightShiftJanitor.Gameplay.Items
                 _floorFill.type = LightType.Spot;
                 _floorFill.lightUnit = flashlight.lightUnit;
                 _floorFill.color = flashlight.color;
-                _floorFill.intensity = flashlight.intensity * 0.24f;
+                _floorFill.intensity = flashlight.intensity * 0.42f;
                 _floorFill.range = flashlight.range * 0.5f;
                 _floorFill.spotAngle = 80f;
                 _floorFill.innerSpotAngle = 48f;
