@@ -421,7 +421,7 @@ namespace NightShiftJanitor.Save
             if (data == null || !data.captured || data.removedObjectIds == null || data.lightSwitches == null || data.runtimeItems == null)
                 return false;
             if (data.cartCaptured && (!IsFinite(data.cartPosition) || !IsFinite(data.cartRotation) ||
-                QuaternionMagnitudeSquared(data.cartRotation) < 0.0001f || data.guidanceStage < 1 || data.guidanceStage > 5))
+                QuaternionMagnitudeSquared(data.cartRotation) < 0.0001f || data.guidanceStage < 1 || data.guidanceStage > DayGuidance.LightSwitchStage))
                 return false;
 
             HashSet<string> removed = new HashSet<string>(StringComparer.Ordinal);

@@ -1,0 +1,561 @@
+fileFormatVersion: 2
+guid: 79f0047bdb4d79448ba7358120595097
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB5_Atlas_00_Diffuse
+    second: {fileID: 2100000, guid: 372300c3b8b769d429fbb9d7b0e469d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB5_Atlas_01_Diffuse
+    second: {fileID: 2100000, guid: d457b42869a8ab345b437594f194b9c4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB5_Atlas_02_Diffuse
+    second: {fileID: 2100000, guid: 58646337698c2c342b71340587dfee36, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB5_Atlas_03_Diffuse
+    second: {fileID: 2100000, guid: b5497f2db3dcf2e44ab4ac2bd8283739, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB5_Atlas_04_Diffuse
+    second: {fileID: 2100000, guid: e777da02056a74248af121eba4be52e4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB5_Atlas_05_Diffuse
+    second: {fileID: 2100000, guid: 3afad462f2b1aff478772fd4c1de3062, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB8_Atlas_00_Diffuse
+    second: {fileID: 2100000, guid: 4b54e23cfbbb62542a955798bbec2790, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB8_Atlas_01_Diffuse
+    second: {fileID: 2100000, guid: d6401655ae0cd7640ab19813e82b6622, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB8_Atlas_02_Diffuse
+    second: {fileID: 2100000, guid: 52d62cca6c63e3b4ea5a34bd5482e603, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AHB8_Atlas_03_Diffuse
+    second: {fileID: 2100000, guid: b00ce2b16fcfbb540a6a0c3d468dc8a9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dtex_Atlas_00_Diffuse
+    second: {fileID: 2100000, guid: c8717b658324c9b479880b59f9cbbf62, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dtex_Atlas_01_Diffuse
+    second: {fileID: 2100000, guid: 80c89920cee2eb64aaab5ded061f9887, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dtex_Atlas_02_Diffuse
+    second: {fileID: 2100000, guid: 0bf4caf2d4efcd34ebbe6959b75f4dbe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dtex_Atlas_03_Diffuse
+    second: {fileID: 2100000, guid: 331416ef0153d7b48ad7c9daea0a3465, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dtex_Atlas_04_Diffuse
+    second: {fileID: 2100000, guid: 44da2170954220a4eabd68f83736e7b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_00_Diffuse
+    second: {fileID: 2100000, guid: 788545e16e8cb3c468fba2e255ca6b5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_01_Diffuse
+    second: {fileID: 2100000, guid: 7f1fbf5f97d1c9745855ce268a6c59c2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_02_Diffuse
+    second: {fileID: 2100000, guid: 8fade388add1e244faa1226f2bbdfa0b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_02_SeeThrough
+    second: {fileID: 2100000, guid: a3d558a6c72bcd64d8fd2c83ef1fa710, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_03_Diffuse
+    second: {fileID: 2100000, guid: 1e847f63903ec2c4ca266b62977ef49b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_03_SeeThrough
+    second: {fileID: 2100000, guid: 82c77d98a4e082043bc7cfe8c72cb449, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_04_Diffuse
+    second: {fileID: 2100000, guid: 3e5b7d7b2de9f1447ac8a177b88d63c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: E_PSX_Atlas_04_SeeThrough
+    second: {fileID: 2100000, guid: 1cb5316b05ece9149a738c5b30b44ea6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_00_Diffuse
+    second: {fileID: 2100000, guid: 48c00dba54abf1442ac13d69d330d069, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_01_Diffuse
+    second: {fileID: 2100000, guid: 1ac30ae0b0ea444458d2b708a5fd0cc4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_02_Diffuse
+    second: {fileID: 2100000, guid: 1b85878ef75a08d4c8055a9047d75a73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_03_Diffuse
+    second: {fileID: 2100000, guid: 9009414510d83c44199e8c4824696594, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_04_Diffuse
+    second: {fileID: 2100000, guid: a932aabd629152343bd28693ecb5d5f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_05_Diffuse
+    second: {fileID: 2100000, guid: 7de29a6ef2ef564478470600f150d274, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FCG_PSX_Atlas_06_Diffuse
+    second: {fileID: 2100000, guid: 531f83e09ef8e9344bea5a16da9a1eec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IUH_Asphalt_PSX_Dark_V2
+    second: {fileID: 2100000, guid: 15138873650f7334292c05e8d179a381, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: IUH_Road
+    second: {fileID: 2100000, guid: f2fa480ed6427f146bd4b3f63b08c496, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_IUH_BlueSteel
+    second: {fileID: 2100000, guid: 0b3bd12a9e577be4ab7d06f7b42ff107, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_IUH_Concrete
+    second: {fileID: 2100000, guid: 2cfa70d1f0cc8d6438f0c8337ad5b13d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_IUH_ParkingFloor
+    second: {fileID: 2100000, guid: 40303122c3eb6cd43bd1705fbab9fccf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PhotoShop_Interior_V5_MutedPalette.001
+    second: {fileID: 2100000, guid: dec3c65a6a1edd140a29f190e159ec94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PhotoShop_V3_PhotoAtlas.001
+    second: {fileID: 2100000, guid: 5ea44e4376c857347b52d7369783a5cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PhotoShop_V3_RoofDiffuse.001
+    second: {fileID: 2100000, guid: 415615ca5c46bc64f8104ace43992518, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_00_Diffuse
+    second: {fileID: 2100000, guid: a6512eeb594ca6d489c56e77426697d0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_01_Diffuse
+    second: {fileID: 2100000, guid: ef78c2ddf8ad45b4c836fcbe88121fab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_02_Diffuse
+    second: {fileID: 2100000, guid: 785e7a3071c3ef54cb42d02fe500335f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_03_Diffuse
+    second: {fileID: 2100000, guid: 80afecfc67491b64f98d51ffdb4cce8d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_04_Diffuse
+    second: {fileID: 2100000, guid: c834c441b5a61924c9df3736210db0ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_05_Diffuse
+    second: {fileID: 2100000, guid: dcc7b339b6dbba043bb18e074d4afacb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_06_Diffuse
+    second: {fileID: 2100000, guid: 4d8c9ee6b5498164d9df65883f57226b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_07_Diffuse
+    second: {fileID: 2100000, guid: f512769ca7faca141a9ef32774e85b7b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: XVtex_Atlas_08_Diffuse
+    second: {fileID: 2100000, guid: a4a260281852e3a44ad759f6e4e9fee2, type: 2}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb8_diffuse_00
+    second: {fileID: 2800000, guid: ff9be6cfdebd41b42babac8779a19b7e, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb8_diffuse_01
+    second: {fileID: 2800000, guid: ad36afbfa0185c74bb1f2c27f00a34f8, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb8_diffuse_02
+    second: {fileID: 2800000, guid: 8a07fe502e45b584ea0a8ad698255172, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb8_diffuse_03
+    second: {fileID: 2800000, guid: 0aeb61d513f0976499caa2d1f09fcbcd, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb_psx_diffuse_00
+    second: {fileID: 2800000, guid: 7ea6a4693d28886418669c8a5d1cb896, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb_psx_diffuse_01
+    second: {fileID: 2800000, guid: dd890a6920d76ba42a97544922097757, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb_psx_diffuse_02
+    second: {fileID: 2800000, guid: 3844a9a6fa841c44b8896927e76c6db2, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb_psx_diffuse_03
+    second: {fileID: 2800000, guid: ba4ad7f2b55a84948843f22fe854cb4d, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb_psx_diffuse_04
+    second: {fileID: 2800000, guid: 46d583332abe62c48b6a06ee0763b17f, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: ahb_psx_diffuse_05
+    second: {fileID: 2800000, guid: 2e20c5a7f262d1b468a529a37b0d571a, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: campus_asphalt_dark_psx_2048
+    second: {fileID: 2800000, guid: d5f99468b375bef48957b121405c91c9, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: d_psx_diffuse_00
+    second: {fileID: 2800000, guid: db083f30e40588445b06f1ccf650405c, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: d_psx_diffuse_01
+    second: {fileID: 2800000, guid: b5ca67d5fc58ab04984b1bba6ea6687e, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: d_psx_diffuse_02
+    second: {fileID: 2800000, guid: af5d53b20bb308e46b448655205b1afb, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: d_psx_diffuse_03
+    second: {fileID: 2800000, guid: e4198a587b74db64c86b58614c022d8c, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: d_psx_diffuse_04
+    second: {fileID: 2800000, guid: e1d0e4fedbe1aba46bf830aab2a1649f, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: e_diffuse_00
+    second: {fileID: 2800000, guid: 38b0b6f5af797174e95a9f5f5ef81eaf, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: e_diffuse_01
+    second: {fileID: 2800000, guid: 87fdb649f53330a4bb057d97b4542615, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: e_diffuse_02
+    second: {fileID: 2800000, guid: 55b0ef886854c194cb2f8713e8f0e133, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: e_diffuse_03
+    second: {fileID: 2800000, guid: 5c1c270ab8f14484e9d4ac9d9135ab60, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: e_diffuse_04
+    second: {fileID: 2800000, guid: 049c9b87d482ca24eb5699a765108129, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_00
+    second: {fileID: 2800000, guid: 923a00446e673df42874454b7b8baaac, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_01
+    second: {fileID: 2800000, guid: 62e6daa4e74e794458ca52811b8be79b, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_02
+    second: {fileID: 2800000, guid: d696cc016814a8f40b07c704af5b9df5, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_03
+    second: {fileID: 2800000, guid: a825a1b0b62c7ec4d80b258a0ffceeab, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_04
+    second: {fileID: 2800000, guid: de28f538ebcf75846a8a8feaf9af72bf, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_05
+    second: {fileID: 2800000, guid: 60aa901f5565c9644ba77272f722b5f0, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: fcg_diffuse_06
+    second: {fileID: 2800000, guid: ca54ea3ac1ef5b54680b03b6900ae3f7, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: photo_shop_diffuse_2048
+    second: {fileID: 2800000, guid: e80627750ef7e934c801b7d7dbab4c1b, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: road_texture
+    second: {fileID: 2800000, guid: 014b3576e91ed364eb4bb6545c24898a, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: roof_diffuse_tile_512
+    second: {fileID: 2800000, guid: d26f0095ba06dd149ac49d28f4ae6876, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: tex_iuh_blue_steel_512
+    second: {fileID: 2800000, guid: 80826ded1baf79b46835095a597097d9, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: tex_iuh_concrete_512
+    second: {fileID: 2800000, guid: 0397d8c165bbe4f4dbce319ee4072a5a, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: tex_iuh_parking_floor_1024
+    second: {fileID: 2800000, guid: 397c14aaa7c462449afb6e67fbf8ba3c, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_00
+    second: {fileID: 2800000, guid: a00da2a5606678842a9b8abc843543d2, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_01
+    second: {fileID: 2800000, guid: 13e71b8e27be61e46ba37954f657f351, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_02
+    second: {fileID: 2800000, guid: 53e6d2436d0f85545a03414edf6c5e61, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_03
+    second: {fileID: 2800000, guid: 27a5df8d9e92c84459f06a2aa47c6967, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_04
+    second: {fileID: 2800000, guid: 5c49331bb691e5444a5760b4444b068a, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_05
+    second: {fileID: 2800000, guid: f1e576c10231de74dbf499f412bb09ae, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_06
+    second: {fileID: 2800000, guid: 5ea13d3d89086e04fb0ebf8d9e6f8c3f, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_07
+    second: {fileID: 2800000, guid: f7d960b721421ed4cb7af3d292424278, type: 3}
+  - first:
+      type: UnityEngine:Texture2D
+      assembly: UnityEngine.CoreModule
+      name: xv_psx_diffuse_08
+    second: {fileID: 2800000, guid: fb0154fc5d593b14991331a5c87062b2, type: 3}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 1
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 1
+    importLights: 1
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 1
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 2
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
