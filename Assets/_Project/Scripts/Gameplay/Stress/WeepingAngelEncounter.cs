@@ -34,6 +34,11 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     [Tooltip("Played when the bite lands. Empty = The Thing's kill sound.")]
     [SerializeField] private AudioClip killSfx;
     [SerializeField, Range(0f, 1f)] private float killSfxVolume = 1f;
+    [Header("Night Hunt")]
+    [Tooltip("Hunting unseen this long without getting closer (a ledge, a dead end) makes it reappear elsewhere, out of sight.")]
+    [SerializeField, Min(0.5f)] private float stuckRelocateSeconds = 3f;
+    [SerializeField] private Vector2 relocateDistance = new(9f, 18f);
+    private float _nextRelocateAttempt;
     private FlashlightHeldVisual _flashlight;
     private AudioSource _sfx;
     private AudioClip _fallbackScream;
@@ -127,6 +132,66 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     public void SetSpeedMultiplier(float multiplier)
     {
         if (brain != null) brain.speedMultiplier = Mathf.Max(0.1f, multiplier);
+    }
+
+    /// <summary>While true it keeps hunting but cannot start a kill (the player is in a door animation).</summary>
+    public void SetCatchHeld(bool held)
+    {
+        if (brain != null) brain.holdCatch = held;
+    }
+
+    /// <summary>
+    /// Stuck on a ledge or a dead end while unseen: it reappears on floor that does reach the player, behind or
+    /// beside them and never in view, like it simply found another way round.
+    /// </summary>
+    private void RelocateIfStuck()
+    {
+        if (brain.StuckSeconds < stuckRelocateSeconds || Time.time < _nextRelocateAttempt || brain.IsKilling) return;
+        _nextRelocateAttempt = Time.time + 1f;
+        var agent = brain.GetComponent<NavMeshAgent>();
+        if (agent == null || !agent.enabled) return;
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        if (!NavMesh.SamplePosition(player.transform.position, out var playerFloor, 2f, filter)) return;
+
+        var path = new NavMeshPath();
+        Vector3 back = -Vector3.ProjectOnPlane(playerCamera.transform.forward, Vector3.up).normalized;
+        if (back.sqrMagnitude < 0.01f) back = -player.transform.forward;
+        float near = Mathf.Min(relocateDistance.x, relocateDistance.y);
+        float far = Mathf.Max(relocateDistance.x, relocateDistance.y);
+        for (int i = 0; i < 40; i++)
+        {
+            // Behind the player first, then anywhere around them.
+            float angle = i < 20 ? Random.Range(-70f, 70f) : Random.Range(0f, 360f);
+            Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * back;
+            Vector3 point = playerFloor.position + direction * Random.Range(near, far);
+            if (!NavMesh.SamplePosition(point, out var hit, 2.5f, filter) ||
+                Mathf.Abs(hit.position.y - playerFloor.position.y) > 1.5f ||
+                Vector3.ProjectOnPlane(hit.position - playerFloor.position, Vector3.up).sqrMagnitude < near * near * 0.6f ||
+                InPlayerView(hit.position) ||
+                !NavMesh.CalculatePath(hit.position, playerFloor.position, filter, path) ||
+                path.status != NavMeshPathStatus.PathComplete)
+                continue;
+
+            Vector3 facing = Vector3.ProjectOnPlane(playerFloor.position - hit.position, Vector3.up);
+            if (!agent.Warp(hit.position)) continue;
+            if (facing.sqrMagnitude > 0.01f) brain.transform.rotation = Quaternion.LookRotation(facing);
+            agent.ResetPath();
+            return;
+        }
+    }
+
+    private bool InPlayerView(Vector3 floorPoint)
+    {
+        Vector3 eye = playerCamera.transform.position;
+        for (float height = 0.4f; height <= 2.2f; height += 0.9f)
+        {
+            Vector3 point = floorPoint + Vector3.up * height;
+            Vector3 viewport = playerCamera.WorldToViewportPoint(point);
+            if (viewport.z <= 0f || viewport.x < -0.1f || viewport.x > 1.1f || viewport.y < -0.1f || viewport.y > 1.1f)
+                continue;
+            if (!Physics.Linecast(eye, point, brain.occluders, QueryTriggerInteraction.Ignore)) return true;
+        }
+        return false;
     }
 
     /// <summary>Ends a night-hunt Snatcher (escape, capture by The Thing, shift reset). Manual tests are left alone.</summary>
@@ -258,6 +323,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             // The player may equip or drop the flashlight at any time during the hunt.
             _flashlight = CurrentFlashlight();
             brain.observationLight = _flashlight != null ? _flashlight.BeamLight : null;
+            if (!paused) RelocateIfStuck();
         }
         else if (!_warning)
         {
@@ -304,7 +370,10 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private void FinishKill()
     {
         StopEncounter();
-        stress.SetStress(stress.MaximumStress, this);
+        // The Thing locks stress increases while it chases; SetStress was silently refused then and the player
+        // survived the bite.
+        if (!stress.ForceStress(stress.MaximumStress, this) && stress.CurrentLevel != StressLevel.Fainted)
+            Debug.LogWarning("[Weeping Angel] The kill could not raise stress to the maximum.", this);
     }
 
     private void StopEncounter()

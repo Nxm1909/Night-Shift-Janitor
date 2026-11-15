@@ -503,7 +503,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             Vector3 difference = player.transform.position - chaser.transform.position;
             difference.y = 0f;
-            if (!_enteringClassroom && difference.sqrMagnitude <= catchDistance * catchDistance &&
+            if (_doorTransit == null && difference.sqrMagnitude <= catchDistance * catchDistance &&
                 Mathf.Abs(player.transform.position.y - chaser.transform.position.y) < 2f && HasClearCatchLine())
             {
                 if (UsesNightHunter) BeginCapture();
@@ -573,6 +573,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             SetThreatSlowPaused(false, 1f);
             CancelDoorVisit(closeDoor: true);
+            EndRoomHunt();
             StopSnatcherHunt();
             if (UsesNightHunter && phase == ChasePhase.Escaped) SetThreatHud(MissionHUD.ThreatStage.Escaped);
             if (UsesNightHunter) CancelNightReveal();
@@ -634,6 +635,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _navigationInstance = default;
             if (_huntNavigationInstance.valid) _huntNavigationInstance.Remove();
             _huntNavigationInstance = default;
+            RemoveClassroomDoorLinks();
         }
 
         private void OnDisable()
@@ -714,8 +716,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             Vector3 cabinMin = cabin.min;
             cabinMin.y = huntArea.min.y;
             cabin.SetMinMax(cabinMin, cabin.max);
-            var exclusions = new List<Bounds>(_classroomShelters) { cabin };
-            _huntNavigation = SmillyChaseNavigation.BuildForHunt(chaser, huntArea, exclusions, agent.agentTypeID);
+            // Classrooms stay out of The Thing's area mask: it only walks in after opening a door on the player.
+            _huntNavigation = SmillyChaseNavigation.BuildForHunt(chaser, huntArea, new List<Bounds> { cabin },
+                agent.agentTypeID, _classroomShelters);
+            agent.areaMask &= ~ClassroomAreaMask;
             if (_huntNavigation != null) _huntNavigationInstance = NavMesh.AddNavMeshData(_huntNavigation);
             if (!_huntNavigationInstance.valid || !NavMesh.SamplePosition(_spawnPosition, out _, 5f, HuntFilter))
             {
@@ -828,7 +832,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_phase == ChasePhase.Revealing) return;
 
             Vector3 target = PlayerTarget;
-            bool protectedPlayer = IsSheltered(target) || !huntArea.Contains(target);
+            UpdateRoomHunt(target);
+            // The classroom it walked into after the player is no shelter any more.
+            bool protectedPlayer = (IsSheltered(target) && !IsInHuntedRoom(target)) || !huntArea.Contains(target);
             if (_phase == ChasePhase.Alerted)
             {
                 UpdateSightAlert(target, protectedPlayer);
@@ -849,6 +855,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             if (!protectedPlayer && Time.time >= _ignoreSightUntil && CanSeePlayer(target))
             {
+                // It watched the player slip through a classroom door: judged once the door is shut.
+                if (_doorTransit != null && _enteringClassroom) _transitSighted = true;
                 if (_phase != ChasePhase.Chasing)
                 {
                     BeginSightAlert(target);
@@ -858,8 +866,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _lastSighting = Time.time;
                 if (NavMesh.SamplePosition(target, out var hit, 2.5f, HuntFilter)) SetHuntDestination(hit.position);
                 Vector3 offset = target - chaser.transform.position;
-                if (!_enteringClassroom && Mathf.Abs(offset.y) < 2.5f &&
-                    Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude <= catchDistance * catchDistance)
+                // Never in the middle of a door animation: hiding too late is judged when the door shuts.
+                // Between the desks it cannot always get right up to the player, so it reaches a little farther.
+                float reach = catchDistance + (IsInHuntedRoom(target) ? 0.45f : 0f);
+                if (_doorTransit == null && Mathf.Abs(offset.y) < 2.5f &&
+                    Vector3.ProjectOnPlane(offset, Vector3.up).sqrMagnitude <= reach * reach)
                 {
                     BeginCapture();
                     return;
@@ -1112,6 +1123,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void TurnAlongPath(float deltaTime, bool pursuing, float? speed = null)
         {
             agent.speed = speed ?? (pursuing ? ChaseSpeedNow : _patrolTravelSpeed * HuntSpeedScale);
+            ApplyHuntAcceleration();
             if (!agent.hasPath)
             {
                 agent.isStopped = false;
@@ -1125,7 +1137,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
             Quaternion heading = Quaternion.LookRotation(direction);
             chaser.transform.rotation = Quaternion.RotateTowards(chaser.transform.rotation, heading,
-                (pursuing ? 300f : 165f) * deltaTime);
+                (pursuing ? 300f : 165f) * HuntTurnScale * deltaTime);
             agent.isStopped = Quaternion.Angle(chaser.transform.rotation, heading) > 75f;
         }
 
@@ -1151,7 +1163,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                         Random.Range(huntArea.min.z, huntArea.max.z));
 
                 if (!huntArea.Contains(point) || !NavMesh.SamplePosition(point, out var hit, 3f, HuntFilter) ||
-                    (hit.position - origin).sqrMagnitude < 100f ||
+                    IsClassroomShelter(hit.position) || (hit.position - origin).sqrMagnitude < 100f ||
                     (hit.position - _spawnPosition).sqrMagnitude < SpawnAvoidanceRadius * SpawnAvoidanceRadius ||
                     (hit.position - _huntCabinCenter).sqrMagnitude < 144f ||
                     (i < 48 && _lastPatrolOrigin is Vector3 previous && (hit.position - previous).sqrMagnitude < 144f) ||
@@ -1330,17 +1342,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             bool entering = _hidingDoor != door && !inside;
-            float distanceSquared = HunterDistanceSquared(target);
-            bool seen = entering && _phase != ChasePhase.AwaitingReveal && _phase != ChasePhase.Alerted &&
-                Time.time >= _ignoreSightUntil &&
-                distanceSquared <= FastestHeartbeatDistance * FastestHeartbeatDistance &&
+            // Whether it sees the player go in is tracked through the whole animation (see JudgeHide).
+            _transitSighted = entering && UsesNightHunter && _phase != ChasePhase.AwaitingReveal &&
+                _phase != ChasePhase.Revealing && Time.time >= _ignoreSightUntil &&
                 (CanSeePlayer(target) || (_phase == ChasePhase.Chasing && Time.time - _lastSighting < 0.4f));
-            // Hid in time, but it was after us (or just saw us) close by: it will wait at the door first.
-            bool aware = _phase == ChasePhase.Chasing || _phase == ChasePhase.Alerted || Time.time - _lastSighting < 4f;
-            bool nearMiss = entering && !seen && UsesNightHunter && chaser != null && chaser.activeInHierarchy &&
-                _phase != ChasePhase.AwaitingReveal && _phase != ChasePhase.Revealing &&
-                distanceSquared <= lingerTriggerDistance * lingerTriggerDistance &&
-                (aware || (distanceSquared <= 8f * 8f && CanSeePlayer(target)));
             if (_hidingDoor == door)
             {
                 RestoreHidingView(closeDoor: false);
@@ -1351,10 +1356,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             _transitDoor = door;
             _enteringClassroom = entering;
             player.LockScriptedControls(this, blockInteraction: true);
-            _doorTransit = StartCoroutine(CrossClassroomDoor(door, entering, seen, nearMiss));
+            _doorTransit = StartCoroutine(CrossClassroomDoor(door, entering));
         }
 
-        private IEnumerator CrossClassroomDoor(ClassroomHidingDoor door, bool entering, bool seen, bool nearMiss)
+        private IEnumerator CrossClassroomDoor(ClassroomHidingDoor door, bool entering)
         {
             Vector3 threshold = door.Center;
             threshold.y = player.transform.position.y;
@@ -1371,8 +1376,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (cleared) yield return door.Swing(false, 0.32f);
 
             bool reachedShelter = entering && door.IsInside(PlayerTarget);
+            // The door is shut: was it in time? Nothing can catch the player before this point.
+            HideOutcome outcome = reachedShelter ? JudgeHide(door) : HideOutcome.Safe;
             // Step back from the door so the hiding view shows the doorway and the wall around it.
-            if (reachedShelter && !seen) yield return WalkTo(StancePoint(door));
+            if (reachedShelter) yield return WalkTo(StancePoint(door));
             _doorTransit = null;
             _transitDoor = null;
             _enteringClassroom = false;
@@ -1385,13 +1392,24 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield break;
             }
 
-            if (seen && TrySetDoorCaptureApproach(door))
+            // Too late: it saw the player go in and comes straight for this door to open it. Still by the door when it
+            // opens = caught on the spot; stepped back into the room (S) = it comes in after them.
+            if (outcome == HideOutcome.Caught)
             {
-                BeginCapture(door);
-                yield break;
+                if (BeginDoorVisit(door, open: true, certain: true))
+                {
+                    HoldHidingSpot(door);
+                    yield break;
+                }
+                if (TrySetDoorCaptureApproach(door))
+                {
+                    BeginCapture(door);
+                    yield break;
+                }
             }
 
-            if (nearMiss && BeginDoorVisit(door, IsRaging))
+            // Just in time, but it knows: it waits at the door (berserk: opens it and looks in).
+            if (outcome == HideOutcome.Linger && BeginDoorVisit(door, IsRaging))
             {
                 HoldHidingSpot(door);
                 yield break;
@@ -1506,7 +1524,9 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Physics.SyncTransforms();
             }
 
-            Vector3 home = _hidingCamera.parent.TransformPoint(_hidingCameraHome);
+            Vector3 head = _hidingCamera.parent.TransformPoint(_hidingCameraHome);
+            // Pulled back into the room (stopping short of desks and walls) so the doorway is not right in the face.
+            Vector3 home = ClampPeekTravel(head, _hidingDoor.Inward * HidingViewPullBack);
             // The gap opens at the free edge of the swinging leaf. Step up beside it, then push the head just
             // past the door line, on the open side, so the corridor to the looked-at side comes into view.
             Vector3 gap = _peekDoor.Center + _peekDoor.TowardFreeEdge * (_peekDoor.LeafWidth * 0.5f);
@@ -1609,6 +1629,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _transitDoor.CloseImmediately();
             _transitDoor = null;
             _enteringClassroom = false;
+            _transitSighted = false;
             player.UnlockScriptedControls(this);
         }
 

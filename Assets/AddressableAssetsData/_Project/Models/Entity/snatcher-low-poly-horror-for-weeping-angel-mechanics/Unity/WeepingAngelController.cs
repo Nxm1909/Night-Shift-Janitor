@@ -60,6 +60,8 @@ public class WeepingAngelController : MonoBehaviour
         nextRepathAt = 0f;
         state = State.Dormant;
         menace = 0f;
+        stuckSeconds = 0f;
+        holdCatch = false;
         if (hasMenace && animator) animator.SetFloat(menaceHash, 0f);
         if (!agent) agent = GetComponent<NavMeshAgent>();
         ApplyAgentSettings();
@@ -123,6 +125,11 @@ public class WeepingAngelController : MonoBehaviour
     public Transform flankAvoid;
     public float flankOffset = 7f;
     public float flankUntilDistance = 9f;
+    [Tooltip("Set by the night hunt while the player is inside a door animation: it keeps coming but cannot bite yet.")]
+    [HideInInspector] public bool holdCatch;
+    /// <summary>Seconds it has been hunting unseen without getting any closer (no full path, or not moving).</summary>
+    public float StuckSeconds => stuckSeconds;
+    float stuckSeconds;
 
     [Header("Catch (tune these when the model or its size changes; shown as gizmos when selected)")]
     [Tooltip("Red circle. It grabs the player when its root gets this close while unobserved.")]
@@ -270,7 +277,7 @@ public class WeepingAngelController : MonoBehaviour
             nextRepathAt = Time.time + repathInterval;
             lastRepathTarget = player.position;
             if (!TryGetHuntDestination(dist, out Vector3 destination) || !agent.SetDestination(destination))
-            { agent.isStopped = true; return; }
+            { agent.isStopped = true; stuckSeconds += Time.deltaTime; return; }
             agent.isStopped = false;
         }
         Vector3 v = agent.desiredVelocity; v.y = 0;
@@ -280,7 +287,11 @@ public class WeepingAngelController : MonoBehaviour
         // Faster than its authored speed (rage): the hunt loop plays faster too instead of sliding.
         animator.speed = Mathf.Lerp(huntAnimMinSpeed, 1f, Mathf.Clamp01(agent.velocity.magnitude / Mathf.Max(0.01f, huntSpeed)))
             * Mathf.Max(1f, Mathf.Min(speedMultiplier, agent.velocity.magnitude / Mathf.Max(0.01f, huntSpeed)));
-        if (dist <= catchDistance && ClearLine(playerCamera.transform.position, transform.position + Vector3.up)) StartCoroutine(Kill());
+        // Stuck: the path ends short of the player (a ledge it cannot climb) or it is not moving while far away.
+        bool blocked = !agent.pathPending && dist > catchDistance + 0.6f &&
+            (agent.pathStatus != NavMeshPathStatus.PathComplete || agent.velocity.sqrMagnitude < 0.25f * 0.25f);
+        stuckSeconds = blocked ? stuckSeconds + Time.deltaTime : 0f;
+        if (!holdCatch && dist <= catchDistance && ClearLine(playerCamera.transform.position, transform.position + Vector3.up)) StartCoroutine(Kill());
     }
 
     void LateUpdate()

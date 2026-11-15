@@ -24,7 +24,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             var settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = 0.35f;
             settings.agentHeight = 1.6f;
-            settings.agentClimb = 0.35f;
+            // The Snatcher hunts on this map too. With 0.35 m (quantised down by the voxels) the steps the player walks
+            // up and down (CharacterController step 0.3 m + skin) were cut off, and it was stranded on raised floors.
+            // The Thing's own hunt map climbs 0.45 m; stay a little above both.
+            settings.agentClimb = 0.5f;
             settings.overrideVoxelSize = true;
             settings.voxelSize = 0.12f;
             NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
@@ -32,7 +35,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             return data;
         }
 
-        public static NavMeshData BuildForHunt(GameObject hunter, Bounds area, IReadOnlyList<Bounds> shelters, int agentTypeId)
+        /// <summary>Navigation area of classroom floors in the hunt map. Agents leave it out of their mask until they may enter.</summary>
+        public const int ClassroomArea = 3;
+
+        /// <param name="shelters">Never walkable (the elevator cabin).</param>
+        /// <param name="classrooms">Walkable, but marked <see cref="ClassroomArea"/> so The Thing only goes in when it is
+        /// allowed to (it opened the door on the player).</param>
+        public static NavMeshData BuildForHunt(GameObject hunter, Bounds area, IReadOnlyList<Bounds> shelters, int agentTypeId,
+            IReadOnlyList<Bounds> classrooms = null)
         {
             var sources = new List<NavMeshBuildSource>();
             foreach (var collider in Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
@@ -49,6 +59,15 @@ namespace NightShiftJanitor.Gameplay.Stress
                     size = shelter.size
                 });
             }
+            if (classrooms != null)
+                foreach (Bounds room in classrooms)
+                    sources.Add(new NavMeshBuildSource
+                    {
+                        shape = NavMeshBuildSourceShape.ModifierBox,
+                        area = ClassroomArea,
+                        transform = Matrix4x4.Translate(room.center),
+                        size = room.size
+                    });
 
             var settings = NavMesh.GetSettingsByID(agentTypeId);
             settings.overrideVoxelSize = true;
