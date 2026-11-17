@@ -35,7 +35,7 @@ namespace NightShiftJanitor.UI
                 if (_lightCheckText == null)
                     _lightCheckText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 _lightCheckText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Kiểm tra đèn", "Check the light");
+                    "Kiểm tra đèn (tùy chọn)", "Check the light (optional)");
                 _lightCheckText.color = Color.white;
                 _lightCheckText.fontStyle = FontStyles.Normal;
                 _lightCheckText.transform.SetAsLastSibling();

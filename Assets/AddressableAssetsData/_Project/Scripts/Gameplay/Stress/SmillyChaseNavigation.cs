@@ -63,6 +63,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             source = default;
             if (collider.gameObject.scene != excludedRoot.scene || !collider.enabled || collider.isTrigger ||
                 collider.GetComponentInParent<InteractableDoor>() != null ||
+                collider.GetComponentInParent<ClassroomHidingDoor>() != null ||
                 collider is CharacterController || collider.gameObject.layer == 2 || collider.gameObject.layer == 6 ||
                 collider.transform.IsChildOf(excludedRoot.transform) ||
                 (collider.attachedRigidbody != null && !collider.attachedRigidbody.isKinematic)) return false;

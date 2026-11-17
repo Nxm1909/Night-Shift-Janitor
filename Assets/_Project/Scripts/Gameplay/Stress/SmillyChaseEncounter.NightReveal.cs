@@ -27,8 +27,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private Vector3 nightRevealTriggerDirection = Vector3.forward;
         [SerializeField, Min(1f)] private float nightRevealTriggerHalfWidth = 7.4f;
         [SerializeField, Min(0.5f)] private float nightRevealTriggerDepth = 3f;
-        [SerializeField] private Vector3 nightRevealRunCorner = new(-580.8f, 2.82f, -77.8f);
-        [SerializeField] private Vector3 nightRevealHideDoor = new(-575.7f, 2.82f, -74.85f);
         [SerializeField] private Vector3 nightRevealDepartureDirection = Vector3.right;
         [SerializeField, Min(0.5f)] private float nightRevealPeekAfterPassDistance = 2f;
 
@@ -84,15 +82,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_doorTransit == null && _hidingDoor == null && huntArea.Contains(target) && !IsSheltered(target) &&
                 IsInNightRevealTrigger(target) &&
                 IsClearOfNightRevealDoorways(target) && HasRoomForNightReveal(target, pushedCart) &&
-                CanSeeNightRevealHunter(pushedCart) &&
+                (IsHeadingToHuntElevator(target) || CanSeeNightRevealHunter(pushedCart)) &&
                 NavMesh.SamplePosition(player.transform.position, out var hall, 4f, HuntFilter) &&
                 agent.CalculatePath(hall.position, _huntPath) && _huntPath.status == NavMeshPathStatus.PathComplete)
             {
                 Vector3[] hallRoute = _huntPath.corners;
-                if (TryBuildRevealEscape(hall.position, out var door, out var escapeRoute, out var departure) &&
-                    HasClearNightRevealTurn(escapeRoute, pushedCart))
+                if (TryBuildRevealEscape(hall.position, pushedCart, out var door, out var escapeRoute, out var departure))
                 {
                     _phase = ChasePhase.Revealing;
+                    _lightCheckDialoguePending = false;
+                    UpdateLightCheckObjective(true, false);
                     _nightRevealRoutine = StartCoroutine(PlayNightReveal(hall.position, hallRoute, door, escapeRoute, departure));
                     return;
                 }
@@ -122,6 +121,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             float depth = Vector3.Dot(offset, forward);
             float width = Vector3.Dot(offset, Vector3.Cross(Vector3.up, forward));
             return depth >= 0f && depth <= nightRevealTriggerDepth && Mathf.Abs(width) <= nightRevealTriggerHalfWidth;
+        }
+
+        private bool IsHeadingToHuntElevator(Vector3 target)
+        {
+            if (_movement == null) return false;
+            Vector3 velocity = Vector3.ProjectOnPlane(_movement.CurrentVelocity, Vector3.up);
+            Vector3 towardCabin = Vector3.ProjectOnPlane(_huntCabinCenter - target, Vector3.up);
+            return Vector3.Dot(velocity, towardCabin.normalized) > 0.35f;
         }
 
         private bool IsClearOfNightRevealDoorways(Vector3 target)
@@ -356,10 +363,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (Mathf.Abs(Vector3.Dot(preferred, corridor)) < 0.1f) preferred = door.Center - _spawnPosition;
             corridor *= Vector3.Dot(preferred, corridor) < 0f ? -1f : 1f;
 
+            for (int side = 1; side >= -1; side -= 2)
             for (float distance = 16f; distance >= 8f; distance -= 2f)
             {
-                if (NavMesh.SamplePosition(hallPoint + corridor * distance, out var sample, 2f, HuntFilter) &&
-                    Vector3.Dot(sample.position - hallPoint, corridor) >= 7f &&
+                Vector3 direction = corridor * side;
+                if (NavMesh.SamplePosition(hallPoint + direction * distance, out var sample, 2f, HuntFilter) &&
+                    Vector3.Dot(sample.position - hallPoint, direction) >= 7f &&
                     !NavMesh.Raycast(hallPoint, sample.position, out _, HuntFilter))
                 {
                     departure = sample.position;
@@ -371,41 +380,37 @@ namespace NightShiftJanitor.Gameplay.Stress
             return false;
         }
 
-        private bool TryBuildRevealEscape(Vector3 hall, out ClassroomHidingDoor door, out Vector3[] route, out Vector3 departure)
+        private bool TryBuildRevealEscape(Vector3 hall, Transform pushedCart, out ClassroomHidingDoor door,
+            out Vector3[] route, out Vector3 departure)
         {
             door = null;
             route = null;
             departure = default;
-            float closest = 2f * 2f;
+            float closest = float.PositiveInfinity;
+            var path = new NavMeshPath();
             foreach (var candidate in _classroomDoors)
             {
-                float distance = Vector3.ProjectOnPlane(candidate.Center - nightRevealHideDoor, Vector3.up).sqrMagnitude;
-                if (distance >= closest) continue;
-                door = candidate;
+                Vector3 outside = candidate.TransitPoint(false, _playerBody.radius);
+                outside.y = hall.y;
+                if (!NavMesh.SamplePosition(outside, out var approach, 1.5f, HuntFilter) ||
+                    Vector3.Dot(approach.position - candidate.Center, candidate.Inward) >= -0.6f ||
+                    !NavMesh.CalculatePath(hall, approach.position, HuntFilter, path) ||
+                    path.status != NavMeshPathStatus.PathComplete)
+                    continue;
+                var corners = path.corners;
+                if (corners.Length == 0) continue;
+                float distance = 0f;
+                for (int i = 1; i < corners.Length; i++)
+                    distance += Vector3.Distance(corners[i - 1], corners[i]);
+                if (distance >= closest || !HasClearNightRevealTurn(corners, pushedCart) ||
+                    !TryFindRevealDeparture(candidate, approach.position, out var exit))
+                    continue;
                 closest = distance;
+                door = candidate;
+                route = corners;
+                departure = exit;
             }
-
-            if (door == null) return false;
-            Vector3 outside = door.Center - door.Inward * Mathf.Max(2f, door.LeafWidth + _playerBody.radius);
-            outside.y = hall.y;
-            if (!NavMesh.SamplePosition(nightRevealRunCorner, out var turn, 2f, HuntFilter) ||
-                !NavMesh.SamplePosition(outside, out var approach, 2f, HuntFilter) ||
-                Vector3.Dot(approach.position - door.Center, door.Inward) >= -0.6f ||
-                !TryFindRevealDeparture(door, approach.position, out departure))
-                return false;
-
-            var path = new NavMeshPath();
-            if (!NavMesh.CalculatePath(hall, turn.position, HuntFilter, path) ||
-                path.status != NavMeshPathStatus.PathComplete)
-                return false;
-            var corners = new List<Vector3>(path.corners);
-            if (!NavMesh.CalculatePath(turn.position, approach.position, HuntFilter, path) ||
-                path.status != NavMeshPathStatus.PathComplete)
-                return false;
-            Vector3[] approachCorners = path.corners;
-            for (int i = 1; i < approachCorners.Length; i++) corners.Add(approachCorners[i]);
-            route = corners.ToArray();
-            return route.Length > 0;
+            return door != null;
         }
 
         private IEnumerator RunBackToClassroom(ClassroomHidingDoor door, Vector3[] route)
@@ -419,17 +424,17 @@ namespace NightShiftJanitor.Gameplay.Stress
                 foreach (Vector3 corner in route)
                     yield return RunRevealLeg(corner, true);
 
-                Vector3 outside = door.Center - door.Inward * Mathf.Max(2f, door.LeafWidth + _playerBody.radius);
+                Vector3 outside = door.TransitPoint(false, _playerBody.radius);
                 yield return RunRevealLeg(outside, true);
-                yield return door.Swing(true, 0.3f);
-                Vector3 inside = door.Center + door.Inward * Mathf.Max(1.1f, _playerBody.radius + 0.55f);
+                yield return door.SwingBoth(true, 0.3f);
+                Vector3 inside = door.TransitPoint(true, _playerBody.radius);
                 yield return RunRevealLeg(inside, false);
-                yield return door.Swing(false, 0.3f);
+                yield return door.SwingBoth(false, 0.3f);
             }
             finally
             {
                 if (eyes != null) eyes.localPosition = eyeHome;
-                door.CloseImmediately();
+                door.SetBothOpen(false);
                 _revealEscapeDoor = null;
             }
 
@@ -568,7 +573,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _revealPeek = false;
                 ReleaseHidingSpot();
             }
-            if (_revealEscapeDoor != null) _revealEscapeDoor.CloseImmediately();
+            if (_revealEscapeDoor != null) _revealEscapeDoor.SetBothOpen(false);
             if (_nightRevealRoutine != null)
             {
                 StopCoroutine(_nightRevealRoutine);

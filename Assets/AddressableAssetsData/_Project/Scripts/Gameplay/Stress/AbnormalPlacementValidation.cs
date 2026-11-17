@@ -36,10 +36,15 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
+            // Renderer bounds are world-axis-aligned. Trim resting contact at the
+            // bottom so a prop sitting on its supporting floor can still move.
+            Vector3 min = bounds.min;
+            min.y += Mathf.Min(0.025f, bounds.size.y * 0.1f);
+            bounds.SetMinMax(min, bounds.max);
             Collider[] overlaps = Physics.OverlapBox(
                 bounds.center,
                 bounds.extents,
-                target.rotation,
+                Quaternion.identity,
                 ~0,
                 QueryTriggerInteraction.Ignore);
             foreach (Collider overlap in overlaps)

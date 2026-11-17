@@ -18,6 +18,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private AudioClip entrySfx;
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
+        [SerializeField] private bool playEntryDialogue = true;
 
         private bool _hasEntered;
         private bool _visible;
@@ -91,7 +92,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visible = true;
             smilly.SetActive(true);
             sfxSource.PlayOneShot(entrySfx);
-            if (Application.isPlaying)
+            if (Application.isPlaying && playEntryDialogue)
             {
                 Collider switchCollider = classroomSwitch.GetComponent<Collider>();
                 Vector3 switchFocusPoint = switchCollider != null ? switchCollider.bounds.center : classroomSwitch.transform.position;
