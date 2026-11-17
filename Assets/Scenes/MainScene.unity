@@ -5215,7 +5215,7 @@ GameObject:
   m_Component:
   - component: {fileID: 62635278}
   m_Layer: 0
-  m_Name: ------SYSTEMS------
+  m_Name: '------SYSTEMS------'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -23472,7 +23472,7 @@ PrefabInstance:
       value: 9
       objectReference: {fileID: 0}
     - target: {fileID: 6602508436842350390, guid: 86fff00b57725b649b89be49a755d79b, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 3d2cba2cd4584fd4e960baccd29b1bcf, type: 2}
     m_RemovedComponents: []
@@ -23662,7 +23662,7 @@ GameObject:
   m_Component:
   - component: {fileID: 275665818}
   m_Layer: 0
-  m_Name: -------------GLOBAL VOLUMES-------------
+  m_Name: '-------------GLOBAL VOLUMES-------------'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -31009,7 +31009,7 @@ GameObject:
   m_Component:
   - component: {fileID: 380517243}
   m_Layer: 0
-  m_Name: ---Day controller---
+  m_Name: '---Day controller---'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -55806,7 +55806,7 @@ PrefabInstance:
       value: BillyRig
       objectReference: {fileID: 0}
     - target: {fileID: 5923313135079325403, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 8e155e3f8b3a2914fbb2196d4e52af38, type: 2}
     m_RemovedComponents: []
@@ -59561,33 +59561,30 @@ MonoBehaviour:
   bindings:
   - label: Entry cross corridor
     feedKey: iot-cloud-night-shift-janitor.x10-entry-cross
-    lightSwitch: {fileID: 0}
+    lightSwitch: {fileID: 1437137153}
   - label: Entry left
     feedKey: iot-cloud-night-shift-janitor.x10-entry-left
-    lightSwitch: {fileID: 0}
+    lightSwitch: {fileID: 1075005121}
   - label: Entry right
     feedKey: iot-cloud-night-shift-janitor.x10-entry-right
-    lightSwitch: {fileID: 0}
-  - label: Entry back corridor
-    feedKey: iot-cloud-night-shift-janitor.x10-entry-back
-    lightSwitch: {fileID: 0}
+    lightSwitch: {fileID: 321586044}
   - label: Hallway 1
     feedKey: iot-cloud-night-shift-janitor.x10-hallway-1
-    lightSwitch: {fileID: 0}
+    lightSwitch: {fileID: 697261201}
   - label: Hallway 2
     feedKey: iot-cloud-night-shift-janitor.x10-hallway-2
-    lightSwitch: {fileID: 0}
-  - label: X10.07 classroom
+    lightSwitch: {fileID: 1640904679}
+  - label: North_B classroom
     feedKey: iot-cloud-night-shift-janitor.x10-07-lights
-    lightSwitch: {fileID: 0}
+    lightSwitch: {fileID: 2143136902}
   bootstrapper: {fileID: 2116133371}
   stressEffects: {fileID: 3100000104}
   dayTransition: {fileID: 1247630933}
   lightEffectEvents:
-  - {fileID: 0}
-  - {fileID: 0}
-  smillyChase: {fileID: 0}
-  marceGame: {fileID: 0}
+  - {fileID: 543639820}
+  - {fileID: 1318000725}
+  smillyChase: {fileID: 2077709690}
+  marceGame: {fileID: 531110029}
   weepingAngel: {fileID: 900148940}
   weepingAngelTriggerFeedKey: iot-cloud-night-shift-janitor.weeping-angel-trigger
   missionSystem: {fileID: 39880699}
@@ -59602,10 +59599,16 @@ MonoBehaviour:
   blinkCountFeedKey: iot-cloud-night-shift-janitor.blink-count
   longClosuresFeedKey: iot-cloud-night-shift-janitor.long-closures
   blinkCameraStatusFeedKey: iot-cloud-night-shift-janitor.blink-cam-status
-  blinkMetricsIntervalSeconds: 20
+  eyesClosedFeedKey: iot-cloud-night-shift-janitor.eyes-closed
+  eyeClosuresPerMinute: 15
+  heldClosureSeconds: 0.4
+  blinkPublishSpacingSeconds: 0.25
+  blinkStatisticMinIntervalSeconds: 4
+  reservedGamePublishesPerMinute: 10
   connectTimeoutMilliseconds: 10000
   reconnectInitialSeconds: 5
   reconnectMaxSeconds: 60
+  accountDataPointsPerMinute: 60
   publishSpacingSeconds: 0.6
   maxStatePublishesPerMinute: 30
   debugTrace: 1
@@ -62735,7 +62738,7 @@ PrefabInstance:
     m_TransformParent: {fileID: 996656049}
     m_Modifications:
     - target: {fileID: -8935848850945244148, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 41a4f11f9f2aa71499794f1f794077f2, type: 2}
     - target: {fileID: -8679921383154817045, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
@@ -62799,15 +62802,15 @@ PrefabInstance:
       value: -66.4007
       objectReference: {fileID: 0}
     - target: {fileID: -7382422853427583153, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 41a4f11f9f2aa71499794f1f794077f2, type: 2}
     - target: {fileID: -6196247220100619942, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 41a4f11f9f2aa71499794f1f794077f2, type: 2}
     - target: {fileID: 93188684655869240, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 3dd67741c84b058488a155926ef0acf2, type: 2}
     - target: {fileID: 919132149155446097, guid: 63d7bdae649e0294ab41b915c24fb10c, type: 3}
@@ -64907,7 +64910,16 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   huntSpeed: 9
-  killDistance: 1
+  huntAcceleration: 40
+  turnSpeed: 720
+  huntBlendTime: 0.12
+  huntAnimMinSpeed: 0.55
+  repathInterval: 0.1
+  minRepositionDistance: 0.35
+  freezeBlendTime: 0.12
+  catchDistance: 1
+  killStandDistance: 1
+  cameraClearance: 0.6
   poseStates:
   - WA_Pose_01_Lurk
   - WA_Pose_02_Crawl
@@ -64934,8 +64946,15 @@ MonoBehaviour:
   eyeAboveNeck: 0.16
   eyeBehindNeck: 0.15
   blackoutDelay: 0.65
+  headFollowsPlayer: 1
   headLookWeight: 0.85
   headMaxAngle: 75
+  headMaxPitchUp: 35
+  headMaxPitchDown: 60
+  headSmoothTime: 0.16
+  headTurnSpeed: 240
+  lookChainLength: 2
+  neckShare: 0.35
   onFirstSeen:
     m_PersistentCalls:
       m_Calls: []
@@ -65240,7 +65259,7 @@ PrefabInstance:
       value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 4556533453016587443, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 6d464c2886886474dabd7a3d34d52f70, type: 2}
     - target: {fileID: 5158956146163989802, guid: 959f0fcd03033d549bf0e9ad124092df, type: 3}
@@ -88256,7 +88275,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1172113633}
   m_Layer: 0
-  m_Name: -------Sky-------
+  m_Name: '-------Sky-------'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -103134,8 +103153,8 @@ MonoBehaviour:
   - {fileID: 157187534}
   - {fileID: 996656046}
   - {fileID: 649741469}
-  - {fileID: 1318000725}
   - {fileID: 1226223071}
+  - {fileID: 1318000725}
   - {fileID: 2040738178}
   dayProfiles:
   - dayNumber: 1
@@ -103144,8 +103163,8 @@ MonoBehaviour:
     - {fileID: 157187534}
     - {fileID: 996656046}
     - {fileID: 649741469}
-    - {fileID: 1318000725}
     - {fileID: 1226223071}
+    - {fileID: 1318000725}
     - {fileID: 2040738178}
     areas: []
     objectiveEncounters:
@@ -117638,7 +117657,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4510571364818772127, guid: ecdac24341362514b832b34d710633e2, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 9ff44751ea0fc224099669c8edb78fd4, type: 2}
     m_RemovedComponents: []
@@ -129573,11 +129592,11 @@ PrefabInstance:
       value: 25.000061
       objectReference: {fileID: 0}
     - target: {fileID: -4997365407588107035, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 04e96e6b9962f1e42a5eda2daf94691c, type: 2}
     - target: {fileID: -4842578465334069733, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 2850448aef29d19438aae46690639f1a, type: 2}
     - target: {fileID: -4705873872482963166, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
@@ -129785,7 +129804,7 @@ PrefabInstance:
       value: -7.0088377
       objectReference: {fileID: 0}
     - target: {fileID: -3052716769507903285, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 04e96e6b9962f1e42a5eda2daf94691c, type: 2}
     - target: {fileID: -3031758835631146660, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
@@ -130225,7 +130244,7 @@ PrefabInstance:
       value: -0.0000017764713
       objectReference: {fileID: 0}
     - target: {fileID: -753260055635892106, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: 04e96e6b9962f1e42a5eda2daf94691c, type: 2}
     - target: {fileID: -670112542580047248, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
@@ -131221,7 +131240,7 @@ PrefabInstance:
       value: 90
       objectReference: {fileID: 0}
     - target: {fileID: 5353572100724127015, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
+      propertyPath: m_Materials.Array.data[0]
       value: 
       objectReference: {fileID: 2100000, guid: ebc918a0c4f8f2d408f6e2d0b3b7e89c, type: 2}
     - target: {fileID: 5374067262438748071, guid: 9cf5e81742d32f6409befcd66dcf45df, type: 3}
@@ -150919,7 +150938,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1950081232}
   m_Layer: 0
-  m_Name: -------------UI-------------
+  m_Name: '-------------UI-------------'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -152995,7 +153014,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1984149758}
   m_Layer: 0
-  m_Name: -------CHARACTERS------
+  m_Name: '-------CHARACTERS------'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -160994,6 +161013,7 @@ MonoBehaviour:
   nightRevealTriggerDepth: 68
   nightRevealDepartureDirection: {x: 0, y: 0, z: 1}
   nightRevealPeekAfterPassDistance: 2
+  snatcherEncounter: {fileID: 900148940}
 --- !u!1 &2079346956
 GameObject:
   m_ObjectHideFlags: 0
@@ -164606,7 +164626,7 @@ MonoBehaviour:
   menuButtonSource: {fileID: 3100000801}
   menuHorrorBedClip: {fileID: 8300000, guid: d2561c9bb042e9e4cbeb1c6f1377f466, type: 3}
   menuElevatorSpeaker: {fileID: 3100000901}
-  menuElevatorSpeakerVolume: 0.6
+  menuElevatorSpeakerVolume: 0.55
   menuCamera: {fileID: 1671287738}
   gameplayCamera: {fileID: 330585545}
   _threatPauseMotionScale: 0.12
@@ -166155,7 +166175,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2129174259}
   m_Layer: 0
-  m_Name: --------ENVIRONMENTS-----
+  m_Name: '--------ENVIRONMENTS-----'
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

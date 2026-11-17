@@ -20,6 +20,19 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void LockIncreases(UnityEngine.Object owner) { if (owner != null) _increaseLocks.Add(owner); }
         public void UnlockIncreases(UnityEngine.Object owner) { _increaseLocks.Remove(owner); }
 
+        /// <summary>
+        /// <see cref="SetStress"/> that ignores increase locks: a kill that has already played out must always land,
+        /// even while another encounter (The Thing chasing) holds a lock. The locks stay in place afterwards.
+        /// </summary>
+        public bool ForceStress(int value, UnityEngine.Object source = null)
+        {
+            if (_increaseLocks.Count == 0) return SetStress(value, source);
+            var locks = new List<UnityEngine.Object>(_increaseLocks);
+            _increaseLocks.Clear();
+            try { return SetStress(value, source); }
+            finally { foreach (var owner in locks) _increaseLocks.Add(owner); }
+        }
+
         public event Action<StressChange> StressChanged;
         public event Action<StressChange> StressLevelChanged;
         public event Action<StressChange> Fainted;

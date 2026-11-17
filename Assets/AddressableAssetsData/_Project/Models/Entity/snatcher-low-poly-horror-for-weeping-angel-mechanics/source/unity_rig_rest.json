@@ -1,0 +1,1259 @@
+{
+ "note": "Rest pose of the Snatcher FBX rig as Unity imports it (paths relative to the Animator). Values for joints that a clip does not animate.",
+ "paths": [
+  {
+   "path": "Armature",
+   "rot": [
+    6.7179414e-08,
+    0.0,
+    -0.0,
+    1.0
+   ],
+   "pos": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips",
+   "rot": [
+    0.06975653,
+    0.0,
+    -0.0,
+    0.9975641
+   ],
+   "pos": [
+    1.4551915e-13,
+    0.53312594,
+    -0.015600006
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine",
+   "rot": [
+    0.07551396,
+    -9.2676733e-10,
+    9.200137e-11,
+    0.99714476
+   ],
+   "pos": [
+    4.8412705e-09,
+    0.043273047,
+    -0.0010110664
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1",
+   "rot": [
+    0.08715575,
+    9.277784e-10,
+    -8.117012e-11,
+    0.9961947
+   ],
+   "pos": [
+    3.3482246e-09,
+    0.050498877,
+    7.450581e-09
+   ],
+   "scale": [
+    0.99999994,
+    0.9999998,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2",
+   "rot": [
+    0.06975654,
+    1.1303238e-16,
+    -2.6084396e-18,
+    0.9975641
+   ],
+   "pos": [
+    -4.1728003e-09,
+    0.05771365,
+    4.7683715e-09
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:Neck",
+   "rot": [
+    0.20226178,
+    -2.6570028e-18,
+    -1.1513673e-17,
+    0.9793315
+   ],
+   "pos": [
+    -7.1439867e-09,
+    0.064926736,
+    5.2452087e-08
+   ],
+   "scale": [
+    1.0,
+    0.99999994,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:Neck/mixamorig:Head",
+   "rot": [
+    0.15622006,
+    -0.008187145,
+    0.05169162,
+    0.98633474
+   ],
+   "pos": [
+    7.1373214e-09,
+    0.059183206,
+    0.013841391
+   ],
+   "scale": [
+    1.0,
+    0.99999994,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:Neck/mixamorig:Head/mixamorig:HeadTop_End",
+   "rot": [
+    1.3459536e-10,
+    3.4926675e-10,
+    2.0954756e-09,
+    1.0
+   ],
+   "pos": [
+    -3.5762786e-09,
+    0.1059875,
+    0.024787864
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder",
+   "rot": [
+    0.6204722,
+    -0.3783193,
+    0.48823896,
+    0.4832303
+   ],
+   "pos": [
+    -0.021834299,
+    0.05392948,
+    -0.00022797108
+   ],
+   "scale": [
+    1.0,
+    0.9999999,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm",
+   "rot": [
+    0.414089,
+    0.024306124,
+    -0.3919923,
+    0.8211465
+   ],
+   "pos": [
+    -1.6927719e-07,
+    0.048012074,
+    -6.318092e-08
+   ],
+   "scale": [
+    0.99999994,
+    1.0,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm",
+   "rot": [
+    -0.14793272,
+    -0.17342417,
+    0.8883807,
+    -0.39852184
+   ],
+   "pos": [
+    -1.4305114e-08,
+    0.22083488,
+    8.487701e-07
+   ],
+   "scale": [
+    1.0000001,
+    1.0000002,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand",
+   "rot": [
+    -0.009988899,
+    0.572604,
+    -0.010415945,
+    0.81970507
+   ],
+   "pos": [
+    -3.3527613e-07,
+    0.20460567,
+    -7.766485e-07
+   ],
+   "scale": [
+    1.0,
+    0.9999998,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandThumb1",
+   "rot": [
+    0.25394306,
+    -0.09902459,
+    -0.3495492,
+    0.89639413
+   ],
+   "pos": [
+    0.01689094,
+    0.013884829,
+    0.0075130705
+   ],
+   "scale": [
+    0.9999997,
+    0.99999994,
+    0.99999976
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandThumb1/mixamorig:LeftHandThumb2",
+   "rot": [
+    0.2366259,
+    -5.1689517e-07,
+    5.3278615e-07,
+    0.97160083
+   ],
+   "pos": [
+    0.0024255284,
+    0.018337179,
+    2.980232e-09
+   ],
+   "scale": [
+    1.0000002,
+    0.9999997,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandThumb1/mixamorig:LeftHandThumb2/mixamorig:LeftHandThumb3",
+   "rot": [
+    0.2435291,
+    -1.5291691e-07,
+    -2.1286385e-07,
+    0.9698936
+   ],
+   "pos": [
+    0.0007903376,
+    0.025099697,
+    -2.4419276e-07
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandThumb1/mixamorig:LeftHandThumb2/mixamorig:LeftHandThumb3/mixamorig:LeftHandThumb4",
+   "rot": [
+    -5.960465e-08,
+    -6.9849215e-10,
+    -3.282912e-08,
+    1.0
+   ],
+   "pos": [
+    -0.0032158142,
+    0.024867367,
+    3.516674e-07
+   ],
+   "scale": [
+    1.0,
+    0.9999999,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandIndex1",
+   "rot": [
+    0.20613642,
+    0.00024059475,
+    -0.10114795,
+    0.9732815
+   ],
+   "pos": [
+    0.019533696,
+    0.06669445,
+    -0.0045840708
+   ],
+   "scale": [
+    1.0000001,
+    0.9999999,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandIndex1/mixamorig:LeftHandIndex2",
+   "rot": [
+    0.32550922,
+    -3.7625657e-07,
+    2.0241029e-07,
+    0.9455389
+   ],
+   "pos": [
+    -0.0014369821,
+    0.034810483,
+    -1.5258789e-07
+   ],
+   "scale": [
+    1.0000001,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandIndex1/mixamorig:LeftHandIndex2/mixamorig:LeftHandIndex3",
+   "rot": [
+    0.26965988,
+    -1.7795563e-07,
+    -6.5282626e-07,
+    0.96295565
+   ],
+   "pos": [
+    0.0001510492,
+    0.031716105,
+    1.3306736e-07
+   ],
+   "scale": [
+    1.0,
+    0.9999999,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandIndex1/mixamorig:LeftHandIndex2/mixamorig:LeftHandIndex3/mixamorig:LeftHandIndex4",
+   "rot": [
+    5.5879337e-09,
+    -1.00582824e-07,
+    3.352761e-08,
+    1.0
+   ],
+   "pos": [
+    0.0012859832,
+    0.029958546,
+    1.41263e-07
+   ],
+   "scale": [
+    1.0000001,
+    1.0000002,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandMiddle1",
+   "rot": [
+    0.14501542,
+    0.009114614,
+    0.046553444,
+    0.98829156
+   ],
+   "pos": [
+    0.0067816065,
+    0.06812129,
+    -0.0032664584
+   ],
+   "scale": [
+    0.9999998,
+    0.9999999,
+    0.99999976
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandMiddle1/mixamorig:LeftHandMiddle2",
+   "rot": [
+    0.37484646,
+    1.2619895e-06,
+    -6.5648567e-07,
+    0.9270869
+   ],
+   "pos": [
+    -0.0005461502,
+    0.039842144,
+    2.6226044e-08
+   ],
+   "scale": [
+    0.9999999,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandMiddle1/mixamorig:LeftHandMiddle2/mixamorig:LeftHandMiddle3",
+   "rot": [
+    0.30531377,
+    -3.3008223e-07,
+    4.4793387e-07,
+    0.95225185
+   ],
+   "pos": [
+    6.372452e-05,
+    0.03760036,
+    5.042553e-07
+   ],
+   "scale": [
+    1.0,
+    0.9999998,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandMiddle1/mixamorig:LeftHandMiddle2/mixamorig:LeftHandMiddle3/mixamorig:LeftHandMiddle4",
+   "rot": [
+    5.9604638e-08,
+    4.516914e-08,
+    2.9336658e-08,
+    1.0
+   ],
+   "pos": [
+    0.00048229573,
+    0.03462161,
+    -3.260374e-07
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandRing1",
+   "rot": [
+    0.15351638,
+    0.016575653,
+    0.16240601,
+    0.9745677
+   ],
+   "pos": [
+    -0.0074027847,
+    0.068329655,
+    -0.0037385917
+   ],
+   "scale": [
+    0.9999998,
+    0.99999976,
+    0.9999997
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandRing1/mixamorig:LeftHandRing2",
+   "rot": [
+    0.41897357,
+    -4.1724975e-06,
+    1.4687852e-06,
+    0.90799844
+   ],
+   "pos": [
+    0.0008914876,
+    0.039195936,
+    -4.7683713e-08
+   ],
+   "scale": [
+    0.9999999,
+    1.0,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandRing1/mixamorig:LeftHandRing2/mixamorig:LeftHandRing3",
+   "rot": [
+    0.323236,
+    1.4565474e-07,
+    -1.7124272e-07,
+    0.9463184
+   ],
+   "pos": [
+    -0.0001392722,
+    0.035372153,
+    -1.2159347e-07
+   ],
+   "scale": [
+    0.99999994,
+    1.0,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandRing1/mixamorig:LeftHandRing2/mixamorig:LeftHandRing3/mixamorig:LeftHandRing4",
+   "rot": [
+    -1.1175873e-08,
+    4.440892e-16,
+    -1.8626451e-09,
+    1.0
+   ],
+   "pos": [
+    -0.0007522344,
+    0.03305791,
+    8.34465e-09
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandPinky1",
+   "rot": [
+    0.21242805,
+    0.04392329,
+    0.2965055,
+    0.9300696
+   ],
+   "pos": [
+    -0.018912623,
+    0.06380845,
+    -0.0050355503
+   ],
+   "scale": [
+    0.9999999,
+    0.9999998,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandPinky1/mixamorig:LeftHandPinky2",
+   "rot": [
+    0.35417938,
+    3.146975e-07,
+    1.6531574e-07,
+    0.9351775
+   ],
+   "pos": [
+    0.0017364287,
+    0.033118974,
+    -6.67572e-08
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandPinky1/mixamorig:LeftHandPinky2/mixamorig:LeftHandPinky3",
+   "rot": [
+    0.27463067,
+    -5.540187e-07,
+    7.748513e-07,
+    0.9615498
+   ],
+   "pos": [
+    -0.00035451888,
+    0.025132027,
+    4.2915342e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:LeftShoulder/mixamorig:LeftArm/mixamorig:LeftForeArm/mixamorig:LeftHand/mixamorig:LeftHandPinky1/mixamorig:LeftHandPinky2/mixamorig:LeftHandPinky3/mixamorig:LeftHandPinky4",
+   "rot": [
+    -2.8871003e-08,
+    -6.146729e-08,
+    -9.0897083e-07,
+    1.0
+   ],
+   "pos": [
+    -0.0013815474,
+    0.022517111,
+    -1.3113022e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder",
+   "rot": [
+    0.6197182,
+    0.3788005,
+    -0.48916775,
+    0.48288143
+   ],
+   "pos": [
+    0.021834299,
+    0.053931314,
+    -0.00028581143
+   ],
+   "scale": [
+    1.0000002,
+    1.0000001,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm",
+   "rot": [
+    0.4154567,
+    -0.02633336,
+    0.3928393,
+    0.8199876
+   ],
+   "pos": [
+    1.7881393e-07,
+    0.048012752,
+    -7.152557e-09
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm",
+   "rot": [
+    0.15288742,
+    -0.17334165,
+    0.8862031,
+    0.40152478
+   ],
+   "pos": [
+    -0.0,
+    0.22083491,
+    8.821487e-07
+   ],
+   "scale": [
+    1.0000002,
+    0.9999998,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand",
+   "rot": [
+    -0.0031061915,
+    -0.57467604,
+    0.012388213,
+    0.81828135
+   ],
+   "pos": [
+    -5.6624412e-08,
+    0.20454353,
+    1.7881392e-08
+   ],
+   "scale": [
+    1.0000004,
+    1.0000001,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandThumb1",
+   "rot": [
+    0.25264832,
+    0.09622935,
+    0.34268442,
+    0.8997089
+   ],
+   "pos": [
+    -0.016837047,
+    0.013962916,
+    0.0073921666
+   ],
+   "scale": [
+    0.99999994,
+    0.9999999,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandThumb1/mixamorig:RightHandThumb2",
+   "rot": [
+    0.2520114,
+    5.365292e-08,
+    2.6513686e-07,
+    0.96772426
+   ],
+   "pos": [
+    -0.0026251143,
+    0.018283755,
+    2.1159648e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandThumb1/mixamorig:RightHandThumb2/mixamorig:RightHandThumb3",
+   "rot": [
+    0.19147171,
+    1.2750559e-07,
+    -2.731585e-07,
+    0.9814981
+   ],
+   "pos": [
+    -0.001523931,
+    0.025133274,
+    -1.9468366e-07
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandThumb1/mixamorig:RightHandThumb2/mixamorig:RightHandThumb3/mixamorig:RightHandThumb4",
+   "rot": [
+    -1.6018747e-07,
+    -2.1420421e-08,
+    -4.009344e-07,
+    1.0
+   ],
+   "pos": [
+    0.0041491627,
+    0.023597483,
+    1.02519984e-07
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandIndex1",
+   "rot": [
+    0.1914437,
+    -0.00014505154,
+    0.10185715,
+    0.9762041
+   ],
+   "pos": [
+    -0.019789018,
+    0.06514314,
+    -0.0045314883
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandIndex1/mixamorig:RightHandIndex2",
+   "rot": [
+    0.34005243,
+    3.5652258e-07,
+    -3.2681232e-08,
+    0.9404065
+   ],
+   "pos": [
+    0.0015069961,
+    0.036199663,
+    -1.9907951e-07
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandIndex1/mixamorig:RightHandIndex2/mixamorig:RightHandIndex3",
+   "rot": [
+    0.2939622,
+    -2.6308086e-07,
+    -2.543115e-07,
+    0.9558171
+   ],
+   "pos": [
+    -0.00012438714,
+    0.032421924,
+    5.5879354e-08
+   ],
+   "scale": [
+    0.9999999,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandIndex1/mixamorig:RightHandIndex2/mixamorig:RightHandIndex3/mixamorig:RightHandIndex4",
+   "rot": [
+    1.8626447e-09,
+    -1.6763806e-08,
+    -1.8626453e-08,
+    1.0
+   ],
+   "pos": [
+    -0.001382755,
+    0.03045106,
+    -7.480383e-08
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandMiddle1",
+   "rot": [
+    0.1396183,
+    -0.007856383,
+    -0.040081736,
+    0.98936266
+   ],
+   "pos": [
+    -0.006974151,
+    0.0676237,
+    -0.0033025418
+   ],
+   "scale": [
+    1.0000001,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandMiddle1/mixamorig:RightHandMiddle2",
+   "rot": [
+    0.366103,
+    8.511838e-07,
+    -9.837903e-07,
+    0.93057436
+   ],
+   "pos": [
+    0.00047177315,
+    0.040363807,
+    7.6293944e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandMiddle1/mixamorig:RightHandMiddle2/mixamorig:RightHandMiddle3",
+   "rot": [
+    0.31505045,
+    3.2284618e-07,
+    1.471943e-07,
+    0.9490749
+   ],
+   "pos": [
+    -4.0545463e-05,
+    0.037523285,
+    -2.1934508e-07
+   ],
+   "scale": [
+    0.99999994,
+    1.0000001,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandMiddle1/mixamorig:RightHandMiddle2/mixamorig:RightHandMiddle3/mixamorig:RightHandMiddle4",
+   "rot": [
+    1.8626453e-08,
+    -1.8626451e-09,
+    -2.0023434e-08,
+    1.0
+   ],
+   "pos": [
+    -0.00043127596,
+    0.03458687,
+    -6.4671035e-08
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandRing1",
+   "rot": [
+    0.11014877,
+    -0.010614538,
+    -0.15210806,
+    0.98214954
+   ],
+   "pos": [
+    0.007756083,
+    0.06816525,
+    -0.0017122447
+   ],
+   "scale": [
+    0.99999994,
+    0.99999994,
+    1.0000001
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandRing1/mixamorig:RightHandRing2",
+   "rot": [
+    0.46455872,
+    1.8814867e-06,
+    -8.5397846e-07,
+    0.88554233
+   ],
+   "pos": [
+    -0.00093183754,
+    0.039179433,
+    1.2397766e-07
+   ],
+   "scale": [
+    1.0,
+    0.9999999,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandRing1/mixamorig:RightHandRing2/mixamorig:RightHandRing3",
+   "rot": [
+    0.30141723,
+    -1.1281453e-06,
+    1.03535356e-07,
+    0.95349234
+   ],
+   "pos": [
+    0.000223279,
+    0.03494573,
+    -1.335144e-07
+   ],
+   "scale": [
+    0.9999998,
+    1.0000001,
+    0.9999998
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandRing1/mixamorig:RightHandRing2/mixamorig:RightHandRing3/mixamorig:RightHandRing4",
+   "rot": [
+    7.450582e-09,
+    -9.313227e-09,
+    -5.5879354e-08,
+    1.0
+   ],
+   "pos": [
+    0.00070860144,
+    0.032865938,
+    -1.3828277e-07
+   ],
+   "scale": [
+    1.0000001,
+    0.9999999,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandPinky1",
+   "rot": [
+    0.1899779,
+    -0.038103834,
+    -0.29241392,
+    0.9364564
+   ],
+   "pos": [
+    0.019007413,
+    0.06434489,
+    -0.004669249
+   ],
+   "scale": [
+    1.0,
+    0.9999999,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandPinky1/mixamorig:RightHandPinky2",
+   "rot": [
+    0.37362266,
+    3.795248e-07,
+    -3.624562e-07,
+    0.9275808
+   ],
+   "pos": [
+    -0.0017404914,
+    0.03196534,
+    -2.3841856e-08
+   ],
+   "scale": [
+    1.0,
+    1.0000001,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandPinky1/mixamorig:RightHandPinky2/mixamorig:RightHandPinky3",
+   "rot": [
+    0.24362989,
+    -5.108566e-07,
+    5.060553e-07,
+    0.9698683
+   ],
+   "pos": [
+    0.00047773836,
+    0.024497043,
+    -7.152557e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:Spine/mixamorig:Spine1/mixamorig:Spine2/mixamorig:RightShoulder/mixamorig:RightArm/mixamorig:RightForeArm/mixamorig:RightHand/mixamorig:RightHandPinky1/mixamorig:RightHandPinky2/mixamorig:RightHandPinky3/mixamorig:RightHandPinky4",
+   "rot": [
+    4.4703484e-08,
+    -4.0978193e-08,
+    5.5879354e-08,
+    1.0
+   ],
+   "pos": [
+    0.0012628268,
+    0.023349032,
+    6.67572e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:LeftUpLeg",
+   "rot": [
+    -0.0020904557,
+    0.117006436,
+    0.9928964,
+    0.021490866
+   ],
+   "pos": [
+    -0.034391165,
+    -0.024105491,
+    0.00037305473
+   ],
+   "scale": [
+    0.9999998,
+    0.99999934,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:LeftUpLeg/mixamorig:LeftLeg",
+   "rot": [
+    -0.18884347,
+    -0.0008095068,
+    0.0038481122,
+    0.98199934
+   ],
+   "pos": [
+    2.700137e-08,
+    0.27866936,
+    7.857103e-08
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    0.9999999
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:LeftUpLeg/mixamorig:LeftLeg/mixamorig:LeftFoot",
+   "rot": [
+    0.6224011,
+    0.13553979,
+    -0.063240714,
+    0.76827496
+   ],
+   "pos": [
+    -1.8905848e-08,
+    0.26654053,
+    -1.5035272e-07
+   ],
+   "scale": [
+    0.99999994,
+    1.0000001,
+    0.99999994
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:LeftUpLeg/mixamorig:LeftLeg/mixamorig:LeftFoot/mixamorig:LeftToeBase",
+   "rot": [
+    0.22916125,
+    -0.04137606,
+    0.009750274,
+    0.9724598
+   ],
+   "pos": [
+    2.875924e-07,
+    0.0837384,
+    3.0815602e-07
+   ],
+   "scale": [
+    0.9999999,
+    0.99999994,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:LeftUpLeg/mixamorig:LeftLeg/mixamorig:LeftFoot/mixamorig:LeftToeBase/mixamorig:LeftToe_End",
+   "rot": [
+    1.3969839e-08,
+    1.3760291e-07,
+    -1.5250407e-08,
+    1.0
+   ],
+   "pos": [
+    -1.513958e-07,
+    0.030858766,
+    -9.62615e-08
+   ],
+   "scale": [
+    0.9999999,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:RightUpLeg",
+   "rot": [
+    0.002103986,
+    0.11599467,
+    0.9930151,
+    -0.021490028
+   ],
+   "pos": [
+    0.034391165,
+    -0.02410549,
+    0.00080181
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0000002
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:RightUpLeg/mixamorig:RightLeg",
+   "rot": [
+    -0.18529911,
+    0.0007956348,
+    -0.0038513218,
+    0.9826743
+   ],
+   "pos": [
+    -3.292691e-08,
+    0.27866456,
+    -7.778872e-09
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:RightUpLeg/mixamorig:RightLeg/mixamorig:RightFoot",
+   "rot": [
+    0.6216926,
+    -0.13498579,
+    0.06281743,
+    0.76898056
+   ],
+   "pos": [
+    -5.4016707e-09,
+    0.26649165,
+    -1.4714897e-07
+   ],
+   "scale": [
+    0.99999994,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:RightUpLeg/mixamorig:RightLeg/mixamorig:RightFoot/mixamorig:RightToeBase",
+   "rot": [
+    0.22836085,
+    0.048465822,
+    -0.0113829905,
+    0.97230285
+   ],
+   "pos": [
+    1.4588237e-07,
+    0.08419671,
+    -1.2005866e-06
+   ],
+   "scale": [
+    1.0000001,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "path": "Armature/mixamorig:Hips/mixamorig:RightUpLeg/mixamorig:RightLeg/mixamorig:RightFoot/mixamorig:RightToeBase/mixamorig:RightToe_End",
+   "rot": [
+    1.8626455e-08,
+    1.4808029e-07,
+    -1.2863893e-08,
+    1.0
+   ],
+   "pos": [
+    -1.6629696e-07,
+    0.031772442,
+    -1.4200806e-07
+   ],
+   "scale": [
+    1.0,
+    0.99999994,
+    0.9999999
+   ]
+  }
+ ]
+}

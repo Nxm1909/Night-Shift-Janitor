@@ -436,15 +436,20 @@ namespace NightShiftJanitor.Save
             foreach (WorldSwitchSaveData item in data.lightSwitches)
                 if (item == null || string.IsNullOrWhiteSpace(item.stableId) || !switchIds.Add(item.stableId) || !_switches.ContainsKey(item.stableId)) return false;
 
-            // Saves created before this encounter was added have no entries.
+            // Saves created before this encounter was added have no entries. Entries for encounters that
+            // were later removed from the scene (the first-entry Smilly) are ignored.
             if (data.smillyEncounters != null && data.smillyEncounters.Count > 0)
             {
-                if (data.smillyEncounters.Count != _smillyEncounters.Count) return false;
                 HashSet<string> encounterIds = new HashSet<string>(StringComparer.Ordinal);
                 foreach (SmillyEncounterSaveData item in data.smillyEncounters)
-                    if (item == null || string.IsNullOrWhiteSpace(item.encounterId) || !encounterIds.Add(item.encounterId) ||
-                        !_smillyEncounters.TryGetValue(item.encounterId, out SmillyFirstEntryEncounter encounter) ||
+                {
+                    if (item == null || string.IsNullOrWhiteSpace(item.encounterId) || !encounterIds.Add(item.encounterId))
+                        return false;
+                    if (_smillyEncounters.TryGetValue(item.encounterId, out SmillyFirstEntryEncounter encounter) &&
                         !encounter.CanRestoreSaveData(item)) return false;
+                }
+                foreach (string sceneEncounterId in _smillyEncounters.Keys)
+                    if (!encounterIds.Contains(sceneEncounterId)) return false;
             }
 
             if (data.stains == null || data.stains.Count != _stains.Count) return false;
@@ -513,7 +518,8 @@ namespace NightShiftJanitor.Save
                 encounter.ResetEncounter();
             if (data.smillyEncounters != null)
                 foreach (SmillyEncounterSaveData saved in data.smillyEncounters)
-                    if (!_smillyEncounters[saved.encounterId].RestoreSaveData(saved))
+                    if (_smillyEncounters.TryGetValue(saved.encounterId, out SmillyFirstEntryEncounter encounter) &&
+                        !encounter.RestoreSaveData(saved))
                     {
                         error = "The Smilly classroom encounter could not be restored.";
                         return false;

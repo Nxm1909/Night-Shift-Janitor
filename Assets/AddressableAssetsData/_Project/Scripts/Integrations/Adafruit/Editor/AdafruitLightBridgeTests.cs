@@ -58,6 +58,50 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
             Assert.That(IsValidFeedKey("group..feed"), Is.False);
         }
 
+        private const int NoChange = -2;
+
+        [Test]
+        public void EyeStateClosureIsSentOnlyWhenItsReopeningAlsoFits()
+        {
+            // published, webcam, closed, allowance, closures sent in the last minute, max closures per minute
+            Assert.That(NextEyeState(0, true, true, 6, 0, 15), Is.EqualTo(1));
+            Assert.That(NextEyeState(0, true, true, 5, 0, 15), Is.EqualTo(NoChange), "a blink leaves 4 points for held closures");
+            Assert.That(NextEyeState(0, true, true, 2, 0, 15, held: true), Is.EqualTo(1), "a held closure may use them");
+            Assert.That(NextEyeState(0, true, true, 30, 15, 15), Is.EqualTo(NoChange), "blinks per minute used up");
+            Assert.That(NextEyeState(0, true, true, 30, 15, 15, held: true), Is.EqualTo(1), "a held closure is not limited per minute");
+            Assert.That(NextEyeState(0, true, true, 1, 15, 15, held: true), Is.EqualTo(NoChange), "but still needs both points");
+            Assert.That(NextEyeState(0, true, false, 30, 0, 15), Is.EqualTo(NoChange), "already showing open");
+            Assert.That(NextEyeState(1, true, true, 30, 0, 15), Is.EqualTo(NoChange), "already showing closed");
+        }
+
+        [Test]
+        public void EyeStateReopeningIsAlwaysSentSoTheDashboardNeverStaysClosed()
+        {
+            Assert.That(NextEyeState(1, true, false, -5, 15, 15), Is.EqualTo(0));
+            Assert.That(NextEyeState(1, false, false, -5, 15, 15), Is.EqualTo(0), "webcam lost while closed");
+            Assert.That(NextEyeState(0, false, false, 30, 0, 15), Is.EqualTo(NoChange), "no webcam: nothing to send");
+            Assert.That(NextEyeState(-1, false, false, 30, 0, 15), Is.EqualTo(NoChange));
+        }
+
+        [Test]
+        public void EyeStateFirstValueOfASessionWaitsForRoom()
+        {
+            Assert.That(NextEyeState(-1, true, false, 1, 0, 15), Is.EqualTo(0));
+            Assert.That(NextEyeState(-1, true, false, 0, 0, 15), Is.EqualTo(NoChange));
+            Assert.That(NextEyeState(-1, true, true, 6, 0, 15), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void BlinkAllowanceKeepsTheGameReserveWithoutCountingTheGameTwice()
+        {
+            // IO+: 60 * 0.9 = 54 per minute, 10 kept for switches, progress and encounters.
+            // arguments: budget, reserve, all publishes sent or queued in the last minute, blink publishes among them
+            Assert.That(BlinkPublishAllowance(54, 10, 0, 0), Is.EqualTo(44));
+            Assert.That(BlinkPublishAllowance(54, 10, 44, 40), Is.EqualTo(4), "4 game publishes stay inside the reserve");
+            Assert.That(BlinkPublishAllowance(54, 10, 30, 10), Is.EqualTo(24), "20 game publishes take 10 beyond the reserve");
+            Assert.That(BlinkPublishAllowance(54, 10, 54, 44), Is.EqualTo(0));
+        }
+
         [Test]
         public void MqttTls12MappingRemainsSupportedAndSsl3IsRejected()
         {
@@ -69,7 +113,7 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
         }
 
         [Test]
-        public void SampleSceneHasSevenExpectedBindingsAndExcludesAdjacentSwitch()
+        public void MainSceneBindsEveryCurrentSwitchAndAllCloudEncounters()
         {
             const string scenePath = "Assets/Scenes/MainScene.unity";
             Scene scene = SceneManager.GetSceneByPath(scenePath);
@@ -91,7 +135,7 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
 
                 string[] expectedLabels =
                 {
-                    "Entry cross corridor", "Entry left", "Entry right", "Entry back corridor",
+                    "Entry cross corridor", "Entry left", "Entry right",
                     "Hallway 1", "Hallway 2", "X10.07 classroom"
                 };
                 string[] expectedFeedKeys =
@@ -99,14 +143,13 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                     "iot-cloud-night-shift-janitor.x10-entry-cross",
                     "iot-cloud-night-shift-janitor.x10-entry-left",
                     "iot-cloud-night-shift-janitor.x10-entry-right",
-                    "iot-cloud-night-shift-janitor.x10-entry-back",
                     "iot-cloud-night-shift-janitor.x10-hallway-1",
                     "iot-cloud-night-shift-janitor.x10-hallway-2",
                     "iot-cloud-night-shift-janitor.x10-07-lights"
                 };
                 long[] expectedSwitchIds =
                 {
-                    1402735932, 1578639152, 373037439, 821724422, 214754517, 1758525522, 1772735351
+                    1437137153, 1075005121, 321586044, 697261201, 1640904679, 679190805
                 };
                 Assert.That(bindings, Has.Count.EqualTo(expectedFeedKeys.Length));
                 HashSet<long> actualSwitchIds = new HashSet<long>();
@@ -130,13 +173,26 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                     Assert.That(actualFeedKeys.Add(feedKey), Is.True);
                 }
 
-                Assert.That(actualSwitchIds.Contains(1034962848L), Is.False);
+                var sceneSwitches = new HashSet<long>();
+                foreach (GameObject root in scene.GetRootGameObjects())
+                    foreach (LightSwitchInteract target in root.GetComponentsInChildren<LightSwitchInteract>(true))
+                        sceneSwitches.Add((long)GlobalObjectId.GetGlobalObjectIdSlow(target).targetObjectId);
+                Assert.That(actualSwitchIds, Is.EquivalentTo(sceneSwitches), "Every authored switch must be bound exactly once.");
+                object[] configurationArguments = { null };
+                bool valid = (bool)typeof(AdafruitLightBridge).GetMethod("ValidateConfiguration",
+                    BindingFlags.Instance | BindingFlags.NonPublic).Invoke(bridge, configurationArguments);
+                Assert.That(valid, Is.True, configurationArguments[0] as string);
                 AssertReferenceId(bridge, "bootstrapper", 2116133371);
                 AssertReferenceId(bridge, "stressEffects", 3100000104);
                 AssertReferenceId(bridge, "dayTransition", 1247630933);
-                AssertReferenceId(bridge, "smillyChase", 161729181);
-                AssertReferenceId(bridge, "marceGame", 369272692);
+                AssertReferenceId(bridge, "smillyChase", 2077709690);
+                AssertReferenceId(bridge, "marceGame", 531110029);
                 var marceConfiguration = new SerializedObject(GetPrivateField<MarceLittleGame>(bridge, "marceGame"));
+                var classroom = marceConfiguration.FindProperty("classroomEncounter").objectReferenceValue;
+                Assert.That(classroom, Is.Not.Null, "Cloud Marce must use the current classroom encounter.");
+                var classroomConfiguration = new SerializedObject(classroom);
+                Assert.That(classroomConfiguration.FindProperty("normalMarce").objectReferenceValue, Is.Not.Null);
+                Assert.That(classroomConfiguration.FindProperty("rageMarce").objectReferenceValue, Is.Not.Null);
                 Assert.That(marceConfiguration.FindProperty("deathVideo").objectReferenceValue,
                     Is.Not.Null, "Marce death cutscene must resolve its existing video asset.");
                 Assert.That(marceConfiguration.FindProperty("deathVideoMaterial").objectReferenceValue,
@@ -153,8 +209,8 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                     .GetField("lightEffectEvents", BindingFlags.Instance | BindingFlags.NonPublic)
                     .GetValue(bridge);
                 Assert.That(lightEvents, Has.Length.EqualTo(2));
-                Assert.That((long)GlobalObjectId.GetGlobalObjectIdSlow(lightEvents[0]).targetObjectId, Is.EqualTo(3100000301));
-                Assert.That((long)GlobalObjectId.GetGlobalObjectIdSlow(lightEvents[1]).targetObjectId, Is.EqualTo(3100000305));
+                Assert.That((long)GlobalObjectId.GetGlobalObjectIdSlow(lightEvents[0]).targetObjectId, Is.EqualTo(543639820));
+                Assert.That((long)GlobalObjectId.GetGlobalObjectIdSlow(lightEvents[1]).targetObjectId, Is.EqualTo(1318000725));
             }
             finally
             {
@@ -353,6 +409,24 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
             bool accepted = (bool)method.Invoke(null, arguments);
             state = (bool)arguments[1];
             return accepted;
+        }
+
+        private static int NextEyeState(int published, bool webcamConnected, bool eyesClosed, int allowance,
+            int closuresSentLastMinute, int maxClosuresPerMinute, bool held = false)
+        {
+            MethodInfo method = typeof(AdafruitLightBridge).GetMethod(
+                "NextEyeState", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (int)method.Invoke(null, new object[]
+                { published, webcamConnected, eyesClosed, allowance, closuresSentLastMinute, maxClosuresPerMinute, held });
+        }
+
+        private static int BlinkPublishAllowance(int budget, int reserved, int publishedLastMinute, int queued)
+        {
+            MethodInfo method = typeof(AdafruitLightBridge).GetMethod(
+                "BlinkPublishAllowance", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (int)method.Invoke(null, new object[] { budget, reserved, publishedLastMinute, queued });
         }
 
         private static T GetPrivateField<T>(object target, string fieldName)

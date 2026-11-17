@@ -78,7 +78,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             Assert.That(stressSystem, Is.Not.Null);
             Assert.That(overlay, Is.Not.Null);
-            Assert.That(interactions, Has.Length.EqualTo(2));
+            Assert.That(interactions, Has.Length.EqualTo(1), "Only the missing-tools point remains; FakeTask-Event was removed.");
             Assert.That(stressSystem.CurrentStress, Is.Zero, "Entering the scene must not trigger either event.");
 
             var overlaySettings = new SerializedObject(overlay);

@@ -21,7 +21,7 @@ import torch
 from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 
 from common import RUNS
-from data import CORRUPTIONS, load_processed, split_indices
+from data import CORRUPTIONS, HELDOUT, load_processed, split_indices
 from models import build_model, count_parameters
 from train import predict
 
@@ -81,7 +81,10 @@ def latency(model, size, runs=200):
     return (time.perf_counter() - t0) / runs * 1000
 
 
-def evaluate_run(name, images_gpu, meta, labels, tta):
+TEST_DOMAINS = ("mrl", "cew", "rtbene")
+
+
+def evaluate_run(name, images_gpu, meta, labels, tta, use_clahe=False):
     run_dir = RUNS / name
     ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=False)
     model = build_model(ckpt["model"], pretrained=False)
@@ -96,40 +99,63 @@ def evaluate_run(name, images_gpu, meta, labels, tta):
     result = {"run": name, "model": ckpt["model"], "parameters": count_parameters(model), "input_size": size,
               "best_epoch": ckpt["epoch"], "threshold": threshold,
               "trained_on_cew": "cew_repeat" in train_args and not train_args.get("no_cew", False),
-              "tta": tta, "datasets": {}, "by_group": {}, "robustness": {}}
+              "trained_on_rtbene": "rt_frac" in train_args and not train_args.get("no_rtbene_train", False),
+              "aug": train_args.get("aug"), "seed": train_args.get("seed"), "teacher": train_args.get("teacher"),
+              "clahe_train_p": train_args.get("clahe_p", 0.0), "clahe_inference": use_clahe,
+              "tta": tta, "datasets": {}, "by_group": {}, "robustness": {}, "heldout": {}}
 
-    mrl_test = split_indices(meta, "test", dataset="mrl")
-    cew_test = split_indices(meta, "test", dataset="cew")
-    probs_mrl = predict(model, images_gpu, mrl_test, device, amp, size, tta=tta)
-    result["datasets"]["mrl"] = metrics(labels[mrl_test], probs_mrl, threshold)
-    if len(cew_test):
-        probs_cew = predict(model, images_gpu, cew_test, device, amp, size, tta=tta)
-        result["datasets"]["cew"] = metrics(labels[cew_test], probs_cew, threshold)
+    tests = {d: split_indices(meta, "test", dataset=d) for d in TEST_DOMAINS}
+    tests = {d: idx for d, idx in tests.items() if len(idx)}
+    probs = {d: predict(model, images_gpu, idx, device, amp, size, tta=tta, use_clahe=use_clahe) for d, idx in tests.items()}
+    for d, idx in tests.items():
+        result["datasets"][d] = metrics(labels[idx], probs[d], threshold)
+    result["mean_f1"] = float(np.mean([m["f1"] for m in result["datasets"].values()]))
 
+    mrl_test = tests["mrl"]
     test_meta = meta.iloc[mrl_test].reset_index(drop=True)
     for column, names in GROUPS.items():
         for value, label in names.items():
             mask = (test_meta[column] == value).to_numpy()
             if mask.sum() > 0:
-                result["by_group"][label] = metrics(labels[mrl_test][mask], probs_mrl[mask], threshold)
+                result["by_group"][label] = metrics(labels[mrl_test][mask], probs["mrl"][mask], threshold)
 
-    pooled = np.concatenate([mrl_test, cew_test])
+    pooled = np.concatenate(list(tests.values()))
+    bounds = np.cumsum([0] + [len(v) for v in tests.values()])
+    corrupted_probs = {}
+
+    def per_domain_f1(kind):
+        p = predict(model, images_gpu, pooled, device, amp, size, corruption=kind, tta=tta, use_clahe=use_clahe)
+        corrupted_probs[kind] = p
+        # equal weight for every dataset: mean of the per-dataset F1 scores
+        return {d: float(f1_score(labels[idx], p[bounds[i]:bounds[i + 1]] >= threshold, zero_division=0))
+                for i, (d, idx) in enumerate(tests.items())}
+
     for kind in CORRUPTIONS:
-        p = predict(model, images_gpu, pooled, device, amp, size, corruption=kind, tta=tta)
-        # equal weight for both datasets: mean of the two F1 scores
-        f1s = [f1_score(labels[idx], p[sl] >= threshold, zero_division=0)
-               for idx, sl in ((mrl_test, slice(0, len(mrl_test))), (cew_test, slice(len(mrl_test), None))) if len(idx)]
-        result["robustness"][kind] = float(np.mean(f1s))
+        f1s = per_domain_f1(kind)
+        result["robustness"][kind] = float(np.mean(list(f1s.values())))
+        result.setdefault("robustness_by_domain", {})[kind] = f1s
     result["robustness_mean"] = float(np.mean([v for k, v in result["robustness"].items() if k != "clean"]))
+    for kind in HELDOUT:
+        f1s = per_domain_f1(kind)
+        result["heldout"][kind] = float(np.mean(list(f1s.values())))
+        result.setdefault("heldout_by_domain", {})[kind] = f1s
+    result["heldout_mean"] = float(np.mean(list(result["heldout"].values())))
 
-    cm = confusion_matrix(np.concatenate([labels[mrl_test], labels[cew_test]]),
-                          np.concatenate([probs_mrl, probs_cew if len(cew_test) else []]) >= threshold)
+    y_all = np.concatenate([labels[idx] for idx in tests.values()])
+    cm = confusion_matrix(y_all, np.concatenate(list(probs.values())) >= threshold)
     result["confusion_matrix"] = cm.tolist()
-    plot_confusion(cm, run_dir / "confusion.png", f"{name} test (MRL+CEW), t={threshold}")
+    suffix = "_clahe" if use_clahe else ""
+    plot_confusion(cm, run_dir / f"confusion{suffix}.png", f"{name} test ({'+'.join(tests).upper()}), t={threshold}")
     result["latency_ms_cpu"] = latency(model, size)
 
-    (run_dir / "metrics.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    write_report(result, run_dir / "report.md")
+    # per-image test probabilities: used by aggregate.py for bootstrap confidence intervals over people
+    np.savez(run_dir / f"test_probs{suffix}.npz", **{f"{d}_p": probs[d] for d in tests},
+             **{f"{d}_y": labels[idx] for d, idx in tests.items()},
+             **{f"{d}_group": meta["subject"].to_numpy()[idx].astype(str) for d, idx in tests.items()},
+             **{f"{d}_{k}_p": corrupted_probs[k][bounds[i]:bounds[i + 1]]
+                for i, d in enumerate(tests) for k in ("very_dark", "dark")})
+    (run_dir / f"metrics{suffix}.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    write_report(result, run_dir / f"report{suffix}.md")
     return result
 
 
@@ -140,30 +166,35 @@ def fmt(m):
 
 def write_report(r, path):
     lines = [f"# Test report: {r['run']} ({r['model']}, {r['parameters']:,} params, input {r['input_size']})", "",
-             f"Decision threshold (tuned on validation): {r['threshold']}" + ("  · flip TTA" if r["tta"] else ""), "",
+             f"Decision threshold (tuned on validation): {r['threshold']}" + ("  · flip TTA" if r["tta"] else "")
+             + ("  · CLAHE at inference" if r.get("clahe_inference") else ""), "",
              "| Test set | Images | Accuracy | Precision | Recall | F1 | AUC |", "|---|---|---|---|---|---|---|"]
     for d, m in r["datasets"].items():
         lines.append(f"| **{d.upper()}** | " + fmt(m) + " |")
     for label, m in r["by_group"].items():
         lines.append(f"| MRL · {label} | " + fmt(m) + " |")
-    lines += ["", "## Robustness (F1, mean of MRL and CEW test sets under each condition)", "",
+    lines += ["", f"Mean F1 over test datasets: **{r['mean_f1']:.4f}**", "",
+              "## Robustness A - corruption families also used by training augmentation (F1, mean over datasets)", "",
               "| " + " | ".join(CORRUPTIONS) + " | mean (non-clean) |", "|" + "---|" * (len(CORRUPTIONS) + 1),
               "| " + " | ".join(f"{r['robustness'][k]:.4f}" for k in CORRUPTIONS) + f" | **{r['robustness_mean']:.4f}** |", "",
-              f"CPU latency per frame (2 eyes): {r['latency_ms_cpu']:.2f} ms", "",
-              f"Confusion matrix (MRL+CEW test; rows true open/closed, columns predicted): {r['confusion_matrix']}"]
+              "## Robustness B - held-out corruptions (never produced by training augmentation)", "",
+              "| " + " | ".join(HELDOUT) + " | mean |", "|" + "---|" * (len(HELDOUT) + 1),
+              "| " + " | ".join(f"{r['heldout'][k]:.4f}" for k in HELDOUT) + f" | **{r['heldout_mean']:.4f}** |", "",
+              f"CPU latency per frame (2 eyes, PyTorch, 4 threads): {r['latency_ms_cpu']:.2f} ms", "",
+              f"Confusion matrix (all test sets; rows true open/closed, columns predicted): {r['confusion_matrix']}"]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def comparison_table(results):
-    head = ["Run", "Model", "Params", "MRL F1", "CEW F1", "Good light", "Glasses"] + [k for k in CORRUPTIONS if k != "clean"] + ["Robust mean", "CPU ms"]
+    head = ["Run", "Model", "Params", "MRL F1", "CEW F1", "RT-BENE F1", "Mean F1", "dark", "very_dark", "glare",
+            "Robust A", "Held-out B", "CPU ms"]
     rows = []
     for r in results:
-        cew = r["datasets"].get("cew", {}).get("f1", float("nan"))
-        rows.append([r["run"], r["model"], f"{r['parameters'] / 1e6:.2f}M", f"{r['datasets']['mrl']['f1']:.4f}", f"{cew:.4f}",
-                     f"{r['by_group'].get('good light', {}).get('f1', float('nan')):.4f}",
-                     f"{r['by_group'].get('glasses', {}).get('f1', float('nan')):.4f}"]
-                    + [f"{r['robustness'][k]:.3f}" for k in CORRUPTIONS if k != "clean"]
-                    + [f"{r['robustness_mean']:.4f}", f"{r['latency_ms_cpu']:.1f}"])
+        f1 = {d: r["datasets"].get(d, {}).get("f1", float("nan")) for d in TEST_DOMAINS}
+        rows.append([r["run"] + (" +CLAHE" if r.get("clahe_inference") else ""), r["model"], f"{r['parameters'] / 1e6:.2f}M",
+                     f"{f1['mrl']:.4f}", f"{f1['cew']:.4f}", f"{f1['rtbene']:.4f}", f"{r['mean_f1']:.4f}",
+                     f"{r['robustness']['dark']:.3f}", f"{r['robustness']['very_dark']:.3f}", f"{r['robustness']['glare']:.3f}",
+                     f"{r['robustness_mean']:.4f}", f"{r['heldout_mean']:.4f}", f"{r['latency_ms_cpu']:.1f}"])
     return head, rows
 
 
@@ -171,6 +202,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run", action="append", required=True, help="run folder under runs/ (repeatable)")
     ap.add_argument("--tta", action="store_true", help="average predictions of the image and its mirror")
+    ap.add_argument("--clahe", action="store_true", help="apply CLAHE to every test crop (after the corruption)")
+    ap.add_argument("--out", default="comparison.md", help="comparison table file name under runs/")
     args = ap.parse_args()
 
     images, meta = load_processed()
@@ -180,7 +213,7 @@ def main():
     results = []
     for name in args.run:
         print(f"Evaluating {name} ...")
-        results.append(evaluate_run(name, images_gpu, meta, labels, args.tta))
+        results.append(evaluate_run(name, images_gpu, meta, labels, args.tta, args.clahe))
 
     for r in results:
         print("=" * 96)
@@ -200,13 +233,13 @@ def main():
         head, rows = comparison_table(results)
         md = ["# Model comparison (test sets, unseen people)", "", "| " + " | ".join(head) + " |",
               "|" + "---|" * len(head)] + ["| " + " | ".join(row) + " |" for row in rows]
-        (RUNS / "comparison.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+        (RUNS / args.out).write_text("\n".join(md) + "\n", encoding="utf-8")
         widths = [max(len(h), *(len(row[i]) for row in rows)) for i, h in enumerate(head)]
         print("Comparison")
         print(" | ".join(h.ljust(w) for h, w in zip(head, widths)))
         for row in rows:
             print(" | ".join(c.ljust(w) for c, w in zip(row, widths)))
-        print(f"\nsaved: {RUNS / 'comparison.md'}")
+        print(f"\nsaved: {RUNS / args.out}")
 
 
 if __name__ == "__main__":

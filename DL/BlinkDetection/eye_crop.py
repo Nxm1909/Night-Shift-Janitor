@@ -4,6 +4,7 @@ MediaPipe is only used to locate the eyes; the open/closed decision comes from o
 EAR (eye aspect ratio) and MediaPipe's eyeBlink blendshape are computed alongside as baselines.
 """
 import os
+import time
 
 os.environ.setdefault("GLOG_minloglevel", "2")
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
@@ -35,6 +36,7 @@ class EyeObservation:
     ear: float = float("nan")          # mean eye aspect ratio of both eyes
     blend: float = float("nan")        # mean MediaPipe eyeBlink score of both eyes (0 open .. 1 closed)
     squint: float = float("nan")       # mean MediaPipe eyeSquint score (narrowed but open eyes)
+    smile: float = float("nan")        # mean MediaPipe mouthSmile score (a broad smile narrows the eyes)
     yaw: float = 0.0                   # head turn left/right in degrees (0 = facing the camera)
     pitch: float = 0.0                 # head tilt up/down in degrees
     landmarks: np.ndarray = None       # [478, 2] pixel coordinates
@@ -91,12 +93,15 @@ class EyeCropper:
         self.crop_scale = crop_scale
         self.crop_size = crop_size
         self._last_ts = -1
+        self.last_landmarks_ms = 0.0
 
     def process(self, frame_bgr, timestamp_ms):
         ts = max(int(timestamp_ms), self._last_ts + 1)   # VIDEO mode needs strictly increasing timestamps
         self._last_ts = ts
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        t0 = time.perf_counter()
         result = self.landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ts)
+        self.last_landmarks_ms = (time.perf_counter() - t0) * 1000
         if not result.face_landmarks:
             return EyeObservation(face=False)
 
@@ -125,6 +130,8 @@ class EyeCropper:
             squints.append(blend_scores.get(eye["blend"].replace("Blink", "Squint"), float("nan")))
         return EyeObservation(face=True, crops=np.stack(crops), quads=quads, ear=float(np.mean(ears)),
                               blend=float(np.mean(blends)), squint=float(np.mean(squints)),
+                              smile=float(np.mean([blend_scores.get(k, float("nan"))
+                                                   for k in ("mouthSmileLeft", "mouthSmileRight")])),
                               yaw=yaw, pitch=pitch, landmarks=lm)
 
     def close(self):

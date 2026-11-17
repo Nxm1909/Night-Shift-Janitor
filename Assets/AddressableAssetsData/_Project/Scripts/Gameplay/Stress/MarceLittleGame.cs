@@ -57,7 +57,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool IsAngry => classroomEncounter != null ? classroomEncounter.IsAngry : _state.angry;
         public bool IsComplete => classroomEncounter != null ? classroomEncounter.IsComplete : _state.completed;
         public bool IsActive => classroomEncounter != null ? classroomEncounter.IsActive : _state.started && !_state.completed && !_state.sad;
-        public bool IsCloudAbnormalActive => _state.cloudTriggered && _state.angry;
+        public bool IsCloudAbnormalActive => classroomEncounter != null ? classroomEncounter.IsAngry : _state.cloudTriggered && _state.angry;
         public int SuccessCount => _state.successes;
         public int MissCount => _state.misses;
         public int VisibleCount => _state.visibleIndices.Count;
@@ -258,10 +258,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             rejectionReason = null;
             if (classroomEncounter != null)
-            {
-                if (active) rejectionReason = "The classroom introduction has no angry Marce encounter.";
-                return !active;
-            }
+                return classroomEncounter.SetCloudAbnormalActive(active, out rejectionReason);
             if (!active)
             {
                 ResetEncounter();

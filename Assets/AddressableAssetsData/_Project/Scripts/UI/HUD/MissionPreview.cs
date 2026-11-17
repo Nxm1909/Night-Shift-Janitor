@@ -23,8 +23,25 @@ namespace NightShiftJanitor.UI
         [SerializeField] private PushableCart shiftCart;
         [SerializeField] private ShiftNotebook shiftReturnPoint;
         [SerializeField, Min(0.1f)] private float cartReturnRadius = 10f;
+        [Header("Shift Pay")]
+        [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
+        [SerializeField, Min(0)] private int shiftWage = 150000;
+        [Tooltip("Share of the maximum stress removed when a shift is handed in.")]
+        [SerializeField, Range(0f, 1f)] private float shiftStressRelief = 0.3f;
 
         private readonly List<TMP_Text> objectiveTexts = new List<TMP_Text>();
+
+        /// <summary>Escaping The Thing ends the night: the shift can be handed in without the tasks or the cart.</summary>
+        private static bool EscapedTheThingToday
+        {
+            get
+            {
+                RunSaveData run = PlayerDataManager.Instance?.Data?.run;
+                return run != null && run.theThingEscapedDay > 0 && run.theThingEscapedDay == run.currentDay;
+            }
+        }
+
+        private bool CanEndShift => EscapedTheThingToday || (missionSystem != null && missionSystem.AreAllObjectivesCompleted);
         public bool IsOpen => previewPanel != null && previewPanel.activeSelf;
 
         private void Awake()
@@ -90,7 +107,7 @@ namespace NightShiftJanitor.UI
             missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
 
             RefreshObjectiveTexts();
-            if (missionSystem != null && missionSystem.AreAllObjectivesCompleted) ShowEndShiftButton();
+            if (CanEndShift) ShowEndShiftButton();
             previewPanel.SetActive(true);
             PlayerInputs.Instance?.SwitchUIActionMap();
         }
@@ -163,8 +180,9 @@ namespace NightShiftJanitor.UI
 
         private void EndShift()
         {
-            if (missionSystem != null && !missionSystem.AreAllObjectivesCompleted) return;
-            if (shiftReturnPoint != null && (shiftCart == null ||
+            bool escaped = EscapedTheThingToday;
+            if (!escaped && missionSystem != null && !missionSystem.AreAllObjectivesCompleted) return;
+            if (!escaped && shiftReturnPoint != null && (shiftCart == null ||
                 (shiftCart.Center - shiftReturnPoint.transform.position).sqrMagnitude > cartReturnRadius * cartReturnRadius))
             {
                 PlayerDialogueUI.Show(NightShiftJanitor.Localization.GameLocalization.Pair(
@@ -181,7 +199,27 @@ namespace NightShiftJanitor.UI
             }
 
             Close();
+            // Pay and rest before the shift ends, so the end-of-day panel and the day checkpoint include both.
+            PayShift();
             shiftTimeManager.EndShift();
+        }
+
+        private void PayShift()
+        {
+            if (shiftWage > 0)
+            {
+                var economy = NightShiftJanitor.Gameplay.Economy.EconomySystem.Instance;
+                if (economy != null) economy.AddMoney(shiftWage, "Shift wage");
+                else if (PlayerDataManager.Instance?.Data?.economy != null)
+                    PlayerDataManager.Instance.Data.economy.money += shiftWage;
+            }
+
+            var stress = FindFirstObjectByType<NightShiftJanitor.Gameplay.Stress.StressSystem>();
+            if (stress != null && stress.IsReady && shiftStressRelief > 0f)
+            {
+                int relief = Mathf.RoundToInt(stress.MaximumStress * shiftStressRelief);
+                stress.SetStress(Mathf.Max(0, stress.CurrentStress - relief), this);
+            }
         }
     }
 }

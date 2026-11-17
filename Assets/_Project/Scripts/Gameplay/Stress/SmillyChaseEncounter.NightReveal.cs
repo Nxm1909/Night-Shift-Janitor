@@ -200,10 +200,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         private IEnumerator PlayNightReveal(Vector3 hall, Vector3[] hallRoute, ClassroomHidingDoor door,
             Vector3[] escapeRoute, Vector3 departure)
         {
+            SpawnWarningNote(door);
             player.GetComponent<PlayerInteraction>()?.CancelCurrentInteraction();
             player.LockScriptedControls(this, blockInteraction: true);
             stress.LockIncreases(this);
             abnormalDirector?.TryReserveExternalEncounter(this);
+            SetThreatHud(MissionHUD.ThreatStage.TheThing);
 
             if (playerCamera != null && introductionCamera != null)
             {
@@ -233,6 +235,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void UpdateNightHeartbeat()
         {
+            UpdateHeartbeatProximity();
             if (!IsActive || !HasNightHunterInArea)
             {
                 if (_nightRevealHeartbeatAudio != null && _nightRevealHeartbeatAudio.isPlaying)
@@ -390,6 +393,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             var path = new NavMeshPath();
             foreach (var candidate in _classroomDoors)
             {
+                if (candidate.IsBlockedInside) continue;
                 Vector3 outside = candidate.TransitPoint(false, _playerBody.radius);
                 outside.y = hall.y;
                 if (!NavMesh.SamplePosition(outside, out var approach, 1.5f, HuntFilter) ||
@@ -426,10 +430,18 @@ namespace NightShiftJanitor.Gameplay.Stress
 
                 Vector3 outside = door.TransitPoint(false, _playerBody.radius);
                 yield return RunRevealLeg(outside, true);
-                yield return door.SwingBoth(true, 0.3f);
+                if (eyes != null) eyes.localPosition = eyeHome;
+                // Look at the door, open it, go in, turn round and close it, then back away from it.
+                // The Thing keeps coming (a little slower) so the gap stays the same as before.
+                System.Action keepComing = () => UpdateNightHunterMotion(true, 5f);
+                yield return TurnPlayerToward(door.Inward, 0.3f, keepComing);
+                yield return Ticking(door.SwingBoth(true, 0.45f), keepComing);
                 Vector3 inside = door.TransitPoint(true, _playerBody.radius);
                 yield return RunRevealLeg(inside, false);
-                yield return door.SwingBoth(false, 0.3f);
+                if (eyes != null) eyes.localPosition = eyeHome;
+                yield return TurnPlayerToward(-door.Inward, 0.35f, keepComing);
+                yield return Ticking(door.SwingBoth(false, 0.35f), keepComing);
+                yield return Ticking(WalkTo(StancePoint(door)), keepComing);
             }
             finally
             {
