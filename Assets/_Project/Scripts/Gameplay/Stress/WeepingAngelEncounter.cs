@@ -26,7 +26,24 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     [SerializeField] private AudioSource footsteps;
     [SerializeField] private Light killFill;
     [SerializeField, Min(.01f)] private float blinkSeconds = .15f;
+    [Header("Audio")]
+    [Tooltip("High-pitched scream when it appears during the night hunt. Empty = The Thing's scream, pitched up.")]
+    [SerializeField] private AudioClip spawnScream;
+    [SerializeField, Range(0f, 1f)] private float spawnScreamVolume = 1f;
+    [SerializeField, Range(1f, 3f)] private float fallbackScreamPitch = 1.75f;
+    [Tooltip("Played when the bite lands. Empty = The Thing's kill sound.")]
+    [SerializeField] private AudioClip killSfx;
+    [SerializeField, Range(0f, 1f)] private float killSfxVolume = 1f;
+    [Header("Night Hunt")]
+    [Tooltip("Hunting unseen this long without getting closer (a ledge, a dead end) makes it reappear elsewhere, out of sight.")]
+    [SerializeField, Min(0.5f)] private float stuckRelocateSeconds = 3f;
+    [SerializeField] private Vector2 relocateDistance = new(9f, 18f);
+    private float _nextRelocateAttempt;
     private FlashlightHeldVisual _flashlight;
+    private AudioSource _sfx;
+    private AudioClip _fallbackScream;
+    private AudioClip _fallbackKill;
+    private bool _huntMode;
     private bool[] _lightStates;
     private bool _flashlightWasOn;
     private bool _active;
@@ -43,14 +60,177 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private Coroutine _warningRoutine;
     private bool _blackout;
     public bool IsActive => _active;
+    public bool IsHuntActive => _active && _huntMode;
+    public bool IsKilling => _active && brain != null && brain.IsKilling;
+    public Transform Body => brain != null ? brain.transform : null;
+    public int AgentTypeId => brain != null && brain.TryGetComponent(out NavMeshAgent agent) ? agent.agentTypeID : 0;
 
     private void Start()
     {
         if (brain == null) return;
         brain.onKill.AddListener(BeginKill);
+        brain.onBite.AddListener(PlayKillSfx);
         brain.onBlackout.AddListener(Blackout);
         brain.onFinished.AddListener(FinishKill);
         brain.gameObject.SetActive(false);
+    }
+
+    /// <summary>Sounds borrowed from The Thing when this encounter has none of its own.</summary>
+    public void SetFallbackAudio(AudioClip scream, AudioClip kill)
+    {
+        _fallbackScream = scream;
+        _fallbackKill = kill;
+    }
+
+    /// <summary>
+    /// Night-hunt spawn: no flashlight requirement, no hallway-light takeover and no warning blink.
+    /// It appears at <paramref name="position"/> with a scream and starts stalking at once.
+    /// </summary>
+    public bool TrySpawnForHunt(Vector3 position, Transform otherHunter, out string reason)
+    {
+        reason = null;
+        if (_active) { reason = "The Snatcher is already active."; return false; }
+        if (!Application.isPlaying || brain == null || player == null || playerCamera == null || inventory == null ||
+            stress == null || fader == null || bootstrapper == null || shift == null)
+        { reason = "Required encounter scene references are missing."; return false; }
+        if (stress.CurrentLevel == StressLevel.Fainted) { reason = "Player is already defeated."; return false; }
+        var agent = brain.GetComponent<NavMeshAgent>();
+        if (agent == null || brain.animator == null) { reason = "Snatcher animator or agent is missing."; return false; }
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        if (!NavMesh.SamplePosition(position, out var spawn, 4f, filter))
+        { reason = "No Snatcher navigation near the spawn point."; return false; }
+
+        Vector3 facing = Vector3.ProjectOnPlane(player.transform.position - spawn.position, Vector3.up);
+        _huntMode = true;
+        _lightStates = null;
+        _flashlight = CurrentFlashlight();
+        brain.player = player.transform;
+        brain.playerCamera = playerCamera;
+        brain.observationLight = _flashlight != null ? _flashlight.BeamLight : null;
+        brain.flankAvoid = otherHunter;
+        brain.speedMultiplier = 1f;
+        brain.transform.SetPositionAndRotation(spawn.position,
+            facing.sqrMagnitude > 0.01f ? Quaternion.LookRotation(facing) : brain.transform.rotation);
+        brain.gameObject.SetActive(true);
+        agent.enabled = true;
+        if (!agent.Warp(spawn.position) || !agent.isOnNavMesh)
+        {
+            agent.enabled = false;
+            brain.gameObject.SetActive(false);
+            _huntMode = false;
+            reason = "Could not place the Snatcher on navigation.";
+            return false;
+        }
+
+        _active = true;
+        _warning = false;
+        brain.BeginEncounter();
+        PlayScream();
+        return true;
+    }
+
+    public void SetSpeedMultiplier(float multiplier)
+    {
+        if (brain != null) brain.speedMultiplier = Mathf.Max(0.1f, multiplier);
+    }
+
+    /// <summary>While true it keeps hunting but cannot start a kill (the player is in a door animation).</summary>
+    public void SetCatchHeld(bool held)
+    {
+        if (brain != null) brain.holdCatch = held;
+    }
+
+    /// <summary>
+    /// Stuck on a ledge or a dead end while unseen: it reappears on floor that does reach the player, behind or
+    /// beside them and never in view, like it simply found another way round.
+    /// </summary>
+    private void RelocateIfStuck()
+    {
+        if (brain.StuckSeconds < stuckRelocateSeconds || Time.time < _nextRelocateAttempt || brain.IsKilling) return;
+        _nextRelocateAttempt = Time.time + 1f;
+        var agent = brain.GetComponent<NavMeshAgent>();
+        if (agent == null || !agent.enabled) return;
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        if (!NavMesh.SamplePosition(player.transform.position, out var playerFloor, 2f, filter)) return;
+
+        var path = new NavMeshPath();
+        Vector3 back = -Vector3.ProjectOnPlane(playerCamera.transform.forward, Vector3.up).normalized;
+        if (back.sqrMagnitude < 0.01f) back = -player.transform.forward;
+        float near = Mathf.Min(relocateDistance.x, relocateDistance.y);
+        float far = Mathf.Max(relocateDistance.x, relocateDistance.y);
+        for (int i = 0; i < 40; i++)
+        {
+            // Behind the player first, then anywhere around them.
+            float angle = i < 20 ? Random.Range(-70f, 70f) : Random.Range(0f, 360f);
+            Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * back;
+            Vector3 point = playerFloor.position + direction * Random.Range(near, far);
+            if (!NavMesh.SamplePosition(point, out var hit, 2.5f, filter) ||
+                Mathf.Abs(hit.position.y - playerFloor.position.y) > 1.5f ||
+                Vector3.ProjectOnPlane(hit.position - playerFloor.position, Vector3.up).sqrMagnitude < near * near * 0.6f ||
+                InPlayerView(hit.position) ||
+                !NavMesh.CalculatePath(hit.position, playerFloor.position, filter, path) ||
+                path.status != NavMeshPathStatus.PathComplete)
+                continue;
+
+            Vector3 facing = Vector3.ProjectOnPlane(playerFloor.position - hit.position, Vector3.up);
+            if (!agent.Warp(hit.position)) continue;
+            if (facing.sqrMagnitude > 0.01f) brain.transform.rotation = Quaternion.LookRotation(facing);
+            agent.ResetPath();
+            return;
+        }
+    }
+
+    private bool InPlayerView(Vector3 floorPoint)
+    {
+        Vector3 eye = playerCamera.transform.position;
+        for (float height = 0.4f; height <= 2.2f; height += 0.9f)
+        {
+            Vector3 point = floorPoint + Vector3.up * height;
+            Vector3 viewport = playerCamera.WorldToViewportPoint(point);
+            if (viewport.z <= 0f || viewport.x < -0.1f || viewport.x > 1.1f || viewport.y < -0.1f || viewport.y > 1.1f)
+                continue;
+            if (!Physics.Linecast(eye, point, brain.occluders, QueryTriggerInteraction.Ignore)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Ends a night-hunt Snatcher (escape, capture by The Thing, shift reset). Manual tests are left alone.</summary>
+    public void StopHunt()
+    {
+        if (_huntMode) StopEncounter();
+    }
+
+    private FlashlightHeldVisual CurrentFlashlight() => inventory != null && inventory.ActiveHeldVisual != null
+        ? inventory.ActiveHeldVisual.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
+
+    private AudioSource Sfx
+    {
+        get
+        {
+            if (_sfx != null) return _sfx;
+            _sfx = gameObject.AddComponent<AudioSource>();
+            _sfx.playOnAwake = false;
+            _sfx.spatialBlend = 0f;
+            _sfx.priority = 8;
+            return _sfx;
+        }
+    }
+
+    private void PlayScream()
+    {
+        AudioClip clip = spawnScream != null ? spawnScream : _fallbackScream;
+        if (clip == null) return;
+        // One-shots share the source pitch; the scream is the only sound this source plays before the kill.
+        Sfx.pitch = spawnScream != null ? 1f : fallbackScreamPitch;
+        Sfx.PlayOneShot(clip, spawnScreamVolume);
+    }
+
+    private void PlayKillSfx()
+    {
+        AudioClip clip = killSfx != null ? killSfx : _fallbackKill;
+        if (clip == null) return;
+        Sfx.pitch = 1f;
+        Sfx.PlayOneShot(clip, killSfxVolume);
     }
 
     [ContextMenu("Start Weeping Angel Test")]
@@ -138,7 +318,14 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             (stress.CurrentLevel == StressLevel.Fainted && !brain.IsKilling)) { StopEncounter(); return; }
         bool paused = bootstrapper.IsGameplayPaused || Time.timeScale <= 0f;
         brain.SetPaused(paused);
-        if (!_warning)
+        if (_huntMode)
+        {
+            // The player may equip or drop the flashlight at any time during the hunt.
+            _flashlight = CurrentFlashlight();
+            brain.observationLight = _flashlight != null ? _flashlight.BeamLight : null;
+            if (!paused) RelocateIfStuck();
+        }
+        else if (!_warning)
         {
             foreach (var light in hallwayLights) if (light != null && light.LightsOn) light.SetLights(false);
             brain.observationLight = _flashlight != null && inventory.ActiveHeldVisual != null &&
@@ -183,7 +370,10 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private void FinishKill()
     {
         StopEncounter();
-        stress.SetStress(stress.MaximumStress, this);
+        // The Thing locks stress increases while it chases; SetStress was silently refused then and the player
+        // survived the bite.
+        if (!stress.ForceStress(stress.MaximumStress, this) && stress.CurrentLevel != StressLevel.Fainted)
+            Debug.LogWarning("[Weeping Angel] The kill could not raise stress to the maximum.", this);
     }
 
     private void StopEncounter()
@@ -194,11 +384,19 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         if (_warningRoutine != null) StopCoroutine(_warningRoutine);
         _warningRoutine = null;
         _warning = false;
-        if (brain != null) { brain.ResetEncounter(); brain.gameObject.SetActive(false); }
+        if (brain != null)
+        {
+            brain.ResetEncounter();
+            brain.flankAvoid = null;
+            brain.speedMultiplier = 1f;
+            brain.gameObject.SetActive(false);
+        }
         if (footsteps != null) footsteps.Stop();
         if (_lightStates != null)
             for (int i = 0; i < hallwayLights.Length; i++) if (hallwayLights[i] != null) hallwayLights[i].SetLights(_lightStates[i]);
-        if (_flashlight != null) _flashlight.SetLit(_flashlightWasOn);
+        if (_flashlight != null && !_huntMode) _flashlight.SetLit(_flashlightWasOn);
+        _lightStates = null;
+        _huntMode = false;
         if (_ownsControls)
         {
             playerCamera.transform.localPosition = _cameraLocalPosition;
@@ -219,6 +417,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     {
         if (brain == null) return;
         brain.onKill.RemoveListener(BeginKill);
+        brain.onBite.RemoveListener(PlayKillSfx);
         brain.onBlackout.RemoveListener(Blackout);
         brain.onFinished.RemoveListener(FinishKill);
     }

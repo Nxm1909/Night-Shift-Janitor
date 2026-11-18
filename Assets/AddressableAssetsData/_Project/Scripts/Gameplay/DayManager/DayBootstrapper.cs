@@ -82,6 +82,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private Coroutine _resumeRoutine;
         private bool _ownsMenuCamera;
         private bool _gameplayCameraWasEnabled;
+        private AudioListener _menuListener;
+        private AudioListener _gameplayListener;
+        private bool _menuListenerWasEnabled;
+        private bool _gameplayListenerWasEnabled;
         private Canvas[] _hiddenGameplayCanvases;
         private bool[] _gameplayCanvasStates;
         private readonly List<IThreatSlowPauseParticipant> _threatSlowPauseParticipants = new();
@@ -176,6 +180,15 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 gameplayCamera.enabled = false;
                 menuCamera.enabled = true;
                 _ownsMenuCamera = true;
+                // A disabled Camera does not disable its AudioListener. Listen from the title
+                // camera so the spatial elevator song is heard from the menu viewpoint.
+                _gameplayListener = gameplayCamera.GetComponent<AudioListener>();
+                _gameplayListenerWasEnabled = _gameplayListener != null && _gameplayListener.enabled;
+                _menuListener = menuCamera.GetComponent<AudioListener>();
+                _menuListenerWasEnabled = _menuListener != null && _menuListener.enabled;
+                if (_menuListener == null) _menuListener = menuCamera.gameObject.AddComponent<AudioListener>();
+                if (_gameplayListener != null) _gameplayListener.enabled = false;
+                _menuListener.enabled = true;
                 var hud = GameObject.Find("-------------UI-------------/HUD");
                 var timer = GameObject.Find("-------------UI-------------/TimerUI");
                 _hiddenGameplayCanvases = new[] { hud != null ? hud.GetComponent<Canvas>() : null, timer != null ? timer.GetComponent<Canvas>() : null };
@@ -249,7 +262,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 }
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
-                _menu?.ShowGameOver(_stressEffects.GameOverHint);
+                if (_menu != null)
+                {
+                    _menu.ShowGameOver(_stressEffects.GameOverHint);
+                    _stressEffects.HandOffGameOverToMenu();
+                }
             }
         }
 
@@ -379,6 +396,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void ReleaseMenuCamera()
         {
             if (!_ownsMenuCamera) return;
+            if (_menuListener != null) _menuListener.enabled = _menuListenerWasEnabled;
+            if (_gameplayListener != null) _gameplayListener.enabled = _gameplayListenerWasEnabled;
             if (menuCamera != null) menuCamera.enabled = false;
             if (gameplayCamera != null) gameplayCamera.enabled = _gameplayCameraWasEnabled;
             if (_hiddenGameplayCanvases != null)

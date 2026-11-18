@@ -23,6 +23,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         [Tooltip("Matching reference point on both cabin floors. Passenger offsets are measured in world units.")]
         [SerializeField] private Transform cabinAnchor;
+        [SerializeField] private bool fitArrivalToCabin;
 
         [Header("Doors")]
         [Tooltip("Door controller of THIS elevator. Auto-found on this object or its parents if left empty.")]
@@ -222,6 +223,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Transform sourceAnchor = CabinAnchor;
             Transform targetAnchor = destinationElevator.CabinAnchor;
             Quaternion cabinRotation = targetAnchor.rotation * Quaternion.Inverse(sourceAnchor.rotation);
+            Vector3 adjustment = destinationElevator.GetArrivalAdjustment(passengers, sourceAnchor, cabinRotation);
 
             foreach (Transform passenger in passengers)
             {
@@ -230,7 +232,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                     continue;
                 }
 
-                Vector3 targetPosition = targetAnchor.position + cabinRotation * (passenger.position - sourceAnchor.position);
+                Vector3 targetPosition = targetAnchor.position + cabinRotation * (passenger.position - sourceAnchor.position) + adjustment;
                 MovePassenger(passenger, targetPosition, cabinRotation);
             }
 
@@ -244,6 +246,59 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         }
 
         private Transform CabinAnchor => cabinAnchor != null ? cabinAnchor : transform;
+
+        private Vector3 GetArrivalAdjustment(List<Transform> passengers, Transform sourceAnchor, Quaternion rotation)
+        {
+            if (!fitArrivalToCabin || !TryGetCabinBounds(out Bounds cabin)) return Vector3.zero;
+            var cart = passengers.Find(passenger => passenger != null && passenger.TryGetComponent<PushableCart>(out _));
+            if (cart == null) return Vector3.zero;
+
+            var body = cart.GetComponent<Rigidbody>();
+            Bounds footprint = default;
+            bool found = false;
+            foreach (var collider in cart.GetComponentsInChildren<Collider>())
+            {
+                if (!collider.enabled || collider.isTrigger || collider.attachedRigidbody != body) continue;
+                var projected = ProjectArrivalBounds(collider.bounds, sourceAnchor.position, rotation);
+                if (!found) footprint = projected;
+                else footprint.Encapsulate(projected);
+                found = true;
+            }
+            if (!found) return Vector3.zero;
+
+            // Keep everyone together when shifting the cart away from a cabin wall.
+            const float totalMargin = 0.16f;
+            Bounds party = footprint;
+            foreach (var passenger in passengers)
+            {
+                if (passenger != null && passenger.TryGetComponent<CharacterController>(out var controller))
+                    party.Encapsulate(ProjectArrivalBounds(controller.bounds, sourceAnchor.position, rotation));
+            }
+            if (party.size.x <= cabin.size.x - totalMargin && party.size.z <= cabin.size.z - totalMargin)
+                footprint = party;
+            return new Vector3(FitOffset(cabin.min.x, cabin.max.x, footprint.min.x, footprint.max.x), 0f,
+                FitOffset(cabin.min.z, cabin.max.z, footprint.min.z, footprint.max.z));
+        }
+
+        private Bounds ProjectArrivalBounds(Bounds bounds, Vector3 sourcePosition, Quaternion rotation)
+        {
+            Vector3 center = CabinAnchor.position + rotation * (bounds.center - sourcePosition);
+            Vector3 extent = bounds.extents;
+            Vector3 worldExtent = Abs(rotation * (Vector3.right * extent.x)) +
+                Abs(rotation * (Vector3.up * extent.y)) + Abs(rotation * (Vector3.forward * extent.z));
+            return new Bounds(center, worldExtent * 2f);
+        }
+
+        private static Vector3 Abs(Vector3 vector) =>
+            new Vector3(Mathf.Abs(vector.x), Mathf.Abs(vector.y), Mathf.Abs(vector.z));
+
+        private static float FitOffset(float cabinMin, float cabinMax, float passengerMin, float passengerMax)
+        {
+            const float margin = 0.08f;
+            float minimum = cabinMin + margin - passengerMin;
+            float maximum = cabinMax - margin - passengerMax;
+            return minimum <= maximum ? Mathf.Clamp(0f, minimum, maximum) : (minimum + maximum) * 0.5f;
+        }
 
         private void OnTriggerEnter(Collider other)
         {

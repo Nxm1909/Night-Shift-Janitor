@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace NightShiftJanitor.Gameplay.Items
 {
@@ -8,14 +7,12 @@ namespace NightShiftJanitor.Gameplay.Items
     {
         [SerializeField] private Light flashlight;
         [SerializeField] private bool startsOn;
+        [SerializeField] private LayerMask aimMask = Physics.DefaultRaycastLayers;
 
         public bool IsOn { get; private set; }
         public Light BeamLight => flashlight;
 
         private Camera _aimCamera;
-        private Light _floorFill;
-        private Vector3 _beamLocalPosition;
-        private Quaternion _beamLocalRotation;
 
         private void Awake()
         {
@@ -25,50 +22,46 @@ namespace NightShiftJanitor.Gameplay.Items
                 Debug.LogWarning($"{name} expects a Spot Light for its forward beam.", this);
             }
 
-            if (flashlight != null)
-            {
-                _beamLocalPosition = flashlight.transform.localPosition;
-                _beamLocalRotation = flashlight.transform.localRotation;
-                var fill = new GameObject("Flashlight Floor Fill");
-                fill.transform.SetParent(flashlight.transform, false);
-                _floorFill = fill.AddComponent<Light>();
-                _floorFill.type = LightType.Spot;
-                _floorFill.lightUnit = flashlight.lightUnit;
-                _floorFill.color = flashlight.color;
-                _floorFill.intensity = flashlight.intensity * 0.42f;
-                _floorFill.range = flashlight.range * 0.5f;
-                _floorFill.spotAngle = 80f;
-                _floorFill.innerSpotAngle = 48f;
-                _floorFill.shadows = LightShadows.None;
-                _floorFill.cullingMask = flashlight.cullingMask;
-                _floorFill.renderingLayerMask = flashlight.renderingLayerMask;
-            }
-
-            // The view model sits in front of the projection and must not shadow the scene.
-            foreach (Renderer renderer in GetComponentsInChildren<Renderer>(true))
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-
             SetLit(startsOn);
         }
 
         private void LateUpdate()
         {
-            if (IsOn && flashlight != null) AlignBeamToView();
-        }
-
-        private void AlignBeamToView()
-        {
-            if (_aimCamera == null) _aimCamera = Camera.main;
-            if (_aimCamera == null) return;
-
-            // Project from the viewing point to avoid parallax shadows from nearby walls and pillars.
-            Transform view = _aimCamera.transform;
-            flashlight.transform.SetPositionAndRotation(view.position, view.rotation);
-            if (_floorFill != null)
+            if (!IsOn || flashlight == null)
             {
-                // Overlap the lower edge of the main cone so shallow angles still light the floor.
-                Vector3 downBeam = Vector3.RotateTowards(view.forward, Vector3.down, 25f * Mathf.Deg2Rad, 0f);
-                _floorFill.transform.rotation = Quaternion.LookRotation(downBeam, view.up);
+                return;
+            }
+
+            _aimCamera ??= Camera.main;
+            if (_aimCamera == null)
+            {
+                return;
+            }
+
+            float range = flashlight.range;
+            Ray crosshairRay = _aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            Vector3 target = crosshairRay.GetPoint(range);
+            if (Physics.Raycast(crosshairRay, out RaycastHit crosshairHit, range, aimMask, QueryTriggerInteraction.Ignore))
+            {
+                target = crosshairHit.point;
+            }
+
+            Vector3 direction = target - flashlight.transform.position;
+            if (direction.sqrMagnitude <= 0.0001f)
+            {
+                return;
+            }
+
+            // Keep the beam from shining through a surface between its lens and the crosshair target.
+            if (Physics.Raycast(flashlight.transform.position, direction.normalized, out RaycastHit beamHit,
+                    direction.magnitude, aimMask, QueryTriggerInteraction.Ignore))
+            {
+                direction = beamHit.point - flashlight.transform.position;
+            }
+
+            if (direction.sqrMagnitude > 0.0001f)
+            {
+                flashlight.transform.rotation = Quaternion.LookRotation(direction, _aimCamera.transform.up);
             }
         }
 
@@ -85,11 +78,10 @@ namespace NightShiftJanitor.Gameplay.Items
         public void SetLit(bool value)
         {
             IsOn = value;
-            if (flashlight == null) return;
-            flashlight.enabled = value;
-            if (_floorFill != null) _floorFill.enabled = value;
-            if (value) AlignBeamToView();
-            else flashlight.transform.SetLocalPositionAndRotation(_beamLocalPosition, _beamLocalRotation);
+            if (flashlight != null)
+            {
+                flashlight.enabled = value;
+            }
         }
     }
 }

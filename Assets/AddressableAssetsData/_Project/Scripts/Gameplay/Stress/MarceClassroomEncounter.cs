@@ -77,6 +77,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _visitTimer;
         private float _offerTimer;
         private float _nextSpawnAttemptTime;
+        private AbnormalEventDirector _cloudDirector;
 
         private static RunSaveData Run => PlayerDataManager.Instance?.Data?.run;
         private int Day => bootstrapper != null ? bootstrapper.CurrentDay : (Run?.currentDay ?? 1);
@@ -90,6 +91,59 @@ namespace NightShiftJanitor.Gameplay.Stress
             shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS && !BlackoutStarted &&
             (bootstrapper == null || bootstrapper.IsGameplayActive) && stress != null &&
             stress.IsReady && stress.CurrentLevel != StressLevel.Fainted;
+
+        /// <summary>Cloud ON requests a rage scare; OFF dismisses an active rage visit.</summary>
+        public bool SetCloudAbnormalActive(bool active, out string rejectionReason)
+        {
+            rejectionReason = null;
+            if (!active)
+            {
+                if (IsAngry)
+                {
+                    HidePresentation();
+                    ScheduleNextVisit();
+                }
+                return true;
+            }
+            if (IsAngry) return true;
+            if (!IsPlayable)
+            {
+                rejectionReason = "Marce requires an active, unpaused shift and a ready player.";
+                return false;
+            }
+            if (!IsComplete || _stage != Stage.Complete || _conversation != null)
+            {
+                rejectionReason = "Finish the Marce introduction or current conversation first.";
+                return false;
+            }
+            if (rageMarce == null || normalMarce == null || InventorySystem.Instance == null)
+            {
+                rejectionReason = "Marce models or player inventory are unavailable.";
+                return false;
+            }
+            var chase = FindAnyObjectByType<SmillyChaseEncounter>();
+            if (chase != null && chase.IsActive)
+            {
+                rejectionReason = "Smilly chase is already active.";
+                return false;
+            }
+            var director = FindAnyObjectByType<AbnormalEventDirector>();
+            if (director != null && !director.TryReserveExternalEncounter(this, out rejectionReason))
+                return false;
+            if (!TryFindSpawn(InventorySystem.Instance.transform))
+            {
+                director?.ReleaseExternalEncounter(this);
+                rejectionReason = "No safe Marce spawn is available near the player.";
+                return false;
+            }
+            _cloudDirector = director;
+            _stage = Stage.Haunt;
+            _offerTimer = scareVisibleSeconds;
+            _visitTimer = Mathf.Max(0f, scareSpawnIntervalSeconds - scareVisibleSeconds);
+            SpawnMarce(rageMarce, true);
+            stress.SetStress(stress.CurrentStress + scareStress, this);
+            return true;
+        }
 
         public float HoldDuration => 0.35f;
         public string InteractionPrompt
@@ -606,6 +660,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void RemoveMarce()
         {
+            _cloudDirector?.ReleaseExternalEncounter(this);
+            _cloudDirector = null;
             if (_marce != null)
             {
                 _marce.SetActive(false);

@@ -286,6 +286,33 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(game.VisibleCount, Is.Zero);
         }
 
+        [Test]
+        public void CloudMarceUsesClassroomStateAndOffDismissesCurrentRage()
+        {
+            var classroom = root.AddComponent<MarceClassroomEncounter>();
+            Set(game, "classroomEncounter", classroom);
+            var stageField = typeof(MarceClassroomEncounter).GetField("_stage", BindingFlags.NonPublic | BindingFlags.Instance);
+            stageField.SetValue(classroom, System.Enum.Parse(stageField.FieldType, "Haunt"));
+            Assert.That(game.IsCloudAbnormalActive, Is.True);
+            Assert.That(game.SetCloudAbnormalActive(true, out _), Is.True);
+            Assert.That(game.SetCloudAbnormalActive(false, out _), Is.True);
+            Assert.That(game.IsCloudAbnormalActive, Is.False);
+            Assert.That(stageField.GetValue(classroom).ToString(), Is.EqualTo("Complete"));
+        }
+
+        [Test]
+        public void CloudMarceDoesNotSkipIntroductionAndOffLeavesItIntact()
+        {
+            var classroom = root.AddComponent<MarceClassroomEncounter>();
+            Set(game, "classroomEncounter", classroom);
+            Set(classroom, "shift", shift);
+            Set(classroom, "stress", stress);
+            Assert.That(game.SetCloudAbnormalActive(true, out string reason), Is.False);
+            Assert.That(reason, Does.Contain("introduction"));
+            Assert.That(game.SetCloudAbnormalActive(false, out _), Is.True);
+            Assert.That(classroom.CaptureSaveData("test").classroomStage, Is.Zero);
+        }
+
         private static void Set(object target, string field, object value) =>
             target.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).SetValue(target, value);
         private static void Invoke(object target, string method, params object[] arguments) =>

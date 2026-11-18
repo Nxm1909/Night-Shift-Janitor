@@ -24,6 +24,30 @@ from common import DEFAULT_ONNX, UDP_HOST, UDP_PORT
 from pipeline import BACKENDS, BlinkPipeline, open_camera
 
 
+class StageProfile:
+    """Collects per-frame stage timings and prints p50 / p95 every `period` seconds."""
+
+    def __init__(self, period):
+        self.period, self.rows, self.last = period, [], time.perf_counter()
+
+    def add(self, cam_ms, reading):
+        stage = reading.stage_ms or {}
+        self.rows.append({"camera": cam_ms, **stage, "pipeline": reading.process_ms,
+                          "frame": cam_ms + reading.process_ms, "face": float(reading.face)})
+        if time.perf_counter() - self.last < self.period:
+            return
+        import numpy as np
+        keys = [k for k in self.rows[0] if k != "face"]
+        parts = []
+        for k in keys:
+            v = np.array([r[k] for r in self.rows if k in r])
+            parts.append(f"{k} {np.percentile(v, 50):.1f}/{np.percentile(v, 95):.1f}")
+        coverage = 100 * np.mean([r["face"] for r in self.rows])
+        sys.stdout.write(f"\n[profile ms p50/p95, {len(self.rows)} frames, face {coverage:.0f}%] "
+                         + " | ".join(parts) + "\n")
+        self.rows, self.last = [], time.perf_counter()
+
+
 def send(sock, packet, target):
     """Fire-and-forget. On Windows a UDP send to a port nobody listens on (Unity not in Play mode yet)
     makes the next socket call raise ConnectionResetError; that must not stop the bridge."""
@@ -43,6 +67,8 @@ def main():
     ap.add_argument("--crop-scale", type=float)
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--tta", action="store_true", help="also classify the mirrored eye and average (slower)")
+    ap.add_argument("--profile", type=float, default=0, metavar="SECONDS",
+                    help="print p50 / p95 time of every pipeline stage every SECONDS (camera, MediaPipe, crop, model, ...)")
     args = ap.parse_args()
 
     pipe = BlinkPipeline(args.model, args.crop_scale, tta=args.tta)
@@ -57,18 +83,23 @@ def main():
     print("Start Play Mode in Unity. Ctrl+C to stop.\n")
 
     seq, frames, last_report = 0, 0, time.perf_counter()
+    profile = StageProfile(args.profile)
     try:
         while True:
+            t_cam = time.perf_counter()
             ok, frame = cap.read()
+            cam_ms = (time.perf_counter() - t_cam) * 1000
             if not ok:
                 print("\nCamera frame lost.")
                 break
             r = pipe.step(frame)
+            if args.profile:
+                profile.add(cam_ms, r)
             closed = bool(r.face and filt.closed)
             packet = {"seq": seq, "t": round(r.t, 3), "backend": args.backend, "face": bool(r.face),
                       "closed": closed, "held": bool(r.face and filt.held), "pose_ok": bool(r.reliable),
                       "p": round(r.p[args.backend], 3) if r.face else 0.0, "blinks": filt.blinks,
-                      "long_closures": filt.long_closures}
+                      "long_closures": filt.long_closures, "smile": round(filt.smile_level, 2) if r.face else 0.0}
             send(sock, packet, target)
             seq += 1
             frames += 1

@@ -1,5 +1,15 @@
 # Snatcher — Weeping Angel Animation Set (spec cho AI Agent / Unity)
 
+> Cập nhật 13/11/2026 — **dáng đi rình kiểu Therizinosaurus (Tempus Triad)**, thay dáng chạy người cũ:
+> - Hai loop cùng nhịp **1,3 s / chu kỳ** (2 bước), cùng pha chân: `WA_Hunt_Loop` (CALM: đứng cao gần thẳng, cổ dựng, đầu cúi nhìn xuống, tay dài rủ trước đùi, móng thõng, tay đung đưa trễ như con lắc) và `WA_Hunt_Feral` (FERAL: thân gập ~60°, cổ vươn, mặt khóa vào người chơi và nghiêng 27°, đầu giật lặt vặt, vai nhô, hai tay giơ ngang ngực vươn luân phiên, móng xòe co giật, gối khuỵu sâu, sải dài hơn).
+> - State `WA_Hunt_Loop` trong controller giờ là **BlendTree 1D theo float `Menace`** (0 = calm, 1 = feral). `WeepingAngelController` tăng `Menace` khi tới gần (≤ 4 m = 1, ≥ 14 m = 0, smoothstep; lên hết trong 1,2 s, về lại trong 3,5 s) và **chỉ cập nhật khi đang di chuyển không bị nhìn**, nên lúc bị nhìn nó đóng băng đúng mức hung dữ của khoảnh khắc đó.
+> - **Ảo giác chậm mà nhanh:** root vẫn chạy `huntSpeed` 9 m/s nhưng bước chân chỉ đi lùi 0,85–1,1 đơn vị model/s (thân "lướt" nhanh hơn chân ~2,2–2,9 lần): nhìn thấy nó bước chậm, nặng nề, nhưng khoảng cách rút ngắn rất nhanh.
+> - Bake: `node source/build_run.js --json run.json && python source/json_to_unity_anim.py --json run.json --only WA_Hunt_Loop WA_Hunt_Feral`. Xem trước: `node source/build_run.js --glb run.glb --points points.json` rồi `blender -b -P source/render_preview.py -- run.glb out spec.json`.
+> - Phân tích tham chiếu ở mục 8 cuối file.
+
+> Cập nhật 11/11/2026: hiện chỉ dùng dáng chạy mới `WA_Hunt_Loop` (0,62 s). Pose và kill mới đã cất trong stash `snatcher-v2-poses-and-kill-before-run-only-2026-11-11`; các clip pose/kill đang dùng là bản cũ. Khi bị nhìn lúc đang chạy, Animator dừng đúng thời gian hiện tại, không nhảy sang pose theo khoảng cách; khi hết bị nhìn thì tiếp tục khung đó. Khoảng bắt là 1 m, kill cũ và blackoutDelay 0,65 s. Các mục mô tả cơ chế pose theo khoảng cách phía dưới là tài liệu lịch sử. Source `snatcher_run.js` giữ riêng bộ sinh dáng chạy để bake lại không đưa pose/kill mới vào.
+
+
 Đưa cho AI Agent: **file này + `Snatcher_WeepingAngel.glb`** (hoặc `Snatcher.glb` gốc + `snatcher_weeping_angel_anim.json`). Mọi số liệu keyframe đều nằm trong GLB/JSON; tài liệu này mô tả ý đồ, quy ước và cách dựng lại.
 
 ## 1. Gói file
@@ -78,3 +88,13 @@ Clip pose có 2 key giống nhau (t = 0 và 1/30) để importer nào cũng nh�
 - Muốn hung hơn: tăng `huntSpeed`, giảm khoảng `bandMax`, thêm pose vào `poseStates`.
 - Muốn "công bằng" hơn: tăng `viewportMargin` (nhìn khóe mắt cũng làm nó đứng yên).
 - Có thể tạo thêm pose bằng cách mirror (`Left↔Right`, `[x,−y,−z]`) để tăng đa dạng mà không cần animator.
+
+## 8. Phân tích tham chiếu: Therizinosaurus trong Tempus Triad (13/11/2026)
+
+Nguồn đã xem từng khung (tải bằng yt-dlp, tách khung bằng ffmpeg): Dino Guy "Surviving the Therizinosaurus!" (`2GkjE_26F-k`, đoạn 12:00–17:40) và P1Pike "The Only Game That Makes Dinosaurs Terrifying" (`1zQd0pB47WQ`, đoạn 3:55–7:35, có phân tích lý do nó đáng sợ).
+
+- **Bản chất kẻ thù:** cũng là kiểu weeping angel (P1Pike 4:55). Đáng sợ vì vóc dáng gần giống người (cổ dài, móng dài nhưng đứng như một người cao lớn), mắt nhìn thẳng về phía trước kiểu thú săn, và nó lặng lẽ "theo dõi" chứ không lao vào như thú ăn thịt.
+- **Ở xa / đứng nhìn:** gần thẳng đứng, cổ dựng thẳng, đầu cúi nhìn xuống người chơi, hai tay buông rủ trước thân, móng dài thõng tới gối. Chỉ lắc lư rất nhẹ.
+- **Dáng đi:** bước chậm, nặng, có chủ ý: mỗi bước ~0,7–0,9 s; đi bằng mũi chân; đầu gần như trôi ngang (không nhún), thân lắc dưới đầu; tay rủ đung đưa trễ một nhịp như con lắc; đuôi cứng nằm ngang (Snatcher không có đuôi).
+- **Khi tiếp cận (Dino Guy ~4:12–4:18, 6,5 s):** từ thẳng đứng gập dần về trước, cổ hạ xuống ~45° nhưng mặt vẫn hướng vào camera, hai tay nâng từ rủ lên vươn ngang ngực với móng xòe, đuôi nhấc lên cân bằng. Càng gần càng hung — đây là nguồn của blend `Menace`.
+- **Ảo giác tốc độ:** chuyển động từng chi chậm, mềm, có độ trễ; nhưng khoảng cách tới người chơi rút ngắn nhanh hơn mắt chờ đợi. Ở đây làm bằng chu kỳ dài 1,3 s + root 9 m/s (thân lướt nhanh hơn bước).

@@ -73,6 +73,27 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
+        public IEnumerator ForcedStressLandsThroughAnotherEncountersLock()
+        {
+            yield return new EnterPlayMode();
+
+            StressSystem system = CreateSystem();
+            yield return null;
+            Assert.That(system.IsReady, Is.True);
+            var chaseLock = new GameObject("The Thing chase lock");
+            _owned.Add(chaseLock);
+            system.LockIncreases(chaseLock);
+
+            // The Snatcher's bite while The Thing chases: a plain SetStress is refused, the kill must still land.
+            Assert.That(system.SetStress(system.MaximumStress, system), Is.False);
+            Assert.That(system.ForceStress(system.MaximumStress, system), Is.True);
+            Assert.That(system.CurrentLevel, Is.EqualTo(StressLevel.Fainted));
+            Assert.That(system.AreIncreasesLocked, Is.True, "The other encounter's lock is kept.");
+
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator InvalidAndDisabledRequestsAreExplicit()
         {
             yield return new EnterPlayMode();

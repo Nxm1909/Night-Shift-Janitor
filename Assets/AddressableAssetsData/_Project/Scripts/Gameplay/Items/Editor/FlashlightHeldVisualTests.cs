@@ -17,7 +17,7 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             Light[] lights = prefab.GetComponentsInChildren<Light>(true);
             Assert.That(lights, Has.Length.EqualTo(1));
             Assert.That(lights[0].type, Is.EqualTo(LightType.Spot));
-            Assert.That(lights[0].shadows, Is.EqualTo(LightShadows.None));
+            Assert.That(lights[0].shadows, Is.EqualTo(LightShadows.Soft));
             Assert.That(lights[0].name, Is.EqualTo("BeamOrigin"));
             Assert.That(lights[0].transform.localPosition.z, Is.GreaterThan(0f));
             Assert.That(Quaternion.Angle(lights[0].transform.localRotation, Quaternion.identity), Is.LessThan(0.001f));
@@ -25,17 +25,20 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
         }
 
         [Test]
-        public void LitBeamProjectsFromTheViewAndReturnsToTheLensWhenOff()
+        public void LitBeamConvergesFromLensToCameraCrosshairTarget()
         {
             GameObject cameraObject = new GameObject("Test Camera");
             Camera camera = cameraObject.AddComponent<Camera>();
-            camera.transform.SetPositionAndRotation(new Vector3(2f, 1f, 3f), Quaternion.Euler(10f, 20f, 0f));
+            camera.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+
+            GameObject target = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            target.transform.SetPositionAndRotation(new Vector3(0f, 0f, 8f), Quaternion.identity);
+            target.transform.localScale = new Vector3(2f, 2f, 0.1f);
 
             GameObject heldVisual = new GameObject("FlashLight_Held");
             GameObject beamOrigin = new GameObject("BeamOrigin");
             beamOrigin.transform.SetParent(heldVisual.transform);
             beamOrigin.transform.SetPositionAndRotation(new Vector3(0.5f, -0.25f, 0.5f), Quaternion.identity);
-            Vector3 lensPosition = beamOrigin.transform.localPosition;
             Light light = beamOrigin.AddComponent<Light>();
             light.type = LightType.Spot;
             light.range = 12f;
@@ -43,19 +46,21 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             FlashlightHeldVisual visual = heldVisual.AddComponent<FlashlightHeldVisual>();
             InvokeAwake(visual);
             SetPrivateField(visual, "_aimCamera", camera);
+            Vector3 lensPosition = light.transform.localPosition;
             visual.SetLit(true);
-            Assert.That(light.transform.position, Is.EqualTo(camera.transform.position));
-            Assert.That(Quaternion.Angle(light.transform.rotation, camera.transform.rotation), Is.LessThan(0.1f));
-            var floorFill = light.transform.Find("Flashlight Floor Fill").GetComponent<Light>();
-            Assert.That(floorFill.enabled, Is.True);
-            Assert.That(floorFill.shadows, Is.EqualTo(LightShadows.None));
-            Assert.That(floorFill.transform.forward.y, Is.LessThan(light.transform.forward.y));
-            visual.SetLit(false);
-            Assert.That(floorFill.enabled, Is.False);
+            Physics.SyncTransforms();
+            InvokeLateUpdate(visual);
+
             Assert.That(light.transform.localPosition, Is.EqualTo(lensPosition));
-            Assert.That(light.enabled, Is.False);
+            Assert.That(heldVisual.GetComponentsInChildren<Light>(true), Has.Length.EqualTo(1));
+
+            Ray crosshairRay = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
+            Assert.That(Physics.Raycast(crosshairRay, out RaycastHit crosshairHit, light.range), Is.True);
+            Vector3 expectedDirection = crosshairHit.point - light.transform.position;
+            Assert.That(Vector3.Angle(light.transform.forward, expectedDirection), Is.LessThan(0.1f));
 
             Object.DestroyImmediate(heldVisual);
+            Object.DestroyImmediate(target);
             Object.DestroyImmediate(cameraObject);
         }
 

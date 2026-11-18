@@ -25,6 +25,8 @@ public sealed class PlayerBlinkInput : MonoBehaviour
 
     /// <summary>True while the player's eyes are closed (webcam) or the fallback key is held.</summary>
     public static bool EyesClosed => _instance != null && _instance._eyesClosed;
+    /// <summary>True while the webcam model sees the eyes closed (the fallback key is not included).</summary>
+    public static bool WebcamEyesClosed => _instance != null && _instance._webcamClosed;
     /// <summary>True while packets from the blink bridge are arriving.</summary>
     public static bool WebcamConnected => _instance != null && _instance._connected;
     public static bool FaceVisible => _instance != null && _instance._connected && _instance._face;
@@ -141,7 +143,7 @@ public sealed class PlayerBlinkInput : MonoBehaviour
     long _latestTimestamp;
 
     // Main-thread state.
-    bool _eyesClosed, _connected, _face;
+    bool _eyesClosed, _webcamClosed, _connected, _face;
     float _probability;
     int _blinks;
     string _backend = "";
@@ -223,7 +225,8 @@ public sealed class PlayerBlinkInput : MonoBehaviour
 
         var keyboard = Keyboard.current;
         bool keyHeld = keyboard != null && keyboard[FallbackKey].isPressed;
-        _eyesClosed = keyHeld || (_face && packet.closed);
+        _webcamClosed = _face && packet.closed;
+        _eyesClosed = keyHeld || _webcamClosed;
 
         if (keyboard != null && keyboard[OverlayToggleKey].wasPressedThisFrame) _showOverlay = !_showOverlay;
     }

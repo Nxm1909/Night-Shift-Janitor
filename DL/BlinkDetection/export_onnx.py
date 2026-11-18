@@ -81,7 +81,10 @@ def main():
     info_path = args.out.with_suffix(".json")
     info_path.write_text(json.dumps(info, indent=2), encoding="utf-8")
     print(f"Wrote {info_path}")
-    print("Verification OK. The live pipeline (live_test.py / blink_bridge.py / Unity Play) now uses this model.")
+    if args.out.resolve() == DEFAULT_ONNX.resolve():
+        print("Verification OK. The live pipeline (live_test.py / blink_bridge.py / Unity Play) now uses this model.")
+    else:
+        print(f"Verification OK. Use it live with: blink_bridge.py --model {args.out}")
 
 
 if __name__ == "__main__":

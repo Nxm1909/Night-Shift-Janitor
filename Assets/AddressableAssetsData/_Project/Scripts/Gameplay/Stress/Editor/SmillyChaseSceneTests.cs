@@ -117,7 +117,19 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return null;
             Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(2f),
                 "The classroom switch controls two groups.");
+
+            Vector3 lowerCabinCenter = elevator.DestinationElevator.GetComponent<BoxCollider>().bounds.center;
+            Place(player, lowerCabinCenter - Vector3.up);
             shift.DevSeekToHour(23f);
+            yield return null;
+            Assert.That(chase.HasBlackoutThisShift, Is.False, "The breaker must wait while the player is downstairs.");
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Idle));
+            Assert.That(agent.gameObject.activeSelf, Is.False);
+            Assert.That(lights.Skip(1).All(light => light.LightsOn), Is.True);
+            Assert.That(lights.All(light => !(bool)Get(light, "_canCheckPower")), Is.True);
+            Assert.That(chase.TryBeginFromCloud(), Is.False, "A remote start must also require the player to be in X10.");
+
+            Place(player, classroomFloor);
             yield return null;
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
             Assert.That(lights.All(light => !light.LightsOn), Is.True);
@@ -155,15 +167,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var revealFilter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
             Assert.That(NavMesh.SamplePosition(revealLine + revealForward, out var revealStart, 2f, revealFilter), Is.True);
-            var escapeArgs = new object[] { revealStart.position, null, null, Vector3.zero };
+            var escapeArgs = new object[] { revealStart.position, null, null, null, Vector3.zero };
             var buildEscape = chase.GetType().GetMethod("TryBuildRevealEscape", Private);
-            Assert.That(buildEscape.Invoke(chase, escapeArgs), Is.True, "The marked classroom must have a complete reveal route.");
-            var revealDoor = (ClassroomHidingDoor)escapeArgs[1];
-            var route = (Vector3[])escapeArgs[2];
-            var departure = (Vector3)escapeArgs[3];
-            Vector3 markedCorner = (Vector3)Get(chase, "nightRevealRunCorner");
-            Assert.That(route.Any(corner => Vector3.Distance(corner, markedCorner) <= 2f), Is.True);
-            Assert.That(Vector3.Dot(departure - revealDoor.Center, Vector3.right), Is.GreaterThan(7f));
+            Assert.That(buildEscape.Invoke(chase, escapeArgs), Is.True, "A nearby classroom must have a complete reveal route.");
+            var revealDoor = (ClassroomHidingDoor)escapeArgs[2];
+            var route = (Vector3[])escapeArgs[3];
+            var departure = (Vector3)escapeArgs[4];
+            Assert.That(route, Is.Not.Empty);
+            Assert.That(Vector3.Distance(departure, revealDoor.Center), Is.GreaterThan(7f));
 
             var crossMap = new NavMeshPath();
             Assert.That(agent.CalculatePath(new Vector3(-506f, 2.74f, -79f), crossMap) &&
@@ -173,15 +184,21 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             agent.ResetPath();
             agent.transform.rotation = Quaternion.identity;
             Assert.That(chase.HunterProximity, Is.Zero);
-            Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(0.3f).Within(0.001f));
+            Set(chase, "_heartbeatProximity", 0f);
+            Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(0.25f).Within(0.001f));
             Place(player, new Vector3(-506f, 2.74f, -74f));
+            yield return null;
+            Assert.That(chase.HunterHeartbeatGain, Is.GreaterThan(0.25f),
+                "The heartbeat starts climbing as soon as The Thing is close.");
+            // The climb is smoothed over a fraction of a second; jump to its end to check the ceiling.
+            Set(chase, "_heartbeatProximity", 1f);
             Assert.That(chase.HunterHeartbeatGain, Is.EqualTo(2f).Within(0.001f));
             var nearbyHeartbeat = (AudioSource)Get(chase, "_nightRevealHeartbeatAudio");
             nearbyHeartbeat.Stop();
             yield return null;
             Assert.That(nearbyHeartbeat.isPlaying, Is.True, "An interrupted heartbeat resumes during the hunt.");
             Assert.That(nearbyHeartbeat.clip.length, Is.EqualTo(1f).Within(0.001f));
-            Assert.That(nearbyHeartbeat.pitch, Is.EqualTo(1.65f).Within(0.05f));
+            Assert.That(nearbyHeartbeat.pitch, Is.EqualTo(2.05f).Within(0.05f));
             Assert.That(nearbyHeartbeat.volume, Is.EqualTo((float)Get(chase, "nightRevealHeartbeatVolume")).Within(0.05f));
             Place(player, new Vector3(-506f, 2.74f, -57f));
             Set(chase, "_ignoreSightUntil", 0f);

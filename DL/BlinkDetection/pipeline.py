@@ -3,7 +3,8 @@
 webcam frame -> MediaPipe landmarks + head pose -> eye crops -> deep learning eye-state model (ONNX) -> P(closed)
                                                  -> EAR / blendshape baselines
 each method's P(closed) -> its own BlinkFilter (smoothing + hysteresis + per-player baseline + blink events)
-Frames whose head pose is far from the player's usual pose (glancing away / looking down at the keyboard) are
+While the player smiles (MediaPipe mouthSmile), closing needs stronger evidence: see the smile gate in
+blink_filter.py. Frames whose head pose is far from the player's usual pose (glancing away / looking down at the keyboard) are
 marked unreliable and cannot start a closure.
 """
 import json
@@ -57,7 +58,11 @@ class EyeStateClassifier:
         if not onnx_path.exists():
             raise SystemExit(f"Missing {onnx_path}. Train and export first: train.py -> export_onnx.py")
         options = ort.SessionOptions()
-        options.intra_op_num_threads = 4
+        # Runs next to the game: 2 threads, and no spin-waiting between frames. With ONNX Runtime's default
+        # spinning, 4 threads kept ~3 CPU cores busy at 30 fps for a 2 ms model; without it ~0.07 core, +0.3 ms.
+        options.intra_op_num_threads = 2
+        options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         self.session = ort.InferenceSession(str(onnx_path), options, providers=["CPUExecutionProvider"])
         info_path = onnx_path.with_suffix(".json")
         self.info = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
@@ -107,6 +112,7 @@ class Reading:
     events: dict            # backend -> 'blink' / 'long_close' / None
     obs: object             # EyeObservation
     process_ms: float
+    stage_ms: dict = None   # landmarks (MediaPipe), crop, model (ONNX), filter
 
 
 class BlinkPipeline:
@@ -160,23 +166,33 @@ class BlinkPipeline:
         start = time.perf_counter()
         t = start - self.t0
         obs = self.cropper.process(frame_bgr, t * 1000)
+        t_crop = time.perf_counter()
+        stage = {"landmarks": self.cropper.last_landmarks_ms,
+                 "crop": (t_crop - start) * 1000 - self.cropper.last_landmarks_ms, "model": 0.0, "filter": 0.0}
         p = {b: float("nan") for b in BACKENDS}
         eye_p = np.array([np.nan, np.nan])
         events = {b: None for b in BACKENDS}
         reliable = False
         if obs.face:
             reliable = self._pose_reliable(obs.yaw, obs.pitch, t)
+            t_model = time.perf_counter()
             eye_p = self.classifier.predict(obs.crops)
-            p["cnn"] = float(np.mean(eye_p))
+            stage["model"] = (time.perf_counter() - t_model) * 1000
+            t_filter = time.perf_counter()
+            # Both eyes must agree: the smaller of the two probabilities. Most false closures come from ONE eye
+            # (hidden, glare on one lens, a shifted crop); on RT-BENE val+test this halves them (1.90 -> 0.95 per
+            # minute) for 4 points of recall. A wink is not "eyes closed": the player still sees.
+            p["cnn"] = float(np.min(eye_p))
             p["ear"] = ear_to_p(obs.ear)
             p["blendshape"] = obs.blend
             for b in BACKENDS:
                 if np.isfinite(p[b]):
-                    events[b] = self.filters[b].update(p[b], t, reliable)
+                    events[b] = self.filters[b].update(p[b], t, reliable, smile=obs.smile)
+            stage["filter"] = (time.perf_counter() - t_filter) * 1000
         else:
             for f in self.filters.values():
                 f.reset()      # no face -> treated as eyes open
-        return Reading(t, obs.face, reliable, p, eye_p, events, obs, (time.perf_counter() - start) * 1000)
+        return Reading(t, obs.face, reliable, p, eye_p, events, obs, (time.perf_counter() - start) * 1000, stage)
 
     def thresholds(self):
         return {b: {"close": f.close_th, "open": f.open_th} for b, f in self.filters.items()}

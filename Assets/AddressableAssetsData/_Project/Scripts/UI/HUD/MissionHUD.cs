@@ -20,6 +20,134 @@ namespace NightShiftJanitor.UI
         private TMP_Text _lightCheckText;
         private bool _lightCheckPending;
 
+        /// <summary>Night-hunt escalation shown on the objective list.</summary>
+        public enum ThreatStage { None, TheThing, Snatcher, Escaped }
+
+        private ThreatStage _threatStage;
+        private TMP_Text _escapeText;
+        private TMP_Text _luckText;
+        private TMP_Text _titleText;
+        private FontStyles _titleStyle;
+
+        public ThreatStage CurrentThreatStage => _threatStage;
+
+        /// <summary>
+        /// TheThing: every task is struck through and "find a way out" is added.
+        /// Snatcher: the escape task is struck too, "good luck..." is added and every older line,
+        /// the title included, breaks up like a lost signal.
+        /// </summary>
+        public void SetThreatStage(ThreatStage stage)
+        {
+            if (_threatStage == stage) return;
+            _threatStage = stage;
+            ApplyThreatStage();
+        }
+
+        private void ApplyThreatStage()
+        {
+            if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
+            if (_threatStage == ThreatStage.None)
+            {
+                if (_escapeText != null) Destroy(_escapeText.gameObject);
+                if (_luckText != null) Destroy(_luckText.gameObject);
+                _escapeText = null;
+                _luckText = null;
+                foreach (TMP_Text text in objectiveTexts.Values) SetGlitch(text, false);
+                SetGlitch(_lightCheckText, false);
+                if (_titleText != null)
+                {
+                    SetGlitch(_titleText, false);
+                    _titleText.fontStyle = _titleStyle;
+                }
+                foreach (MissionObjectiveState state in objectiveTexts.Keys.ToList()) UpdateObjective(state);
+                if (_lightCheckText != null)
+                {
+                    _lightCheckText.color = Color.white;
+                    _lightCheckText.fontStyle = FontStyles.Normal;
+                }
+                RefreshLightCheckObjective();
+                return;
+            }
+
+            bool snatcher = _threatStage == ThreatStage.Snatcher;
+            bool escaped = _threatStage == ThreatStage.Escaped;
+            foreach (TMP_Text text in objectiveTexts.Values) ApplyThreatStyle(text);
+            ApplyThreatStyle(_lightCheckText);
+
+            if (_escapeText == null) _escapeText = Instantiate(objectiveTextTemplate, objectivesHolder);
+            _escapeText.text = escaped
+                ? NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Đã thoát ra ngoài - hãy trả ca ở sổ giao ca", "You got out - hand in the shift at the notebook")
+                : NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Tìm đường trốn thoát hoặc tìm cách sống sót", "Find a way out or find a way to survive");
+            _escapeText.color = snatcher ? new Color(1f, 1f, 1f, 0.75f)
+                : escaped ? Color.white : new Color(1f, 0.82f, 0.82f, 1f);
+            _escapeText.fontStyle = snatcher ? FontStyles.Strikethrough : FontStyles.Bold;
+            _escapeText.gameObject.SetActive(true);
+            _escapeText.transform.SetAsLastSibling();
+            SetGlitch(_escapeText, snatcher);
+
+            if (snatcher)
+            {
+                if (_luckText == null) _luckText = Instantiate(objectiveTextTemplate, objectivesHolder);
+                _luckText.text = NightShiftJanitor.Localization.GameLocalization.Pair("Chúc may mắn...", "Good luck...");
+                _luckText.color = new Color(0.9f, 0.12f, 0.1f, 1f);
+                _luckText.fontStyle = FontStyles.Bold | FontStyles.Italic;
+                _luckText.gameObject.SetActive(true);
+                _luckText.transform.SetAsLastSibling();
+                SetGlitch(_luckText, false);
+            }
+            else if (_luckText != null)
+            {
+                Destroy(_luckText.gameObject);
+                _luckText = null;
+            }
+
+            if (_titleText != null)
+            {
+                // Readable and intact until "good luck..." appears.
+                _titleText.fontStyle = snatcher ? _titleStyle | FontStyles.Strikethrough : _titleStyle;
+                SetGlitch(_titleText, snatcher, 4f, 1.2f);
+            }
+            hudPanel.SetActive(true);
+        }
+
+        private void ApplyThreatStyle(TMP_Text text)
+        {
+            if (text == null || text == _escapeText || text == _luckText || _threatStage == ThreatStage.None) return;
+            text.fontStyle |= FontStyles.Strikethrough;
+            text.color = new Color(1f, 1f, 1f, 0.7f);
+            SetGlitch(text, _threatStage == ThreatStage.Snatcher);
+        }
+
+        private static void SetGlitch(TMP_Text text, bool enabled, float shake = 6f, float jitter = 1.8f)
+        {
+            if (text == null) return;
+            var glitch = text.GetComponent<HudGlitchText>();
+            if (enabled)
+            {
+                if (glitch == null) glitch = text.gameObject.AddComponent<HudGlitchText>();
+                glitch.Configure(shake, jitter);
+                glitch.enabled = true;
+            }
+            else if (glitch != null)
+            {
+                glitch.enabled = false;
+            }
+        }
+
+        private TMP_Text FindTitleText()
+        {
+            if (hudPanel == null) return null;
+            foreach (TMP_Text text in hudPanel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (text == closeShiftHintText || text == objectiveTextTemplate ||
+                    (objectivesHolder != null && text.transform.IsChildOf(objectivesHolder))) continue;
+                return text;
+            }
+            return null;
+        }
+
         public void SetLightCheckObjective(bool pending)
         {
             if (_lightCheckPending == pending) return;
@@ -35,18 +163,21 @@ namespace NightShiftJanitor.UI
                 if (_lightCheckText == null)
                     _lightCheckText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 _lightCheckText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Kiểm tra đèn", "Check the light");
+                    "Kiểm tra đèn (tùy chọn)", "Check the light (optional)");
                 _lightCheckText.color = Color.white;
                 _lightCheckText.fontStyle = FontStyles.Normal;
                 _lightCheckText.transform.SetAsLastSibling();
                 _lightCheckText.gameObject.SetActive(true);
+                ApplyThreatStyle(_lightCheckText);
+                if (_escapeText != null) _escapeText.transform.SetAsLastSibling();
+                if (_luckText != null) _luckText.transform.SetAsLastSibling();
             }
             else if (_lightCheckText != null)
             {
                 _lightCheckText.gameObject.SetActive(false);
             }
 
-            if (_lightCheckPending) hudPanel.SetActive(true);
+            if (_lightCheckPending || _threatStage != ThreatStage.None) hudPanel.SetActive(true);
             else if (missionSystem == null || !missionSystem.IsAccepted) hudPanel.SetActive(false);
         }
 
@@ -58,6 +189,9 @@ namespace NightShiftJanitor.UI
             if (objectiveTextTemplate != null && objectivesHolder != null &&
                 objectiveTextTemplate.transform.IsChildOf(objectivesHolder))
                 objectiveTextTemplate.gameObject.SetActive(false);
+
+            _titleText = FindTitleText();
+            if (_titleText != null) _titleStyle = _titleText.fontStyle;
         }
 
         private void OnEnable()
@@ -90,6 +224,7 @@ namespace NightShiftJanitor.UI
             if (!missionSystem.IsAccepted)
             {
                 RefreshLightCheckObjective();
+                if (_threatStage != ThreatStage.None) ApplyThreatStage();
                 return;
             }
             Show();
@@ -120,6 +255,7 @@ namespace NightShiftJanitor.UI
 
             hudPanel.SetActive(true);
             RefreshLightCheckObjective();
+            if (_threatStage != ThreatStage.None) ApplyThreatStage();
         }
         
         private void HandleAllObjectivesCompleted()
@@ -162,6 +298,7 @@ namespace NightShiftJanitor.UI
             objectiveText.text = definition.LocalizedDescription + progress;
             objectiveText.color = Color.white;
             objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
+            ApplyThreatStyle(objectiveText);
         }
 
         private void CreateObjectiveText(MissionObjectiveState state)
