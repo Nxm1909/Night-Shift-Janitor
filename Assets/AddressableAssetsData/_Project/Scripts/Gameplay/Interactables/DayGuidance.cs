@@ -1,139 +1,230 @@
+using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Stress;
+using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Localization;
 using NightShiftJanitor.UI;
-using NightShiftJanitor.Gameplay.TimeShift;
 using UnityEngine;
 
 public sealed class DayGuidance : MonoBehaviour
 {
     [SerializeField] private MissionSystem mission;
+    [SerializeField] private WorldItemPickup flashlight;
     [SerializeField] private PushableCart cart;
     [SerializeField] private ElevatorTeleporter elevator;
+    [SerializeField] private ElevatorCallButtonInteract callButton;
+    [SerializeField] private ElevatorButtonInteract rideButton;
+    [SerializeField] private ShiftTimeManager shift;
     [SerializeField] private InteractableDoor door;
     [SerializeField] private SmillyChaseEncounter classroomDoors;
     [SerializeField] private LightSwitchInteract classroomLightSwitch;
     [SerializeField] private Material outlineMaterial;
+    [SerializeField, Min(0f)] private float callButtonGuideDistance = 3f;
 
-    // Keep the saved value 5 for the existing objective guidance.
+    // These values are persisted by GameplaySaveBridge.
+    private const int CartStage = 1;
+    private const int ElevatorStage = 2;
+    private const int RideButtonStage = 3;
+    private const int ClassroomStage = 4;
+    private const int ObjectiveStage = 5;
     internal const int LightSwitchStage = 6;
+
     private ClassroomHidingDoor _classroomDoor;
+    private GuidanceTarget _flashlightTarget;
+    private GuidanceTarget _cabinTarget;
+    private GuidanceTarget _callTarget;
+    private GuidanceTarget _rideTarget;
+    private GuidanceTarget _doorTarget;
     private GuidanceTarget _switchTarget;
-    private Collider _cabin;
-    private int _stage = 1;
+    private PlayerDialogueUI _classroomDialogue;
+    private int _stage = CartStage;
     private float _nextRefresh;
+
     public int Stage => _stage;
+
     public void RestoreStage(int stage)
     {
-        _stage = Mathf.Clamp(stage, 1, LightSwitchStage);
+        _stage = Mathf.Clamp(stage, CartStage, LightSwitchStage);
+        _classroomDialogue = null;
         RestoreClassroomDoor();
     }
 
     private void RestoreClassroomDoor()
     {
         if (_classroomDoor != null)
-            _classroomDoor.SetBothOpen((_stage == 5 || _stage == LightSwitchStage) && !classroomDoors.HasBlackoutThisShift);
+            _classroomDoor.SetBothOpen((_stage == ObjectiveStage || _stage == LightSwitchStage) &&
+                !classroomDoors.HasBlackoutThisShift);
     }
 
     private void Start()
     {
-        if (elevator != null && outlineMaterial != null)
-        {
-            Transform cabinRoot = elevator.transform.parent;
-            if (cabinRoot != null && !cabinRoot.TryGetComponent<GuidanceTarget>(out _))
-                cabinRoot.gameObject.AddComponent<GuidanceTarget>().Configure(
-                    GuidanceRole.Elevator, outlineMaterial, cabinRoot.GetComponentsInChildren<MeshFilter>(true));
+        if (flashlight != null)
+            _flashlightTarget = Guide(flashlight.PersistenceRoot, GuidanceRole.Flashlight);
 
-            foreach (var button in cabinRoot != null ? cabinRoot.GetComponentsInChildren<ElevatorButtonInteract>(true)
-                                                     : System.Array.Empty<ElevatorButtonInteract>())
+        if (elevator != null)
+        {
+            Transform cabinRoot = elevator.DoorController != null
+                ? elevator.DoorController.transform : elevator.transform.parent;
+            if (cabinRoot != null)
             {
-                if (button.ControlledElevator != elevator || button.TryGetComponent<GuidanceTarget>(out _)) continue;
-                button.gameObject.AddComponent<GuidanceTarget>().Configure(
-                    GuidanceRole.ElevatorButton, outlineMaterial, button.GetComponentsInChildren<MeshFilter>(true));
+                if (rideButton == null)
+                    rideButton = System.Array.Find(cabinRoot.GetComponentsInChildren<ElevatorButtonInteract>(true),
+                        button => button.ControlledElevator == elevator);
+                var cabinMeshes = System.Array.FindAll(cabinRoot.GetComponentsInChildren<MeshFilter>(true),
+                    mesh => (callButton == null || !mesh.transform.IsChildOf(callButton.transform)) &&
+                        (rideButton == null || !mesh.transform.IsChildOf(rideButton.transform)));
+                _cabinTarget = Guide(cabinRoot.gameObject, GuidanceRole.Elevator, cabinMeshes);
             }
         }
 
-        if (classroomDoors != null && classroomLightSwitch != null && elevator != null)
-        {
-            Vector3 entrance = elevator.DestinationElevator != null
-                ? elevator.DestinationElevator.transform.position : elevator.transform.position;
-            _classroomDoor = classroomDoors.FindGuidanceDoor(classroomLightSwitch.transform, entrance);
-            if (_classroomDoor != null)
-                _classroomDoor.gameObject.AddComponent<GuidanceTarget>().Configure(
-                    GuidanceRole.Door, outlineMaterial, _classroomDoor.GuidanceMeshes);
-            RestoreClassroomDoor();
-        }
-
+        if (callButton != null) _callTarget = Guide(callButton.gameObject, GuidanceRole.ElevatorCallButton);
+        if (rideButton != null) _rideTarget = Guide(rideButton.gameObject, GuidanceRole.ElevatorButton);
+        if (door != null) _doorTarget = Guide(door.gameObject, GuidanceRole.Door);
         if (classroomLightSwitch != null)
-        {
-            _switchTarget = classroomLightSwitch.GetComponent<GuidanceTarget>();
-            if (_switchTarget == null)
-            {
-                _switchTarget = classroomLightSwitch.gameObject.AddComponent<GuidanceTarget>();
-                _switchTarget.Configure(GuidanceRole.Objective, outlineMaterial,
-                    classroomLightSwitch.GetComponentsInChildren<MeshFilter>(true));
-            }
-        }
+            _switchTarget = Guide(classroomLightSwitch.gameObject, GuidanceRole.Objective);
     }
-    private void OnEnable() { if (elevator != null) elevator.Travelled += OnTravelled; }
+
+    private GuidanceTarget Guide(GameObject root, GuidanceRole role, MeshFilter[] meshes = null)
+    {
+        if (root.TryGetComponent<GuidanceTarget>(out var target)) return target;
+        target = root.AddComponent<GuidanceTarget>();
+        target.Configure(role, outlineMaterial, meshes ?? root.GetComponentsInChildren<MeshFilter>(true));
+        return target;
+    }
+
+    private void ResolveClassroomDoor()
+    {
+        if (_classroomDoor != null || classroomDoors == null || classroomLightSwitch == null || elevator == null)
+            return;
+
+        var destination = elevator.DestinationElevator;
+        Vector3 entrance = destination != null ? destination.transform.position : elevator.transform.position;
+        _classroomDoor = classroomDoors.FindGuidanceDoor(classroomLightSwitch.transform, entrance);
+        if (_classroomDoor == null) return;
+
+        _doorTarget = Guide(_classroomDoor.gameObject, GuidanceRole.Door, _classroomDoor.GuidanceMeshes);
+        RestoreClassroomDoor();
+    }
+
+    private void OnEnable()
+    {
+        if (elevator != null) elevator.Travelled += OnTravelled;
+    }
+
     private void OnDisable()
     {
         if (elevator != null) elevator.Travelled -= OnTravelled;
         foreach (var target in GuidanceTarget.Targets) target.SetHighlighted(false);
     }
-    private void Awake() { if (elevator != null) _cabin = elevator.GetComponent<Collider>(); }
+
     private void OnTravelled()
     {
-        if (mission != null && mission.IsAccepted && _stage == 3) _stage = 4;
+        if (mission != null && mission.IsAccepted && _stage < ClassroomStage)
+            _stage = ClassroomStage;
     }
+
     private void Update()
     {
         if (Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + 0.15f;
-        if (mission == null) return;
-        if (mission.IsAccepted)
+        ResolveClassroomDoor();
+
+        GuidanceTarget selected = null;
+        if (mission != null && mission.IsAccepted && !mission.AreAllObjectivesCompleted)
+            selected = SelectTarget();
+
+        foreach (var target in GuidanceTarget.Targets)
+            target.SetHighlighted(ShouldHighlight(target, selected));
+    }
+
+    private GuidanceTarget SelectTarget()
+    {
+        if (_stage == CartStage)
         {
-            if (_stage == 1 && cart != null && cart.IsPushing) _stage = 2;
-            if (_stage == 2 && cart != null && !cart.IsPushing && _cabin != null && _cabin.bounds.Contains(cart.Center)) _stage = 3;
-            // Taking the cart out again returns guidance to the cabin, not its button.
-            if (_stage == 3 && cart != null && (cart.IsPushing || _cabin == null || !_cabin.bounds.Contains(cart.Center))) _stage = 2;
-            bool doorOpened = _classroomDoor != null ? _classroomDoor.IsOpen : door != null && door.IsOpen;
-            bool blackout = classroomDoors != null && classroomDoors.HasBlackoutThisShift;
-            if (_stage == 4 && (doorOpened || blackout))
+            if (flashlight != null && flashlight.isActiveAndEnabled) return _flashlightTarget;
+            if (cart == null || !cart.IsPushing) return null;
+            _stage = ElevatorStage;
+        }
+
+        if (_stage == ElevatorStage || _stage == RideButtonStage)
+        {
+            bool cartInside = elevator != null && cart != null && elevator.IsInsideCabin(cart.BodyCenter);
+            _stage = cartInside ? RideButtonStage : ElevatorStage;
+            var cabinDoor = elevator != null ? elevator.DoorController : null;
+            if (cabinDoor != null && cabinDoor.IsRideReserved) return null;
+
+            var player = PlayerInputs.Instance;
+            if (callButton != null && cabinDoor != null && !cabinDoor.IsOpen)
             {
-                if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn && !blackout)
+                bool nearButton = player != null &&
+                    (player.transform.position - callButton.transform.position).sqrMagnitude <=
+                    callButtonGuideDistance * callButtonGuideDistance;
+                return nearButton ? (cabinDoor.IsAnimating ? null : _callTarget) : _cabinTarget;
+            }
+
+            return cartInside ? _rideTarget : _cabinTarget;
+        }
+
+        bool blackout = classroomDoors != null && classroomDoors.HasBlackoutThisShift;
+        if (_stage == ClassroomStage)
+        {
+            var cabinDoor = elevator != null ? elevator.DoorController : null;
+            if ((cabinDoor != null && cabinDoor.IsRideReserved) ||
+                (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS))
+                return null;
+
+            if (blackout || (_classroomDoor == null && door != null && door.IsOpen))
+                _stage = ObjectiveStage;
+            else if (_classroomDoor != null && PlayerIsInsideClassroom())
+            {
+                if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    PlayerDialogueUI.ShowForSeconds(3f,
-                        GameLocalization.Pair("Trong này tối quá. Mình bật đèn lên thôi.", "It's dark in here. Let's turn the lights on."));
+                    _classroomDialogue = PlayerDialogueUI.Show(
+                        GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
+                        GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
                 }
-                else _stage = 5;
+                else _stage = ObjectiveStage;
             }
-            if (_stage == LightSwitchStage && (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout))
-                _stage = 5;
+            else if (_classroomDoor == null || (!_classroomDoor.IsOpen && !_classroomDoor.IsOpening))
+                return _doorTarget;
         }
-        foreach (var target in GuidanceTarget.Targets)
+
+        if (_stage == LightSwitchStage)
         {
-            bool show = !mission.AreAllObjectivesCompleted && target.IsAvailable;
-            if (!mission.IsAccepted) show &= target.Role == GuidanceRole.Note;
-            else if (_stage == LightSwitchStage) show = !mission.AreAllObjectivesCompleted && target == _switchTarget;
-            else if (_stage < 5) show &= (int)target.Role == _stage;
-            else
-            {
-                show &= target.Role == GuidanceRole.Objective;
-                bool active = false;
-                foreach (var state in mission.ObjectiveStates)
-                    if (state.Defintion.ObjectiveId == target.Objective && !state.IsCompleted && mission.IsObjectiveVisible(state)) active = true;
-                show &= active;
-            }
-            if (target.Role == GuidanceRole.Elevator)
-                show &= elevator != null && target.GetComponentInChildren<ElevatorTeleporter>(true) == elevator;
-            if (target.Role == GuidanceRole.ElevatorButton)
-            {
-                var button = target.GetComponent<ElevatorButtonInteract>();
-                show &= button != null && button.isActiveAndEnabled && button.ControlledElevator == elevator;
-            }
-            target.SetHighlighted(show);
+            if (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout)
+                _stage = ObjectiveStage;
+            else if (_classroomDialogue == null || !_classroomDialogue.IsPlaying)
+                return _switchTarget;
         }
+
+        return null;
+    }
+
+    private bool PlayerIsInsideClassroom()
+    {
+        var player = PlayerInputs.Instance;
+        if (player == null) return false;
+        Vector3 position = player.TryGetComponent<CharacterController>(out var body)
+            ? body.bounds.center : player.transform.position;
+        return _classroomDoor.IsInside(position) && _classroomDoor.BelongsToRoomAt(position);
+    }
+
+    private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
+    {
+        if (mission == null || mission.AreAllObjectivesCompleted) return false;
+        if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
+        if (selected != null) return target == selected;
+
+        if (_stage == CartStage)
+            return (flashlight == null || !flashlight.isActiveAndEnabled) &&
+                target.Role == GuidanceRole.Cart && target.IsAvailable;
+        if (_stage != ObjectiveStage || target.Role != GuidanceRole.Objective || !target.IsAvailable)
+            return false;
+
+        foreach (var state in mission.ObjectiveStates)
+            if (state.Defintion.ObjectiveId == target.Objective && !state.IsCompleted && mission.IsObjectiveVisible(state))
+                return true;
+        return false;
     }
 }

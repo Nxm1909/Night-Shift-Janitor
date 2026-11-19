@@ -15,6 +15,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         [SerializeField] private Transform visualTarget;
         [SerializeField] private Collider landingSurface;
+        [SerializeField] private Vector3 landingOffset;
         [SerializeField, Min(0.01f)] private float duration = 0.55f;
         [SerializeField] private float slideDistance = 0.35f;
         [SerializeField, Min(0.01f)] private float slideDuration = 0.2f;
@@ -251,7 +252,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
-            visualTarget.SetPositionAndRotation(_initialWorldPosition, landingRotation);
+            Vector3 dropPosition = _initialWorldPosition + landingOffset;
+            visualTarget.SetPositionAndRotation(dropPosition, landingRotation);
             if (!TryGetRendererBounds(out Bounds bounds))
             {
                 visualTarget.SetPositionAndRotation(_initialWorldPosition, _initialWorldRotation);
@@ -268,7 +270,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             float verticalOffset = hit.point.y + groundClearance - bounds.min.y;
             visualTarget.SetPositionAndRotation(_initialWorldPosition, _initialWorldRotation);
-            landingPosition = _initialWorldPosition + Vector3.up * verticalOffset;
+            landingPosition = dropPosition + Vector3.up * verticalOffset;
             return true;
         }
 

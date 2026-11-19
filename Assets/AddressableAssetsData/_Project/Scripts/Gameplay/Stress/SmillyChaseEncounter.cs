@@ -77,6 +77,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private ClassroomHidingDoor[] _classroomDoors = System.Array.Empty<ClassroomHidingDoor>();
         private Material _blackoutDoorOutline;
         private bool _showBlackoutDoorOutlines;
+        private bool _blackoutDoorsClosed;
         private NavMeshData _huntNavigation;
         private NavMeshDataInstance _huntNavigationInstance;
         private NavMeshPath _huntPath;
@@ -135,8 +136,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const float FastestHeartbeatDistance = 5f;
         private const float PeekCaptureDistance = 2f;
 
+        private bool IsPlayerInHuntArea => player != null && huntArea.Contains(PlayerTarget);
+
         public bool HasNightHunterInArea => UsesNightHunter && chaser != null && chaser.activeInHierarchy &&
-            player != null && (IsHidingInClassroom || huntArea.Contains(PlayerTarget));
+            IsPlayerInHuntArea;
 
         public float HunterProximity => HasNightHunterInArea
             ? 1f - Mathf.InverseLerp(FastestHeartbeatDistance, Mathf.Max(sightDistance, FastestHeartbeatDistance + 1f),
@@ -686,7 +689,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             _stressEffects = player.GetComponent<StressEffectsController>();
             _huntPath = new NavMeshPath();
             var roofs = new List<MeshRenderer>();
-            foreach (var renderer in huntMap.GetComponentsInChildren<MeshRenderer>())
+            var authoredDoors = huntMap.GetComponentsInChildren<ClassroomHidingDoor>();
+            foreach (var door in authoredDoors)
+            {
+                Bounds room = door.Shelter;
+                Vector3 min = room.min;
+                min.y = huntArea.min.y;
+                room.SetMinMax(min, room.max);
+                if (!_classroomShelters.Contains(room)) _classroomShelters.Add(room);
+            }
+            foreach (var renderer in authoredDoors.Length == 0 ? huntMap.GetComponentsInChildren<MeshRenderer>() : System.Array.Empty<MeshRenderer>())
             {
                 if (renderer.sharedMaterial == null || renderer.sharedMaterial.name != "roof_class") continue;
                 roofs.Add(renderer);
@@ -709,6 +721,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _blackoutDoorOutline.SetColor("_Color", new Color(0.25f, 0.9f, 0.7f, 0.65f));
             }
             foreach (var roof in roofs) ClassroomHidingDoor.Install(this, roof, verticalScale, _blackoutDoorOutline);
+            foreach (var door in authoredDoors) door.BindAuthoredDoor(this, _blackoutDoorOutline);
             _classroomDoors = System.Array.FindAll(huntMap.GetComponentsInChildren<ClassroomHidingDoor>(),
                 door => door.IsPrimaryLeaf);
             Physics.SyncTransforms();
@@ -747,13 +760,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             // The Snatcher borrows The Thing's scream (pitched up) and kill sound when it has none of its own.
             if (snatcherEncounter != null) snatcherEncounter.SetFallbackAudio(scream, captureSfx);
             MeasureDoorClearances();
-            SpawnWarningNote();
+            if (!ShouldPlayNightReveal) SpawnWarningNote();
         }
 
         private bool TryStartNightHunt()
         {
             var run = Run;
-            if (_phase != ChasePhase.Idle || !GameplayRunning || shift.CurrentGameHour < huntStartHour ||
+            if (_phase != ChasePhase.Idle || !GameplayRunning || !IsPlayerInHuntArea ||
+                shift.CurrentGameHour < huntStartHour ||
                 stress.CurrentLevel == StressLevel.Fainted || (run != null && run.theThingEscapedDay == run.currentDay) ||
                 _hunterVisual == null || !NavMesh.SamplePosition(_spawnPosition, out var spawn, 5f, HuntFilter))
                 return false;
@@ -786,10 +800,14 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _nightRevealAudio.volume = nightAmbienceVolume *
                     (HasNightHeartbeat ? Mathf.Lerp(1f, 0.3f, HunterProximity) : 1f);
             UpdateNightChaseMusic();
-            bool powerCut = shift.CurrentGameHour >= huntStartHour;
-            UpdateLightCheckObjective(powerCut, powerCut && !HasCheckedBlackout);
-            if (powerCut) AnnounceBlackout(NightHuntDay);
-            if (_lightCheckDialoguePending && _phase != ChasePhase.Revealing && Time.time >= _blackoutDialogueEndsAt)
+            bool playerInHuntArea = IsPlayerInHuntArea;
+            if (playerInHuntArea && shift.CurrentGameHour >= huntStartHour)
+                AnnounceBlackout(NightHuntDay);
+            bool powerCut = HasBlackoutThisShift;
+            UpdateLightCheckObjective(powerCut, playerInHuntArea && powerCut && !HasCheckedBlackout &&
+                _phase != ChasePhase.Revealing && (!_nightRevealSeen || NightHuntDay != 1));
+            if (playerInHuntArea && _lightCheckDialoguePending && _phase != ChasePhase.Revealing &&
+                Time.time >= _blackoutDialogueEndsAt)
                 ShowLightCheckDialogue();
             UpdateLightsMission();
             // The outlines guide the player to a door in the dark. Inside a classroom (hiding, peeking,
@@ -799,17 +817,15 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool showDoorOutlines = powerCut && _phase != ChasePhase.Escaped && !insideClassroom;
             // Doors opened before the blackout shut when the power goes, even if the player is inside a classroom
             // and the outlines stay hidden for now.
-            if (powerCut)
+            if (powerCut && !_blackoutDoorsClosed)
                 foreach (var door in _classroomDoors)
                     if (door.IsOpen || door.IsOpening) door.SetBothOpen(false);
+            _blackoutDoorsClosed = powerCut;
             if (_showBlackoutDoorOutlines != showDoorOutlines)
             {
                 _showBlackoutDoorOutlines = showDoorOutlines;
                 foreach (var door in _classroomDoors)
-                {
-                    if (showDoorOutlines && (door.IsOpen || door.IsOpening)) door.SetBothOpen(false);
                     door.SetBlackoutOutline(showDoorOutlines);
-                }
             }
             if (_phase == ChasePhase.Idle)
             {
@@ -1029,6 +1045,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void UpdateLightCheckObjective(bool powerCut, bool needsCheck)
         {
+            if (huntMap != null)
+            {
+                foreach (var light in huntMap.GetComponentsInChildren<LightSwitchInteract>())
+                    light.SetPowerCut(powerCut);
+            }
             if (requiredLights != null)
             {
                 foreach (var light in requiredLights)
@@ -1043,7 +1064,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void CheckBlackoutSwitch(GameObject interactor)
         {
-            if (!GameplayRunning || interactor != player.gameObject) return;
+            if (!GameplayRunning || !IsPlayerInHuntArea || !HasBlackoutThisShift ||
+                interactor != player.gameObject) return;
             var run = Run;
             int day = NightHuntDay;
             _lightCheckedDay = day;
@@ -1276,10 +1298,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             ClassroomHidingDoor closest = null;
             float distance = float.PositiveInfinity;
+            Vector3 classroomPoint = classroomZone != null ? classroomZone.bounds.center : lightSwitch.position;
             foreach (var candidate in _classroomDoors)
             {
-                if (!lightSwitch.IsChildOf(candidate.transform.parent) &&
-                    !candidate.BelongsToRoomAt(lightSwitch.position)) continue;
+                if (!candidate.BelongsToRoomAt(classroomPoint)) continue;
                 float score = Vector3.ProjectOnPlane(candidate.Center - entrancePoint, Vector3.up).sqrMagnitude;
                 if (score >= distance) continue;
                 closest = candidate;
@@ -1299,7 +1321,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     "[E] Leave classroom\n[A/D] Peek left/right\n[S] Step back into the room");
             // Before the blackout these are ordinary classroom doors: open both leaves and leave them open.
             if (!HasBlackoutThisShift)
-                return door.IsOpen || door.IsOpening ? string.Empty : GameLocalization.Pair("[E] Mở cửa lớp", "[E] Open classroom door");
+                return door.IsOpen || door.IsOpening ? string.Empty : GameLocalization.Pair("[E] Kéo mở cửa lớp", "[E] Pull classroom door open");
             bool hunting = IsActive && shift.CurrentGameHour >= huntStartHour;
             if (door.IsInside(PlayerTarget))
             {
@@ -1361,19 +1383,18 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private IEnumerator CrossClassroomDoor(ClassroomHidingDoor door, bool entering)
         {
-            Vector3 threshold = door.Center;
-            threshold.y = player.transform.position.y;
-            Vector3 direction = entering ? door.Inward : -door.Inward;
             float clearance = Mathf.Max(0.8f, _playerBody.radius + 0.4f);
-            float openingClearance = entering ? Mathf.Max(clearance, door.LeafWidth + _playerBody.radius) : clearance;
-            // Turn to the door, open it, walk through, then (going in) turn round and close it behind.
-            yield return WalkTo(threshold - direction * openingClearance);
+            Vector3 start = door.TransitPoint(!entering, _playerBody.radius);
+            Vector3 end = door.TransitPoint(entering, _playerBody.radius);
+            start.y = end.y = player.transform.position.y;
+            yield return WalkTo(start);
+            Vector3 direction = entering ? door.Inward : -door.Inward;
             yield return TurnPlayerToward(direction, 0.22f);
-            yield return door.Swing(true, 0.4f);
-            yield return WalkTo(threshold + direction * clearance);
+            yield return door.SwingBoth(true, 0.35f);
+            yield return WalkTo(end);
             bool cleared = Mathf.Abs(Vector3.Dot(PlayerTarget - door.Center, door.Inward)) >= clearance * 0.8f;
             if (entering && cleared) yield return TurnPlayerToward(-direction, 0.3f);
-            if (cleared) yield return door.Swing(false, 0.32f);
+            if (cleared) yield return door.SwingBoth(false, 0.32f);
 
             bool reachedShelter = entering && door.IsInside(PlayerTarget);
             // The door is shut: was it in time? Nothing can catch the player before this point.
@@ -1626,7 +1647,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_doorTransit == null) return;
             StopCoroutine(_doorTransit);
             _doorTransit = null;
-            _transitDoor.CloseImmediately();
+            _transitDoor.SetBothOpen(false);
             _transitDoor = null;
             _enteringClassroom = false;
             _transitSighted = false;

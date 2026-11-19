@@ -22,6 +22,8 @@ namespace NightShiftJanitor.UI
         private bool[] _usesLookPoints;
         private IInteractable _secondLineInteractable;
 
+        public bool IsPlaying => _sequence != null;
+
         private void LateUpdate()
         {
             if (_text == null) return;

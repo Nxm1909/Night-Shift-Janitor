@@ -9,32 +9,56 @@ namespace NightShiftJanitor.Gameplay.Stress
     public sealed class ClassroomHidingDoor : MonoBehaviour, IInteractable
     {
         private SmillyChaseEncounter _hunt;
-        private Transform _hinge;
+        [SerializeField] private Transform _hinge;
         private Quaternion _closed;
         private Quaternion _open;
         private MeshRenderer _blackoutOutline;
-        private MeshFilter _leafMesh;
+        [SerializeField] private MeshFilter _leafMesh;
+        [SerializeField] private Vector3 inward;
+        [SerializeField] private float transitOffset;
+        [SerializeField] private float transitDepth;
         private int _openingVersion;
         internal bool IsOpen { get; private set; }
         internal bool IsOpening { get; private set; }
         internal MeshFilter[] GuidanceMeshes => new[] { _leafMesh, _otherLeaf._leafMesh };
 
-        internal IEnumerator OpenBoth()
+        internal IEnumerator OpenBoth() => SwingBoth(true, 0.65f);
+
+        internal Vector3 ThresholdCenter => (Center + _otherLeaf.Center) * 0.5f;
+        internal Vector3 TransitCenter => ThresholdCenter + Vector3.Cross(Vector3.up, Inward) * transitOffset;
+
+        internal Vector3 TransitPoint(bool inside, float playerRadius)
+        {
+            float clearance = Mathf.Max(0.8f, playerRadius + 0.4f);
+            float depth = inside ? clearance : -Mathf.Max(clearance, OutsideTransitClearance(playerRadius));
+            return TransitCenter + Inward * depth;
+        }
+
+        internal float OutsideTransitClearance(float playerRadius)
+        {
+            if (transitDepth > 0f) return transitDepth;
+            // At the middle of the double doorway the player only needs to clear
+            // the arc of the free edges, rather than the full width of a leaf.
+            float width = Mathf.Max(LeafWidth, _otherLeaf.LeafWidth);
+            float safety = playerRadius + 0.12f;
+            return Mathf.Max(0.8f, Mathf.Sqrt(safety * (2f * width + safety)));
+        }
+
+        internal IEnumerator SwingBoth(bool open, float duration)
         {
             IsOpening = true;
             int version = ++_openingVersion;
             Quaternion first = _hinge.rotation;
             Quaternion second = _otherLeaf._hinge.rotation;
-            const float duration = 0.65f;
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
                 if (version != _openingVersion) yield break;
                 float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-                _hinge.rotation = Quaternion.Slerp(first, _open, progress);
-                _otherLeaf._hinge.rotation = Quaternion.Slerp(second, _otherLeaf._open, progress);
+                _hinge.rotation = Quaternion.Slerp(first, open ? _open : _closed, progress);
+                _otherLeaf._hinge.rotation = Quaternion.Slerp(second, open ? _otherLeaf._open : _otherLeaf._closed, progress);
                 yield return null;
             }
-            if (version == _openingVersion) SetBothOpen(true);
+            if (version == _openingVersion) SetBothOpen(open);
         }
 
         internal void SetBothOpen(bool open)
@@ -46,7 +70,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             IsOpening = false;
             Physics.SyncTransforms();
         }
-        private Bounds _roomRoofBounds;
+        [SerializeField] private Bounds _roomRoofBounds;
+        internal Bounds Shelter => _roomRoofBounds;
 
         public Vector3 Center { get; private set; }
         public Vector3 Inward { get; private set; }
@@ -59,8 +84,26 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// <summary>Furniture right behind the door: it cannot be opened far enough to slip in.</summary>
         public bool IsBlockedInside => InsideClearance < MinimumHidingClearance;
         internal bool IsPrimaryLeaf => _primaryLeaf == null;
-        private ClassroomHidingDoor _primaryLeaf;
-        private ClassroomHidingDoor _otherLeaf;
+        [SerializeField] private ClassroomHidingDoor _primaryLeaf;
+        [SerializeField] private ClassroomHidingDoor _otherLeaf;
+
+        internal void BindAuthoredDoor(SmillyChaseEncounter hunt, Material outline)
+        {
+            _hunt = hunt;
+            var bounds = _leafMesh.GetComponent<MeshRenderer>().bounds;
+            Center = bounds.center;
+            Inward = inward;
+            LeafWidth = Mathf.Max(bounds.size.x, bounds.size.z);
+            Vector3 edge = bounds.center - _hinge.position;
+            edge.y = 0f;
+            TowardFreeEdge = Vector3.ProjectOnPlane(edge, inward).normalized;
+            _closed = _hinge.rotation;
+            float swing = Mathf.Sign(Vector3.Dot(Vector3.Cross(Vector3.up, TowardFreeEdge), -Inward));
+            _open = Quaternion.AngleAxis(90f * swing, Vector3.up) * _closed;
+            if (outline != null)
+                _blackoutOutline = GuidanceTarget.CreateOutlineRenderer(_leafMesh, outline, "Blackout Door Outline");
+            SetBlackoutOutline(false);
+        }
 
         // The player faces out of the classroom when peeking.
         internal ClassroomHidingDoor GetPeekLeaf(bool leftFromInside) => leftFromInside && _otherLeaf != null
@@ -76,7 +119,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public float HoldDuration => 0f;
         public string InteractionPrompt => _hunt != null ? _hunt.ClassroomDoorPrompt(_primaryLeaf ?? this) : string.Empty;
 
-        public void Interact(GameObject interactor) => _hunt.TryUseClassroomDoor(_primaryLeaf ?? this, interactor);
+        public void Interact(GameObject interactor) => _hunt?.TryUseClassroomDoor(_primaryLeaf ?? this, interactor);
 
         public void SetBlackoutOutline(bool visible)
         {

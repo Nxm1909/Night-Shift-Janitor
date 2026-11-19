@@ -257,9 +257,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         /// <summary>
         /// The note goes into the classroom the player runs into when The Thing first appears
-        /// (the marked reveal door), so it is found while hiding. Anywhere on the floor only as a fallback.
+        /// so it is found while hiding. Use a desk elsewhere on the floor as a fallback.
         /// </summary>
-        private void SpawnWarningNote()
+        private void SpawnWarningNote(ClassroomHidingDoor revealDoor = null)
         {
             if (_warningNote != null || huntMap == null) return;
             if (warningNoteAnchor != null)
@@ -268,7 +268,6 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (_warningNote != null) return;
                 Debug.LogWarning("[The Thing] No surface under the warning note anchor; placing the note automatically.", this);
             }
-            ClassroomHidingDoor revealDoor = FindRevealDoor();
             Bounds? revealRoom = null;
             if (revealDoor != null)
             {
@@ -279,7 +278,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (room.Contains(inside)) { revealRoom = room; break; }
                 }
             }
-            Vector3 focus = revealDoor != null ? revealDoor.Center : nightRevealHideDoor;
+            Vector3 focus = revealDoor != null ? revealDoor.Center : classroomZone != null
+                ? classroomZone.bounds.center : _huntCabinCenter;
             // The first desk in the middle, seen from the doorway the player runs through.
             if (revealDoor != null && revealRoom is Bounds noteRoom)
                 _warningNote = HuntWarningNote.SpawnOnFirstDesk(this, player, noteRoom, revealDoor.Center, revealDoor.Inward);
@@ -629,7 +629,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             // Stay short of any desk measured behind this door.
             float depth = Mathf.Clamp(door.InsideClearance - 0.1f, 1f, StanceDepth);
-            Vector3 point = door.Center + door.Inward * depth;
+            Vector3 point = door.TransitCenter + door.Inward * depth;
             point.y = player.transform.position.y;
             return point;
         }
@@ -641,10 +641,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void MeasureDoorClearances()
         {
             float radius = _playerBody != null ? _playerBody.radius : 0.35f;
-            ClassroomHidingDoor revealDoor = FindRevealDoor();
             foreach (var door in _classroomDoors)
             {
-                Vector3 start = door.Center + door.Inward * 0.1f;
+                Vector3 start = door.TransitCenter + door.Inward * 0.1f;
                 float floor = Physics.Raycast(start + door.Inward * 0.5f + Vector3.up * 0.5f, Vector3.down, out RaycastHit ground,
                     6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                     ? ground.point.y : door.Center.y - 1.2f;
@@ -661,26 +660,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     free = Mathf.Min(free, hit.distance);
                 }
                 door.InsideClearance = free;
-                if (door == revealDoor && door.IsBlockedInside)
-                {
-                    Debug.LogWarning("[The Thing] Furniture blocks the scripted reveal classroom door; it stays usable.", this);
-                    door.InsideClearance = ClassroomHidingDoor.MinimumHidingClearance;
-                }
             }
-        }
-
-        private ClassroomHidingDoor FindRevealDoor()
-        {
-            ClassroomHidingDoor revealDoor = null;
-            float closest = 2f * 2f;
-            foreach (var door in _classroomDoors)
-            {
-                float distance = Vector3.ProjectOnPlane(door.Center - nightRevealHideDoor, Vector3.up).sqrMagnitude;
-                if (distance >= closest) continue;
-                closest = distance;
-                revealDoor = door;
-            }
-            return revealDoor;
         }
 
         private float _nextJamFeedback;
