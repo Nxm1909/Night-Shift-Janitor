@@ -21,7 +21,9 @@ namespace NightShiftJanitor.AR
     /// </summary>
     public sealed class ArMinigameController : MonoBehaviour
     {
-        enum Phase { Scanning, Placing, Playing, Result }
+        enum Phase { Scanning, Choosing, Locating, Placing, Playing, Result }
+        /// <summary>How the map is placed after a scan (the player chooses each time).</summary>
+        enum PlaceMode { Table, OnQr }
 
         [SerializeField] ArAreaCatalog catalog;
         [SerializeField] ARRaycastManager raycastManager;
@@ -37,23 +39,48 @@ namespace NightShiftJanitor.AR
         [SerializeField] Material primitiveMaterial;
 
         [Header("Mini map")]
-        [Tooltip("Size of the area's longer side on the table, in metres. Tab S11 shows ~0.55 x 0.34 m of table at 45 cm.")]
-        [SerializeField, Range(0.2f, 2f)] float tableSize = 0.4f;
-        [SerializeField, Range(0.1f, 1f)] float minZoom = 0.25f;
+        [Tooltip("Size of the area's longer side on the table, in metres. Tab S11 shows ~0.55 x 0.34 m of table at 45 cm, " +
+                 "so 0.28 m keeps the whole map in view with room around it.")]
+        [SerializeField, Range(0.1f, 2f)] float tableSize = 0.28f;
+        [SerializeField, Range(0.05f, 1f)] float minZoom = 0.15f;
         [SerializeField, Range(1f, 5f)] float maxZoom = 3f;
         [Header("Cleaning")]
-        [Tooltip("Reach of the janitor's broom, in map metres.")]
-        [SerializeField] float cleanReach = 3f;
-        [SerializeField] float cleanSeconds = 1f;
+        [Tooltip("Reach of the janitor's broom, in map metres (at least 1.6 x the chibi's height on large maps).")]
+        [SerializeField] float cleanReach = 4f;
+        [SerializeField] float cleanSeconds = 0.8f;
+        [Header("Map on the QR code")]
+        [Tooltip("Map long side as a multiple of the QR code's width (finder to finder), clamped to tableSize.")]
+        [SerializeField, Range(0.5f, 6f)] float qrMapScale = 2.5f;
+        [Tooltip("Seconds of locating before falling back to placing on a table.")]
+        [SerializeField, Min(3f)] float locateTimeout = 12f;
+        [Header("View")]
+        [Tooltip("Degrees per second while a rotate button is held.")]
+        [SerializeField] float rotateSpeed = 90f;
+        [SerializeField] float tiltSpeed = 45f;
+        [Tooltip("Largest tilt of the map towards the viewer, in degrees.")]
+        [SerializeField, Range(0f, 80f)] float maxTilt = 65f;
+        [Tooltip("Starting tilt on the QR code: the map stands at the monitor's height, so it is turned towards the player.")]
+        [SerializeField, Range(0f, 80f)] float qrStartTilt = 35f;
+        [Tooltip("Transparent material for the soft cleaning-zone discs under the trash (Materials/ArZone.mat).")]
+        [SerializeField] Material zoneMaterial;
+        [Tooltip("Trash size as a fraction of the chibi's height.")]
+        [SerializeField, Range(0.3f, 1.5f)] float trashSize = 0.75f;
 
         Phase _phase;
         ArAreaDefinition _area;
+        float _reach;
+        ArWalkGrid _walk;
         Transform _anchor;      // pose on the table
+        Transform _view;        // yaw / tilt of the map around its centre
         Transform _mapRoot;     // scaled real-scale map
         ChibiJanitor _chibi;
         readonly List<ArTrash> _trash = new List<ArTrash>();
         readonly List<ARRaycastHit> _hits = new List<ARRaycastHit>();
         float _zoom = 1f;
+        float _yaw;
+        float _tilt;
+        float _lastTwistAngle;
+        bool _twisting;
         float _baseScale = 0.01f;
         float _startTime;
         int _cleared;
@@ -69,6 +96,12 @@ namespace NightShiftJanitor.AR
         int _buttonCleans;
         ArPhoneSync _sync;
         int _removedByPc;
+        string _resultText;
+        PlaceMode _placeMode = PlaceMode.Table;
+        readonly QrTriangulator _triangulator = new QrTriangulator();
+        float _locateStarted;
+        float _scanInterval;
+        bool _placingOnQr;
 
         void Awake()
         {
@@ -77,7 +110,19 @@ namespace NightShiftJanitor.AR
             ui.Build();
             ui.ZoomIn += () => SetZoom(_zoom * 1.25f);
             ui.ZoomOut += () => SetZoom(_zoom / 1.25f);
-            ui.Replace += () => { ClearMap(keepArea: true); EnterPlacing(); };
+            ui.ResetView += () =>
+            {
+                _yaw = 0f;
+                _tilt = StartTilt();
+                ApplyView();
+            };
+            ui.Replace += () =>
+            {
+                ClearMap(keepArea: true);
+                if (_placeMode == PlaceMode.OnQr) EnterLocating(); else EnterPlacing();
+            };
+            ui.PlaceOnQr += () => { _placeMode = PlaceMode.OnQr; EnterLocating(); };
+            ui.PlaceOnTable += () => { _placeMode = PlaceMode.Table; EnterPlacing(); };
             ui.Rescan += EnterScanning;
             ui.PlayAgain += EnterScanning;
             ui.ToggleHands += () => { _handsOn = !_handsOn; ApplyHandsEnabled(); };
@@ -88,36 +133,34 @@ namespace NightShiftJanitor.AR
                 ui.SetHint(path != null ? "Đã lưu khung: " + System.IO.Path.GetFileName(path) : "Chưa có khung hình để lưu");
             };
             scanner.Scanned += OnScanned;
+            scanner.Sighted += OnSighted;
+            scanner.CameraTransform = arCamera.transform;
+            _scanInterval = scanner.Interval;
             _reticle = MakeReticle(primitiveMaterial);
         }
 
         void Start()
         {
-            if (cameraManager != null) cameraManager.frameReceived += LogCameraConfigurations;
+            int renderer = ArCameraTuning.UseArRenderer(arCamera);
+            Debug.Log(renderer >= 0 ? $"[AR] camera uses {ArCameraTuning.ArRendererName} (index {renderer})"
+                                    : "[AR] no AR renderer in this quality level, using the default renderer");
+            if (cameraManager != null) cameraManager.frameReceived += OnFirstCameraFrame;
             EnterScanning();
         }
 
-        /// <summary>Lists what ARCore offers on this device (CPU image size / fps) once the camera runs, so camera choices are evidence-based.</summary>
-        void LogCameraConfigurations(ARCameraFrameEventArgs _)
+        bool _chooseCameraConfig;
+
+        /// <summary>Camera configs are known once the camera runs; switching inside the frame event is avoided.</summary>
+        void OnFirstCameraFrame(ARCameraFrameEventArgs _)
         {
-            cameraManager.frameReceived -= LogCameraConfigurations;
-            try
-            {
-                using var configurations = cameraManager.GetConfigurations(Unity.Collections.Allocator.Temp);
-                var current = cameraManager.currentConfiguration;
-                foreach (var configuration in configurations)
-                    Debug.Log($"[AR] camera config {configuration}{(current.HasValue && current.Value == configuration ? " (current)" : "")}");
-            }
-            catch (System.Exception e)
-            {
-                Debug.Log("[AR] camera configs unavailable: " + e.Message);
-            }
+            cameraManager.frameReceived -= OnFirstCameraFrame;
+            _chooseCameraConfig = true;
         }
 
         void OnDestroy()
         {
             StopSync();
-            if (cameraManager != null) cameraManager.frameReceived -= LogCameraConfigurations;
+            if (cameraManager != null) cameraManager.frameReceived -= OnFirstCameraFrame;
         }
 
         // ── phases ─────────────────────────────────────────────────────────────
@@ -127,6 +170,7 @@ namespace NightShiftJanitor.AR
             ClearMap(keepArea: false);
             StopSync();
             _phase = Phase.Scanning;
+            scanner.Interval = _scanInterval;
             scanner.enabled = true;
             hands.enabled = false;
             SetPlanesVisible(false);
@@ -151,9 +195,104 @@ namespace NightShiftJanitor.AR
             {
                 _sync.HiddenChanged += ApplyHidden;
                 _sync.ShiftEnded += () => ui.SetHint("Ca trực trên máy tính đã kết thúc, kết quả không còn được đồng bộ");
+                _sync.RewardReceived += OnReward;
             }
             Vibrate();
+            EnterChoosing();
+        }
+
+        /// <summary>After a scan the player picks: map on the QR code (like a camera filter) or on a table they choose.</summary>
+        void EnterChoosing()
+        {
+            _phase = Phase.Choosing;
+            scanner.enabled = false;
+            hands.enabled = false;
+            SetPlanesVisible(false);
+            _reticle.SetActive(false);
+            ui.SetMode(scanning: false, playing: false, result: false);
+            ui.ShowPlaceChoice(true);
+            ui.SetTitle(_area.displayName, SyncStatus());
+            ui.SetHint("Chọn nơi hiện map");
+        }
+
+        /// <summary>Keeps reading the code while the player slides the device a little, until its 3D position is known.</summary>
+        void EnterLocating()
+        {
+            _phase = Phase.Locating;
+            _triangulator.Clear();
+            _locateStarted = Time.time;
+            scanner.Interval = 0.1f;
+            scanner.enabled = true;
+            hands.enabled = false;
+            SetPlanesVisible(false);
+            _reticle.SetActive(false);
+            ui.SetMode(scanning: true, playing: false, result: false);
+            ui.ShowLocating(true);
+            ui.SetTitle(_area.displayName, SyncStatus());
+            ui.SetHint("Giữ mã QR trong khung và trượt nhẹ máy sang ngang");
+        }
+
+        void OnSighted(ArQrPayload payload, QrSighting sighting)
+        {
+            if (_phase != Phase.Locating || _placingOnQr || _area == null || payload.AreaId != _area.id) return;
+            _triangulator.Add(sighting);
+            if (_triangulator.TrySolve(out var qr)) PlaceOnQr(qr);
+        }
+
+        void UpdateLocating()
+        {
+            ui.SetLocatingProgress(Mathf.Clamp01(_triangulator.SpreadDegrees / _triangulator.MinSpreadDegrees),
+                _triangulator.Count == 0
+                    ? "Chưa thấy mã QR, hướng camera vào mã"
+                    : $"Đã thấy mã {_triangulator.Count} lần · góc nhìn {_triangulator.SpreadDegrees:0.0}°/{_triangulator.MinSpreadDegrees:0}°");
+            if (_placingOnQr || Time.time - _locateStarted < locateTimeout) return;
+            _placeMode = PlaceMode.Table;
             EnterPlacing();
+            ui.SetHint("Chưa định vị được mã QR, hãy chạm lên mặt bàn để đặt map");
+        }
+
+        async void PlaceOnQr(QrLocation qr)
+        {
+            _placingOnQr = true;
+            scanner.enabled = false;
+            scanner.Interval = _scanInterval;
+            Vibrate();
+            float longest = Mathf.Max(_area.walkableSize.x, _area.walkableSize.y, 1f);
+            float size = Mathf.Clamp(qr.Width * qrMapScale, 0.1f, tableSize);
+            float depth = _area.walkableSize.y * size / longest;
+            var pose = QrTriangulator.MapPose(qr, arCamera.transform.position, depth);
+            Debug.Log($"[AR] QR located: centre {qr.Centre}, width {qr.Width * 100f:0.0} cm, rms {_triangulator.LastRms * 1000f:0.0} mm, " +
+                      $"{_triangulator.Count} sightings, spread {_triangulator.SpreadDegrees:0.0} deg; map {size * 100f:0} cm");
+            Transform root = await CreateFreeAnchor(pose);
+            _placingOnQr = false;
+            if (_phase != Phase.Locating)
+            {
+                // the player left this step while the anchor was being made
+                var stray = root.GetComponentInParent<ARAnchor>();
+                Destroy(stray != null ? stray.gameObject : root.gameObject);
+                return;
+            }
+            ui.ShowLocating(false);
+            BuildMap(root, size);
+        }
+
+        /// <summary>Anchor at a free pose (there is no AR plane on a monitor); plain transform if ARCore refuses.</summary>
+        async Awaitable<Transform> CreateFreeAnchor(Pose pose)
+        {
+            ARAnchor anchor = null;
+            if (anchorManager != null && anchorManager.enabled && anchorManager.subsystem != null)
+            {
+                try
+                {
+                    var result = await anchorManager.TryAddAnchorAsync(pose);
+                    if (result.status.IsSuccess()) anchor = result.value;
+                }
+                catch (System.Exception e) { Debug.LogWarning("[AR] free anchor not added: " + e.Message); }
+            }
+            var root = new GameObject("AR Area Root").transform;
+            if (anchor != null) root.SetParent(anchor.transform, false);
+            root.SetPositionAndRotation(pose.position, pose.rotation);
+            return root;
         }
 
         void StopSync()
@@ -186,6 +325,7 @@ namespace NightShiftJanitor.AR
         {
             _phase = Phase.Placing;
             scanner.enabled = false;
+            scanner.Interval = _scanInterval;
             hands.enabled = false;
             SetPlanesVisible(true);
             ui.SetMode(scanning: false, playing: false, result: false);
@@ -199,27 +339,68 @@ namespace NightShiftJanitor.AR
             var rotation = Quaternion.identity;
             Vector3 forward = Vector3.ProjectOnPlane(arCamera.transform.forward + arCamera.transform.up, Vector3.up);
             if (forward.sqrMagnitude > 1e-4f) rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
-            _anchor = CreateAnchor(new Pose(pose.position, rotation), plane);
+            BuildMap(CreateAnchor(new Pose(pose.position, rotation), plane), tableSize);
+        }
 
+        /// <summary>The area's mini map, chibi and trash under <paramref name="root"/>, <paramref name="longSide"/> metres long.</summary>
+        void BuildMap(Transform root, float longSide)
+        {
+            _anchor = root;
             float longest = Mathf.Max(_area.walkableSize.x, _area.walkableSize.y, 1f);
-            _baseScale = tableSize / longest;
+            _baseScale = longSide / longest;
             _zoom = 1f;
+            _view = new GameObject("AR View").transform;
+            _view.SetParent(_anchor, false);
+            _yaw = 0f;
+            _tilt = StartTilt();
+            ApplyView();
             _mapRoot = new GameObject(_area.displayName).transform;
-            _mapRoot.SetParent(_anchor, false);
+            _mapRoot.SetParent(_view, false);
             _mapRoot.localScale = Vector3.one * _baseScale;
-            Instantiate(_area.prefab, _mapRoot, false);
+            var map = Instantiate(_area.prefab, _mapRoot, false);
 
             float chibiHeight = Mathf.Max(2.5f, longest / 18f);
-            _chibi = ChibiJanitor.Create(_mapRoot, chibiHeight, primitiveMaterial);
-            _chibi.transform.localPosition = _area.janitorStart;
-            _chibi.Speed = Mathf.Max(6f, longest / 7f);
+            _reach = Mathf.Max(cleanReach, chibiHeight * 1.6f);
             var half = _area.walkableSize * 0.5f;
-            _chibi.Walkable = new Rect(-half.x, -half.y, _area.walkableSize.x, _area.walkableSize.y);
+            var walkable = new Rect(-half.x, -half.y, _area.walkableSize.x, _area.walkableSize.y);
+
+            // Where the chibi can really go on this map (before the chibi and trash add renderers/colliders).
+            _walk = ArWalkGrid.Build(_mapRoot, map.GetComponentsInChildren<Collider>(), walkable,
+                Mathf.Max(0.5f, chibiHeight * 0.3f), chibiHeight, _area.janitorStart);
+            bool useGrid = _walk.ReachableCount >= 4;
+            Debug.Log($"[AR] walk grid {_area.id}: {_walk.FloorCount} floor cells, {_walk.ReachableCount} reachable, " +
+                      $"cell {_walk.Cell:0.00} m{(useGrid ? "" : " (too small, ignored)")}");
+
+            _chibi = ChibiJanitor.Create(_mapRoot, chibiHeight, primitiveMaterial);
+            _chibi.transform.localPosition = useGrid ? _walk.Start : _area.janitorStart;
+            _chibi.Speed = Mathf.Max(6f, longest / 7f);
+            _chibi.Walkable = walkable;
+            if (useGrid) _chibi.CanStand = _walk.CanStand;
 
             _removedByPc = 0;
+            var taken = new List<Vector3>();
+            float spacing = chibiHeight * trashSize * 1.1f;   // just enough that two trash models do not overlap
+            int moved = 0;
             foreach (var point in _area.trash)
-                if (_sync != null && _sync.Hidden.Contains(point.id)) _removedByPc++;
-                else _trash.Add(ArTrash.Create(_mapRoot, point, point.visual != null ? point.visual : catalog.defaultTrashVisual, chibiHeight * 0.45f, primitiveMaterial));
+            {
+                if (_sync != null && _sync.Hidden.Contains(point.id))
+                {
+                    _removedByPc++;
+                    continue;
+                }
+                // Trash outside the reachable floor (outside the building, on a wall, under a desk) moves to the nearest
+                // reachable spot; it keeps its id, so the PC sync still matches.
+                Vector3 position = new Vector3(point.localPosition.x, 0f, point.localPosition.z);
+                if (useGrid && (!_walk.CanStand(position) || !FarFrom(position, taken, spacing)))
+                {
+                    position = _walk.Nearest(position, taken, spacing);
+                    moved++;
+                }
+                taken.Add(position);
+                _trash.Add(ArTrash.Create(_mapRoot, point, position, point.visual != null ? point.visual : catalog.defaultTrashVisual,
+                    chibiHeight * trashSize, primitiveMaterial, zoneMaterial, _reach));
+            }
+            if (moved > 0) Debug.Log($"[AR] {moved} trash spots moved onto the reachable floor of {_area.id}");
             _cleared = 0;
             _gestureCleans = _buttonCleans = 0;
             _startTime = Time.time;
@@ -264,9 +445,28 @@ namespace NightShiftJanitor.AR
                 : $"Đã dọn sạch {_area.displayName}!\n\n{_cleared} bãi rác trong {seconds:0.0} giây\n" +
                   $"Dọn bằng cử chỉ tay: {_gestureCleans} · bằng nút: {_buttonCleans}";
             if (_sync != null && _removedByPc > 0) text += $"\n{_removedByPc} bãi đã được nhặt trên máy tính";
-            if (_sync != null) text += _sync.Connected ? "\n\nĐã đồng bộ với game PC" : "\n\nChưa đồng bộ được với game PC";
-            ui.ShowResult(text);
+            _resultText = text;
+            string reward;
+            if (_sync == null) reward = "Mã QR này không kèm ca trực: hãy bật đồng bộ (Docker) trên PC để nhận thưởng";
+            else if (_cleared == 0) reward = "Không có rác nào được dọn trên điện thoại nên không có thưởng";
+            else
+            {
+                // the PC pays (one reward per day) and answers on the reward topic; queued if the link is down right now
+                _sync.ReportDone(_cleared, seconds, _gestureCleans, _buttonCleans);
+                reward = _sync.Connected ? "Đang gửi kết quả về game PC để nhận thưởng..." : "Chưa kết nối được PC, sẽ gửi kết quả khi kết nối lại...";
+            }
+            ui.ShowResult(_resultText + "\n\n" + reward);
             ui.SetHint("Quay lại game trên máy tính và tiếp tục ca trực");
+        }
+
+        void OnReward(ArSyncReward reward)
+        {
+            if (_phase != Phase.Result || _resultText == null || _area == null || reward.area != _area.id) return;
+            string line = reward.granted
+                ? $"Đã nhận ${reward.amount:N0} trong game PC!"
+                : "Hôm nay đã nhận thưởng minigame AR rồi, mai quay lại nhé";
+            ui.ShowResult(_resultText + "\n\n" + line);
+            if (reward.granted) Vibrate(200);
         }
 
         void ClearMap(bool keepArea)
@@ -279,6 +479,8 @@ namespace NightShiftJanitor.AR
                 if (anchor != null && !removed) Destroy(anchor.gameObject);
             }
             _anchor = null;
+            _walk = null;
+            _view = null;
             _mapRoot = null;
             _chibi = null;
             _trash.Clear();
@@ -290,10 +492,16 @@ namespace NightShiftJanitor.AR
 
         void Update()
         {
+            if (_chooseCameraConfig)
+            {
+                _chooseCameraConfig = false;
+                Debug.Log(ArCameraTuning.ChooseCameraConfiguration(cameraManager, FindFirstObjectByType<ARSession>()));
+            }
             _sync?.Pump();
             switch (_phase)
             {
                 case Phase.Placing: UpdatePlacing(); break;
+                case Phase.Locating: UpdateLocating(); break;
                 case Phase.Playing: UpdatePlaying(); break;
             }
         }
@@ -331,12 +539,14 @@ namespace NightShiftJanitor.AR
             bool cleaning = gestureClean || buttonClean;
 
             // screen-relative movement on the table
-            var (right, forward) = TableAxes(arCamera.transform, _anchor.up);
+            UpdateView(dt);
+            var (right, forward) = TableAxes(arCamera.transform, _mapRoot.up);
             if (!cleaning) _chibi.Move(right * stick.x + forward * stick.y, dt);
             else _chibi.Move(Vector3.zero, dt);
             _chibi.PlayClean(cleaning, dt);
 
             ArTrash target = Nearest();
+            foreach (var trash in _trash) trash.SetTargeted(trash == target);
             float progress = 0f;
             if (target != null)
             {
@@ -379,10 +589,17 @@ namespace NightShiftJanitor.AR
             return (Vector3.Cross(tableUp, forward).normalized, forward);
         }
 
+        static bool FarFrom(Vector3 p, List<Vector3> taken, float spacing)
+        {
+            foreach (var t in taken)
+                if (new Vector2(p.x - t.x, p.z - t.z).sqrMagnitude < spacing * spacing) return false;
+            return true;
+        }
+
         ArTrash Nearest()
         {
             ArTrash best = null;
-            float bestDistance = cleanReach;
+            float bestDistance = _reach;
             Vector3 position = _chibi.transform.localPosition;
             foreach (var trash in _trash)
             {
@@ -419,6 +636,30 @@ namespace NightShiftJanitor.AR
             if (!_handsOn) ui.SetLandmarks(false, null);
         }
 
+        float StartTilt() => _placeMode == PlaceMode.OnQr ? qrStartTilt : 0f;
+
+        /// <summary>
+        /// Tilt first (about the placement's own right axis, so it always lifts the far edge towards the player who placed
+        /// the map), then yaw about the map's own up axis, both around the map centre.
+        /// </summary>
+        void ApplyView()
+        {
+            if (_view == null) return;
+            _tilt = Mathf.Clamp(_tilt, 0f, maxTilt);
+            _yaw = Mathf.Repeat(_yaw, 360f);
+            _view.localRotation = Quaternion.AngleAxis(-_tilt, Vector3.right) * Quaternion.AngleAxis(_yaw, Vector3.up);
+        }
+
+        void UpdateView(float dt)
+        {
+            float yaw = (ui.RotateRight.Held ? 1f : 0f) - (ui.RotateLeft.Held ? 1f : 0f);
+            float tilt = (ui.TiltUp.Held ? 1f : 0f) - (ui.TiltDown.Held ? 1f : 0f);
+            if (yaw == 0f && tilt == 0f) return;
+            _yaw += yaw * rotateSpeed * dt;
+            _tilt += tilt * tiltSpeed * dt;
+            ApplyView();
+        }
+
         void SetZoom(float zoom)
         {
             _zoom = Mathf.Clamp(zoom, minZoom, maxZoom);
@@ -442,11 +683,21 @@ namespace NightShiftJanitor.AR
             if (active < 2)
             {
                 _lastPinchDistance = 0f;
+                _twisting = false;
                 return;
             }
             float distance = Vector2.Distance(a, b);
             if (_lastPinchDistance > 0f) SetZoom(_zoom * distance / _lastPinchDistance);
             _lastPinchDistance = distance;
+            // twist: turning the two fingers anticlockwise on screen turns the map anticlockwise seen from above
+            float angle = Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg;
+            if (_twisting)
+            {
+                _yaw -= Mathf.DeltaAngle(_lastTwistAngle, angle);
+                ApplyView();
+            }
+            _lastTwistAngle = angle;
+            _twisting = true;
         }
 
         bool TappedThisFrame()

@@ -55,6 +55,7 @@
     <div class="tile"><div class="label">Rác nhặt trên PC</div><div class="value pc" id="t-pc">-</div></div>
     <div class="tile"><div class="label">Dọn bằng cử chỉ tay / nút</div><div class="value" id="t-via">-</div></div>
     <div class="tile"><div class="label">Điện thoại đã kết nối</div><div class="value" id="t-phones">-</div></div>
+    <div class="tile"><div class="label">Minigame xong / tiền thưởng</div><div class="value" id="t-reward">-</div></div>
   </div>
   <div class="grid">
     <section>
@@ -89,6 +90,9 @@ const KIND = {
   pickup: e => `<span class="pc">PC</span> nhặt rác ở <b>${esc(e.area)}</b>`,
   "phone-online": e => `Điện thoại vào khu <b>${esc(e.area)}</b>`,
   "phone-offline": e => `Điện thoại ngắt kết nối`,
+  done: e => `<span class="ar">AR</span> hoàn thành minigame ở <b>${esc(e.area)}</b>`,
+  reward: e => `<span class="pc">PC</span> trả thưởng minigame ở <b>${esc(e.area)}</b>`,
+  "reward-refused": e => `Đã nhận thưởng hôm nay, không trả thêm (<b>${esc(e.area)}</b>)`,
 };
 
 async function get(path) {
@@ -108,6 +112,7 @@ async function refresh() {
     $("t-pc").textContent = stats.picked_pc;
     $("t-via").textContent = `${stats.gesture} / ${stats.button}`;
     $("t-phones").textContent = stats.phones;
+    $("t-reward").textContent = `${stats.minigames} / $${Number(stats.rewarded).toLocaleString("vi-VN")}`;
 
     $("sessions").innerHTML = sessions.length ? sessions.map(s => `<tr>
       <td><b>${esc(s.sid)}</b></td><td>${s.day ?? ""}</td><td>${dateTime(s.started_at)}</td>

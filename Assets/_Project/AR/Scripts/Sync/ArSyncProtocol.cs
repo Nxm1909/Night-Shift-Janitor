@@ -23,6 +23,10 @@ namespace NightShiftJanitor.AR.Sync
         public static string Clean(string session) => Root(session) + "clean";
         /// <summary>PC: <see cref="ArSyncPcEvent"/>.</summary>
         public static string Pc(string session) => Root(session) + "pc";
+        /// <summary>Phone: the minigame was finished, <see cref="ArSyncDone"/>.</summary>
+        public static string Done(string session) => Root(session) + "done";
+        /// <summary>PC: answer to <see cref="Done"/>, <see cref="ArSyncReward"/>.</summary>
+        public static string Reward(string session) => Root(session) + "reward";
         /// <summary>Retained, phone: <see cref="ArSyncPresence"/> (last will: offline).</summary>
         public static string Phone(string session, string device) => Root(session) + "phone/" + device;
 
@@ -140,6 +144,28 @@ namespace NightShiftJanitor.AR.Sync
         public int day;
         public string area;
         public string trash;
+    }
+
+    /// <summary>The phone finished an area's minigame.</summary>
+    [Serializable]
+    public sealed class ArSyncDone
+    {
+        public string area;
+        public int cleaned;
+        public float seconds;
+        public int gesture;
+        public int button;
+        public string device;
+    }
+
+    /// <summary>The PC's answer: whether the in-game money was paid (one reward per day).</summary>
+    [Serializable]
+    public sealed class ArSyncReward
+    {
+        public string area;
+        public int amount;
+        public bool granted;
+        public string device;
     }
 
     /// <summary>Phone presence in a shift (retained; the broker publishes online = false when the phone drops).</summary>

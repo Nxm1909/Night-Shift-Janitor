@@ -100,12 +100,90 @@ namespace NightShiftJanitor.AR.EditorTests
             Assert.That(state.Stable, Is.EqualTo(GestureClass.Pinch), "one fist frame does not switch");
             state.Observe(fist, Vector2.zero, 0.18f);
             state.Observe(fist, Vector2.zero, 0.21f);
-            Assert.That(state.CleanHeld, Is.True);
+            Assert.That(state.CleanHeld, Is.True, "a confident fist ends the pinch after ConfirmFrames");
             Assert.That(state.Move, Is.EqualTo(Vector2.zero));
-            state.ObserveNoHand(0.3f);
+            state.ObserveNoHand(0.5f);
             Assert.That(state.CleanHeld, Is.True, "a short dropout keeps the gesture");
             state.ObserveNoHand(0.7f);
             Assert.That(state.Stable, Is.EqualTo(GestureClass.None));
+        }
+
+        [Test]
+        public void PinchDragSurvivesClassifierFlickerAndShortDropouts()
+        {
+            var state = new GestureStateMachine { ConfirmFrames = 3, MinConfidence = 0.6f };
+            float[] pinch = { 0.05f, 0.05f, 0.1f, 0.8f };
+            float[] open = { 0.05f, 0.85f, 0.05f, 0.05f };
+            var centre = new Vector2(0.5f, 0.5f);
+            var right = centre + new Vector2(state.StickRadius, 0f);
+            float t = 0f;
+            for (int i = 0; i < 3; i++) state.Observe(pinch, centre, t += 0.1f);
+            state.Observe(pinch, right, t += 0.1f);
+            Assert.That(state.Move.x, Is.EqualTo(1f).Within(1e-4f));
+
+            // the classifier flickers to "open" while the fingers still touch: the walk goes on
+            for (int i = 0; i < 6; i++) state.Observe(open, right, t += 0.1f, fingersTouch: true);
+            Assert.That(state.Stable, Is.EqualTo(GestureClass.Pinch));
+            Assert.That(state.Move.x, Is.EqualTo(1f).Within(1e-4f));
+
+            // a few misread frames without touching fingers are not enough to stop
+            for (int i = 0; i < state.PinchExitFrames - 1; i++) state.Observe(open, right, t += 0.1f);
+            Assert.That(state.Stable, Is.EqualTo(GestureClass.Pinch));
+
+            // a short hand dropout keeps walking
+            state.ObserveNoHand(t + 0.4f);
+            Assert.That(state.Stable, Is.EqualTo(GestureClass.Pinch));
+            Assert.That(state.Move.x, Is.EqualTo(1f).Within(1e-4f));
+
+            // the pinch really ends, then comes back quickly at the same place: same stick centre, same direction
+            for (int i = 0; i < state.PinchExitFrames; i++) state.Observe(open, right, t += 0.1f);
+            Assert.That(state.Stable, Is.Not.EqualTo(GestureClass.Pinch));
+            for (int i = 0; i < 3; i++) state.Observe(pinch, right, t += 0.1f);
+            Assert.That(state.Stable, Is.EqualTo(GestureClass.Pinch));
+            Assert.That(state.Move.x, Is.EqualTo(1f).Within(1e-4f), "re-pinch within ReanchorSeconds keeps the old centre");
+
+            // much later, a new pinch starts from a new centre
+            for (int i = 0; i < state.PinchExitFrames; i++) state.Observe(open, right, t += 0.1f);
+            t += 2f;
+            for (int i = 0; i < 3; i++) state.Observe(pinch, right, t += 0.1f);
+            Assert.That(state.Move, Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
+        public void FistAfterPinchCleansEvenWhenTheFingertipsTouch()
+        {
+            var state = new GestureStateMachine { ConfirmFrames = 3, MinConfidence = 0.6f };
+            float[] pinch = { 0.05f, 0.05f, 0.1f, 0.8f };
+            float[] fist = { 0.05f, 0.05f, 0.85f, 0.05f };
+            float t = 0f;
+            for (int i = 0; i < 3; i++) state.Observe(pinch, new Vector2(0.5f, 0.5f), t += 0.1f);
+            Assert.That(state.Stable, Is.EqualTo(GestureClass.Pinch));
+            // seen from the back, a fist also brings the thumb and index tips together
+            state.Observe(fist, new Vector2(0.5f, 0.5f), t += 0.1f, fingersTouch: true);
+            state.Observe(fist, new Vector2(0.5f, 0.5f), t += 0.1f, fingersTouch: true);
+            Assert.That(state.CleanHeld, Is.False, "two fist frames are not enough");
+            state.Observe(fist, new Vector2(0.5f, 0.5f), t += 0.1f, fingersTouch: true);
+            Assert.That(state.CleanHeld, Is.True);
+            Assert.That(state.Move, Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
+        public void PinchShapeTellsTouchingFingersFromAFist()
+        {
+            Vector2[] Hand(Vector2 thumbTip, Vector2 indexTip)
+            {
+                var p = new Vector2[21];
+                for (int i = 0; i < 21; i++) p[i] = new Vector2(0f, -0.5f);
+                p[0] = new Vector2(0f, 0f);     // wrist
+                p[9] = new Vector2(0f, 1f);     // middle knuckle: hand size 1
+                p[6] = new Vector2(0.2f, 1.1f); // index middle joint
+                p[4] = thumbTip;
+                p[8] = indexTip;
+                return p;
+            }
+            Assert.That(GestureStateMachine.LooksPinched(Hand(new Vector2(0.3f, 1.3f), new Vector2(0.35f, 1.45f))), Is.True, "tips touch, index out");
+            Assert.That(GestureStateMachine.LooksPinched(Hand(new Vector2(-0.4f, 0.8f), new Vector2(0.4f, 1.6f))), Is.False, "tips apart");
+            Assert.That(GestureStateMachine.LooksPinched(Hand(new Vector2(0.15f, 0.6f), new Vector2(0.2f, 0.7f))), Is.False, "index curled into the palm (fist)");
         }
 
         [Test]

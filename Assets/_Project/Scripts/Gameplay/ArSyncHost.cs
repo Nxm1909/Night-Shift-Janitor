@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NightShiftJanitor.AR;
 using NightShiftJanitor.AR.Sync;
+using NightShiftJanitor.Gameplay.Economy;
 using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Save;
 using UnityEngine;
@@ -32,9 +33,31 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private ShiftEventChannel shiftEvents;
         [SerializeField, Min(0.1f)] private float pollSeconds = 0.5f;
 
+        [Header("Minigame reward")]
+        [Tooltip("In-game money paid when the phone finishes an area's AR minigame.")]
+        [SerializeField, Min(0)] private int minigameReward = 1000000;
+        [Tooltip("Pay at most one AR reward per day; once it is paid every AR QR code disappears until the next day, " +
+                 "so the minigame cannot be farmed for money (e.g. after the schoolyard the tenth-floor code is gone).")]
+        [SerializeField] private bool oneRewardPerDay = true;
+
         public static ArSyncHost Instance { get; private set; }
         /// <summary>Session or connection changed: the QR codes must be redrawn.</summary>
         public static event Action Changed;
+        /// <summary>A minigame reward was paid: the QR codes check <see cref="CodesHiddenToday"/>.</summary>
+        public static event Action RewardPaid;
+
+        /// <summary>True when today's AR reward is already paid and the codes must stay hidden.</summary>
+        public static bool CodesHiddenToday
+        {
+            get
+            {
+                var host = Instance;
+                if (host == null || !host.oneRewardPerDay) return false;
+                int day = CurrentDay();
+                return day > 0 && PlayerDataManager.Instance != null && PlayerDataManager.Instance.Data?.run != null &&
+                       PlayerDataManager.Instance.Data.run.arRewardDay == day;
+            }
+        }
 
         public string SessionId { get; private set; }
         public bool Online => _link != null && _link.Connected && !_ended;
@@ -139,6 +162,7 @@ namespace NightShiftJanitor.Gameplay
             _published = new HashSet<string>();
             MapPcTrash();
             _link.Subscribe(ArSyncTopics.Clean(SessionId));
+            _link.Subscribe(ArSyncTopics.Done(SessionId));
             _link.Publish(ArSyncTopics.Pc(SessionId), JsonUtility.ToJson(new ArSyncPcEvent { type = "start", day = CurrentDay() }));
             _forcePublish = true;
             Debug.Log($"[AR Sync] Shift session {SessionId}, phone server {Server ?? "(no LAN address)"}");
@@ -247,6 +271,11 @@ namespace NightShiftJanitor.Gameplay
 
         private void OnMessage(string topic, string json)
         {
+            if (topic == ArSyncTopics.Done(SessionId))
+            {
+                if (ArSyncLink.TryParse(json, out ArSyncDone done)) PayReward(done);
+                return;
+            }
             if (_ended || topic != ArSyncTopics.Clean(SessionId) || !ArSyncLink.TryParse(json, out ArSyncClean clean)) return;
             if (string.IsNullOrEmpty(clean.trash) || !_areaOfTrash.TryGetValue(clean.trash, out var areaId)) return;
             if (!_cleanedOnPhone.Add(clean.trash)) return;
@@ -263,6 +292,27 @@ namespace NightShiftJanitor.Gameplay
             ShowToast($"Điện thoại đã dọn một bãi rác ở {(area != null ? area.displayName : areaId)}" +
                       (clean.via == "gesture" ? " (cử chỉ tay)" : ""));
             _forcePublish = true;
+        }
+
+        /// <summary>Pays the minigame reward (once per day when <see cref="oneRewardPerDay"/>) and answers the phone.</summary>
+        private void PayReward(ArSyncDone done)
+        {
+            var area = catalog.Find(done.area);
+            if (area == null || done.cleaned <= 0) return;
+            bool granted = minigameReward > 0 && !CodesHiddenToday;
+            if (granted)
+            {
+                var economy = EconomySystem.Instance;
+                if (economy != null) economy.AddMoney(minigameReward, "AR minigame " + area.id);
+                else if (PlayerDataManager.Instance?.Data?.economy != null) PlayerDataManager.Instance.Data.economy.money += minigameReward;
+                if (PlayerDataManager.Instance?.Data?.run != null) PlayerDataManager.Instance.Data.run.arRewardDay = CurrentDay();
+                ShowToast($"Hoàn thành minigame AR ở {area.displayName}: +${minigameReward:N0}");
+            }
+            else ShowToast($"Minigame AR ở {area.displayName} xong, nhưng hôm nay đã nhận thưởng rồi");
+            _link.Publish(ArSyncTopics.Reward(SessionId), JsonUtility.ToJson(new ArSyncReward
+                { area = area.id, amount = granted ? minigameReward : 0, granted = granted, device = done.device }));
+            Debug.Log($"[AR Sync] minigame {area.id} done by {done.device}: {done.cleaned} cleaned in {done.seconds:0}s, reward {(granted ? minigameReward : 0)}");
+            if (granted) RewardPaid?.Invoke();
         }
 
         // ── toast ────────────────────────────────────────────────────────────

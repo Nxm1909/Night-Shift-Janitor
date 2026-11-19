@@ -19,6 +19,8 @@ namespace NightShiftJanitor.AR.Sync
         public event Action<HashSet<string>> HiddenChanged;
         /// <summary>The shift ended on the PC.</summary>
         public event Action ShiftEnded;
+        /// <summary>The PC answered <see cref="ReportDone"/> (main thread).</summary>
+        public event Action<ArSyncReward> RewardReceived;
 
         public bool Connected => _link.Connected;
         public bool HasState { get; private set; }
@@ -51,6 +53,7 @@ namespace NightShiftJanitor.AR.Sync
                 if (connected) _link.Publish(presence, JsonUtility.ToJson(new ArSyncPresence { online = true, area = area }), retain: true);
             };
             _link.Subscribe(ArSyncTopics.State(session));
+            _link.Subscribe(ArSyncTopics.Reward(session));
             _link.Start();
         }
 
@@ -69,8 +72,22 @@ namespace NightShiftJanitor.AR.Sync
             }));
         }
 
+        /// <summary>Tells the PC the area is done, so it can pay the reward.</summary>
+        public void ReportDone(int cleaned, float seconds, int byGesture, int byButton)
+        {
+            _link.Publish(ArSyncTopics.Done(SessionId), JsonUtility.ToJson(new ArSyncDone
+            {
+                area = AreaId, cleaned = cleaned, seconds = seconds, gesture = byGesture, button = byButton, device = Device,
+            }));
+        }
+
         void OnMessage(string topic, string json)
         {
+            if (topic == ArSyncTopics.Reward(SessionId))
+            {
+                if (ArSyncLink.TryParse(json, out ArSyncReward reward) && reward.device == Device) RewardReceived?.Invoke(reward);
+                return;
+            }
             if (topic != ArSyncTopics.State(SessionId) || !ArSyncLink.TryParse(json, out ArSyncState state)) return;
             HasState = true;
             Hidden.Clear();

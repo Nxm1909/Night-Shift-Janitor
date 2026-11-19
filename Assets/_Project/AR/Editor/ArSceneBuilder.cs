@@ -33,6 +33,7 @@ namespace NightShiftJanitor.AR.EditorTools
         const string Models = "Assets/_Project/AR/Models/";
         const string PlanePrefabPath = "Assets/_Project/AR/Scenes/AR Plane.prefab";
         const string PrimitiveMaterialPath = "Assets/_Project/AR/Materials/ArPrimitive.mat";
+        const string ZoneMaterialPath = "Assets/_Project/AR/Materials/ArZone.mat";
         const string MobileRenderer = "Assets/Settings/Mobile_Renderer.asset";
         public const string AndroidIdentifier = "com.nightshiftjanitor.ar";
 
@@ -105,6 +106,7 @@ namespace NightShiftJanitor.AR.EditorTools
                 Set(controller, "planeManager", planeManager);
                 Set(controller, "anchorManager", anchorManager);
                 Set(controller, "primitiveMaterial", Load<Material>(PrimitiveMaterialPath));
+                Set(controller, "zoneMaterial", Load<Material>(ZoneMaterialPath));
                 Set(controller, "cameraManager", cameraManager);
                 Set(controller, "arCamera", camera);
                 Set(controller, "scanner", scanner);

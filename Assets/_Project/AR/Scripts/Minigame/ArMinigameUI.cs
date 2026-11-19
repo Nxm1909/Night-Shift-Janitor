@@ -56,17 +56,33 @@ namespace NightShiftJanitor.AR
 
         public VirtualJoystick Joystick { get; private set; }
         public HoldButton CleanButton { get; private set; }
-        public event Action ZoomIn, ZoomOut, Replace, Rescan, ToggleHands, ToggleDebug, SaveFrame, PlayAgain;
+        /// <summary>Held to turn the map around its centre / tilt it towards the viewer.</summary>
+        public HoldButton RotateLeft { get; private set; }
+        public HoldButton RotateRight { get; private set; }
+        public HoldButton TiltUp { get; private set; }
+        public HoldButton TiltDown { get; private set; }
+        public event Action ZoomIn, ZoomOut, Replace, Rescan, ToggleHands, ToggleDebug, SaveFrame, PlayAgain, ResetView;
+        /// <summary>After a scan: show the map on the QR code, or on a table the player chooses.</summary>
+        public event Action PlaceOnQr, PlaceOnTable;
 
         Font _font;
         Sprite _circle;
         Text _title, _stats, _hint, _gesture, _result, _handsLabel, _debug;
-        GameObject _scanFrame, _playControls, _resultPanel, _gesturePanel, _debugPanel;
+        GameObject _scanFrame, _playControls, _resultPanel, _gesturePanel, _debugPanel, _choicePanel, _locatingPanel;
+        Text _locatingText;
+        Image _locatingFill;
         Image _progressFill;
         GameObject _progress;
         readonly Image[] _bars = new Image[4];
         readonly RectTransform[] _dots = new RectTransform[21];
         RectTransform _dotLayer;
+        RectTransform _safe;
+        Rect _appliedSafeArea;
+
+        /// <summary>Layout size the coordinates below are written for; Expand keeps all of it on screen at any aspect.</summary>
+        static readonly Vector2 Design = new Vector2(1920, 1080);
+        static readonly Vector2 TopLeft = new Vector2(0, 1), TopRight = new Vector2(1, 1), Left = new Vector2(0, 0.5f),
+            Right = new Vector2(1, 0.5f), Bottom = new Vector2(0.5f, 0), Centre = new Vector2(0.5f, 0.5f);
 
         public void Build()
         {
@@ -75,13 +91,20 @@ namespace NightShiftJanitor.AR
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = gameObject.AddComponent<CanvasScaler>();
+            // Expand: the whole 1920x1080 layout always fits (scaled by the limiting side), so a wide phone does not blow
+            // the controls up and a 4:3 tablet does not squeeze them. Groups are pinned to the screen corner / edge they
+            // belong to with their design size, so on wider screens they move apart instead of stretching.
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.referenceResolution = Design;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             gameObject.AddComponent<GraphicRaycaster>();
             var root = (RectTransform)transform;
+            // everything the player touches stays inside the safe area (notches, punch-hole cameras, rounded corners)
+            _safe = Rect("SafeArea", root, Vector2.zero, Vector2.one, Color.clear);
+            ApplySafeArea();
 
             _dotLayer = Rect("Landmarks", root, Vector2.zero, Vector2.one, Color.clear);
+            _dotLayer.SetAsFirstSibling();   // the hand overlay maps to the whole camera image, under the controls
             for (int i = 0; i < _dots.Length; i++)
             {
                 var dot = Rect("Dot" + i, _dotLayer, Vector2.zero, Vector2.zero, i == 4 || i == 8 ? Color.yellow : Accent, _circle);
@@ -90,14 +113,16 @@ namespace NightShiftJanitor.AR
             }
             _dotLayer.gameObject.SetActive(false);
 
-            var top = Rect("TopBar", root, new Vector2(0, 0.9f), Vector2.one, Panel);
+            var top = Rect("TopBar", _safe, new Vector2(0, 1), Vector2.one, Panel);
+            top.pivot = new Vector2(0.5f, 1);
+            top.sizeDelta = new Vector2(0, Design.y * 0.1f);
             _title = Label(top, "Title", "", 44, TextAnchor.MiddleLeft, new Vector2(0.02f, 0), new Vector2(0.6f, 1));
             _stats = Label(top, "Stats", "", 44, TextAnchor.MiddleRight, new Vector2(0.55f, 0), new Vector2(0.98f, 1));
 
-            var hintBox = Rect("Hint", root, new Vector2(0.2f, 0.02f), new Vector2(0.8f, 0.13f), Panel);
+            var hintBox = Pin(Rect("Hint", _safe, new Vector2(0.2f, 0.02f), new Vector2(0.8f, 0.13f), Panel), Bottom);
             _hint = Label(hintBox, "Text", "", 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
 
-            _scanFrame = Rect("ScanFrame", root, new Vector2(0.35f, 0.25f), new Vector2(0.65f, 0.8f), Color.clear).gameObject;
+            _scanFrame = Pin(Rect("ScanFrame", _safe, new Vector2(0.35f, 0.25f), new Vector2(0.65f, 0.8f), Color.clear), Centre).gameObject;
             foreach (var (min, max) in new[] {
                 (new Vector2(0, 0.95f), new Vector2(0.3f, 1)), (new Vector2(0, 0.7f), new Vector2(0.03f, 1)),
                 (new Vector2(0.7f, 0.95f), new Vector2(1, 1)), (new Vector2(0.97f, 0.7f), new Vector2(1, 1)),
@@ -105,30 +130,38 @@ namespace NightShiftJanitor.AR
                 (new Vector2(0.7f, 0), new Vector2(1, 0.05f)), (new Vector2(0.97f, 0), new Vector2(1, 0.3f)) })
                 Rect("Corner", (RectTransform)_scanFrame.transform, min, max, Accent);
 
-            _playControls = Rect("PlayControls", root, Vector2.zero, Vector2.one, Color.clear).gameObject;
+            _playControls = Rect("PlayControls", _safe, Vector2.zero, Vector2.one, Color.clear).gameObject;
             var controls = (RectTransform)_playControls.transform;
-            var stick = Rect("Joystick", controls, new Vector2(0.03f, 0.08f), new Vector2(0.03f, 0.08f), new Color(1, 1, 1, 0.18f), _circle);
+            var stick = Rect("Joystick", controls, Vector2.zero, Vector2.zero, new Color(1, 1, 1, 0.18f), _circle);
             stick.pivot = Vector2.zero;
             stick.sizeDelta = new Vector2(320, 320);
+            stick.anchoredPosition = new Vector2(Design.x * 0.03f, Design.y * 0.08f);
             var knob = Rect("Knob", stick, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(1, 1, 1, 0.65f), _circle);
             knob.sizeDelta = new Vector2(140, 140);
             Joystick = stick.gameObject.AddComponent<VirtualJoystick>();
             Joystick.Knob = knob;
 
-            var clean = Rect("Clean", controls, new Vector2(0.97f, 0.08f), new Vector2(0.97f, 0.08f), new Color(0.2f, 0.75f, 0.4f, 0.8f), _circle);
+            var clean = Rect("Clean", controls, new Vector2(1, 0), new Vector2(1, 0), new Color(0.2f, 0.75f, 0.4f, 0.8f), _circle);
             clean.pivot = new Vector2(1, 0);
             clean.sizeDelta = new Vector2(240, 240);
+            clean.anchoredPosition = new Vector2(-Design.x * 0.03f, Design.y * 0.08f);
             Label(clean, "Text", "DỌN\n(giữ)", 44, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             CleanButton = clean.gameObject.AddComponent<HoldButton>();
 
-            Button(controls, "+", new Vector2(0.9f, 0.62f), new Vector2(0.98f, 0.76f), () => ZoomIn?.Invoke());
-            Button(controls, "−", new Vector2(0.9f, 0.46f), new Vector2(0.98f, 0.6f), () => ZoomOut?.Invoke());
-            Button(controls, "Đặt lại map", new Vector2(0.02f, 0.76f), new Vector2(0.2f, 0.87f), () => Replace?.Invoke());
-            Button(controls, "Quét khu khác", new Vector2(0.21f, 0.76f), new Vector2(0.39f, 0.87f), () => Rescan?.Invoke());
-            _handsLabel = Button(controls, "", new Vector2(0.62f, 0.76f), new Vector2(0.8f, 0.87f), () => ToggleHands?.Invoke());
-            Button(controls, "Điểm khớp", new Vector2(0.81f, 0.76f), new Vector2(0.98f, 0.87f), () => ToggleDebug?.Invoke());
+            Button(controls, "+", new Vector2(0.9f, 0.62f), new Vector2(0.98f, 0.76f), () => ZoomIn?.Invoke(), Right);
+            Button(controls, "−", new Vector2(0.9f, 0.46f), new Vector2(0.98f, 0.6f), () => ZoomOut?.Invoke(), Right);
+            Button(controls, "Đặt lại map", new Vector2(0.02f, 0.76f), new Vector2(0.2f, 0.87f), () => Replace?.Invoke(), TopLeft);
+            // view: turn the map around its centre and tilt it towards the viewer (hold)
+            RotateLeft = HoldRect(controls, "Xoay ←", new Vector2(0.02f, 0.62f), new Vector2(0.11f, 0.73f), Left);
+            RotateRight = HoldRect(controls, "Xoay →", new Vector2(0.12f, 0.62f), new Vector2(0.21f, 0.73f), Left);
+            TiltUp = HoldRect(controls, "Nghiêng ↑", new Vector2(0.02f, 0.5f), new Vector2(0.11f, 0.61f), Left);
+            TiltDown = HoldRect(controls, "Nghiêng ↓", new Vector2(0.12f, 0.5f), new Vector2(0.21f, 0.61f), Left);
+            Button(controls, "Góc gốc", new Vector2(0.22f, 0.5f), new Vector2(0.3f, 0.73f), () => ResetView?.Invoke(), Left);
+            Button(controls, "Quét khu khác", new Vector2(0.21f, 0.76f), new Vector2(0.39f, 0.87f), () => Rescan?.Invoke(), TopLeft);
+            _handsLabel = Button(controls, "", new Vector2(0.62f, 0.76f), new Vector2(0.8f, 0.87f), () => ToggleHands?.Invoke(), TopRight);
+            Button(controls, "Điểm khớp", new Vector2(0.81f, 0.76f), new Vector2(0.98f, 0.87f), () => ToggleDebug?.Invoke(), TopRight);
 
-            _gesturePanel = Rect("Gesture", controls, new Vector2(0.62f, 0.5f), new Vector2(0.88f, 0.75f), Panel).gameObject;
+            _gesturePanel = Pin(Rect("Gesture", controls, new Vector2(0.62f, 0.5f), new Vector2(0.88f, 0.75f), Panel), Right).gameObject;
             var gp = (RectTransform)_gesturePanel.transform;
             _gesture = Label(gp, "State", "", 34, TextAnchor.UpperLeft, new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.96f));
             string[] names = { "không", "mở", "nắm", "chụm" };
@@ -145,25 +178,58 @@ namespace NightShiftJanitor.AR
             }
 
             // developer diagnostics, shown with "Điểm khớp"
-            _debugPanel = Rect("Debug", controls, new Vector2(0.62f, 0.3f), new Vector2(0.88f, 0.49f), Color.clear).gameObject;
+            _debugPanel = Pin(Rect("Debug", controls, new Vector2(0.62f, 0.3f), new Vector2(0.88f, 0.49f), Color.clear), Right).gameObject;
             var dp = (RectTransform)_debugPanel.transform;
             var debugBox = Rect("Text", dp, new Vector2(0, 0.42f), Vector2.one, Panel);
             _debug = Label(debugBox, "Text", "", 24, TextAnchor.MiddleLeft, new Vector2(0.04f, 0), new Vector2(0.96f, 1));
             Button(dp, "Lưu khung", new Vector2(0.4f, 0f), new Vector2(1f, 0.36f), () => SaveFrame?.Invoke());
             _debugPanel.SetActive(false);
 
-            _progress = Rect("CleanProgress", controls, new Vector2(0.35f, 0.15f), new Vector2(0.65f, 0.19f), new Color(1, 1, 1, 0.2f)).gameObject;
+            _progress = Pin(Rect("CleanProgress", controls, new Vector2(0.35f, 0.15f), new Vector2(0.65f, 0.19f), new Color(1, 1, 1, 0.2f)), Bottom).gameObject;
             _progressFill = Rect("Fill", (RectTransform)_progress.transform, Vector2.zero, Vector2.one, Accent).GetComponent<Image>();
             _progressFill.type = Image.Type.Filled;
             _progressFill.fillMethod = Image.FillMethod.Horizontal;
             _progressFill.sprite = MakeWhiteSprite();
 
-            _resultPanel = Rect("Result", root, new Vector2(0.28f, 0.22f), new Vector2(0.72f, 0.82f), new Color(0.02f, 0.04f, 0.05f, 0.92f)).gameObject;
+            _resultPanel = Pin(Rect("Result", _safe, new Vector2(0.28f, 0.22f), new Vector2(0.72f, 0.82f), new Color(0.02f, 0.04f, 0.05f, 0.92f)), Centre).gameObject;
             var rp = (RectTransform)_resultPanel.transform;
             _result = Label(rp, "Text", "", 48, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.95f));
             Button(rp, "Quét khu khác", new Vector2(0.2f, 0.06f), new Vector2(0.8f, 0.24f), () => PlayAgain?.Invoke());
             _resultPanel.SetActive(false);
+
+            // after a scan: where to show the map
+            _choicePanel = Pin(Rect("PlaceChoice", _safe, new Vector2(0.25f, 0.2f), new Vector2(0.75f, 0.85f), new Color(0.02f, 0.04f, 0.05f, 0.9f)), Centre).gameObject;
+            var cp = (RectTransform)_choicePanel.transform;
+            Label(cp, "Title", "Hiện map ở đâu?", 52, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.8f), new Vector2(0.95f, 0.96f));
+            Button(cp, "Trên mã QR\n(map nổi ngay trước mã trên màn hình PC)", new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.76f), () => PlaceOnQr?.Invoke());
+            Button(cp, "Tự chọn chỗ đặt\n(chạm lên mặt bàn)", new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.46f), () => PlaceOnTable?.Invoke());
+            Button(cp, "Quét lại", new Vector2(0.3f, 0.04f), new Vector2(0.7f, 0.17f), () => Rescan?.Invoke());
+            _choicePanel.SetActive(false);
+
+            // while the QR code is being located in 3D
+            _locatingPanel = Pin(Rect("Locating", _safe, new Vector2(0.2f, 0.15f), new Vector2(0.8f, 0.24f), Color.clear), Bottom).gameObject;
+            var lp = (RectTransform)_locatingPanel.transform;
+            var bar = Rect("Bar", lp, new Vector2(0f, 0.62f), new Vector2(0.58f, 0.9f), new Color(1, 1, 1, 0.2f));
+            _locatingFill = Rect("Fill", bar, Vector2.zero, Vector2.one, Accent).GetComponent<Image>();
+            _locatingFill.type = Image.Type.Filled;
+            _locatingFill.fillMethod = Image.FillMethod.Horizontal;
+            _locatingFill.sprite = MakeWhiteSprite();
+            var textBox = Rect("Text", lp, new Vector2(0f, 0f), new Vector2(0.58f, 0.58f), Panel);
+            _locatingText = Label(textBox, "Text", "", 30, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            Button(lp, "Tự chọn chỗ đặt", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => PlaceOnTable?.Invoke());
+            Button(lp, "Quét lại", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
+            _locatingPanel.SetActive(false);
             SetMode(false, false, false);
+        }
+
+        public void ShowPlaceChoice(bool on) => _choicePanel.SetActive(on);
+
+        public void ShowLocating(bool on) => _locatingPanel.SetActive(on);
+
+        public void SetLocatingProgress(float progress, string text)
+        {
+            _locatingFill.fillAmount = Mathf.Clamp01(progress);
+            _locatingText.text = text;
         }
 
         public void SetMode(bool scanning, bool playing, bool result)
@@ -171,6 +237,8 @@ namespace NightShiftJanitor.AR
             _scanFrame.SetActive(scanning);
             _playControls.SetActive(playing);
             _resultPanel.SetActive(result);
+            _choicePanel.SetActive(false);
+            _locatingPanel.SetActive(false);
             if (!playing) _dotLayer.gameObject.SetActive(false);
         }
 
@@ -256,12 +324,52 @@ namespace NightShiftJanitor.AR
             return label;
         }
 
-        Text Button(RectTransform parent, string text, Vector2 min, Vector2 max, Action onClick)
+        /// <param name="pin">screen corner / edge to pin a top-level control to (design size kept), or null to stretch with the parent</param>
+        Text Button(RectTransform parent, string text, Vector2 min, Vector2 max, Action onClick, Vector2? pin = null)
         {
             var rect = Rect("Button " + text, parent, min, max, new Color(0.1f, 0.14f, 0.17f, 0.85f));
+            if (pin.HasValue) Pin(rect, pin.Value);
             var button = rect.gameObject.AddComponent<Button>();
             button.onClick.AddListener(() => onClick());
             return Label(rect, "Text", text, 36, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+        }
+
+        HoldButton HoldRect(RectTransform parent, string text, Vector2 min, Vector2 max, Vector2? pin = null)
+        {
+            var rect = Rect("Hold " + text, parent, min, max, new Color(0.1f, 0.14f, 0.17f, 0.85f));
+            if (pin.HasValue) Pin(rect, pin.Value);
+            Label(rect, "Text", text, 32, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            return rect.gameObject.AddComponent<HoldButton>();
+        }
+
+        /// <summary>
+        /// Turns a rect laid out as fractions of the 1920x1080 design screen into a fixed design-size rect pinned to
+        /// <paramref name="corner"/> (0/0.5/1 per axis) at the same distance from it, so it keeps its size and its place
+        /// relative to that corner on any screen shape.
+        /// </summary>
+        static RectTransform Pin(RectTransform rect, Vector2 corner)
+        {
+            Vector2 min = rect.anchorMin, max = rect.anchorMax;
+            var point = new Vector2(Mathf.Lerp(min.x, max.x, corner.x) * Design.x, Mathf.Lerp(min.y, max.y, corner.y) * Design.y);
+            rect.anchorMin = rect.anchorMax = rect.pivot = corner;
+            rect.sizeDelta = Vector2.Scale(max - min, Design);
+            rect.anchoredPosition = point - Vector2.Scale(corner, Design);
+            return rect;
+        }
+
+        void Update()
+        {
+            if (_safe != null && Screen.safeArea != _appliedSafeArea) ApplySafeArea();
+        }
+
+        void ApplySafeArea()
+        {
+            Rect area = Screen.safeArea;
+            _appliedSafeArea = area;
+            if (Screen.width <= 0 || Screen.height <= 0) return;
+            _safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
+            _safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
+            _safe.offsetMin = _safe.offsetMax = Vector2.zero;
         }
 
         static Sprite MakeCircleSprite(int size)

@@ -9,7 +9,10 @@
         "Unity.Mathematics",
         "Unity.InputSystem",
         "UnityEngine.UI",
-        "M2Mqtt"
+        "M2Mqtt",
+        "Unity.XR.ARCore",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

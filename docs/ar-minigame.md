@@ -55,17 +55,41 @@ Các điểm nằm trong `AR QR Codes/Spots` của MainScene. Trong Editor, mỗ
 ## Cách chơi trên điện thoại
 
 1. Hướng camera vào mã QR trên màn hình máy tính.
-2. Quét mặt bàn đến khi thấy vòng tròn xanh, rồi chạm màn hình để đặt map.
+2. Quét được mã thì app hỏi **hiện map ở đâu**:
+   - **Trên mã QR**: giữ mã trong khung và trượt nhẹ máy sang ngang vài cm. Khi đã định vị được mã trong không gian 3D, map tự hiện ngay trước mã, như một kệ nhô ra khỏi màn hình PC. Nếu sau 12 giây chưa định vị được, app chuyển sang cách đặt lên mặt bàn.
+   - **Tự chọn chỗ đặt**: quét mặt bàn đến khi thấy vòng tròn xanh, rồi chạm màn hình để đặt map.
+   - **Đặt lại map** dùng lại cách đã chọn.
 3. Đặt điện thoại lên giá đỡ, đưa tay vào trước camera:
-   - **Chụm ngón cái + ngón trỏ, rồi kéo tay:** chibi đi theo hướng kéo, tính từ điểm bắt đầu chụm.
+   - **Chụm ngón cái + ngón trỏ, rồi kéo tay:** chibi đi theo hướng kéo, tính từ điểm bắt đầu chụm. Trạng thái chụm được giữ cả khi:
+     - mô hình đoán nhầm vài khung hình, miễn là đầu hai ngón vẫn chạm nhau;
+     - tay mất khỏi khung hình dưới 0,6 giây.
+
+     Chụm lại trong vòng 0,8 giây thì chibi đi tiếp từ tâm cũ.
    - **Nắm tay giữ khoảng 1 giây** cạnh bãi rác: dọn bãi rác đó.
    - Không muốn dùng tay thì dùng joystick bên trái và nút **DỌN** (giữ) bên phải.
    - Nút **+ / −** hoặc dùng hai ngón tay trên màn hình để zoom. **Đặt lại map**, **Quét khu khác**.
+   - **Xoay ← / →** (giữ nút) hoặc vặn hai ngón tay trên màn hình để xoay map quanh tâm.
+   - **Nghiêng ↑ / ↓** để nghiêng map về phía người xem, tối đa 65°, nên không cần đứng cao để nhìn xuống. **Góc gốc** để trả về góc ban đầu.
+   - Chế độ trên mã QR mặc định nghiêng sẵn 35°, chế độ đặt lên bàn mặc định nằm phẳng.
+   - Đang chụm tay mà nắm lại đủ 3 khung hình liên tiếp thì chuyển ngay sang dọn rác.
+   - Mỗi bãi rác có một **vùng tròn xanh mờ trên sàn**, bán kính đúng bằng tầm dọn. Đưa chibi vào vùng đó rồi nắm tay hoặc giữ nút DỌN. Vùng sẽ sáng lên khi chibi đã ở trong tầm.
+- Khi đặt map, `ArWalkGrid` đo trực tiếp trên collider của map:
+  - Ô nào có sàn đúng cao độ và phía trên không vướng tường hay bàn.
+  - Hai ô cạnh nhau có bị tường chắn giữa không.
+
+  Lưới chỉ giữ vùng liền mạch nơi chibi xuất phát. Rác nằm ngoài vùng này (ngoài toà nhà, dưới chân tường, dưới gầm bàn) được dời tới ô gần nhất còn đi tới được, và vẫn giữ id nên đồng bộ với PC vẫn khớp. Chibi cũng không đi ra khỏi vùng này.
    - **Cử chỉ tay: BẬT/TẮT** để bật hoặc tắt nhận diện tay. **Điểm khớp** để hiện 21 điểm khớp, dùng khi demo.
    - Khi bật **Điểm khớp**, ô chẩn đoán hiện backend, chế độ `track`/`detect`, điểm lòng bàn tay, điểm "có tay", ms mỗi lượt và FPS. Nút **Lưu khung** lưu đúng ảnh mà model nhìn thấy vào `Android/data/com.nightshiftjanitor.ar/files/hand-frames/` (lấy về bằng `adb pull`) để làm dữ liệu test.
 
 Ghi chú kỹ thuật (đo trên Galaxy Tab S11, 19/11/2026):
-- Camera sau tối đa 30 fps. ARCore xuất texture 1920×1080 (16:9), nên màn hình 16:10 thấy khoảng 62°×42°. Map mặc định dài 0,4 m để vừa khung hình khi cầm cách bàn khoảng 45 cm.
+- Camera sau tối đa 30 fps. ARCore xuất texture 1920×1080 (16:9), nên màn hình 16:10 thấy khoảng 62°×42°. Map mặc định dài 0,28 m (zoom nhỏ nhất ×0,15) để thấy trọn map khi cầm cách bàn khoảng 45 cm. Rác cao bằng 0,75 lần chibi, tầm với của chổi ít nhất 1,6 lần chiều cao chibi, giữ 0,8 giây là dọn xong.
+- Chế độ map trên mã QR:
+  - Mỗi lần đọc được mã, ZXing trả về 3 tâm ô định vị (finder) trong ảnh CPU. App lấy kèm tư thế camera và thông số nội (intrinsics) của chính khung hình đó, rồi tạo 3 tia trong không gian.
+  - `QrTriangulator` tìm giao điểm bình phương tối thiểu của các tia. Điều kiện để chấp nhận:
+    - có ít nhất 4 lần nhìn thấy mã;
+    - góc lệch giữa các tia ít nhất 3°;
+    - sai lệch trung bình (RMS) dưới 12 mm.
+  - Map được giữ bằng `ARAnchorManager.TryAddAnchorAsync`, không cần mặt phẳng. Không dùng được Augmented Images vì nội dung mã đổi theo từng ca, và màn hình PC cũng không cho ra mặt phẳng AR ổn định.
 - Map được gắn vào `ARAnchor` trên mặt phẳng đã chạm, nên không bị trôi khi ARCore tự hiệu chỉnh.
 - Nhận diện tay chạy bằng backend CPU (Burst), không tranh GPU với việc vẽ AR. Ảnh CPU được chuyển với `MirrorX` (đảo thứ tự dòng thành bottom-up). Model chỉ chạy phát hiện lòng bàn tay khi chưa có tay; các lượt sau bám theo vùng tay của khung trước như MediaPipe.
 - Các khối tạo lúc chạy (chibi, vạch rác, vòng đặt map) dùng `Materials/ArPrimitive.mat` (URP Lit), vì material mặc định của `CreatePrimitive` không có trong bản build URP và sẽ hiện màu hồng. `AR/link.xml` giữ lại các class collider mà `CreatePrimitive` cần.
@@ -112,3 +136,12 @@ Chi tiết xem `Docker/README.md`. Tóm tắt:
   - Ẩn rác đã nhặt trên PC.
   - Gửi lên rác đã dọn trên điện thoại. PC xoá lon đó, và nếu là lon soda thì tính vào nhiệm vụ nhặt lon.
 - Không có Docker thì mã QR offline như trước và app chơi riêng.
+- **Thưởng minigame:**
+  - Dọn xong một khu, điện thoại gửi `done` về PC. `ArSyncHost` cộng tiền vào game: mặc định 1.000.000, đổi được ở mục *Minigame reward* trong Inspector.
+  - PC trả lời bằng `reward`, điện thoại hiện số tiền đã nhận.
+  - Bật `oneRewardPerDay` thì mỗi ngày chỉ nhận thưởng một lần (lưu trong `RunSaveData.arRewardDay`). Nhận xong, **mọi mã QR biến mất tới hết ngày**. Ví dụ đã chơi ở sân trường thì mã ở tầng 10 không còn hiện nữa, để tránh chơi lại kiếm tiền.
+  - Chơi offline (mã không kèm ca trực) thì không có thưởng.
+- **UI trên điện thoại và tablet:**
+  - CanvasScaler dùng chế độ Expand với bố cục 1920×1080, nên toàn bộ bố cục luôn nằm vừa màn hình.
+  - Các nhóm nút được ghim vào góc hoặc cạnh màn hình với kích thước theo thiết kế. Trên màn rộng (điện thoại 20:9), các nhóm giãn xa nhau chứ không bị kéo to ra.
+  - Toàn bộ UI nằm trong vùng an toàn (`Screen.safeArea`) để tránh tai thỏ và lỗ camera.

@@ -26,5 +26,16 @@ namespace NightShiftJanitor.AR
             renderer.SetPropertyBlock(_block);
             return go;
         }
+
+        /// <summary>Changes a primitive's tint (colour and alpha) without a material instance.</summary>
+        public static void Tint(Renderer renderer, Color color)
+        {
+            if (renderer == null) return;
+            _block ??= new MaterialPropertyBlock();
+            _block.Clear();
+            _block.SetColor(BaseColor, color);
+            _block.SetColor(LegacyColor, color);
+            renderer.SetPropertyBlock(_block);
+        }
     }
 }

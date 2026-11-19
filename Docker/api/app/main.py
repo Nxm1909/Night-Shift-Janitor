@@ -7,6 +7,8 @@ Topics (JSON payloads, see docs/ar-minigame.md):
   nsj/s/<sid>/pc              PC game events     {"type": "start", "day": 3} | {"type": "end"} | {"type": "pickup", "area", "trash"}
   nsj/s/<sid>/state           retained, PC       {"day": 3, "open": true, "hidden": ["<trash id>", ...]}
   nsj/s/<sid>/clean           phone              {"area", "trash", "via": "gesture"|"button", "device"}
+  nsj/s/<sid>/done            phone              {"area", "cleaned", "seconds", "gesture", "button", "device"}
+  nsj/s/<sid>/reward          PC                 {"area", "amount", "granted", "device"}   (one paid reward per day)
   nsj/s/<sid>/phone/<device>  retained, phone    {"online": true, "area"}   (last will: {"online": false})
 """
 
@@ -59,6 +61,10 @@ def event_from_message(channel: str, device: str | None, data: dict):
         return kind, data.get("area"), data.get("trash"), None, None
     if channel == "clean":
         return "clean", data.get("area"), data.get("trash"), data.get("via"), data.get("device") or device
+    if channel == "done":
+        return "done", data.get("area"), None, None, data.get("device")
+    if channel == "reward":
+        return ("reward" if data.get("granted") else "reward-refused"), data.get("area"), None, None, data.get("device")
     if channel == "phone" and device:
         return ("phone-online" if data.get("online") else "phone-offline"), data.get("area"), None, None, device
     return None
@@ -227,7 +233,9 @@ def stats():
                   COUNT(*) FILTER (WHERE kind = 'pickup')                     AS picked_pc,
                   COUNT(*) FILTER (WHERE kind = 'clean' AND via = 'gesture')  AS gesture,
                   COUNT(*) FILTER (WHERE kind = 'clean' AND via = 'button')   AS button,
-                  COUNT(DISTINCT device) FILTER (WHERE kind = 'phone-online') AS phones
+                  COUNT(DISTINCT device) FILTER (WHERE kind = 'phone-online') AS phones,
+                  COUNT(*) FILTER (WHERE kind = 'done')                       AS minigames,
+                  COALESCE(SUM((payload->>'amount')::bigint) FILTER (WHERE kind = 'reward'), 0) AS rewarded
            FROM events"""
     )[0]
     areas = query(

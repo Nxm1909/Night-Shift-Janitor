@@ -124,7 +124,8 @@ namespace NightShiftJanitor.AR.Gestures
                 Array.Copy(probabilities, LastProbabilities, LastProbabilities.Length);
                 Vector2 pinch = (hand.Landmarks[4] + hand.Landmarks[8]) * (0.5f / shorter);
                 HandFound = true;
-                State.Observe(probabilities, pinch, Time.time);
+                State.Observe(probabilities, pinch, Time.time,
+                    GestureStateMachine.LooksPinched(hand.Landmarks, State.PinchTouchRatio));
                 Status = $"{State.Candidate} {State.CandidateConfidence:0.00}";
             }
             catch (Exception e)

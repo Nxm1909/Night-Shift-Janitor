@@ -12,6 +12,8 @@ namespace NightShiftJanitor.AR
         public float Height { get; private set; } = 2.5f;
         public float Speed = 9f;            // map metres per second (the map is shown ~1:80)
         public Rect Walkable;               // local XZ rectangle
+        /// <summary>Optional floor test in map space (ArWalkGrid): the chibi never steps where it returns false.</summary>
+        public System.Func<Vector3, bool> CanStand;
 
         Transform _body;
         Transform _broom;
@@ -79,9 +81,20 @@ namespace NightShiftJanitor.AR
             Vector3 next = transform.localPosition + SlideStep(dir, step);
             next.x = Mathf.Clamp(next.x, Walkable.xMin, Walkable.xMax);
             next.z = Mathf.Clamp(next.z, Walkable.yMin, Walkable.yMax);
-            transform.localPosition = next;
+            transform.localPosition = KeepOnFloor(transform.localPosition, next);
             _walkPhase += deltaTime * 14f * amount;
             _body.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(_walkPhase)) * Height * 0.06f, 0f);
+        }
+
+        /// <summary>Stays on the reachable floor: tries the whole step, then each axis alone (sliding along the edge).</summary>
+        Vector3 KeepOnFloor(Vector3 current, Vector3 next)
+        {
+            if (CanStand == null || CanStand(next) || !CanStand(current)) return next;
+            var alongX = new Vector3(next.x, next.y, current.z);
+            if (CanStand(alongX)) return alongX;
+            var alongZ = new Vector3(current.x, next.y, next.z);
+            if (CanStand(alongZ)) return alongZ;
+            return current;
         }
 
         /// <summary>Local-space step that stops at walls and slides along them.</summary>

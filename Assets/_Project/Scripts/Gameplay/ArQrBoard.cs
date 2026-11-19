@@ -81,6 +81,7 @@ namespace NightShiftJanitor.Gameplay
         {
             if (shiftEvents != null) shiftEvents.OnPhaseChanged += OnPhaseChanged;
             ArSyncHost.Changed += OnSyncChanged;
+            ArSyncHost.RewardPaid += ApplyRewardLock;
         }
 
         private void OnSyncChanged()
@@ -97,6 +98,7 @@ namespace NightShiftJanitor.Gameplay
         {
             if (shiftEvents != null) shiftEvents.OnPhaseChanged -= OnPhaseChanged;
             ArSyncHost.Changed -= OnSyncChanged;
+            ArSyncHost.RewardPaid -= ApplyRewardLock;
             if (_shown == this) Hide();
         }
 
@@ -157,9 +159,22 @@ namespace NightShiftJanitor.Gameplay
             transform.SetPositionAndRotation(spot.transform.position - spot.transform.forward * 0.004f, spot.transform.rotation);
             transform.localScale = Vector3.one * size;
             RefreshTextures();
+            ApplyRewardLock();
 #if UNITY_EDITOR
             Debug.Log($"[AR QR] {name}: {areaName} ({areaId}) at spot '{spot.name}' {spot.transform.position}", this);
 #endif
+        }
+
+        /// <summary>
+        /// After today's AR reward is paid (ArSyncHost, one per day) every code disappears until the next shift, so the
+        /// minigame cannot be replayed for money: no decal and nothing to interact with.
+        /// </summary>
+        private void ApplyRewardLock()
+        {
+            bool hidden = ArSyncHost.CodesHiddenToday;
+            if (codeSurface != null) codeSurface.enabled = !hidden;
+            foreach (var trigger in GetComponents<Collider>()) trigger.enabled = !hidden;
+            if (hidden && _shown == this) Hide();
         }
 
         private void RefreshTextures()

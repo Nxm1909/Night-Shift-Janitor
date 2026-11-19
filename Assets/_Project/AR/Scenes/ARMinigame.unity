@@ -539,11 +539,13 @@ MonoBehaviour:
   hands: {fileID: 750543840}
   ui: {fileID: 8773832}
   primitiveMaterial: {fileID: 2100000, guid: 2658d0b9df02411fa7f107cb53af70af, type: 2}
-  tableSize: 0.4
-  minZoom: 0.25
+  zoneMaterial: {fileID: 2100000, guid: 1df6f9ffa88d47145b00c2470b2a8438, type: 2}
+  tableSize: 0.28
+  minZoom: 0.15
   maxZoom: 3
-  cleanReach: 3
-  cleanSeconds: 1
+  cleanReach: 4
+  cleanSeconds: 0.8
+  trashSize: 0.75
 --- !u!114 &750543840
 MonoBehaviour:
   m_ObjectHideFlags: 0
