@@ -2,19 +2,20 @@
 
 All feed keys below have the prefix `iot-cloud-night-shift-janitor.`. Commands use `1` for ON and `0` for OFF. Credentials come from `NSJ_ADAFRUIT_USERNAME` and `NSJ_ADAFRUIT_KEY`; no credentials are stored in the project.
 
-| Dashboard control | Feed suffix | MainScene component | Controlled group |
-| --- | --- | --- | --- |
-| Hallway 3 / Cross Corridor | x10-entry-cross | 1437137153 | light_hall (3) |
-| Entry Left | x10-entry-left | 1075005121 | light_left |
-| Entry Right | x10-entry-right | 321586044 | light_right |
-| Hallway 1 | x10-hallway-1 | 697261201 | light_hall (1) |
-| Hallway 2 | x10-hallway-2 | 1640904679 | light_hall (2) |
-| X10.07 Classroom Lights | x10-07-lights | 679190805 | Light_class_1 and Light_class_1 (1) |
-| Snatcher / Weeping Angel | weeping-angel-trigger | 900148940 | WeepingAngelEncounter |
-| Trigger Smilly Chase | smilly-chase-trigger | 2077709690 | SmillyChaseEncounter |
-| Trigger Marce | marce-trigger | 531110029 | MarceLittleGame delegates to MarceClassroomEncounter |
+| Dashboard control (tên hiển thị) | Feed key suffix | Old feed key (rename it) | MainScene switch | Component id |
+| --- | --- | --- | --- | --- |
+| Hành lang ngang gần thang máy | x10-hanh-lang-ngang-gan | x10-entry-right | Lower_Cross Switch | 321586044 |
+| Sảnh giữa | x10-sanh-giua | x10-entry-left | Gallery Switch | 1075005121 |
+| Hành lang ngang cuối tầng | x10-hanh-lang-ngang-xa | x10-entry-cross | Upper_Cross Switch | 1437137153 |
+| Hành lang dọc phía thang máy | x10-hanh-lang-doc-thang-may | x10-hallway-2 | Main Switch | 1640904679 |
+| Hành lang dọc phía xa | x10-hanh-lang-doc-xa | x10-hallway-1 | West_High Switch | 697261201 |
+| Phòng học North B | x10-phong-hoc-north-b | x10-07-lights | North_B Switch | 2143136902 |
+| Nhà vệ sinh | x10-nha-ve-sinh | x10-entry-back | Restroom Switch | 1479833560 |
+| Snatcher / Weeping Angel | weeping-angel-trigger | (unchanged) | WeepingAngelEncounter | 900148940 |
+| Trigger Smilly Chase | smilly-chase-trigger | (unchanged) | SmillyChaseEncounter | 2077709690 |
+| Trigger Marce | marce-trigger | (unchanged) | MarceLittleGame delegates to MarceClassroomEncounter | 531110029 |
 
-The former Back Corridor switch was removed by the map update. Its dashboard block now controls the classroom feed; the old `x10-entry-back` feed is retained for history and has no scene binding.
+The seven light feeds are exactly the seven switches of the hunt-night "Tắt điện" objective (5 corridor switches on the panel by the elevator, the North B classroom and the restroom). The other tenth-floor classroom switches have no feed. Rename the existing feeds on Adafruit IO (Feed > Edit: Name and Key) rather than creating new ones, so dashboard blocks and history are kept; the game must use the new keys from the same moment.
 
 Cloud commands apply during an active shift. Commands wait while gameplay is paused, a day transition is running, or light effects are controlling the lights. Encounters retain their gameplay, navigation, and arbitration checks. Rejected requests publish the actual state back to the dashboard.
 

@@ -9,7 +9,10 @@ EditorBuildSettings:
     path: Assets/Scenes/MainScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:
+    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: fa8273a0b45f27a4d9dc394e07c1a08a, type: 2}
     com.unity.addressableassets: {fileID: 11400000, guid: 400fa94fba78310489759606e541b964, type: 2}
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
     com.unity.localization.settings: {fileID: 11400000, guid: 2a02308cac4cd894b8007e28cdf283a6, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 6cf990df0a5d7c241a3f8f546728b071, type: 2}
   m_UseUCBPForAssetBundles: 0

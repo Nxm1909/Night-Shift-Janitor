@@ -1,0 +1,8 @@
+<!-- GameObject.CreatePrimitive adds these colliders at runtime (AR minigame); keep them when engine code is stripped. -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.BoxCollider" preserve="all" />
+    <type fullname="UnityEngine.SphereCollider" preserve="all" />
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all" />
+  </assembly>
+</linker>

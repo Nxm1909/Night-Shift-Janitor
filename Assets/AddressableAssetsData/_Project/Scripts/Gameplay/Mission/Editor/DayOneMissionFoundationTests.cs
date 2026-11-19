@@ -106,7 +106,7 @@ namespace NightShiftJanitor.Gameplay.Editor
             try
             {
                 MissionDefinitionSO definition = AssetDatabase.LoadAssetAtPath<MissionDefinitionSO>(
-                    "Assets/_Project/Settings/Missions/MissionsDayOne.asset");
+                    "Assets/AddressableAssetsData/_Project/Settings/Missions/MissionsDayOne.asset");
                 Assert.That(definition, Is.Not.Null);
                 Assert.That(definition.objectives.Count, Is.EqualTo(5));
                 Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanBlood).HiddenUntilActivated, Is.True);
@@ -130,7 +130,8 @@ namespace NightShiftJanitor.Gameplay.Editor
                     .SelectMany(root => root.GetComponentsInChildren<SmillyChaseEncounter>(true))
                     .Single(item => item.UsesNightHunter);
                 SerializedProperty switches = new SerializedObject(chase).FindProperty("requiredLights");
-                Assert.That(switches.arraySize, Is.EqualTo(6));
+                // 5 corridor switches by the elevator, the North B classroom and the restroom.
+                Assert.That(switches.arraySize, Is.EqualTo(7));
                 int groups = 0;
                 for (int i = 0; i < switches.arraySize; i++)
                 {
@@ -360,7 +361,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         public void DayOneLightsDefinitionRequiresAllCleanupObjectives()
         {
             MissionDefinitionSO definition = AssetDatabase.LoadAssetAtPath<MissionDefinitionSO>(
-                "Assets/_Project/Settings/Missions/MissionsDayOne.asset");
+                "Assets/AddressableAssetsData/_Project/Settings/Missions/MissionsDayOne.asset");
             Assert.That(definition, Is.Not.Null);
             Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).ShowAfterObjectivesCompleted,
                 Is.EquivalentTo(new[] { ObjectiveId.CollectCan, ObjectiveId.CleanPuddle, ObjectiveId.SweepTrash, ObjectiveId.CleanBlood }));

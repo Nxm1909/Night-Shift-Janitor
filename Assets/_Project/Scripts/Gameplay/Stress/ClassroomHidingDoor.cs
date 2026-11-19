@@ -44,21 +44,108 @@ namespace NightShiftJanitor.Gameplay.Stress
             return Mathf.Max(0.8f, Mathf.Sqrt(safety * (2f * width + safety)));
         }
 
-        internal IEnumerator SwingBoth(bool open, float duration)
+        /// <param name="shovePlayer">Player-driven swing: the leaves push the player back instead of sweeping through them.</param>
+        internal IEnumerator SwingBoth(bool open, float duration, bool shovePlayer = false)
         {
             IsOpening = true;
             int version = ++_openingVersion;
             Quaternion first = _hinge.rotation;
             Quaternion second = _otherLeaf._hinge.rotation;
+            Quaternion firstEnd = open ? _open : _closed;
+            Quaternion secondEnd = open ? _otherLeaf._open : _otherLeaf._closed;
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
                 if (version != _openingVersion) yield break;
                 float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-                _hinge.rotation = Quaternion.Slerp(first, open ? _open : _closed, progress);
-                _otherLeaf._hinge.rotation = Quaternion.Slerp(second, open ? _otherLeaf._open : _otherLeaf._closed, progress);
+                if (!TryPoseLeaves(Quaternion.Slerp(first, firstEnd, progress), Quaternion.Slerp(second, secondEnd, progress), shovePlayer))
+                {
+                    // Something that cannot give way (a cart or the player against a wall): the door stays ajar.
+                    IsOpen = true;
+                    IsOpening = false;
+                    yield break;
+                }
                 yield return null;
             }
-            if (version == _openingVersion) SetBothOpen(open);
+            if (version != _openingVersion) yield break;
+            if (TryPoseLeaves(firstEnd, secondEnd, shovePlayer)) SetBothOpen(open);
+            else
+            {
+                IsOpen = true;
+                IsOpening = false;
+            }
+        }
+
+        private static readonly Collider[] s_nearby = new Collider[32];
+        private Collider[] _solidParts;
+
+        private Collider[] SolidParts
+        {
+            get
+            {
+                if (_solidParts != null) return _solidParts;
+                var parts = new System.Collections.Generic.List<Collider>();
+                foreach (var part in _hinge.GetComponentsInChildren<Collider>(true))
+                    if (!part.isTrigger) parts.Add(part);
+                return _solidParts = parts.ToArray();
+            }
+        }
+
+        /// <summary>
+        /// Moves both leaves to the given rotations. A cart in the sweep is shoved the way the leaf pushes it;
+        /// the player too when <paramref name="shovePlayer"/>. If either cannot give way, the leaves stay put.
+        /// </summary>
+        private bool TryPoseLeaves(Quaternion first, Quaternion second, bool shovePlayer)
+        {
+            Quaternion oldFirst = _hinge.rotation;
+            Quaternion oldSecond = _otherLeaf._hinge.rotation;
+            _hinge.rotation = first;
+            _otherLeaf._hinge.rotation = second;
+            Physics.SyncTransforms();
+            if (ClearSweep(shovePlayer) && _otherLeaf.ClearSweep(shovePlayer)) return true;
+            _hinge.rotation = oldFirst;
+            _otherLeaf._hinge.rotation = oldSecond;
+            Physics.SyncTransforms();
+            return false;
+        }
+
+        private bool ClearSweep(bool shovePlayer)
+        {
+            foreach (var part in SolidParts)
+            {
+                if (part == null || !part.enabled) continue;
+                Bounds bounds = part.bounds;
+                int count = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents + Vector3.one * 0.02f, s_nearby,
+                    Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    Collider other = s_nearby[i];
+                    if (other == null || other.transform.IsChildOf(_hinge)) continue;
+                    bool isPlayer = other is CharacterController;
+                    PushableCart cart = isPlayer ? null : other.GetComponentInParent<PushableCart>();
+                    if (cart == null && !(isPlayer && shovePlayer)) continue;
+                    if (!Physics.ComputePenetration(other, other.transform.position, other.transform.rotation,
+                            part, part.transform.position, part.transform.rotation, out Vector3 away, out float depth) ||
+                        depth <= 0.002f)
+                        continue;
+                    // A door leaf is vertical: push across the floor, never up or down.
+                    away.y = 0f;
+                    float flat = away.magnitude;
+                    if (flat < 0.2f) return false;
+                    Vector3 shove = away / flat * ((depth + 0.03f) / flat);
+                    if (isPlayer)
+                    {
+                        // The player steps back from a door swinging into them; pinned against a wall, the door stops.
+                        ((CharacterController)other).Move(shove);
+                        Physics.SyncTransforms();
+                        if (Physics.ComputePenetration(other, other.transform.position, other.transform.rotation,
+                                part, part.transform.position, part.transform.rotation, out _, out float left) && left > 0.01f)
+                            return false;
+                        continue;
+                    }
+                    if (!cart.TryShove(shove, _hinge)) return false;
+                }
+            }
+            return true;
         }
 
         internal void SetBothOpen(bool open)
