@@ -41,6 +41,9 @@ namespace NightShiftJanitor.Gameplay.Inventory
         public GameObject ActiveHeldVisual => activeItemOnHand;
         public int ActiveSlotIndex => activeSlotIndex;
 
+        public bool ContainsItem(ItemDataSO item) => item != null && slots != null &&
+            Array.Exists(slots, slot => !slot.IsEmpty && slot.itemData == item);
+
         public void CaptureSaveData(GameplayInventorySaveData data)
         {
             if (data == null) return;

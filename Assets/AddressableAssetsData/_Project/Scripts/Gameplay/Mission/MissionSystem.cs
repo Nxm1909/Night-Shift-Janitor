@@ -33,6 +33,7 @@ namespace NightShiftJanitor.Gameplay
             }
         }
         private readonly List<MissionObjectiveState> objectiveStates = new List<MissionObjectiveState>();
+        private MissionObjectiveState lightObjective;
         private bool completeReported; //Set true khi thuc hien het toan bo objectives
 
         public bool IsObjectiveVisible(MissionObjectiveState state)
@@ -115,7 +116,9 @@ namespace NightShiftJanitor.Gameplay
             {
                 foreach (MissionObjectiveDefinition objective in missionOnDayOne.objectives)
                 {
-                    objectiveStates.Add(new MissionObjectiveState(CloneObjective(objective)));
+                    var state = new MissionObjectiveState(CloneObjective(objective));
+                    objectiveStates.Add(state);
+                    if (objective.ObjectiveId == ObjectiveId.TurnOffLights) lightObjective = state;
                 }
             }
         }
@@ -162,12 +165,16 @@ namespace NightShiftJanitor.Gameplay
 
         internal void SyncLightsOffProgress(int off)
         {
-            MissionObjectiveState state = objectiveStates.Find(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
-            if (state == null) return;
-            float change = Mathf.Min(off, state.Defintion.TargetAmount) - state.CurrentProgress;
-            if (change != 0f)
-                OnProgressReported(new ObjectiveProgressEvent(ObjectiveId.TurnOffLights, change));
+            if (!IsAccepted || lightObjective == null || !lightObjective.IsActive) return;
+            int progress = Mathf.Clamp(off, 0, lightObjective.Defintion.TargetAmount);
+            if (lightObjective.CurrentProgress == progress) return;
+            lightObjective.Restore(progress, true);
+            RefreshCompletion();
+            RefreshObjectives();
         }
+
+        internal bool IsLightSweepStage => IsAccepted && IsObjectiveVisible(lightObjective);
+        internal bool IsLightSweepPending => IsLightSweepStage && !lightObjective.IsCompleted;
 
         private void OnProgressReported(ObjectiveProgressEvent progressEvent)
         {
@@ -184,13 +191,16 @@ namespace NightShiftJanitor.Gameplay
             }
 
             state.AddProgress(progressEvent.Value);
-            if (objectiveStates.Count > 0 && objectiveStates.TrueForAll(objective => objective.IsCompleted))
-            {
-                completeReported = true;
-                AllObjectivesCompleted?.Invoke();
-            }
+            RefreshCompletion();
             Debug.Log($"{state.Defintion.ObjectiveId} : {state.CurrentProgress} / {state.Defintion.TargetAmount}");
             RefreshObjectives();
+        }
+
+        private void RefreshCompletion()
+        {
+            bool wasComplete = completeReported;
+            completeReported = objectiveStates.Count > 0 && objectiveStates.TrueForAll(objective => objective.IsCompleted);
+            if (completeReported && !wasComplete) AllObjectivesCompleted?.Invoke();
         }
 
         private void OnObjectiveActivationRequested(ObjectiveId objectiveId)

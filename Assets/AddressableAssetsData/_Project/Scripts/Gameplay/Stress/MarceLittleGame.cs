@@ -384,7 +384,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool CanRestoreSaveData(MarceGameSaveData data)
         {
             if (classroomEncounter != null)
-                return data != null && data.encounterId == encounterId && MarceClassroomEncounter.CanRestore(data);
+                return data != null && data.encounterId == encounterId && MarceClassroomEncounter.CanRestore(data) &&
+                    classroomEncounter.CanRestoreTheftLayout(data);
             if (data == null || data.encounterId != encounterId || data.visibleIndices == null ||
                 data.successes < 0 || data.successes > 5 || data.misses < 0 || data.misses > 3 ||
                 (data.angry && !data.cloudTriggered && data.misses != 3) ||

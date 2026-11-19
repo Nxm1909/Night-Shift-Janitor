@@ -151,8 +151,12 @@ namespace NightShiftJanitor.Save
                 reason = "Saving is unavailable during a faint or Game Over sequence.";
             else if (FindAnyObjectByType<RushJumpscareOverlay>()?.IsPlaying == true)
                 reason = "Saving is unavailable during a jumpscare.";
+            else if (FindAnyObjectByType<SmillyFirstEntryEncounter>()?.IsLightScareActive == true)
+                reason = "Saving is unavailable during Smilly's light scare.";
             else if (FindAnyObjectByType<SmillyChaseEncounter>()?.BlocksSave == true)
                 reason = "Saving is unavailable during a chase.";
+            else if (FindAnyObjectByType<MarceClassroomEncounter>()?.IsTheftBlackoutActive == true)
+                reason = "Wait for the lights to return before saving.";
             else if (_abnormalDirector != null && !_abnormalDirector.IsStableForSaveForDay(
                 PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data.run.currentDay : 1))
                 reason = "Saving is unavailable while an abnormal event is active or resetting.";

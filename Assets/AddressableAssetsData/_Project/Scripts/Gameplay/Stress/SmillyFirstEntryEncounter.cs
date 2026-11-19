@@ -1,15 +1,16 @@
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
 using UnityEngine;
 using NightShiftJanitor.UI;
 using System.Collections;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
-    /// <summary>Shows the authored Smilly once on the first dark classroom visit.</summary>
+    /// <summary>Introduces Smilly in the classroom and manages its recurring light scare.</summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BoxCollider), typeof(AudioSource))]
-    public sealed class SmillyFirstEntryEncounter : MonoBehaviour
+    public sealed partial class SmillyFirstEntryEncounter : MonoBehaviour
     {
         [SerializeField] private string encounterId = "smilly-classroom-first-entry";
         [SerializeField] private GameObject smilly;
@@ -19,6 +20,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
         [SerializeField] private bool playEntryDialogue = true;
+        [SerializeField] private MarceClassroomEncounter marceClassroom;
 
         private bool _hasEntered;
         private bool _visible;
@@ -29,6 +31,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         public string EncounterId => encounterId;
         public bool HasEntered => _hasEntered;
         public bool IsVisible => _visible;
+        internal bool IsIntroductionDialoguePlaying => _visible && _dialogue?.IsPlaying == true;
+        internal bool IsMarceMeetingActive => marceClassroom?.BlocksSmilly == true;
 
         private void Awake()
         {
@@ -36,6 +40,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             sfxSource.playOnAwake = false;
             sfxSource.loop = false;
             _sfxVolume = sfxSource.volume;
+            CacheClassroom();
             ResetEncounter();
         }
 
@@ -46,8 +51,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Start()
         {
-            if (classroomSwitch == null || smilly == null || entrySfx == null)
-                Debug.LogError("[Smilly] Assign the classroom switch, character and entry SFX.", this);
+            if (classroomSwitch == null || smilly == null)
+                Debug.LogError("[Smilly] Assign the classroom switch and character.", this);
             if (classroomSwitch != null && classroomSwitch.LightsOn) Hide();
         }
 
@@ -55,52 +60,71 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_dialogue != null) _dialogue.Clear();
             if (classroomSwitch != null) classroomSwitch.LightsChanged -= OnLightsChanged;
+            CancelLightScare();
+            ResetHuntRoom();
             Hide();
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (other == null || other.GetComponentInParent<PlayerController>() == null) return;
-            TryEnterClassroom();
+            if (classroomPlayer == null || PlayerInsideClassroom()) TryEnterClassroom();
         }
 
         private void OnTriggerStay(Collider other)
         {
             // Entering during the menu/pre-shift must not consume the first encounter.
-            if (!_hasEntered && other != null && other.GetComponentInParent<PlayerController>() != null)
-                TryEnterClassroom();
+            if (!_hasEntered) OnTriggerEnter(other);
         }
 
         public bool TryEnterClassroom()
         {
-            if (_hasEntered || classroomSwitch == null || smilly == null || entrySfx == null) return false;
+            if (!isActiveAndEnabled || _hasEntered || IsMarceMeetingActive || classroomSwitch == null ||
+                classroomSwitch.IsPowerInterrupted || smilly == null) return false;
             if (Application.isPlaying && (Time.timeScale <= 0f ||
                 (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
-                (bootstrapper != null && !bootstrapper.IsGameplayActive))) return false;
+                (bootstrapper != null && (!bootstrapper.IsGameplayActive || bootstrapper.IsGameplayPaused)))) return false;
             // Run state survives day checkpoints, which reset scene-local world data.
             RunSaveData run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
-            if (run != null && run.smillyClassroomVisited)
+            if (run?.smillyClassroomIntroductionSeen == true)
             {
                 _hasEntered = true;
                 return false;
             }
+            if (Application.isPlaying && ((run?.currentDay ?? bootstrapper?.CurrentDay ?? 1) != 1 ||
+                (classroomPlayer != null && classroomPlayer.HasScriptedControls))) return false;
+
+            if (classroomSwitch.LightsOn) classroomSwitch.SetLights(false);
             _hasEntered = true;
-            if (run != null) run.smillyClassroomVisited = true;
-            // A first visit with the lights already on also consumes this encounter.
-            if (classroomSwitch.LightsOn) return false;
+            if (run != null) run.smillyClassroomIntroductionSeen = true;
 
             _visible = true;
             smilly.SetActive(true);
-            sfxSource.PlayOneShot(entrySfx);
+            if (classroomCamera != null) FaceSmillyTowards(classroomCamera.transform.position);
+            SetSmillyLight(true);
+            if (entrySfx != null) sfxSource.PlayOneShot(entrySfx);
             if (Application.isPlaying && playEntryDialogue)
             {
                 Collider switchCollider = classroomSwitch.GetComponent<Collider>();
                 Vector3 switchFocusPoint = switchCollider != null ? switchCollider.bounds.center : classroomSwitch.transform.position;
-                Vector3 smillyFocusPoint = ResolveSmillyFocusPoint();
+                Vector3 smillyFocusPoint = SmillyFacePosition;
                 _dialogue = PlayerDialogueUI.ShowWithCameraTargets(smillyFocusPoint, switchFocusPoint, classroomSwitch,
-                    "gì thế nhỉ", "mình cần bật đèn...");
+                    GameLocalization.Pair("Gì thế nhỉ?", "What is that?"),
+                    GameLocalization.Pair("Mình cần bật đèn...", "I should turn on the light..."));
             }
             return true;
+        }
+
+        internal void YieldToMarce(bool beforeDialogue = true)
+        {
+            if (_lightScare != null) CancelLightScare();
+            if (_visible)
+            {
+                _playerLook?.CancelFocus();
+                if (beforeDialogue) _dialogue?.Clear();
+                _dialogue = null;
+                Hide();
+            }
         }
 
         private Vector3 ResolveSmillyFocusPoint()
@@ -123,12 +147,13 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnLightsChanged(bool lightsOn)
         {
-            if (lightsOn) Hide(true);
+            if (lightsOn && _visible) Hide(true);
         }
 
         private void Hide(bool fadeSound = false)
         {
             _visible = false;
+            SetSmillyLight(false);
             if (smilly != null) smilly.SetActive(false);
             if (_sfxFade != null) { StopCoroutine(_sfxFade); _sfxFade = null; }
             if (sfxSource == null) return;
@@ -155,6 +180,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void ResetEncounter()
         {
             if (_dialogue != null) _dialogue.Clear();
+            CancelLightScare();
+            ResetHuntRoom();
             _hasEntered = false;
             Hide();
         }
@@ -163,7 +190,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             encounterId = encounterId,
             hasEntered = _hasEntered,
-            visible = _visible
+            visible = _visible,
+            introductionSeen = _hasEntered
         };
 
         public bool CanRestoreSaveData(SmillyEncounterSaveData data) =>
@@ -172,10 +200,14 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool RestoreSaveData(SmillyEncounterSaveData data)
         {
             if (!CanRestoreSaveData(data)) return false;
+            CancelLightScare();
             Hide();
-            _hasEntered = data.hasEntered;
+            var run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
+            _hasEntered = data.introductionSeen || data.visible || run?.smillyClassroomIntroductionSeen == true;
+            if (_hasEntered && run != null) run.smillyClassroomIntroductionSeen = true;
             _visible = data.visible && classroomSwitch != null && !classroomSwitch.LightsOn;
             if (smilly != null) smilly.SetActive(_visible);
+            SetSmillyLight(_visible);
             // Restoring an ongoing encounter never replays its one-shot sound.
             return true;
         }

@@ -22,8 +22,18 @@ namespace NightShiftJanitor.UI
 
         private Coroutine _blurRoutine;
         private float _currentStrength;
+        private bool _scareBlur;
 
-        public float CurrentStrength => _currentStrength;
+        public float CurrentStrength => _scareBlur ? 1f : _currentStrength;
+
+        public void SetScareBlur(bool active)
+        {
+            if (_scareBlur == active) return;
+            _scareBlur = active;
+            if (active) ResolveRendererFeaturesIfNeeded();
+            SetBlurStrength(_currentStrength);
+            SetFeaturesActive(active || _blurRoutine != null);
+        }
 
         private void Awake()
         {
@@ -53,6 +63,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDisable()
         {
+            _scareBlur = false;
             if (effects != null)
             {
                 effects.VisionStateChanged -= HandleVisionStateChanged;
@@ -149,7 +160,7 @@ namespace NightShiftJanitor.UI
         private void SetBlurStrength(float value)
         {
             _currentStrength = Mathf.Clamp01(value);
-            Shader.SetGlobalFloat(BlurStrengthId, _currentStrength);
+            Shader.SetGlobalFloat(BlurStrengthId, CurrentStrength);
         }
 
         private void SetBlurRadius()
@@ -166,7 +177,7 @@ namespace NightShiftJanitor.UI
 
             foreach (FullScreenPassRendererFeature feature in blurFeatures)
             {
-                feature?.SetActive(active);
+                feature?.SetActive(active || _scareBlur);
             }
         }
 

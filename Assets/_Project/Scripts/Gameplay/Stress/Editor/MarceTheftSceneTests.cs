@@ -1,0 +1,264 @@
+using System.Collections;
+using System.Linq;
+using System.Reflection;
+using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay.Inventory;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+namespace NightShiftJanitor.Gameplay.Stress.Editor
+{
+    public sealed class MarceTheftSceneTests
+    {
+        private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        private static readonly Vector3 CartStart = new(-604.84f, 4.445f, -210f);
+
+        [UnityTearDown]
+        public IEnumerator LeavePlayMode()
+        {
+            Time.captureFramerate = 0;
+            if (Application.isPlaying) yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator FindingHumbieInNorthBStartsTheFirstMeeting()
+        {
+            var marce = Object.FindAnyObjectByType<MarceClassroomEncounter>();
+            var smilly = Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
+            var inventory = InventorySystem.Instance;
+            var run = PlayerDataManager.Instance.Data.run;
+            run.marceIntroductionComplete = false;
+            run.smillyClassroomIntroductionSeen = false;
+            smilly.ResetEncounter();
+            marce.ResetEncounter();
+            yield return null;
+
+            var bear = (GameObject)Get(marce, "deskBear");
+            Assert.That(bear.activeInHierarchy, Is.True);
+            Assert.That(marce.transform.parent.name, Is.EqualTo("North_B"));
+            var zone = (BoxCollider)Get(marce, "classroomZone");
+            Assert.That(zone.bounds.Contains(bear.transform.position), Is.True);
+            Assert.That(bear.transform.position.x, Is.EqualTo(-587.4262f).Within(1f));
+            Vector3 feet = bear.transform.position - Vector3.forward * 1.9f;
+            feet.y = zone.bounds.min.y;
+            PlacePlayer(inventory, feet);
+            inventory.transform.rotation = Quaternion.identity;
+
+            marce.Interact(inventory.gameObject);
+            Assert.That(inventory.ContainsItem((ItemDataSO)Get(marce, "humbie")), Is.True);
+            Assert.That(bear.activeSelf, Is.False);
+            Assert.That(smilly.TryEnterClassroom(), Is.False, "Humbie has already started Marce's meeting.");
+            float meetingDeadline = Time.time + 35f;
+            float realDeadline = Time.realtimeSinceStartup + 30f;
+            while (Get(marce, "_conversation") != null && Time.time < meetingDeadline &&
+                   Time.realtimeSinceStartup < realDeadline) yield return null;
+            Assert.That((GameObject)Get(marce, "_marce"), Is.Not.Null);
+            Assert.That(Get(marce, "_conversation"), Is.Null);
+            Assert.That(smilly.IsVisible || smilly.IsLightScareActive, Is.False);
+
+            typeof(SmillyFirstEntryEncounter).GetField("_hasEntered", Private).SetValue(smilly, true);
+            typeof(SmillyFirstEntryEncounter).GetField("_untilNextScare", Private).SetValue(smilly, 0f);
+            ((LightSwitchInteract)Get(smilly, "classroomSwitch")).SetLights(true);
+            int accepted = run.marceAcceptedVisits;
+            marce.Interact(inventory.gameObject);
+            Assert.That(inventory.ContainsItem((ItemDataSO)Get(marce, "humbie")), Is.False);
+            yield return WaitForGameSeconds(7f);
+            Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted));
+            Assert.That(smilly.IsLightScareActive, Is.False, "Smilly waits through the invitation and the two-second delay.");
+            yield return WaitForGameSeconds(1.2f);
+            Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted + 1), "The first play session starts automatically.");
+            Assert.That(smilly.IsLightScareActive, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ThirdVisitStealsAWorldToolAndPlayingResetsRefusals()
+        {
+            var marce = Object.FindAnyObjectByType<MarceClassroomEncounter>();
+            var inventory = InventorySystem.Instance;
+            var cart = (PushableCart)Get(marce, "theftCart");
+            var run = PlayerDataManager.Instance.Data.run;
+            PlacePlayer(inventory, CartStart + Vector3.forward * 3f);
+            PlaceCart(cart, CartStart);
+
+            Invoke(marce, "RefuseVisit");
+            Assert.That(run.marceRageUnlocked, Is.False);
+            Invoke(marce, "RefuseVisit");
+            Assert.That(run.marceRageUnlocked, Is.True);
+            Assert.That(run.marceDeclinedVisits, Is.EqualTo(2));
+            Invoke(marce, "ScheduleNextVisit", 0f);
+            yield return null;
+
+            Assert.That(marce.IsTheftBlackoutActive, Is.True);
+            var stolen = marce.CaptureSaveData("test");
+            Assert.That(stolen.stolenItemId, Is.EqualTo("Mop").Or.EqualTo("broom"));
+            Assert.That(Vector3.Distance(cart.transform.position, CartStart), Is.LessThan(0.01f));
+            var floor = (Transform)Get(marce, "theftFloor");
+            Assert.That(floor.GetComponentsInChildren<Light>().Any(light => light.enabled), Is.False);
+            yield return WaitForGameSeconds(2.8f);
+            Assert.That(marce.IsTheftBlackoutActive, Is.True);
+            yield return WaitForGameSeconds(0.4f);
+            Assert.That(marce.IsTheftBlackoutActive, Is.False);
+            Assert.That(floor.GetComponentsInChildren<Light>().Any(light => light.enabled), Is.True);
+            yield return WaitForGameSeconds(4.1f);
+
+            var clue = (GameObject)Get(marce, "_theftClue");
+            Bounds lid = cart.GetComponentInChildren<TrashBinInteractable>().GetComponent<Collider>().bounds;
+            Assert.That(clue.transform.position.y, Is.EqualTo(lid.max.y + 0.04f).Within(0.01f));
+            PlacePlayer(inventory, new Vector3(lid.center.x - 1.5f, CartStart.y, lid.center.z));
+            Assert.That(marce.InteractionPrompt, Is.Not.Empty);
+            marce.Interact(inventory.gameObject);
+            Assert.That(marce.CaptureSaveData("test").theftClueFound, Is.True);
+            Assert.That(MarceClassroomEncounter.CanRestore(marce.CaptureSaveData("test")), Is.True);
+            yield return WaitForGameSeconds(6.1f);
+
+            var room = Get(marce, "CurrentTheftRoom");
+            var door = ((ClassroomHidingDoor[])GetPublic(room, "doors"))[0];
+            door.Interact(inventory.gameObject);
+            yield return WaitForGameSeconds(0.8f);
+            Assert.That(DoorIsOpen(door), Is.True);
+
+            Vector3 hidingSpot = (Vector3)GetPublic(room, "marcePosition");
+            PlacePlayer(inventory, hidingSpot);
+            yield return WaitForGameSeconds(3f);
+            Assert.That(marce.CaptureSaveData("test").theftQuestionAsked, Is.True);
+            Assert.That(marce.InteractionPrompt, Is.Not.Empty);
+            marce.Interact(inventory.gameObject);
+            Assert.That(run.marceDeclinedVisits, Is.Zero);
+            Assert.That(run.marceReconciliations, Is.EqualTo(1));
+            yield return WaitForGameSeconds(2.2f);
+
+            var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
+                .Single(p => p.RuntimeSaveId == stolen.stolenRuntimeId);
+            pickup.Interact(inventory.gameObject);
+            Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
+            Vector3 threshold = (Vector3)door.GetType().GetProperty("ThresholdCenter", Private).GetValue(door);
+            threshold.y = hidingSpot.y;
+            PlacePlayer(inventory, threshold - door.Inward);
+            yield return null;
+            Assert.That(marce.CaptureSaveData("test").stolenItemId, Is.Null);
+            Assert.That(DoorIsOpen(door), Is.True, "The player still occupies the sweep of the door.");
+
+            PlacePlayer(inventory, threshold - door.Inward * 6f);
+            yield return WaitForGameSeconds(1f);
+            Assert.That(DoorIsOpen(door), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator WhenBothToolsAreHeldMarceMovesTheOriginalCartAndItsBin()
+        {
+            var marce = Object.FindAnyObjectByType<MarceClassroomEncounter>();
+            var inventory = InventorySystem.Instance;
+            var cart = (PushableCart)Get(marce, "theftCart");
+            var run = PlayerDataManager.Instance.Data.run;
+            PlacePlayer(inventory, CartStart + Vector3.forward * 3f);
+            PlaceCart(cart, CartStart);
+
+            foreach (var slot in cart.GetComponentsInChildren<CartToolSlot>())
+            {
+                var pickup = slot.GetComponentInChildren<WorldItemPickup>();
+                pickup.Interact(inventory.gameObject);
+                Assert.That(inventory.ContainsItem(slot.Item), Is.True);
+            }
+            var bin = cart.GetComponentInChildren<TrashBinInteractable>();
+            run.marceDeclinedVisits = 2;
+            run.marceRageUnlocked = true;
+            Invoke(marce, "ScheduleNextVisit", 0f);
+            yield return null;
+
+            var stolen = marce.CaptureSaveData("test");
+            Assert.That(stolen.stolenItemId, Is.EqualTo("cart"));
+            Assert.That(cart.GetComponentInChildren<TrashBinInteractable>(), Is.SameAs(bin));
+            Assert.That(Vector3.Distance(cart.transform.position, CartStart), Is.GreaterThan(5f));
+            Assert.That(Vector3.Distance(stolen.theftCluePosition, CartStart), Is.LessThan(0.2f));
+            yield return WaitForGameSeconds(3.2f);
+            Assert.That(marce.IsTheftBlackoutActive, Is.False);
+
+            var room = Get(marce, "CurrentTheftRoom");
+            var door = ((ClassroomHidingDoor[])GetPublic(room, "doors"))[0];
+            Vector3 threshold = (Vector3)door.GetType().GetProperty("ThresholdCenter", Private).GetValue(door);
+            threshold.y = CartStart.y;
+            PlacePlayer(inventory, cart.transform.position);
+            cart.Interact(inventory.gameObject);
+            Assert.That(cart.IsPushedBy(inventory.transform), Is.True);
+            Vector3 outside = threshold - door.Inward * 6f;
+            PlaceCart(cart, outside);
+            PlacePlayer(inventory, outside);
+            yield return WaitForGameSeconds(0.15f);
+            Assert.That(marce.CaptureSaveData("test").stolenItemId, Is.Null);
+            Assert.That(Get(Get(marce, "_dialogue"), "_currentLine"),
+                Is.EqualTo(GameLocalization.Pair("Marce: Chắc là không rồi.", "Marce: I guess not.")));
+            Assert.That(run.marceDeclinedVisits, Is.EqualTo(2));
+        }
+
+        [UnitySetUp]
+        public IEnumerator PrepareShift()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            yield return new EnterPlayMode();
+            Assert.That(Application.isPlaying, Is.True);
+            var localization = GameLocalization.InitializeAsync();
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (!localization.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(localization.IsCompletedSuccessfully, Is.True);
+            Time.timeScale = 1f;
+            Time.captureFramerate = 30;
+            var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+            Invoke(bootstrapper, "EnterGameplay", false);
+            var shift = Object.FindAnyObjectByType<ShiftTimeManager>();
+            shift.GetType().GetField("_phase", Private).SetValue(shift, ShiftPhase.PREPARING);
+            shift.TryStartShift();
+            Object.FindAnyObjectByType<AbnormalEventDirector>()?.SetGameplayPaused(true);
+            var run = PlayerDataManager.Instance.Data.run;
+            run.marceIntroductionComplete = true;
+            run.marceRageUnlocked = false;
+            run.marceTheftTriggered = false;
+            run.marceDeclinedVisits = 0;
+            run.marceRefusalsThatDay = 0;
+            run.marceReconciliations = 0;
+            run.marceSpawnsThatDay = 0;
+        }
+
+        private static IEnumerator WaitForGameSeconds(float seconds)
+        {
+            float deadline = Time.time + seconds;
+            float timeout = Time.realtimeSinceStartup + 20f;
+            while (Time.time < deadline && Time.realtimeSinceStartup < timeout) yield return null;
+            Assert.That(Time.time, Is.GreaterThanOrEqualTo(deadline));
+        }
+
+        private static bool DoorIsOpen(ClassroomHidingDoor door) =>
+            (bool)door.GetType().GetProperty("IsOpen", Private).GetValue(door);
+
+        private static object Get(object instance, string member) =>
+            instance.GetType().GetField(member, Private)?.GetValue(instance) ??
+            instance.GetType().GetProperty(member, Private)?.GetValue(instance);
+
+        private static object GetPublic(object instance, string member) =>
+            instance.GetType().GetField(member).GetValue(instance);
+
+        private static void Invoke(object instance, string method, params object[] arguments) =>
+            instance.GetType().GetMethod(method, Private).Invoke(instance, arguments);
+
+        private static void PlacePlayer(InventorySystem inventory, Vector3 floor)
+        {
+            var controller = inventory.GetComponent<CharacterController>();
+            controller.enabled = false;
+            inventory.transform.position = floor + Vector3.up * (controller.height * 0.5f - controller.center.y + 0.04f);
+            controller.enabled = true;
+            inventory.GetComponent<PlayerMovement>().RestoreVelocity(Vector3.zero);
+            Physics.SyncTransforms();
+        }
+
+        private static void PlaceCart(PushableCart cart, Vector3 position)
+        {
+            var body = cart.GetComponent<Rigidbody>();
+            body.position = position;
+            cart.transform.position = position;
+            Physics.SyncTransforms();
+        }
+    }
+}

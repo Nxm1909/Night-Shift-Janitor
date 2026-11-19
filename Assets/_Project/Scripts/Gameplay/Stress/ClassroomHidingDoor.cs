@@ -1,6 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
+using NightShiftJanitor.Localization;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
@@ -18,11 +21,67 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private float transitOffset;
         [SerializeField] private float transitDepth;
         private int _openingVersion;
+        private Collider[] _leafColliders;
+        private readonly List<Collider> _ignoredPlayerColliders = new();
+        private CharacterController _ignoredPlayer;
+        private int _lastMotionFrame;
         internal bool IsOpen { get; private set; }
         internal bool IsOpening { get; private set; }
+        internal bool MarceAccess { get; set; }
         internal MeshFilter[] GuidanceMeshes => new[] { _leafMesh, _otherLeaf._leafMesh };
 
-        internal IEnumerator OpenBoth() => SwingBoth(true, 0.65f);
+        internal string TogglePrompt => IsOpening ? string.Empty : IsOpen
+            ? GameLocalization.Pair("[E] Đóng cửa lớp", "[E] Close classroom door")
+            : GameLocalization.Pair("[E] Kéo mở cửa lớp", "[E] Pull classroom door open");
+
+        internal void ToggleForPlayer(GameObject interactor)
+        {
+            if (IsOpening || interactor == null || !interactor.TryGetComponent<CharacterController>(out _)) return;
+            StartCoroutine(SwingBoth(!IsOpen, 0.65f));
+        }
+
+        private void RotateLeaf(Quaternion rotation)
+        {
+            if (_hinge.rotation.Equals(rotation)) return;
+            if (_hunt != null && _hunt.DoorPlayerBody is CharacterController player && player.enabled)
+            {
+                _leafColliders ??= _hinge.GetComponentsInChildren<Collider>(true);
+                foreach (var collider in _leafColliders)
+                {
+                    if (collider == null || collider.isTrigger || !collider.enabled ||
+                        !collider.gameObject.activeInHierarchy || Physics.GetIgnoreCollision(player, collider)) continue;
+                    Physics.IgnoreCollision(player, collider, true);
+                    if (!_ignoredPlayerColliders.Contains(collider)) _ignoredPlayerColliders.Add(collider);
+                    _ignoredPlayer = player;
+                }
+                _lastMotionFrame = Time.frameCount;
+            }
+            _hinge.rotation = rotation;
+        }
+
+        private void LateUpdate()
+        {
+            if (_ignoredPlayerColliders.Count == 0 || Time.frameCount <= _lastMotionFrame + 1) return;
+            if (_ignoredPlayer != null && _ignoredPlayer.enabled)
+            {
+                // Avoid restarting contact inside the capsule when the leaf stops in its path.
+                Bounds playerBounds = _ignoredPlayer.bounds;
+                foreach (var collider in _ignoredPlayerColliders)
+                    if (collider != null && collider.bounds.Intersects(playerBounds)) return;
+            }
+            RestorePlayerCollision();
+        }
+
+        private void OnDisable() => RestorePlayerCollision();
+
+        private void RestorePlayerCollision()
+        {
+            if (_ignoredPlayer != null)
+                foreach (var collider in _ignoredPlayerColliders)
+                    if (collider != null) Physics.IgnoreCollision(_ignoredPlayer, collider, false);
+            _ignoredPlayerColliders.Clear();
+            _ignoredPlayer = null;
+        }
 
         internal Vector3 ThresholdCenter => (Center + _otherLeaf.Center) * 0.5f;
         internal Vector3 TransitCenter => ThresholdCenter + Vector3.Cross(Vector3.up, Inward) * transitOffset;
@@ -44,28 +103,31 @@ namespace NightShiftJanitor.Gameplay.Stress
             return Mathf.Max(0.8f, Mathf.Sqrt(safety * (2f * width + safety)));
         }
 
-        internal IEnumerator SwingBoth(bool open, float duration)
+        internal IEnumerator SwingBoth(bool open, float duration, Func<bool> canMove = null)
         {
             IsOpening = true;
             int version = ++_openingVersion;
             Quaternion first = _hinge.rotation;
             Quaternion second = _otherLeaf._hinge.rotation;
-            for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+            for (float elapsed = 0f; elapsed < duration;)
             {
                 if (version != _openingVersion) yield break;
+                if (canMove != null && !canMove()) { yield return null; continue; }
                 float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-                _hinge.rotation = Quaternion.Slerp(first, open ? _open : _closed, progress);
-                _otherLeaf._hinge.rotation = Quaternion.Slerp(second, open ? _otherLeaf._open : _otherLeaf._closed, progress);
+                RotateLeaf(Quaternion.Slerp(first, open ? _open : _closed, progress));
+                _otherLeaf.RotateLeaf(Quaternion.Slerp(second, open ? _otherLeaf._open : _otherLeaf._closed, progress));
+                elapsed += Time.deltaTime;
                 yield return null;
             }
+            while (version == _openingVersion && canMove != null && !canMove()) yield return null;
             if (version == _openingVersion) SetBothOpen(open);
         }
 
         internal void SetBothOpen(bool open)
         {
             _openingVersion++;
-            _hinge.rotation = open ? _open : _closed;
-            _otherLeaf._hinge.rotation = open ? _otherLeaf._open : _otherLeaf._closed;
+            RotateLeaf(open ? _open : _closed);
+            _otherLeaf.RotateLeaf(open ? _otherLeaf._open : _otherLeaf._closed);
             IsOpen = open;
             IsOpening = false;
             Physics.SyncTransforms();
@@ -97,12 +159,33 @@ namespace NightShiftJanitor.Gameplay.Stress
             Vector3 edge = bounds.center - _hinge.position;
             edge.y = 0f;
             TowardFreeEdge = Vector3.ProjectOnPlane(edge, inward).normalized;
+            AlignHingeToFrame(bounds);
             _closed = _hinge.rotation;
             float swing = Mathf.Sign(Vector3.Dot(Vector3.Cross(Vector3.up, TowardFreeEdge), -Inward));
             _open = Quaternion.AngleAxis(90f * swing, Vector3.up) * _closed;
             if (outline != null)
                 _blackoutOutline = GuidanceTarget.CreateOutlineRenderer(_leafMesh, outline, "Blackout Door Outline");
             SetBlackoutOutline(false);
+        }
+
+        private void AlignHingeToFrame(Bounds glass)
+        {
+            Bounds frame = glass;
+            foreach (var part in _hinge.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!part.name.StartsWith("V2_Moving_Frame_", StringComparison.Ordinal)) continue;
+                frame = part.bounds;
+                break;
+            }
+            float halfWidth = Vector3.Dot(frame.extents,
+                new Vector3(Mathf.Abs(TowardFreeEdge.x), 0f, Mathf.Abs(TowardFreeEdge.z)));
+            Vector3 pivot = frame.center - TowardFreeEdge * (halfWidth - 0.015f);
+            pivot.y = _hinge.position.y;
+            Vector3 offset = pivot - _hinge.position;
+            _hinge.position = pivot;
+            foreach (Transform part in _hinge) part.position -= offset;
+            if (_hinge.TryGetComponent(out BoxCollider hingeCollider))
+                hingeCollider.center -= _hinge.InverseTransformVector(offset);
         }
 
         // The player faces out of the classroom when peeking.
@@ -117,9 +200,27 @@ namespace NightShiftJanitor.Gameplay.Stress
             return _roomRoofBounds.Contains(point);
         }
         public float HoldDuration => 0f;
-        public string InteractionPrompt => _hunt != null ? _hunt.ClassroomDoorPrompt(_primaryLeaf ?? this) : string.Empty;
+        public string InteractionPrompt
+        {
+            get
+            {
+                var door = _primaryLeaf ?? this;
+                if (!door.MarceAccess) return _hunt != null ? _hunt.ClassroomDoorPrompt(door) : string.Empty;
+                return door.TogglePrompt;
+            }
+        }
 
-        public void Interact(GameObject interactor) => _hunt?.TryUseClassroomDoor(_primaryLeaf ?? this, interactor);
+        public void Interact(GameObject interactor)
+        {
+            var door = _primaryLeaf ?? this;
+            if (door.MarceAccess)
+            {
+                if (interactor != null && interactor.GetComponent<PlayerController>() != null)
+                    door.ToggleForPlayer(interactor);
+                return;
+            }
+            _hunt?.TryUseClassroomDoor(door, interactor);
+        }
 
         public void SetBlackoutOutline(bool visible)
         {
@@ -237,21 +338,21 @@ namespace NightShiftJanitor.Gameplay.Stress
             Quaternion end = opening ? _open : _closed;
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
             {
-                _hinge.rotation = Quaternion.Slerp(start, end, Mathf.SmoothStep(0f, 1f, elapsed / duration));
+                RotateLeaf(Quaternion.Slerp(start, end, Mathf.SmoothStep(0f, 1f, elapsed / duration)));
                 yield return null;
             }
-            _hinge.rotation = end;
+            RotateLeaf(end);
             Physics.SyncTransforms();
         }
 
         public void CloseImmediately()
         {
-            if (_hinge != null) _hinge.rotation = _closed;
+            if (_hinge != null) RotateLeaf(_closed);
         }
 
         public void SetPeekOpening(float fraction)
         {
-            _hinge.rotation = Quaternion.Slerp(_closed, _open, fraction);
+            RotateLeaf(Quaternion.Slerp(_closed, _open, fraction));
         }
 
         /// <summary>A jammed door: it shudders a few centimetres and falls shut again.</summary>

@@ -125,6 +125,13 @@ public sealed class MarceGameSaveData
     public float classroomVisitTimer;
     public float classroomOfferTimer;
     public bool classroomRageVisit;
+    public int theftRoomIndex;
+    public string stolenItemId;
+    public string stolenRuntimeId;
+    public UnityEngine.Vector3 theftCluePosition;
+    public bool theftClueFound;
+    public bool theftQuestionAsked;
+    public bool theftPlayed;
     public bool hasSpawned;
     public bool lightsUnlocked;
     public bool started;
@@ -145,6 +152,7 @@ public sealed class SmillyEncounterSaveData
     public string encounterId;
     public bool hasEntered;
     public bool visible;
+    public bool introductionSeen;
 }
 
 [Serializable]

@@ -18,6 +18,7 @@ public sealed class DayGuidance : MonoBehaviour
     [SerializeField] private InteractableDoor door;
     [SerializeField] private SmillyChaseEncounter classroomDoors;
     [SerializeField] private LightSwitchInteract classroomLightSwitch;
+    [SerializeField] private SmillyFirstEntryEncounter classroomSmilly;
     [SerializeField] private Material outlineMaterial;
     [SerializeField, Min(0f)] private float callButtonGuideDistance = 3f;
 
@@ -177,12 +178,17 @@ public sealed class DayGuidance : MonoBehaviour
                 _stage = ObjectiveStage;
             else if (_classroomDoor != null && PlayerIsInsideClassroom())
             {
+                if (classroomSmilly?.IsMarceMeetingActive == true) return null;
+                if (classroomSmilly != null) classroomSmilly.TryEnterClassroom();
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    _classroomDialogue = PlayerDialogueUI.Show(
-                        GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
-                        GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
+                    if (classroomSmilly?.IsVisible != true)
+                    {
+                        _classroomDialogue = PlayerDialogueUI.Show(
+                            GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
+                            GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
+                    }
                 }
                 else _stage = ObjectiveStage;
             }
@@ -194,7 +200,7 @@ public sealed class DayGuidance : MonoBehaviour
         {
             if (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout)
                 _stage = ObjectiveStage;
-            else if (_classroomDialogue == null || !_classroomDialogue.IsPlaying)
+            else if (_classroomDialogue?.IsPlaying != true && classroomSmilly?.IsIntroductionDialoguePlaying != true)
                 return _switchTarget;
         }
 
