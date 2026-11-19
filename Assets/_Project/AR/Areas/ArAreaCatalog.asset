@@ -1,0 +1,513 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e64a4698a43095a48ac38cfcebdcca85, type: 3}
+  m_Name: ArAreaCatalog
+  m_EditorClassIdentifier: NightShiftJanitor.AR::NightShiftJanitor.AR.ArAreaCatalog
+  areas:
+  - id: phong-hoc-north-b
+    displayName: "Ph\xF2ng h\u1ECDc North B"
+    group: tang-10
+    prefab: {fileID: 7667911913637754683, guid: 061d2a19effb9ed4087f276720d0f947, type: 3}
+    walkableSize: {x: 38.592052, y: 16.564983}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -580.53, y: 4.424995, z: -253.53499}
+    trash:
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/0:Can_1_Crushed
+        (1)
+      localPosition: {x: -3.3737183, y: 0, z: -1.5892792}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/1:Can_2_Crushed
+        (1)
+      localPosition: {x: 11.32251, y: 0, z: 5.099243}
+      fromPcGame: 1
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/2:Can_4
+        (1)
+      localPosition: {x: -4.0842285, y: 0, z: 0.40318298}
+      fromPcGame: 1
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/3:Litter_1
+        (1)
+      localPosition: {x: 5.02771, y: 0, z: -5.582382}
+      fromPcGame: 1
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/4:Litter_1
+        (2)
+      localPosition: {x: -1.3418579, y: 0, z: 4.9319}
+      fromPcGame: 1
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/5:Litter_1
+        (3)
+      localPosition: {x: -8.197632, y: 0, z: -1.0805969}
+      fromPcGame: 1
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/6:Can_4_Crushed
+        (1)
+      localPosition: {x: -3.7351685, y: 0, z: 1.8530121}
+      fromPcGame: 1
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/7:Can_3
+        (1)
+      localPosition: {x: 1.9488525, y: 0, z: -1.1187897}
+      fromPcGame: 1
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/8:Can_3
+        (2)
+      localPosition: {x: -10.693787, y: 0, z: 2.8361664}
+      fromPcGame: 1
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/9:Can_3
+        (3)
+      localPosition: {x: -9.369385, y: 0, z: -1.9657135}
+      fromPcGame: 1
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/10:Can_1_Crushed
+        (1)
+      localPosition: {x: 3.8033447, y: 0, z: -4.7214203}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/11:Can_1_Crushed
+        (2)
+      localPosition: {x: -1.522644, y: 0, z: 1.2557068}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/12:Can_1_Crushed
+        (3)
+      localPosition: {x: 13.129944, y: 0, z: -4.3094025}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/13:Can_1_Crushed
+        (4)
+      localPosition: {x: 4.2175293, y: 0, z: 5.3286896}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/14:Can_1_Crushed
+        (5)
+      localPosition: {x: -9.020325, y: 0, z: -3.7496185}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/15:Can_1_Crushed
+        (8)
+      localPosition: {x: -6.939087, y: 0, z: 0.6389923}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/16:Can_1_Crushed
+        (9)
+      localPosition: {x: -3.5423584, y: 0, z: 2.6228485}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/17:Can_1_Crushed
+        (10)
+      localPosition: {x: -6.5963135, y: 0, z: 3.5893402}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/18:Can_1_Crushed
+        (11)
+      localPosition: {x: -3.854004, y: 0, z: 4.4795074}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/19:Can_1_Crushed
+        (6)
+      localPosition: {x: -0.78375244, y: 0, z: -3.8742523}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/20:Can_1_Crushed
+        (7)
+      localPosition: {x: 0.8643799, y: 0, z: 4.4756317}
+      fromPcGame: 1
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+  - id: sanh-giua
+    displayName: "S\u1EA3nh gi\u1EEFa"
+    group: tang-10
+    prefab: {fileID: 6257090375614622208, guid: e64cb2c9890ede746b7708e141575309, type: 3}
+    walkableSize: {x: 87.63637, y: 16.810009}
+    janitorStart: {x: 0.75, y: 0, z: 0}
+    worldOrigin: {x: -566.4, y: 4.4250016, z: -214.88148}
+    trash:
+    - id: ar:sanh-giua:0
+      localPosition: {x: -26.286804, y: 0, z: 2.4023438}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:sanh-giua:1
+      localPosition: {x: -37.51306, y: 0, z: -6.573532}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:sanh-giua:2
+      localPosition: {x: -40.180176, y: 0, z: 6.5940247}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:sanh-giua:3
+      localPosition: {x: 4.694092, y: 0, z: -7.381729}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:sanh-giua:4
+      localPosition: {x: -22.71753, y: 0, z: -6.313385}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:sanh-giua:5
+      localPosition: {x: 0.7858887, y: 0, z: -2.655136}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:sanh-giua:6
+      localPosition: {x: 8.207886, y: 0, z: 3.609497}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:sanh-giua:7
+      localPosition: {x: -21.470825, y: 0, z: 6.459717}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+  - id: hanh-lang-ngang-gan
+    displayName: "H\xE0nh lang ngang g\u1EA7n thang m\xE1y"
+    group: tang-10
+    prefab: {fileID: 1187633111181585160, guid: c3427883cd8bdf04fa55b47dae22f709, type: 3}
+    walkableSize: {x: 87.63637, y: 7.8}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -566.4, y: 4.4250064, z: -187.12648}
+    trash:
+    - id: ar:hanh-lang-ngang-gan:0
+      localPosition: {x: -39.444397, y: 0, z: -3.1875153}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-ngang-gan:1
+      localPosition: {x: 0.022277832, y: 0, z: -1.3886108}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:hanh-lang-ngang-gan:2
+      localPosition: {x: -9.561768, y: 0, z: 1.1239777}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:hanh-lang-ngang-gan:3
+      localPosition: {x: 20.693909, y: 0, z: 3.3600922}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:hanh-lang-ngang-gan:4
+      localPosition: {x: -26.8891, y: 0, z: 0.6674042}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:hanh-lang-ngang-gan:5
+      localPosition: {x: -31.594543, y: 0, z: 2.6199799}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:hanh-lang-ngang-gan:6
+      localPosition: {x: 13.978577, y: 0, z: 1.1507568}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:hanh-lang-ngang-gan:7
+      localPosition: {x: 41.576355, y: 0, z: -1.6246338}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+  - id: hanh-lang-ngang-xa
+    displayName: "H\xE0nh lang ngang cu\u1ED1i t\u1EA7ng"
+    group: tang-10
+    prefab: {fileID: 7890769486449543644, guid: 1d864e48c6e4f054c9b8ec4c3abb2138, type: 3}
+    walkableSize: {x: 70.84999, y: 7.8}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -558.00684, y: 4.424997, z: -242.23938}
+    trash:
+    - id: ar:hanh-lang-ngang-xa:0
+      localPosition: {x: -29.247253, y: 0, z: 1.1892853}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:hanh-lang-ngang-xa:1
+      localPosition: {x: -10.416504, y: 0, z: -2.3871155}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:hanh-lang-ngang-xa:2
+      localPosition: {x: -20.051514, y: 0, z: -2.302353}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:hanh-lang-ngang-xa:3
+      localPosition: {x: 31.714905, y: 0, z: -2.6488647}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:hanh-lang-ngang-xa:4
+      localPosition: {x: 15.019592, y: 0, z: 0.45539856}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-ngang-xa:5
+      localPosition: {x: 4.489746, y: 0, z: -0.2026062}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:hanh-lang-ngang-xa:6
+      localPosition: {x: -0.016174316, y: 0, z: -2.539688}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:hanh-lang-ngang-xa:7
+      localPosition: {x: -33.171204, y: 0, z: 0.4276886}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+  - id: hanh-lang-doc-thang-may
+    displayName: "H\xE0nh lang d\u1ECDc ph\xEDa thang m\xE1y"
+    group: tang-10
+    prefab: {fileID: 4957916871930055946, guid: 4805661bc4b9fd648b7757b6620b4956, type: 3}
+    walkableSize: {x: 23.15968, y: 89.3333}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -612.52014, y: 4.425003, z: -211.73213}
+    trash:
+    - id: ar:hanh-lang-doc-thang-may:0
+      localPosition: {x: 10.47699, y: 0, z: 21.400757}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:1
+      localPosition: {x: -8.263245, y: 0, z: -5.7082977}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:2
+      localPosition: {x: -6.5060425, y: 0, z: 12.671799}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:3
+      localPosition: {x: -2.4402466, y: 0, z: -5.844345}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:4
+      localPosition: {x: -1.4880371, y: 0, z: 20.208527}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:5
+      localPosition: {x: -8.343445, y: 0, z: -21.935287}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:6
+      localPosition: {x: -1.7178955, y: 0, z: 14.152206}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:hanh-lang-doc-thang-may:7
+      localPosition: {x: -5.8120117, y: 0, z: -12.901184}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+  - id: hanh-lang-doc-xa
+    displayName: "H\xE0nh lang d\u1ECDc ph\xEDa xa"
+    group: tang-10
+    prefab: {fileID: 6551079420536315241, guid: 8f6c397c4701f154bb0a2da9e36321bb, type: 3}
+    walkableSize: {x: 7.8, y: 94.48653}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -526.03186, y: 4.4250026, z: -214.30875}
+    trash:
+    - id: ar:hanh-lang-doc-xa:0
+      localPosition: {x: -0.15447998, y: 0, z: -19.930374}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:hanh-lang-doc-xa:1
+      localPosition: {x: 2.5582275, y: 0, z: 43.079132}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-doc-xa:2
+      localPosition: {x: 1.1894531, y: 0, z: -8.736496}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:hanh-lang-doc-xa:3
+      localPosition: {x: -1.4196777, y: 0, z: 20.141068}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-doc-xa:4
+      localPosition: {x: 1.0214844, y: 0, z: 27.418839}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:hanh-lang-doc-xa:5
+      localPosition: {x: 2.5459595, y: 0, z: -2.4960632}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:hanh-lang-doc-xa:6
+      localPosition: {x: -3.3287964, y: 0, z: -1.1919098}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:hanh-lang-doc-xa:7
+      localPosition: {x: -0.6119385, y: 0, z: 16.458725}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+  - id: nha-ve-sinh
+    displayName: "Nh\xE0 v\u1EC7 sinh"
+    group: tang-10
+    prefab: {fileID: 3499326510501082096, guid: 3e6fdf8ef2d0b174c893b715a18170af, type: 3}
+    walkableSize: {x: 15.009961, y: 10.3}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -617.37994, y: 4.4249954, z: -249.51378}
+    trash:
+    - id: ar:nha-ve-sinh:0
+      localPosition: {x: 3.1331177, y: 0, z: 0.52745056}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:nha-ve-sinh:1
+      localPosition: {x: -4.8809814, y: 0, z: -1.0483704}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:nha-ve-sinh:2
+      localPosition: {x: -1.1061401, y: 0, z: -3.8079224}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:nha-ve-sinh:3
+      localPosition: {x: -0.83154297, y: 0, z: 3.0622253}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+  - id: san-toa-xv
+    displayName: "S\u1EA3nh t\xF2a XV"
+    group: san-truong
+    prefab: {fileID: 2317359251145869334, guid: 9adfb25e68054284eb9c589839c3ca22, type: 3}
+    walkableSize: {x: 48.8, y: 38.8}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: -15, y: 2.4, z: -170}
+    trash:
+    - id: ar:san-toa-xv:0
+      localPosition: {x: -23.277962, y: 0, z: -18.579926}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:san-toa-xv:1
+      localPosition: {x: 13.640147, y: 0, z: -8.284256}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:san-toa-xv:2
+      localPosition: {x: 23.730076, y: 0, z: 18.368576}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:san-toa-xv:3
+      localPosition: {x: 20.862392, y: 0, z: -5.330063}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:san-toa-xv:4
+      localPosition: {x: 21.311749, y: 0, z: -8.899857}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:san-toa-xv:5
+      localPosition: {x: 1.7956324, y: 0, z: 4.850006}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:san-toa-xv:6
+      localPosition: {x: 2.7178574, y: 0, z: -16.576416}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:san-toa-xv:7
+      localPosition: {x: 22.272348, y: 0, z: -14.741684}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+  - id: san-toa-e
+    displayName: "S\xE2n sau t\xF2a E"
+    group: san-truong
+    prefab: {fileID: 3678446551682380201, guid: fb968dfac46fe894bada84f6b0459f36, type: 3}
+    walkableSize: {x: 58.8, y: 32.8}
+    janitorStart: {x: -1.5649424, y: 0, z: -10.382721}
+    worldOrigin: {x: 11, y: -0.060028307, z: -112}
+    trash:
+    - id: ar:san-toa-e:0
+      localPosition: {x: -18.279142, y: 0, z: -14.940308}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:san-toa-e:1
+      localPosition: {x: 22.40815, y: 0, z: 12.57914}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:san-toa-e:2
+      localPosition: {x: -1.3007002, y: 0, z: -10.92849}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:san-toa-e:3
+      localPosition: {x: -28.104342, y: 0, z: 4.5103455}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:san-toa-e:4
+      localPosition: {x: -22.871508, y: 0, z: -6.4443665}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:san-toa-e:5
+      localPosition: {x: 26.284405, y: 0, z: 11.344208}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:san-toa-e:6
+      localPosition: {x: -26.929, y: 0, z: -10.292839}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:san-toa-e:7
+      localPosition: {x: -9.908369, y: 0, z: -13.671852}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+  - id: bai-xe
+    displayName: "B\xE3i xe"
+    group: san-truong
+    prefab: {fileID: 2491683254013267314, guid: 5ec41df6a1714e546be77af84e915fdf, type: 3}
+    walkableSize: {x: 58.8, y: 20.8}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: 16, y: -0.060017936, z: -54}
+    trash:
+    - id: ar:bai-xe:0
+      localPosition: {x: -27.31223, y: 0, z: -9.1368065}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:bai-xe:1
+      localPosition: {x: -12.883066, y: 0, z: 7.5090103}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+    - id: ar:bai-xe:2
+      localPosition: {x: 17.667908, y: 0, z: 9.286404}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:bai-xe:3
+      localPosition: {x: 23.529587, y: 0, z: 3.9851112}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:bai-xe:4
+      localPosition: {x: -27.031631, y: 0, z: -1.6766205}
+      fromPcGame: 0
+      visual: {fileID: 4556984341809856087, guid: 768f387043f46e94cb57b776c560b19c, type: 3}
+    - id: ar:bai-xe:5
+      localPosition: {x: -1.5067978, y: 0, z: -6.4923935}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:bai-xe:6
+      localPosition: {x: -22.88189, y: 0, z: -5.7153435}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:bai-xe:7
+      localPosition: {x: 5.922842, y: 0, z: 8.209164}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+  - id: san-toa-h
+    displayName: "S\u1EA3nh t\xF2a H (AHB)"
+    group: san-truong
+    prefab: {fileID: 5367507200074122045, guid: 386b28f4d3d60b04b814659870fb168e, type: 3}
+    walkableSize: {x: 28.8, y: 28.8}
+    janitorStart: {x: 0, y: 0, z: 0}
+    worldOrigin: {x: 88, y: 0.87, z: -56}
+    trash:
+    - id: ar:san-toa-h:0
+      localPosition: {x: 3.2918625, y: 0, z: -9.719933}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:san-toa-h:1
+      localPosition: {x: 8.102737, y: 0, z: -6.9224625}
+      fromPcGame: 0
+      visual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
+    - id: ar:san-toa-h:2
+      localPosition: {x: -8.416611, y: 0, z: 3.7590904}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:san-toa-h:3
+      localPosition: {x: -1.8578568, y: 0, z: 2.1579552}
+      fromPcGame: 0
+      visual: {fileID: 5440903260756667965, guid: 9c30321439653b844b6875167e465482, type: 3}
+    - id: ar:san-toa-h:4
+      localPosition: {x: 12.81633, y: 0, z: 2.6523933}
+      fromPcGame: 0
+      visual: {fileID: 9054717873055384569, guid: 294f120dc9c9abb4ebdb4ed2309187c8, type: 3}
+    - id: ar:san-toa-h:5
+      localPosition: {x: 12.686501, y: 0, z: -11.75489}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:san-toa-h:6
+      localPosition: {x: -12.518707, y: 0, z: 10.143505}
+      fromPcGame: 0
+      visual: {fileID: 2212605575409924006, guid: 037d8c78d7b867444ab5a33b8a3b8fe3, type: 3}
+    - id: ar:san-toa-h:7
+      localPosition: {x: -3.3878403, y: 0, z: -10.506317}
+      fromPcGame: 0
+      visual: {fileID: 3468199691453413874, guid: dd3df29fd671ecc42839bd4a36e4e532, type: 3}
+  defaultTrashVisual: {fileID: 2563455479447001777, guid: 1e6a1e9fe44163449bfaa610d23e7856, type: 3}
