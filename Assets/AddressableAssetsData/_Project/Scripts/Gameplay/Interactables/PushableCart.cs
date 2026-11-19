@@ -35,6 +35,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public static PushableCart Active { get; private set; }
     public static event Action<bool> PushingStateChanged;
     public bool IsPushing => _player != null;
+    internal bool PrioritizePushing { get; set; }
     public bool IsRolling => IsPushing && Time.timeScale > 0f && Time.unscaledTime < _rollingUntil;
     public bool IsPushedBy(Transform player) => player != null && _player == player;
     public bool HasAllTools => _toolSlots != null && _toolSlots.Length > 0 &&
@@ -46,7 +47,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     {
         get
         {
-            if (_toolSlots != null)
+            if (!PrioritizePushing && _toolSlots != null)
                 foreach (var slot in _toolSlots)
                     if (slot.CanReturn(NightShiftJanitor.Gameplay.Inventory.InventorySystem.Instance))
                         return GameLocalization.Pair("[E] Trả dụng cụ lên xe", "[E] Return tool to cart");
@@ -103,7 +104,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public void Interact(GameObject interactor)
     {
         if (interactor == null || Active != null) return;
-        if (_toolSlots != null)
+        if (!PrioritizePushing && _toolSlots != null)
             foreach (var slot in _toolSlots)
                 if (slot.TryReturnTool(interactor)) return;
         _player = interactor.transform;

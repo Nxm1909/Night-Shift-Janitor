@@ -57,6 +57,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public float NormalizedProgress => _clock != null ? _clock.GetNormalizedTime() : 0f;
         public float ElapsedShiftSeconds => _clock != null ? _clock.Elapsed : 0f;
+        public event System.Action ShiftStarted;
 
         public void CaptureState(GameplayClockSaveData data)
         {
@@ -245,6 +246,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             _clock.Start();
             ChangePhase(ShiftPhase.IN_PROGRESS);
+            ShiftStarted?.Invoke();
             BroadcastProgress();
             Debug.Log("[ShiftTimeManager] Shift started.");
         }

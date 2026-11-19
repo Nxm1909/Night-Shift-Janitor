@@ -41,14 +41,18 @@ namespace NightShiftJanitor.Gameplay
         private bool _lightsOn;
         private bool _warnedMissingLights;
         private bool _powerCut;
+        private bool _temporaryPowerCut;
+        private bool _smillyBlackout;
         private bool _canCheckPower;
 
         public string InteractionPrompt => _powerCut && _canCheckPower
             ? NightShiftJanitor.Localization.GameLocalization.Pair("[E] Kiểm tra công tắc", "[E] Check switch")
-            : NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn ? turnOffPrompt : turnOnPrompt);
+            : NightShiftJanitor.Localization.GameLocalization.Text(_lightsOn && !_smillyBlackout ? turnOffPrompt : turnOnPrompt);
         public float HoldDuration => 0f;
-        public bool LightsOn => _lightsOn && !_powerCut;
+        public bool LightsOn => _lightsOn && !IsPowerInterrupted && !_smillyBlackout;
         public bool SwitchOn => _lightsOn;
+        internal bool IsPowerInterrupted => _powerCut || _temporaryPowerCut;
+        internal bool IsSmillyBlackout => _smillyBlackout;
         public int ControlledGroupCount => controlledLightGroups.Length;
         public event System.Action<bool> LightsChanged;
         public event System.Action<GameObject> PowerChecked;
@@ -57,6 +61,7 @@ namespace NightShiftJanitor.Gameplay
         public void ResetToAuthoredState()
         {
             _powerCut = false;
+            _temporaryPowerCut = false;
             _canCheckPower = false;
             SetLights(startWithLightsOn);
         }
@@ -70,6 +75,29 @@ namespace NightShiftJanitor.Gameplay
         }
 
         public void SetPowerCheckAvailable(bool available) => _canCheckPower = available;
+
+        internal bool ControlsLight(Light light) => _controlledLights.Contains(light);
+        internal bool HasControlledLights => _controlledLights.Count > 0;
+
+        internal bool LightsAreInside(Bounds room) =>
+            _controlledLights.Count > 0 && _controlledLights.TrueForAll(light =>
+                light != null && room.Contains(light.transform.position));
+
+        // The fixture flickers locally without changing the saved switch setting or publishing flicker pulses.
+        internal void SetSmillyBlackout(bool dark)
+        {
+            if (_smillyBlackout == dark) return;
+            _smillyBlackout = dark;
+            ApplyOutputs(LightsOn);
+        }
+
+        internal void SetTemporaryPowerCut(bool powerCut)
+        {
+            if (_temporaryPowerCut == powerCut) return;
+            bool previous = LightsOn;
+            _temporaryPowerCut = powerCut;
+            ApplyLightState(previous);
+        }
 
         private void Awake()
         {
@@ -100,7 +128,8 @@ namespace NightShiftJanitor.Gameplay
                 return;
             }
 
-            bool turningOff = _lightsOn;
+            bool wasOn = _lightsOn;
+            bool turningOff = wasOn && !_smillyBlackout;
             SetLights(!turningOff);
             if (Application.isPlaying && switchSfx != null)
             {
@@ -116,7 +145,7 @@ namespace NightShiftJanitor.Gameplay
                 }
                 _switchAudio.PlayOneShot(switchSfx, switchVolume);
             }
-            if (objectiveId != ObjectiveId.None)
+            if (objectiveId != ObjectiveId.None && wasOn != _lightsOn)
             {
                 MissionEvents.ReportProgress(objectiveId, turningOff ? 1f : -1f);
             }
@@ -128,6 +157,7 @@ namespace NightShiftJanitor.Gameplay
         public void SetLights(bool lightsOn)
         {
             bool previous = LightsOn;
+            _smillyBlackout = false;
             _lightsOn = lightsOn;
             ApplyLightState(previous);
         }
@@ -142,7 +172,7 @@ namespace NightShiftJanitor.Gameplay
         private void LateUpdate()
         {
             // Flicker animations also write directly to the fixture Light components.
-            if (_powerCut) ApplyOutputs(false);
+            if (IsPowerInterrupted || _smillyBlackout) ApplyOutputs(false);
         }
 
         private void ApplyOutputs(bool lightsOn)

@@ -92,6 +92,7 @@ namespace NightShiftJanitor.UI
             {
                 missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
                 RefreshObjectiveTexts();
+                if (endShiftButton != null) endShiftButton.gameObject.SetActive(CanEndShift);
             }
         }
 
@@ -107,6 +108,7 @@ namespace NightShiftJanitor.UI
             missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
 
             RefreshObjectiveTexts();
+            if (endShiftButton != null) endShiftButton.gameObject.SetActive(CanEndShift);
             if (CanEndShift) ShowEndShiftButton();
             previewPanel.SetActive(true);
             PlayerInputs.Instance?.SwitchUIActionMap();

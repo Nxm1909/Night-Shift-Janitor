@@ -30,6 +30,32 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [TearDown]
         public void TearDown() { Object.DestroyImmediate(root); Object.DestroyImmediate(settings); }
 
+        [TestCase(0, 0.099f, true)]
+        [TestCase(0, 0.100f, false)]
+        [TestCase(2, 0.8f, false)]
+        [TestCase(3, 0.8f, true)]
+        public void DoorsJamRandomlyOrAfterThreeSuccessfulHides(int successfulHides, float roll, bool expected)
+        {
+            var method = typeof(SmillyChaseEncounter).GetMethod("ShouldJamHuntEntrance",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(method.Invoke(null, new object[] { successfulHides, roll }), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void RevealRoutesAvoidTheHuntersApproachButAllowSidewaysEscapes()
+        {
+            var method = typeof(SmillyChaseEncounter).GetMethod("RevealRouteCrossesApproach",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Vector3 start = Vector3.zero;
+            var approach = new[] { Vector3.forward * 15f, Vector3.forward * 7f, start };
+            Assert.That(Crosses(start, Vector3.forward * 3f), Is.True);
+            Assert.That(Crosses(start, Vector3.right * 5f), Is.False);
+            Assert.That(Crosses(start, Vector3.back * 5f), Is.False);
+            Assert.That(Crosses(start, new Vector3(-4f, 0f, 7f), new Vector3(4f, 0f, 7f)), Is.True);
+
+            bool Crosses(params Vector3[] route) => (bool)method.Invoke(null, new object[] { route, approach, start });
+        }
+
         [Test]
         public void ObjectivesMustBeCompleteExceptLightsAndIgnoreUnactivatedOptionalTask()
         {

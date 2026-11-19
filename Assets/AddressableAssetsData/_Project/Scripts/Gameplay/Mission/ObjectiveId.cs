@@ -7,4 +7,5 @@ public enum ObjectiveId
     SweepTrash,
     TurnOffLights,
     CleanBlood,
+    TurnOffCommonAreaLights,
 }

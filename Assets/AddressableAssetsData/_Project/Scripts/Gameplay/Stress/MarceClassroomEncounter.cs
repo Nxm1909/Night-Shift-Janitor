@@ -12,9 +12,9 @@ using UnityEngine.Serialization;
 namespace NightShiftJanitor.Gameplay.Stress
 {
     [DisallowMultipleComponent]
-    public sealed class MarceClassroomEncounter : MonoBehaviour, IInteractable
+    public sealed partial class MarceClassroomEncounter : MonoBehaviour, IInteractable
     {
-        private enum Stage { BearOnDesk, CarryingBear, Invitation, Complete, RepeatInvitation, Farewell, Haunt }
+        private enum Stage { BearOnDesk, CarryingBear, Invitation, Complete, RepeatInvitation, Farewell, Haunt, Theft }
 
         private const float RetryDelay = 4f;
         private const int SpawnAttempts = 64;
@@ -26,7 +26,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         private static readonly float[] IntroductionSpawnDistances = { 1.8f, 2.45f, 3.1f, 3.75f };
 
         [SerializeField] private GameObject deskBear;
-        [SerializeField] private Vector3[] deskBearPositions = System.Array.Empty<Vector3>();
         [SerializeField] private ItemDataSO humbie;
         [SerializeField] private GameObject normalMarce;
         [SerializeField] private GameObject rageMarce;
@@ -38,6 +37,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
         [SerializeField] private SmillyChaseEncounter blackoutEncounter;
+        [SerializeField] private SmillyFirstEntryEncounter classroomSmilly;
         [SerializeField] private StressSystem stress;
 
         [Header("Classroom Spawn")]
@@ -52,7 +52,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.1f)] private float farewellSeconds = 2f;
         [Tooltip("Daily cap shared by repeat invitations and scares. The classroom introduction is separate.")]
         [SerializeField, Min(1)] private int maxSpawnsPerDay = 3;
-        [Tooltip("Invitations ignored in one day to unlock Rage for the rest of the run.")]
+        [Tooltip("Invitations ignored before Marce enters Rage.")]
         [SerializeField, Min(1)] private int refusalsBeforeRage = 2;
 
         [Header("Rage Scares")]
@@ -82,8 +82,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         private static RunSaveData Run => PlayerDataManager.Instance?.Data?.run;
         private int Day => bootstrapper != null ? bootstrapper.CurrentDay : (Run?.currentDay ?? 1);
         public bool IsComplete => _stage >= Stage.Invitation || Run?.marceIntroductionComplete == true;
-        public bool IsActive => IsPlayable && _stage != Stage.BearOnDesk && _stage != Stage.Complete;
-        public bool IsAngry => _stage == Stage.Haunt ||
+        public bool IsActive => (_stage == Stage.Theft || IsPlayable) && _stage != Stage.BearOnDesk && _stage != Stage.Complete;
+        internal bool BlocksSmilly => isActiveAndEnabled && (_conversation != null || _stage == Stage.Invitation ||
+            (!BlackoutStarted && (_stage == Stage.Theft ||
+                (_stage == Stage.CarryingBear && InventorySystem.Instance != null &&
+                    IsPlayerInClassroom(InventorySystem.Instance.transform)))));
+        public bool IsAngry => _stage == Stage.Haunt || _stage == Stage.Theft ||
             (_rageVisit && (_stage == Stage.RepeatInvitation || _stage == Stage.Farewell));
         private GameObject VisitingMarce => _rageVisit && rageMarce != null ? rageMarce : normalMarce;
         private bool BlackoutStarted => blackoutEncounter != null && blackoutEncounter.HasBlackoutThisShift;
@@ -98,6 +102,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             rejectionReason = null;
             if (!active)
             {
+                if (_stage == Stage.Theft)
+                {
+                    rejectionReason = "Recover the missing equipment to finish Marce's visit.";
+                    return false;
+                }
                 if (IsAngry)
                 {
                     HidePresentation();
@@ -150,6 +159,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             get
             {
+                if (_stage == Stage.Theft) return TheftPrompt;
                 if (!IsPlayable || _conversation != null) return string.Empty;
                 return _stage switch
                 {
@@ -157,7 +167,6 @@ namespace NightShiftJanitor.Gameplay.Stress
                     Stage.CarryingBear when InventorySystem.Instance?.ActiveItemData == humbie =>
                         GameLocalization.Pair("[E] Trả Humbie cho Marce", "[E] Give Humbie back to Marce"),
                     Stage.CarryingBear => GameLocalization.Pair("Chọn Humbie trong túi đồ để trả gấu", "Equip Humbie from your inventory to return him"),
-                    Stage.Invitation => GameLocalization.Pair("[E] Chơi với Marce", "[E] Play with Marce"),
                     Stage.RepeatInvitation => GameLocalization.Pair("[E] Chơi cùng", "[E] Play together"),
                     _ => string.Empty
                 };
@@ -173,6 +182,21 @@ namespace NightShiftJanitor.Gameplay.Stress
                 HidePresentation();
                 return;
             }
+            if (_stage == Stage.Theft)
+            {
+                if (Time.timeScale > 0f) UpdateTheft();
+                return;
+            }
+            if (_stage == Stage.Invitation)
+            {
+                if (_conversation == null && Time.timeScale > 0f && InventorySystem.Instance != null &&
+                    (_marce != null || EnsureInvitationSpawnPose()))
+                {
+                    if (_marce == null) SpawnMarce(normalMarce, true);
+                    _conversation = StartCoroutine(PlayInvitation(InventorySystem.Instance));
+                }
+                return;
+            }
             if (BlackoutStarted)
             {
                 if (_controlledPlayer == null &&
@@ -186,14 +210,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 ScheduleNextVisit();
             bool showBear = !IsComplete && _stage == Stage.BearOnDesk;
             if (deskBear != null && deskBear.activeSelf != showBear)
-            {
-                if (showBear && deskBearPositions.Length > 0)
-                {
-                    var random = new System.Random(unchecked(Day * 7919));
-                    deskBear.transform.localPosition = deskBearPositions[random.Next(deskBearPositions.Length)];
-                }
                 deskBear.SetActive(showBear);
-            }
             if (_conversation != null) return;
 
             switch (_stage)
@@ -201,10 +218,6 @@ namespace NightShiftJanitor.Gameplay.Stress
                 case Stage.CarryingBear:
                     if (_marce == null && InventorySystem.Instance != null)
                         _conversation = StartCoroutine(PlayIntroduction(InventorySystem.Instance.transform));
-                    break;
-                case Stage.Invitation:
-                    if (_marce == null && EnsureInvitationSpawnPose())
-                        SpawnMarce(normalMarce, true);
                     break;
                 case Stage.Complete:
                     AdvanceVisitTimer();
@@ -224,7 +237,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (_offerTimer <= 0f)
                     {
                         bool wasScare = _stage == Stage.Haunt;
-                        if (!wasScare) PlayMarceSound(ignoredSfx);
+                        if (!wasScare) SayIgnored();
                         RemoveMarce();
                         ScheduleNextVisit(wasScare ? _visitTimer : null);
                     }
@@ -234,6 +247,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void Interact(GameObject interactor)
         {
+            if (_stage == Stage.Theft)
+            {
+                InteractWithTheft(interactor);
+                return;
+            }
             if (!IsPlayable || _conversation != null || interactor == null ||
                 !interactor.TryGetComponent(out InventorySystem inventory))
                 return;
@@ -249,6 +267,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     }
                     _stage = Stage.CarryingBear;
                     deskBear.SetActive(false);
+                    classroomSmilly?.YieldToMarce();
                     _conversation = StartCoroutine(PlayIntroduction(interactor.transform));
                     break;
 
@@ -257,15 +276,14 @@ namespace NightShiftJanitor.Gameplay.Stress
                     _stage = Stage.Invitation;
                     if (Run is RunSaveData run) run.marceIntroductionComplete = true;
                     if (_marceBear != null) _marceBear.gameObject.SetActive(true);
-                    _conversation = StartCoroutine(PlayInvitation());
-                    break;
-
-                case Stage.Invitation:
-                    PlayWithMarce(inventory);
+                    _conversation = StartCoroutine(PlayInvitation(inventory));
                     break;
 
                 case Stage.RepeatInvitation:
-                    if (IsPlayerInClassroom(interactor.transform)) PlayWithMarce(inventory);
+                    if (IsPlayerInClassroom(interactor.transform) ||
+                        (blackoutEncounter?.PlayerOnHuntFloor == true && _marce != null &&
+                            Near(interactor.transform, _marce.transform.position, 4f)))
+                        PlayWithMarce(inventory);
                     break;
             }
         }
@@ -296,7 +314,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (look != null)
             {
                 look.FocusOn(focus, IntroductionTurnSeconds);
-                yield return new WaitWhile(() => look != null && look.IsFocusing);
+                yield return new WaitForSeconds(IntroductionTurnSeconds);
             }
 
             _dialogue = PlayerDialogueUI.Show(
@@ -308,7 +326,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _conversation = null;
         }
 
-        private IEnumerator PlayInvitation()
+        private IEnumerator PlayInvitation(InventorySystem inventory)
         {
             _dialogue = PlayerDialogueUI.Show(
                 GameLocalization.Pair("Marce: Cảm ơn chú! Chú chơi với cháu một lát được không?", "Marce: Thank you! Will you play with me for a little while?"),
@@ -316,10 +334,12 @@ namespace NightShiftJanitor.Gameplay.Stress
                 GameLocalization.Pair("Marce: Một lát thôi. Năn nỉ chú đó!", "Marce: Just a little while. Pretty please?"));
             yield return new WaitForSeconds(6f);
             _dialogue = null;
-            _conversation = null;
+            yield return new WaitForSeconds(2f);
+            if (inventory != null) PlayWithMarce(inventory);
+            else _conversation = null;
         }
 
-        private void PlayWithMarce(InventorySystem inventory)
+        private void PlayWithMarce(InventorySystem inventory, bool completeVisit = true)
         {
             // Commit before broadcasting time or stress, so a save cannot award the encounter twice.
             if (Run is RunSaveData run)
@@ -327,7 +347,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 run.marceAcceptedVisits++;
             }
             PlayMarceSound(chuckleSfx);
-            ScheduleNextVisit();
+            if (completeVisit) ScheduleNextVisit();
             int relief = Mathf.CeilToInt(stress.CurrentStress * 0.2f);
             stress.SetStress(stress.CurrentStress - relief, this);
             shift.TryAdvanceGameMinutes(15f);
@@ -376,8 +396,13 @@ namespace NightShiftJanitor.Gameplay.Stress
             _offerTimer = farewellSeconds;
             if (_marce != null && _marce.TryGetComponent(out BoxCollider interactionCollider))
                 interactionCollider.enabled = false;
+        }
+
+        private void SayIgnored()
+        {
+            PlayMarceSound(ignoredSfx);
             _dialogue = PlayerDialogueUI.ShowForSeconds(farewellSeconds,
-                GameLocalization.Pair("Marce: ... Thôi vậy.", "Marce: ... Never mind, then."));
+                GameLocalization.Pair("Marce: Chắc là không rồi.", "Marce: I guess not."));
         }
 
         private void AdvanceVisitTimer()
@@ -397,6 +422,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visitTimer = Mathf.Max(0f, _visitTimer - Time.deltaTime);
             if (_visitTimer > 0f) return;
 
+            if (RageUnlocked(run) && !run.marceTheftTriggered && HasTheftLayout)
+            {
+                if (TryStartTheft())
+                {
+                    run.marceTheftTriggered = true;
+                    run.marceSpawnsThatDay++;
+                }
+                else _visitTimer = RetryDelay;
+                return;
+            }
+
             if (InventorySystem.Instance == null || !TryFindSpawn(InventorySystem.Instance.transform))
             {
                 _visitTimer = RetryDelay;
@@ -404,7 +440,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             if (run != null) run.marceSpawnsThatDay++;
-            if (ScaresUnlocked(run))
+            if (!HasTheftLayout && ScaresUnlocked(run))
             {
                 _stage = Stage.Haunt;
                 _offerTimer = scareVisibleSeconds;
@@ -427,7 +463,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         // Older saves still record the last day's refusals even if the day has already advanced.
         private bool RageUnlocked(RunSaveData run) => run != null &&
-            (run.marceRageUnlocked || run.marceRefusalsThatDay >= refusalsBeforeRage);
+            (run.marceRageUnlocked || run.marceRefusalsThatDay >= refusalsBeforeRage ||
+             (HasTheftLayout && run.marceDeclinedVisits >= refusalsBeforeRage));
 
         private void ScheduleNextVisit(float? waitSeconds = null)
         {
@@ -436,7 +473,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _rageVisit = false;
             _offerTimer = 0f;
             _nextSpawnAttemptTime = 0f;
-            _visitTimer = waitSeconds ?? (ScaresUnlocked(Run) ? scareSpawnIntervalSeconds :
+            _visitTimer = waitSeconds ?? (!HasTheftLayout && ScaresUnlocked(Run) ? scareSpawnIntervalSeconds :
                 Random.Range(Mathf.Max(0.1f, visitDelaySeconds.x), Mathf.Max(0.1f, visitDelaySeconds.x, visitDelaySeconds.y)));
         }
 
@@ -510,16 +547,19 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryFindSpawn(Transform player, bool reuseSavedPose = false)
         {
-            if (!IsPlayerInClassroom(player)) return false;
+            bool aroundPlayer = blackoutEncounter?.IsFinalLightSweep == true && blackoutEncounter.PlayerOnHuntFloor;
+            if (!aroundPlayer && !IsPlayerInClassroom(player)) return false;
             Bounds room = classroomZone.bounds;
             var controller = player.GetComponent<CharacterController>();
             Vector3 playerFeet = player.position;
             if (controller != null) playerFeet.y = controller.bounds.min.y;
-            if (!NavMesh.SamplePosition(playerFeet, out var playerNav, 1.25f, NavMesh.AllAreas)) return false;
+            bool playerOnNavMesh = NavMesh.SamplePosition(playerFeet, out var playerNav, 1.25f, NavMesh.AllAreas);
+            if (!playerOnNavMesh && !aroundPlayer) return false;
             _spawnPath ??= new NavMeshPath();
 
-            if (reuseSavedPose && _spawnReady && TryGetSpawnFloor(_marcePosition, room.min.y,
-                    playerFeet, playerNav.position, null, out var savedFloor))
+            float floorHeight = aroundPlayer ? playerFeet.y : room.min.y;
+            if (reuseSavedPose && _spawnReady && TryGetSpawnFloor(_marcePosition, floorHeight,
+                    playerFeet, playerNav.position, null, out var savedFloor, aroundPlayer))
             {
                 _marcePosition = savedFloor;
                 return true;
@@ -529,9 +569,21 @@ namespace NightShiftJanitor.Gameplay.Stress
             Camera camera = player.GetComponentInChildren<Camera>();
             for (int i = 0; i < SpawnAttempts; i++)
             {
-                var candidate = new Vector3(Random.Range(room.min.x, room.max.x), room.min.y,
-                    Random.Range(room.min.z, room.max.z));
-                if (!TryGetSpawnFloor(candidate, room.min.y, playerFeet, playerNav.position, camera, out var floor)) continue;
+                Vector3 candidate;
+                if (aroundPlayer)
+                {
+                    Vector2 offset = Random.insideUnitCircle.normalized *
+                        Random.Range(minimumSpawnDistance, minimumSpawnDistance + 6f);
+                    candidate = playerFeet + new Vector3(offset.x, 0f, offset.y);
+                    if (NavMesh.SamplePosition(candidate, out var nearby, 2f, NavMesh.AllAreas) &&
+                        Mathf.Abs(nearby.position.y - playerFeet.y) <= 0.6f)
+                        candidate = nearby.position;
+                }
+                else
+                    candidate = new Vector3(Random.Range(room.min.x, room.max.x), room.min.y,
+                        Random.Range(room.min.z, room.max.z));
+                if (!TryGetSpawnFloor(candidate, floorHeight, playerFeet, playerNav.position, camera, out var floor,
+                        aroundPlayer)) continue;
 
                 _marcePosition = floor;
                 Vector3 towardsPlayer = Vector3.ProjectOnPlane(player.position - floor, Vector3.up);
@@ -543,10 +595,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
 
         private bool TryGetSpawnFloor(Vector3 candidate, float roomBottom, Vector3 playerFeet,
-            Vector3 playerNav, Camera camera, out Vector3 ground)
+            Vector3 playerNav, Camera camera, out Vector3 ground, bool aroundPlayer = false)
         {
             ground = default;
-            if (!TryGetClassroomFloor(candidate, roomBottom, out Vector3 floor))
+            if (!TryGetSpawnSurface(candidate, roomBottom, out Vector3 floor, aroundPlayer))
                 return false;
 
             Vector3 offset = Vector3.ProjectOnPlane(floor - playerFeet, Vector3.up);
@@ -560,6 +612,18 @@ namespace NightShiftJanitor.Gameplay.Stress
                     return false;
             }
 
+            // Keep off-screen spawns in sight once the player turns around. An open classroom
+            // doorway can pass this check, while a wall or a closed door blocks it.
+            if (aroundPlayer)
+            {
+                if (Mathf.Abs(floor.y - playerFeet.y) > 0.6f ||
+                    offset.sqrMagnitude > Mathf.Pow(minimumSpawnDistance + 7f, 2f) ||
+                    Physics.Linecast(playerFeet + Vector3.up * 1.45f, floor + Vector3.up * (SpawnHeightPerScale * modelScale * 0.6f),
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+                ground = floor;
+                return true;
+            }
+
             if (!NavMesh.SamplePosition(floor, out var floorNav, 0.35f, NavMesh.AllAreas) ||
                 Mathf.Abs(floorNav.position.y - floor.y) > 0.25f ||
                 !NavMesh.CalculatePath(playerNav, floorNav.position, NavMesh.AllAreas, _spawnPath) ||
@@ -567,20 +631,26 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
 
             foreach (Vector3 corner in _spawnPath.corners)
-                if (!IsInsideClassroom(corner + Vector3.up * 0.15f)) return false;
+                if (!IsValidSpawnArea(corner + Vector3.up * 0.15f, aroundPlayer)) return false;
 
             ground = floor;
             return true;
         }
 
-        private bool TryGetClassroomFloor(Vector3 candidate, float roomBottom, out Vector3 ground)
+        private bool IsValidSpawnArea(Vector3 point, bool aroundPlayer) =>
+            aroundPlayer ? blackoutEncounter.IsOnHuntFloor(point) : IsInsideClassroom(point);
+
+        private bool TryGetClassroomFloor(Vector3 candidate, float roomBottom, out Vector3 ground) =>
+            TryGetSpawnSurface(candidate, roomBottom, out ground);
+
+        private bool TryGetSpawnSurface(Vector3 candidate, float roomBottom, out Vector3 ground, bool aroundPlayer = false)
         {
             ground = default;
             // Probe only the bottom of the room so furniture surfaces cannot serve as spawn floor.
             var probe = new Vector3(candidate.x, roomBottom + 0.55f, candidate.z);
-            if (!Physics.Raycast(probe, Vector3.down, out var floor, 0.65f,
+            if (!Physics.Raycast(probe, Vector3.down, out var floor, aroundPlayer ? 1f : 0.65f,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < 0.8f ||
-                !IsInsideClassroom(floor.point + Vector3.up * 0.15f) || !IsStandingSpaceClear(floor.point))
+                !IsValidSpawnArea(floor.point + Vector3.up * 0.15f, aroundPlayer) || !IsStandingSpaceClear(floor.point))
                 return false;
 
             ground = floor.point;
@@ -595,7 +665,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
 
-        private void SpawnMarce(GameObject prefab, bool showBear)
+        private void SpawnMarce(GameObject prefab, bool showBear, bool playGreeting = true)
         {
             if (_marce != null || prefab == null) return;
             _marce = Instantiate(prefab, _marcePosition, Quaternion.Euler(0f, _marceYaw, 0f));
@@ -610,7 +680,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Bounds bounds = renderer.bounds;
                 _marce.transform.position += Vector3.up * (_marcePosition.y - bounds.min.y);
             }
-            PlayMarceSound(spawnGreetingSfx);
+            if (playGreeting) PlayMarceSound(spawnGreetingSfx);
             if (_stage == Stage.Haunt) return;
             _marce.layer = LayerMask.NameToLayer("Interactable");
             var hitbox = _marce.AddComponent<BoxCollider>();
@@ -648,6 +718,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void HidePresentation()
         {
+            HideTheftPresentation();
             ReleasePlayer();
             if (spawnAudio != null && spawnAudio.isPlaying) spawnAudio.Stop();
             if (_conversation != null) StopCoroutine(_conversation);
@@ -682,6 +753,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visitTimer = 0f;
             _offerTimer = 0f;
             _nextSpawnAttemptTime = 0f;
+            ClearTheftState();
         }
 
         public MarceGameSaveData CaptureSaveData(string encounterId) => new MarceGameSaveData
@@ -693,11 +765,19 @@ namespace NightShiftJanitor.Gameplay.Stress
             classroomSpawnReady = _spawnReady,
             classroomVisitTimer = _visitTimer,
             classroomOfferTimer = Mathf.Max(0f, _offerTimer),
-            classroomRageVisit = _rageVisit
+            classroomRageVisit = _rageVisit,
+            theftRoomIndex = _theftRoomIndex,
+            stolenItemId = _stolenItemId,
+            stolenRuntimeId = _stolenRuntimeId,
+            theftCluePosition = _theftCluePosition,
+            theftClueFound = _theftClueFound,
+            theftQuestionAsked = _theftQuestionAsked,
+            theftPlayed = _theftPlayed
         };
 
         public static bool CanRestore(MarceGameSaveData data) =>
-            data.classroomStage >= (int)Stage.BearOnDesk && data.classroomStage <= (int)Stage.Haunt &&
+            data.classroomStage >= (int)Stage.BearOnDesk && data.classroomStage <= (int)Stage.Theft &&
+            (data.classroomStage != (int)Stage.Theft || IsValidTheftSave(data)) &&
             float.IsFinite(data.classroomMarcePosition.x) && float.IsFinite(data.classroomMarcePosition.y) &&
             float.IsFinite(data.classroomMarcePosition.z) && float.IsFinite(data.classroomMarceYaw) &&
             float.IsFinite(data.classroomVisitTimer) && data.classroomVisitTimer >= 0f &&
@@ -714,6 +794,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visitTimer = data.classroomVisitTimer;
             _offerTimer = data.classroomOfferTimer;
             _rageVisit = data.classroomRageVisit;
+            if (_stage == Stage.Theft) RestoreTheftState(data);
             if (_stage == Stage.Haunt) ScheduleNextVisit(_offerTimer + _visitTimer);
             else if (_stage == Stage.Farewell || (_stage == Stage.Complete && _visitTimer <= 0f)) ScheduleNextVisit();
         }

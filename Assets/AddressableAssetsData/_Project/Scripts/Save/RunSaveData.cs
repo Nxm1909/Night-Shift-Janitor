@@ -4,11 +4,13 @@ public class RunSaveData
     public int currentDay = 1;
     public bool completed;
     public bool smillyClassroomVisited;
+    public bool smillyClassroomIntroductionSeen;
     public bool smillyChaseCompleted;
     public bool theThingIntroductionComplete;
     public int theThingEscapedDay;
     public int theThingBlackoutDay;
     public int theThingLightCheckedDay;
+    public int theThingSuccessfulHidesSinceJam;
     public int marceAppearanceDay; // 0 until the run's one random appearance day is chosen.
     public int marceSadEvents;
     public bool marceIntroductionComplete;
@@ -16,6 +18,8 @@ public class RunSaveData
     public int marceDeclinedVisits;
     public int marceMissedVisits;
     public bool marceRageUnlocked;
+    public bool marceTheftTriggered;
+    public int marceReconciliations;
     public int marceRefusalDay;
     public int marceRefusalsThatDay;
     public int marceSpawnDay;

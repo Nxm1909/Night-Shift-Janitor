@@ -33,6 +33,8 @@ namespace NightShiftJanitor.Gameplay
             }
         }
         private readonly List<MissionObjectiveState> objectiveStates = new List<MissionObjectiveState>();
+        private MissionObjectiveState lightObjective;
+        private MissionObjectiveState commonAreaLightObjective;
         private bool completeReported; //Set true khi thuc hien het toan bo objectives
 
         public bool IsObjectiveVisible(MissionObjectiveState state)
@@ -76,11 +78,15 @@ namespace NightShiftJanitor.Gameplay
         {
             if (!CanRestoreSaveData(data)) return false;
             IsAccepted = data.accepted;
-            completeReported = data.completed;
+            bool legacySweep = IsLegacyLightSweepSave(data);
+            completeReported = data.completed && !legacySweep;
             foreach (MissionObjectiveState state in objectiveStates)
             {
                 MissionObjectiveSaveData saved = data.objectives.Find(item => item != null && item.objectiveId == (int)state.Defintion.ObjectiveId);
-                state.Restore(saved.progress, saved.active);
+                if (saved == null || (state == lightObjective && legacySweep))
+                    state.Restore(0f, true);
+                else
+                    state.Restore(saved.progress, saved.active);
             }
             RefreshObjectives();
             StateRestored?.Invoke();
@@ -89,8 +95,10 @@ namespace NightShiftJanitor.Gameplay
 
         public bool CanRestoreSaveData(GameplayMissionSaveData data)
         {
-            if (data == null || !data.captured || data.objectives == null || data.objectives.Count != objectiveStates.Count)
+            if (data == null || !data.captured || data.objectives == null ||
+                (data.objectives.Count != objectiveStates.Count && !IsLegacyLightSweepSave(data)))
                 return false;
+            bool legacySweep = IsLegacyLightSweepSave(data);
             HashSet<int> ids = new HashSet<int>();
             for (int i = 0; i < data.objectives.Count; i++)
             {
@@ -102,12 +110,18 @@ namespace NightShiftJanitor.Gameplay
             {
                 MissionObjectiveState state = objectiveStates[i];
                 MissionObjectiveSaveData saved = data.objectives.Find(item => item.objectiveId == (int)state.Defintion.ObjectiveId);
-                if (saved == null || saved.progress < 0f || saved.progress > state.Defintion.TargetAmount ||
+                if (legacySweep && state == commonAreaLightObjective && saved == null) continue;
+                if (saved == null || saved.progress < 0f ||
+                    ((!legacySweep || state != lightObjective) && saved.progress > state.Defintion.TargetAmount) ||
                     (!saved.active && saved.progress > 0f))
                     return false;
             }
             return !data.completed || data.accepted;
         }
+
+        private bool IsLegacyLightSweepSave(GameplayMissionSaveData data) =>
+            commonAreaLightObjective != null && data.objectives.Count == objectiveStates.Count - 1 &&
+            !data.objectives.Exists(item => item != null && item.objectiveId == (int)ObjectiveId.TurnOffCommonAreaLights);
 
         private void Awake()
         {
@@ -115,7 +129,9 @@ namespace NightShiftJanitor.Gameplay
             {
                 foreach (MissionObjectiveDefinition objective in missionOnDayOne.objectives)
                 {
-                    objectiveStates.Add(new MissionObjectiveState(CloneObjective(objective)));
+                    var state = new MissionObjectiveState(CloneObjective(objective));
+                    objectiveStates.Add(state);
+                    if (objective.ObjectiveId == ObjectiveId.TurnOffLights) lightObjective = state;
                 }
             }
         }
@@ -160,14 +176,46 @@ namespace NightShiftJanitor.Gameplay
             return true;
         }
 
-        internal void SyncLightsOffProgress(int off)
+        internal void ConfigureLightSweep(int classroomCount, int commonAreaCount)
         {
-            MissionObjectiveState state = objectiveStates.Find(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
-            if (state == null) return;
-            float change = Mathf.Min(off, state.Defintion.TargetAmount) - state.CurrentProgress;
-            if (change != 0f)
-                OnProgressReported(new ObjectiveProgressEvent(ObjectiveId.TurnOffLights, change));
+            if (lightObjective == null || classroomCount == 0 || commonAreaCount == 0) return;
+            lightObjective.Defintion.TargetAmount = classroomCount;
+            lightObjective.Defintion.displayMode = ObjectiveDisplayMode.Remaining;
+            commonAreaLightObjective = new MissionObjectiveState(new MissionObjectiveDefinition
+            {
+                ObjectiveId = ObjectiveId.TurnOffCommonAreaLights,
+                TargetAmount = commonAreaCount,
+                displayMode = ObjectiveDisplayMode.Remaining,
+                ShowAfterObjectivesCompleted = new[] { ObjectiveId.TurnOffLights }
+            });
+            objectiveStates.Add(commonAreaLightObjective);
+            RefreshObjectives();
         }
+
+        internal void SyncLightsOffProgress(int classroomOff, int commonAreaOff = 0)
+        {
+            if (!IsAccepted) return;
+            bool changed = SetLightProgress(lightObjective, classroomOff);
+            changed |= SetLightProgress(commonAreaLightObjective, commonAreaOff);
+            if (!changed) return;
+            RefreshCompletion();
+            RefreshObjectives();
+        }
+
+        private static bool SetLightProgress(MissionObjectiveState objective, int off)
+        {
+            if (objective == null || !objective.IsActive) return false;
+            int progress = Mathf.Clamp(off, 0, objective.Defintion.TargetAmount);
+            if (objective.CurrentProgress == progress) return false;
+            objective.Restore(progress, true);
+            return true;
+        }
+
+        internal bool IsLightSweepStage => IsAccepted && IsObjectiveVisible(lightObjective);
+        internal bool IsLightSweepPending => IsLightSweepStage &&
+            (!lightObjective.IsCompleted || IsCommonAreaSweep);
+        internal bool IsCommonAreaSweep => IsLightSweepStage && IsObjectiveVisible(commonAreaLightObjective) &&
+            !commonAreaLightObjective.IsCompleted;
 
         private void OnProgressReported(ObjectiveProgressEvent progressEvent)
         {
@@ -184,13 +232,16 @@ namespace NightShiftJanitor.Gameplay
             }
 
             state.AddProgress(progressEvent.Value);
-            if (objectiveStates.Count > 0 && objectiveStates.TrueForAll(objective => objective.IsCompleted))
-            {
-                completeReported = true;
-                AllObjectivesCompleted?.Invoke();
-            }
+            RefreshCompletion();
             Debug.Log($"{state.Defintion.ObjectiveId} : {state.CurrentProgress} / {state.Defintion.TargetAmount}");
             RefreshObjectives();
+        }
+
+        private void RefreshCompletion()
+        {
+            bool wasComplete = completeReported;
+            completeReported = objectiveStates.Count > 0 && objectiveStates.TrueForAll(objective => objective.IsCompleted);
+            if (completeReported && !wasComplete) AllObjectivesCompleted?.Invoke();
         }
 
         private void OnObjectiveActivationRequested(ObjectiveId objectiveId)

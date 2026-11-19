@@ -19,11 +19,14 @@ namespace NightShiftJanitor.UI
 
         private TMP_Text _lightCheckText;
         private bool _lightCheckPending;
+        private TMP_Text _missingToolsText;
+        private bool _missingToolsPending;
 
         /// <summary>Night-hunt escalation shown on the objective list.</summary>
-        public enum ThreatStage { None, TheThing, Snatcher, Escaped }
+        public enum ThreatStage { None, ApproachingElevators, TheThing, Snatcher, Escaped }
 
         private ThreatStage _threatStage;
+        private bool _lateForDailyObjectives;
         private TMP_Text _escapeText;
         private TMP_Text _luckText;
         private TMP_Text _titleText;
@@ -31,15 +34,12 @@ namespace NightShiftJanitor.UI
 
         public ThreatStage CurrentThreatStage => _threatStage;
 
-        /// <summary>
-        /// TheThing: every task is struck through and "find a way out" is added.
-        /// Snatcher: the escape task is struck too, "good luck..." is added and every older line,
-        /// the title included, breaks up like a lost signal.
-        /// </summary>
         public void SetThreatStage(ThreatStage stage)
         {
             if (_threatStage == stage) return;
             _threatStage = stage;
+            if (stage == ThreatStage.None || stage == ThreatStage.ApproachingElevators)
+                _lateForDailyObjectives = stage == ThreatStage.ApproachingElevators;
             ApplyThreatStage();
         }
 
@@ -71,6 +71,7 @@ namespace NightShiftJanitor.UI
 
             bool snatcher = _threatStage == ThreatStage.Snatcher;
             bool escaped = _threatStage == ThreatStage.Escaped;
+            bool headingToElevators = _threatStage == ThreatStage.ApproachingElevators;
             foreach (TMP_Text text in objectiveTexts.Values) ApplyThreatStyle(text);
             ApplyThreatStyle(_lightCheckText);
 
@@ -78,14 +79,18 @@ namespace NightShiftJanitor.UI
             _escapeText.text = escaped
                 ? NightShiftJanitor.Localization.GameLocalization.Pair(
                     "Đã thoát ra ngoài - hãy trả ca ở sổ giao ca", "You got out - hand in the shift at the notebook")
+                : headingToElevators ? NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Đi đến thang máy", "Head to the elevators")
+                : _lateForDailyObjectives ? NightShiftJanitor.Localization.GameLocalization.Pair("THOÁT RA!!!", "GET OUT!!!")
                 : NightShiftJanitor.Localization.GameLocalization.Pair(
                     "Tìm đường trốn thoát hoặc tìm cách sống sót", "Find a way out or find a way to survive");
-            _escapeText.color = snatcher ? new Color(1f, 1f, 1f, 0.75f)
-                : escaped ? Color.white : new Color(1f, 0.82f, 0.82f, 1f);
-            _escapeText.fontStyle = snatcher ? FontStyles.Strikethrough : FontStyles.Bold;
+            bool urgent = _lateForDailyObjectives && !headingToElevators && !escaped;
+            _escapeText.color = urgent ? HuntRed : escaped || headingToElevators ? Color.white
+                : snatcher ? new Color(1f, 1f, 1f, 0.75f) : new Color(1f, 0.82f, 0.82f, 1f);
+            _escapeText.fontStyle = snatcher && !urgent ? FontStyles.Strikethrough : FontStyles.Bold;
             _escapeText.gameObject.SetActive(true);
             _escapeText.transform.SetAsLastSibling();
-            SetGlitch(_escapeText, snatcher);
+            SetGlitch(_escapeText, snatcher && !urgent);
 
             if (snatcher)
             {
@@ -112,11 +117,14 @@ namespace NightShiftJanitor.UI
             hudPanel.SetActive(true);
         }
 
+        private static readonly Color HuntRed = new Color(1f, 0.34f, 0.34f);
+
         private void ApplyThreatStyle(TMP_Text text)
         {
-            if (text == null || text == _escapeText || text == _luckText || _threatStage == ThreatStage.None) return;
+            if (text == null || text == _escapeText || text == _luckText ||
+                _threatStage == ThreatStage.None || _threatStage == ThreatStage.ApproachingElevators) return;
             text.fontStyle |= FontStyles.Strikethrough;
-            text.color = new Color(1f, 1f, 1f, 0.7f);
+            text.color = _lateForDailyObjectives ? HuntRed : new Color(1f, 1f, 1f, 0.7f);
             SetGlitch(text, _threatStage == ThreatStage.Snatcher);
         }
 
@@ -155,6 +163,13 @@ namespace NightShiftJanitor.UI
             RefreshLightCheckObjective();
         }
 
+        public void SetMissingToolsObjective(bool pending)
+        {
+            if (_missingToolsPending == pending) return;
+            _missingToolsPending = pending;
+            RefreshLightCheckObjective();
+        }
+
         private void RefreshLightCheckObjective()
         {
             if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
@@ -177,7 +192,21 @@ namespace NightShiftJanitor.UI
                 _lightCheckText.gameObject.SetActive(false);
             }
 
-            if (_lightCheckPending || _threatStage != ThreatStage.None) hudPanel.SetActive(true);
+            if (_missingToolsPending)
+            {
+                if (_missingToolsText == null) _missingToolsText = Instantiate(objectiveTextTemplate, objectivesHolder);
+                _missingToolsText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Tìm dụng cụ bị mất (kiểm tra các lớp khác)", "Find the missing tools (check the other classrooms)");
+                _missingToolsText.color = Color.white;
+                _missingToolsText.fontStyle = FontStyles.Normal;
+                _missingToolsText.transform.SetAsLastSibling();
+                _missingToolsText.gameObject.SetActive(true);
+                if (_escapeText != null) _escapeText.transform.SetAsLastSibling();
+                if (_luckText != null) _luckText.transform.SetAsLastSibling();
+            }
+            else if (_missingToolsText != null) _missingToolsText.gameObject.SetActive(false);
+
+            if (_lightCheckPending || _missingToolsPending || _threatStage != ThreatStage.None) hudPanel.SetActive(true);
             else if (missionSystem == null || !missionSystem.IsAccepted) hudPanel.SetActive(false);
         }
 
@@ -272,6 +301,8 @@ namespace NightShiftJanitor.UI
 
         private void UpdateObjective(MissionObjectiveState state)
         {
+            if (closeShiftHintText != null && !missionSystem.AreAllObjectivesCompleted)
+                closeShiftHintText.gameObject.SetActive(false);
             bool visible = missionSystem.IsObjectiveVisible(state);
             if (visible && !objectiveTexts.ContainsKey(state))
             {
@@ -292,6 +323,10 @@ namespace NightShiftJanitor.UI
                     break;
                 case ObjectiveDisplayMode.Percentage:
                     progress = $" {state.CurrentProgress / Mathf.Max(1, definition.TargetAmount) * 100f:0}%";
+                    break;
+                case ObjectiveDisplayMode.Remaining:
+                    float remaining = Mathf.Max(0, definition.TargetAmount - state.CurrentProgress);
+                    progress = NightShiftJanitor.Localization.GameLocalization.Pair($" (còn {remaining:0})", $" ({remaining:0} left)");
                     break;
             }
 

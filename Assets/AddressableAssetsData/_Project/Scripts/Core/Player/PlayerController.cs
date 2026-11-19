@@ -22,6 +22,8 @@ namespace NightShiftJanitor.Core
         private IInteractable _scriptedInteraction;
         private bool _waitForInteractRelease;
 
+        public bool HasScriptedControls => _scriptedControlOwner != null;
+
         public void LockScriptedControls(Object owner, bool blockInteraction = false, IInteractable scriptedInteraction = null)
         {
             _scriptedControlOwner = owner;

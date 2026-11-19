@@ -1,8 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
+using NightShiftJanitor.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
@@ -12,6 +15,133 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 {
     public sealed class SmillyChaseSceneTests
     {
+        [UnityTest]
+        public IEnumerator EndOfShiftChecksClassroomsBeforeHighlightingCommonAreaSwitches()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            yield return new EnterPlayMode();
+            yield return null;
+            var localization = GameLocalization.InitializeAsync();
+            while (!localization.IsCompleted) yield return null;
+            Assert.That(localization.IsCompletedSuccessfully, Is.True);
+            var chase = Object.FindAnyObjectByType<SmillyChaseEncounter>();
+            var player = (PlayerController)Get(chase, "player");
+            var shift = Object.FindAnyObjectByType<ShiftTimeManager>();
+            var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+            bootstrapper.GetType().GetMethod("EnterGameplay", Private).Invoke(bootstrapper, new object[] { false });
+            Set(shift, "_phase", ShiftPhase.PREPARING);
+            shift.TryStartShift();
+            shift.DevSeekToHour(19f);
+            Object.FindAnyObjectByType<AbnormalEventDirector>()?.SetGameplayPaused(true);
+
+            var floor = (List<LightSwitchInteract>)Get(chase, "_floorLightSwitches");
+            var randomized = (List<LightSwitchInteract>)Get(chase, "_randomizedClassroomLights");
+            Assert.That(floor.Count, Is.GreaterThan(7));
+            Assert.That(randomized.Count, Is.GreaterThanOrEqualTo(5));
+            Assert.That(randomized.Count(item => item.SwitchOn), Is.InRange(1, 2));
+            Assert.That(randomized.Any(item => !item.SwitchOn), Is.True);
+            var northB = ((LightSwitchInteract[])Get(chase, "requiredLights"))[0];
+            Assert.That(randomized.Contains(northB), Is.False);
+            Assert.That(northB.SwitchOn, Is.False);
+            var originalSwitches = floor.Select(item => item.SwitchOn).ToArray();
+            var clockSave = new GameplayClockSaveData();
+            shift.CaptureState(clockSave);
+            Assert.That(shift.RestoreState(clockSave), Is.True);
+            Assert.That(floor.Select(item => item.SwitchOn), Is.EqualTo(originalSwitches));
+
+            var mission = (MissionSystem)Get(chase, "mission");
+            mission.AcceptMission();
+            var lights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
+            var commonLights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffCommonAreaLights);
+            var classrooms = (LightSwitchInteract[])Get(chase, "classroomSweepSwitches");
+            var commonAreas = (LightSwitchInteract[])Get(chase, "commonAreaSweepSwitches");
+            var outlines = (Dictionary<LightSwitchInteract, List<MeshRenderer>>)Get(chase, "_sweepSwitchOutlines");
+            Assert.That(classrooms.Any(item => item.name.Contains("East") || item.name.Contains("Lab") ||
+                item.name.Contains("Computer")), Is.False);
+            Assert.That(mission.IsObjectiveVisible(lights), Is.False);
+            yield return null;
+            int alreadyOff = classrooms.Count(item => !item.SwitchOn);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
+            Assert.That(lights.Defintion.TargetAmount, Is.EqualTo(classrooms.Length));
+            Assert.That(lights.Defintion.displayMode, Is.EqualTo(ObjectiveDisplayMode.Remaining));
+            var oldSave = new GameplayMissionSaveData();
+            mission.CaptureSaveData(oldSave);
+            oldSave.objectives.RemoveAll(item => item.objectiveId == (int)ObjectiveId.TurnOffCommonAreaLights);
+            oldSave.objectives.Single(item => item.objectiveId == (int)ObjectiveId.TurnOffLights).progress =
+                floor.Count - 1;
+            Assert.That(mission.RestoreSaveData(oldSave), Is.True);
+            yield return null;
+            Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
+
+            foreach (var task in mission.ObjectiveStates)
+            {
+                if (task == lights || task == commonLights) continue;
+                MissionEvents.ActivateObjective(task.Defintion.ObjectiveId);
+                MissionEvents.ReportProgress(task.Defintion.ObjectiveId, task.Defintion.TargetAmount);
+            }
+            Assert.That(mission.IsObjectiveVisible(lights), Is.True);
+            Assert.That(mission.IsObjectiveVisible(commonLights), Is.False);
+            Assert.That(outlines.Values.SelectMany(item => item).Any(item => item.enabled), Is.False);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
+
+            var marce = Object.FindAnyObjectByType<MarceClassroomEncounter>();
+            PlayerDataManager.Instance.Data.run.marceIntroductionComplete = true;
+            marce.ResetEncounter();
+            Place(player, new Vector3(-604.84f, 4.425f, -204f));
+            player.transform.rotation = Quaternion.identity;
+            Assert.That(chase.GetType().GetProperty("IsFinalLightSweep", Private).GetValue(chase), Is.EqualTo(true));
+            Assert.That(chase.GetType().GetProperty("PlayerOnHuntFloor", Private).GetValue(chase), Is.EqualTo(true));
+            var feet = player.transform.position;
+            feet.y = player.GetComponent<CharacterController>().bounds.min.y;
+            Assert.That(NavMesh.SamplePosition(feet, out var playerNav, 1.25f, NavMesh.AllAreas), Is.True,
+                $"No navigable floor at {feet}.");
+            var findSpawn = marce.GetType().GetMethod("TryFindSpawn", Private);
+            bool spawnedNearPlayer = false;
+            for (int i = 0; i < 12 && !spawnedNearPlayer; i++)
+                spawnedNearPlayer = (bool)findSpawn.Invoke(marce, new object[] { player.transform, false });
+            if (!spawnedNearPlayer)
+            {
+                var sampleFloor = marce.GetType().GetMethod("TryGetSpawnSurface", Private);
+                var sampleSpawn = marce.GetType().GetMethod("TryGetSpawnFloor", Private);
+                var report = new System.Text.StringBuilder($"No Marce spawn near {feet} ({playerNav.position}).");
+                foreach (float offset in new[] { -8f, -6f, 6f, 8f })
+                {
+                    var point = feet + Vector3.forward * offset;
+                    object[] floorArgs = { point, feet.y, null, true };
+                    bool validFloor = (bool)sampleFloor.Invoke(marce, floorArgs);
+                    object[] spawnArgs = { point, feet.y, feet, playerNav.position, null, null, true };
+                    bool validPath = (bool)sampleSpawn.Invoke(marce, spawnArgs);
+                    report.Append($" {point} floor={validFloor} at {floorArgs[2]} spawn={validPath}.");
+                }
+                Assert.Fail(report.ToString());
+            }
+
+            marce.enabled = false;
+            var smilly = Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
+            var northA = floor.Single(item => item.name == "North_A Switch");
+            northA.SetLights(false);
+            Place(player, new Vector3(-559.9f, 4.445f, -253.54f));
+            yield return null;
+            yield return null;
+            Assert.That(Get(smilly, "_trackingSweepRoom"), Is.EqualTo(true));
+            Set(smilly, "_huntRoomTime", 20f);
+            for (int i = 0; i < 20 && !smilly.IsLightScareActive; i++) yield return null;
+            Assert.That(smilly.IsLightScareActive, Is.True, "Smilly rushes in a dark room during the final sweep.");
+
+            foreach (var light in classrooms) light.SetLights(false);
+            yield return null;
+            Assert.That(mission.IsObjectiveVisible(commonLights), Is.True);
+            var lastSwitch = commonAreas.First(item => item.SwitchOn);
+            Assert.That(outlines[lastSwitch].Any(item => item.enabled), Is.True);
+            foreach (var light in commonAreas) light.SetLights(false);
+            yield return null;
+            Assert.That(mission.AreAllObjectivesCompleted, Is.True);
+            lastSwitch.SetLights(true);
+            yield return null;
+            Assert.That(commonLights.CurrentProgress, Is.EqualTo(commonAreas.Length - 1));
+            Assert.That(mission.AreAllObjectivesCompleted, Is.False);
+        }
+
         private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
         private float _previousVolume;
         private bool _muted;
@@ -19,6 +149,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         private int _previousEscapeDay;
         private int _previousBlackoutDay;
         private int _previousLightCheckedDay;
+        private int _previousDay;
+        private bool _previousIntroductionComplete;
 
         [UnityTearDown]
         public IEnumerator Cleanup()
@@ -28,9 +160,159 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 _run.theThingEscapedDay = _previousEscapeDay;
                 _run.theThingBlackoutDay = _previousBlackoutDay;
                 _run.theThingLightCheckedDay = _previousLightCheckedDay;
+                _run.currentDay = _previousDay;
+                _run.theThingIntroductionComplete = _previousIntroductionComplete;
             }
             if (_muted) AudioListener.volume = _previousVolume;
             if (Application.isPlaying) yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator TheThingPatrolsBeforeStartingItsOneTimeIntroductionOnSight()
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            yield return new EnterPlayMode();
+            yield return null;
+            var localization = GameLocalization.InitializeAsync();
+            while (!localization.IsCompleted) yield return null;
+            Assert.That(localization.IsCompletedSuccessfully, Is.True);
+
+            var chase = Object.FindAnyObjectByType<SmillyChaseEncounter>();
+            Assert.That(chase, Is.Not.Null, "MainScene must load The Thing encounter.");
+            var player = (PlayerController)Get(chase, "player");
+            var agent = (NavMeshAgent)Get(chase, "agent");
+            var shift = Object.FindAnyObjectByType<ShiftTimeManager>();
+            var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+            Assert.That(bootstrapper, Is.Not.Null);
+            Assert.That(shift, Is.Not.Null);
+            Time.timeScale = 1f;
+            bootstrapper.GetType().GetMethod("EnterGameplay", Private).Invoke(bootstrapper, new object[] { false });
+            Set(shift, "_phase", ShiftPhase.PREPARING);
+            shift.TryStartShift();
+            Object.FindAnyObjectByType<AbnormalEventDirector>()?.SetGameplayPaused(true);
+            PrepareRunForHunt();
+
+            var hud = Object.FindAnyObjectByType<MissionHUD>(FindObjectsInactive.Include);
+            var mission = (MissionSystem)Get(chase, "mission");
+            Assert.That(mission.AcceptMission(), Is.True);
+            var classroomDoor = ((ClassroomHidingDoor[])Get(chase, "_classroomDoors"))[0];
+            var hinge = (Transform)Get(classroomDoor, "_hinge");
+            Assert.That(Mathf.Abs(Vector3.Dot(hinge.position - classroomDoor.Center, classroomDoor.Inward)), Is.LessThan(0.08f));
+            var otherLeaf = (ClassroomHidingDoor)Get(classroomDoor, "_otherLeaf");
+            Vector3 byDoor = (classroomDoor.Center + otherLeaf.Center) * 0.5f - classroomDoor.Inward * 3f;
+            byDoor.y = 4.425f;
+            Place(player, byDoor);
+            classroomDoor.Interact(player.gameObject);
+            float doorDeadline = Time.time + 2f;
+            while (DoorFlag(classroomDoor, "IsOpening") && Time.time < doorDeadline) yield return null;
+            Assert.That(DoorFlag(classroomDoor, "IsOpen"), Is.True);
+            Assert.That(classroomDoor.InteractionPrompt, Is.EqualTo(GameLocalization.Pair(
+                "[E] Đóng cửa lớp", "[E] Close classroom door")));
+            Place(player, byDoor + classroomDoor.Inward * 3f);
+            var body = player.GetComponent<CharacterController>();
+            var leafCollider = hinge.GetComponentsInChildren<Collider>().First(collider => collider.enabled && !collider.isTrigger);
+            Vector3 playerInDoorway = player.transform.position;
+            classroomDoor.Interact(player.gameObject);
+            yield return null;
+            yield return null;
+            Assert.That(Physics.GetIgnoreCollision(body, leafCollider), Is.True, "A moving leaf does not collide with the player.");
+            doorDeadline = Time.time + 2f;
+            while (DoorFlag(classroomDoor, "IsOpening") && Time.time < doorDeadline) yield return null;
+            Assert.That(DoorFlag(classroomDoor, "IsOpen"), Is.False);
+            Vector3 displacement = Vector3.ProjectOnPlane(player.transform.position - playerInDoorway, Vector3.up);
+            Assert.That(displacement.magnitude, Is.LessThan(0.05f), "Closing must not push the player.");
+            Place(player, byDoor);
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.That(Physics.GetIgnoreCollision(body, leafCollider), Is.False);
+
+            var elevator = (ElevatorTeleporter)Get(chase, "huntElevator");
+            Bounds cabin = elevator.GetComponent<Collider>().bounds;
+            Place(player, new Vector3(cabin.center.x, cabin.min.y, cabin.center.z));
+            shift.DevSeekToHour(23.01f);
+            yield return null;
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
+            Assert.That(hud.CurrentThreatStage, Is.EqualTo(MissionHUD.ThreatStage.ApproachingElevators));
+            Assert.That(((TMPro.TMP_Text)Get(hud, "_escapeText")).text,
+                Is.EqualTo(GameLocalization.Pair("Đi đến thang máy", "Head to the elevators")));
+            for (int i = 0; i < 60 && !agent.hasPath; i++) yield return null;
+            Assert.That(agent.hasPath, Is.True, "The Thing patrols while the introduction is still pending.");
+
+            Vector3 hunterFloor = new(-604.84f, 4.425f, -227f);
+            Vector3 sightingFloor = new(-604.84f, 4.425f, -235f);
+            Vector3 towardsPlayer = (sightingFloor - hunterFloor).normalized;
+            Assert.That(agent.Warp(hunterFloor), Is.True);
+            agent.ResetPath();
+            agent.transform.rotation = Quaternion.LookRotation(-towardsPlayer);
+            Place(player, sightingFloor);
+            player.transform.rotation = Quaternion.LookRotation(towardsPlayer);
+            Set(chase, "_pathTimer", 0f);
+            yield return null;
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling),
+                "Entering the corridor behind the hunter leaves the introduction pending.");
+
+            agent.ResetPath();
+            agent.transform.rotation = Quaternion.LookRotation(towardsPlayer);
+            Vector3 target = player.GetComponent<CharacterController>().bounds.center;
+            var canSee = chase.GetType().GetMethod("CanSeePlayer", Private);
+            Assert.That(canSee.Invoke(chase, new object[] { target }), Is.True, $"Clear sight from {agent.nextPosition} to {target}.");
+            var isSheltered = chase.GetType().GetMethod("IsSheltered", Private);
+            Assert.That(isSheltered.Invoke(chase, new object[] { target }), Is.False);
+
+            var doors = (ClassroomHidingDoor[])Get(chase, "_classroomDoors");
+            var buildEscape = chase.GetType().GetMethod("TryBuildRevealEscape", Private);
+            object[] normalRoute = { sightingFloor, null, null, null, false };
+            Assert.That(buildEscape.Invoke(chase, normalRoute), Is.True);
+            Assert.That(normalRoute[4], Is.False, "Use a continuous run if another doorway avoids the hunter.");
+            ClassroomHidingDoor stagedDoor = null;
+            foreach (var door in doors)
+            {
+                Set(chase, "_classroomDoors", new[] { door });
+                object[] args = { sightingFloor, null, null, null, false };
+                if (!(bool)buildEscape.Invoke(chase, args) || !(bool)args[4]) continue;
+                stagedDoor = door;
+                break;
+            }
+            Assert.That(stagedDoor, Is.Not.Null, "The fixture needs a doorway that requires a camera cut.");
+
+            var cart = (PushableCart)Get(elevator, "nightEscapeCart");
+            var cartBody = cart.GetComponent<Rigidbody>();
+            cartBody.position = sightingFloor + towardsPlayer * (float)Get(cart, "pushDistance");
+            cartBody.rotation = player.transform.rotation * Quaternion.Euler(0f, (float)Get(cart, "facingOffset"), 0f);
+            Physics.SyncTransforms();
+            cart.Interact(player.gameObject);
+            Assert.That(cart.IsPushedBy(player.transform), Is.True);
+
+            Set(chase, "_pathTimer", 0f);
+            yield return null;
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Revealing),
+                "The hunter's sighting starts the introduction even when the player faces away.");
+            Assert.That(hud.CurrentThreatStage, Is.EqualTo(MissionHUD.ThreatStage.ApproachingElevators));
+            float revealDeadline = Time.time + 55f;
+            while (chase.Phase == SmillyChaseEncounter.ChasePhase.Revealing && Time.time < revealDeadline)
+                yield return null;
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
+            Assert.That(hud.CurrentThreatStage, Is.EqualTo(MissionHUD.ThreatStage.TheThing));
+            Assert.That(((TMPro.TMP_Text)Get(hud, "_escapeText")).text,
+                Is.EqualTo(GameLocalization.Pair("THOÁT RA!!!", "GET OUT!!!")));
+            foreach (TMPro.TMP_Text task in
+                     (System.Collections.IEnumerable)((System.Collections.IDictionary)Get(hud, "objectiveTexts")).Values)
+                Assert.That(task.color.r, Is.GreaterThan(task.color.g));
+            Assert.That(chase.IsHidingInClassroom, Is.True);
+            Assert.That(Get(chase, "_hidingDoor"), Is.SameAs(stagedDoor));
+            Assert.That(cart.IsPushedBy(player.transform), Is.False, "The player abandons the cart before hiding.");
+            if (_run != null) Assert.That(_run.theThingIntroductionComplete, Is.True);
+            chase.GetType().GetMethod("ReleaseHidingSpot", Private).Invoke(chase, null);
+            Set(chase, "_classroomDoors", doors);
+
+            Assert.That(agent.Warp(hunterFloor), Is.True);
+            agent.ResetPath();
+            agent.transform.rotation = Quaternion.LookRotation(towardsPlayer);
+            Place(player, sightingFloor);
+            Set(chase, "_ignoreSightUntil", 0f);
+            Set(chase, "_pathTimer", 0f);
+            yield return null;
+            Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Alerted),
+                "The next sighting goes through the normal chase alert.");
         }
 
         [UnityTest]
@@ -73,18 +355,10 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Set(shift, "_phase", ShiftPhase.PREPARING);
             shift.TryStartShift();
             Object.FindAnyObjectByType<AbnormalEventDirector>()?.SetGameplayPaused(true);
-            _run = PlayerDataManager.Instance?.Data?.run;
-            if (_run != null)
-            {
-                _previousEscapeDay = _run.theThingEscapedDay;
-                _previousBlackoutDay = _run.theThingBlackoutDay;
-                _previousLightCheckedDay = _run.theThingLightCheckedDay;
-                _run.theThingEscapedDay = 0;
-                _run.theThingBlackoutDay = 0;
-                _run.theThingLightCheckedDay = 0;
-            }
-
+            PrepareRunForHunt();
             Set(chase, "_nightRevealSeen", true);
+            if (_run != null) _run.theThingIntroductionComplete = true;
+
             var agent = (NavMeshAgent)Get(chase, "agent");
             var music = (AudioSource)Get(chase, "chaseMusicSource");
             var lights = (LightSwitchInteract[])Get(chase, "requiredLights");
@@ -95,6 +369,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(lights.Length, Is.EqualTo(7));
             Assert.That(lights.All(light => light != null), Is.True, "Every required light switch is wired.");
             Assert.That(lights[0].LightsOn, Is.False, "The switched classroom starts dark.");
+            var floorLighting = (List<LightSwitchInteract>)Get(chase, "_floorLightSwitches");
+            foreach (var light in floorLighting) light.SetLights(true);
             foreach (var light in lights)
             {
                 Assert.That(light.GetComponentsInChildren<MeshRenderer>().Any(renderer =>
@@ -115,8 +391,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(lightsObjective.CurrentProgress, Is.Zero);
             lights[0].Interact(player.gameObject);
             yield return null;
-            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(2f),
-                "The classroom switch controls two groups.");
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(1f));
 
             Vector3 lowerCabinCenter = elevator.DestinationElevator.GetComponent<BoxCollider>().bounds.center;
             Place(player, lowerCabinCenter - Vector3.up);
@@ -134,7 +409,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
             Assert.That(lights.All(light => !light.LightsOn), Is.True);
             Assert.That((bool)Get(lights[0], "_canCheckPower"), Is.True);
-            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(2f), "The breaker does not move the switches.");
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(1f), "The breaker does not move the switches.");
             lights[1].Interact(player.gameObject);
             Assert.That(lights.All(light => !(bool)Get(light, "_canCheckPower")), Is.True,
                 "Checking one switch completes the objective for the floor.");
@@ -142,12 +417,12 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             foreach (var light in lights.Skip(1))
                 light.Interact(player.gameObject);
             yield return null;
-            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(7f));
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(lights.Length));
             lights[0].SetLights(true);
             yield return null;
             Assert.That(lights.All(light => !light.LightsOn), Is.True,
                 "A player interaction and an external command both respect the breaker.");
-            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(5f));
+            Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(lights.Length - 1));
             Assert.That((float)Get(chase, "sightDistance"), Is.EqualTo(40f));
             Assert.That(agent.isOnNavMesh, Is.True);
             Assert.That(agent.GetComponentsInChildren<Light>().Any(light => light.color.r > 0.9f && light.color.g < 0.1f),
@@ -158,23 +433,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             for (int i = 0; i < 60 && !agent.hasPath; i++) yield return null;
             Assert.That(agent.hasPath, Is.True, "The Thing can choose a route while the player is hidden.");
             Assert.That(Vector3.Distance(agent.destination, new Vector3(-588.3f, 2.74f, 23f)), Is.GreaterThanOrEqualTo(16f));
-
-            Vector3 revealLine = (Vector3)Get(chase, "nightRevealTriggerFloor");
-            Vector3 revealForward = ((Vector3)Get(chase, "nightRevealTriggerDirection")).normalized;
-            var isInTrigger = chase.GetType().GetMethod("IsInNightRevealTrigger", Private);
-            Assert.That(isInTrigger.Invoke(chase, new object[] { revealLine - revealForward }), Is.False);
-            Assert.That(isInTrigger.Invoke(chase, new object[] { revealLine + revealForward }), Is.True);
-
-            var revealFilter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
-            Assert.That(NavMesh.SamplePosition(revealLine + revealForward, out var revealStart, 2f, revealFilter), Is.True);
-            var escapeArgs = new object[] { revealStart.position, null, null, null, Vector3.zero };
-            var buildEscape = chase.GetType().GetMethod("TryBuildRevealEscape", Private);
-            Assert.That(buildEscape.Invoke(chase, escapeArgs), Is.True, "A nearby classroom must have a complete reveal route.");
-            var revealDoor = (ClassroomHidingDoor)escapeArgs[2];
-            var route = (Vector3[])escapeArgs[3];
-            var departure = (Vector3)escapeArgs[4];
-            Assert.That(route, Is.Not.Empty);
-            Assert.That(Vector3.Distance(departure, revealDoor.Center), Is.GreaterThan(7f));
 
             var crossMap = new NavMeshPath();
             Assert.That(agent.CalculatePath(new Vector3(-506f, 2.74f, -79f), crossMap) &&
@@ -284,6 +542,22 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(heartbeat.isPlaying, Is.False);
         }
 
+        private void PrepareRunForHunt()
+        {
+            _run = PlayerDataManager.Instance?.Data?.run;
+            if (_run == null) return;
+            _previousDay = _run.currentDay;
+            _previousEscapeDay = _run.theThingEscapedDay;
+            _previousBlackoutDay = _run.theThingBlackoutDay;
+            _previousLightCheckedDay = _run.theThingLightCheckedDay;
+            _previousIntroductionComplete = _run.theThingIntroductionComplete;
+            _run.currentDay = 1;
+            _run.theThingEscapedDay = 0;
+            _run.theThingBlackoutDay = 0;
+            _run.theThingLightCheckedDay = 0;
+            _run.theThingIntroductionComplete = false;
+        }
+
         private static void VerifyElevatorRoundTrip(ElevatorTeleporter upper, PlayerController player)
         {
             var lower = upper.DestinationElevator;
@@ -338,6 +612,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             player.GetComponent<PlayerMovement>().RestoreVelocity(Vector3.zero);
             Physics.SyncTransforms();
         }
+
+        private static bool DoorFlag(ClassroomHidingDoor door, string flag) =>
+            (bool)typeof(ClassroomHidingDoor).GetProperty(flag, Private).GetValue(door);
 
         private static object Get(object target, string field)
         {

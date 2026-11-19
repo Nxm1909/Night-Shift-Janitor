@@ -114,7 +114,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return true;
             }
             _frozenForSnatcherKill = false;
-            if (_phase == ChasePhase.Revealing || _phase == ChasePhase.AwaitingReveal || _phase == ChasePhase.Capturing)
+            if (ShouldPlayNightReveal || _phase == ChasePhase.Revealing || _phase == ChasePhase.Capturing)
                 return false;
 
             float hour = shift.CurrentGameHour;
@@ -314,7 +314,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool sighted = _transitSighted;
             _transitSighted = false;
             if (!UsesNightHunter || chaser == null || !chaser.activeInHierarchy || agent == null || !agent.enabled ||
-                _phase == ChasePhase.AwaitingReveal || _phase == ChasePhase.Revealing || _phase == ChasePhase.Capturing)
+                ShouldPlayNightReveal || _phase == ChasePhase.Revealing || _phase == ChasePhase.Capturing)
                 return HideOutcome.Safe;
 
             bool aware = sighted || _phase == ChasePhase.Chasing || _phase == ChasePhase.Alerted ||
@@ -671,14 +671,44 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
 
         private float _nextJamFeedback;
+        private ClassroomHidingDoor _randomJammedDoor;
+        private float _randomJamUntil;
+        private int _successfulHidesSinceJam;
 
-        private void ShowDoorJammed(ClassroomHidingDoor door)
+        private int SuccessfulHidesSinceJam
+        {
+            get => Run?.theThingSuccessfulHidesSinceJam ?? _successfulHidesSinceJam;
+            set
+            {
+                _successfulHidesSinceJam = value;
+                if (Run is RunSaveData run) run.theThingSuccessfulHidesSinceJam = value;
+            }
+        }
+
+        private static bool ShouldJamHuntEntrance(int successfulHides, float roll) => successfulHides >= 3 || roll < 0.1f;
+
+        private bool TryJamHuntEntrance(ClassroomHidingDoor door)
+        {
+            if (door.IsOpen || door.IsOpening) return false;
+            if (_randomJammedDoor != door || Time.time >= _randomJamUntil)
+            {
+                if (!ShouldJamHuntEntrance(SuccessfulHidesSinceJam, Random.value)) return false;
+                _randomJammedDoor = door;
+                _randomJamUntil = Time.time + 5f;
+            }
+            SuccessfulHidesSinceJam = 0;
+            ShowDoorJammed(door, unexpected: true);
+            return true;
+        }
+
+        private void ShowDoorJammed(ClassroomHidingDoor door, bool unexpected = false)
         {
             if (Time.time < _nextJamFeedback) return;
             _nextJamFeedback = Time.time + 1.2f;
             StartCoroutine(door.Rattle());
-            PlayerDialogueUI.ShowForSeconds(3f, GameLocalization.Pair(
-                "Kẹt rồi... có thứ gì chặn ở bên trong!", "It's stuck... something is blocking it inside!"));
+            PlayerDialogueUI.ShowForSeconds(3f, unexpected
+                ? GameLocalization.Pair("Hình như cửa bị kẹt rồi.", "The door seems to be stuck.")
+                : GameLocalization.Pair("Kẹt rồi... có thứ gì chặn ở bên trong!", "It's stuck... something is blocking it inside!"));
         }
 
         /// <summary>
@@ -724,13 +754,21 @@ namespace NightShiftJanitor.Gameplay.Stress
             _roamingClassroom = false;
         }
 
+        private Bounds ClassroomRoamBounds
+        {
+            get
+            {
+                Bounds room = _roamRoom;
+                room.Expand(new Vector3(0.6f, 0f, 0.6f));
+                return room;
+            }
+        }
+
         /// <summary>Closed classroom doors may have no collider: never let the player walk out through one.</summary>
         private void KeepPlayerInsideClassroom()
         {
             if (!_roamingClassroom || _hidingDoor != null || _doorTransit != null || _playerBody == null) return;
-            Bounds room = _roamRoom;
-            room.Expand(new Vector3(0.6f, 0f, 0.6f));
-            if (room.Contains(PlayerTarget))
+            if (ClassroomRoamBounds.Contains(PlayerTarget))
             {
                 _lastRoomPosition = player.transform.position;
                 return;
