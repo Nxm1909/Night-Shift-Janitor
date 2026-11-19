@@ -133,23 +133,25 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                     .GetField("bindings", BindingFlags.Instance | BindingFlags.NonPublic)
                     .GetValue(bridge);
 
+                // The seven switches of the hunt-night lights objective (tenth floor).
                 string[] expectedLabels =
                 {
-                    "Entry cross corridor", "Entry left", "Entry right",
-                    "Hallway 1", "Hallway 2", "X10.07 classroom"
+                    "Hành lang ngang gần thang máy", "Sảnh giữa", "Hành lang ngang cuối tầng",
+                    "Hành lang dọc phía thang máy", "Hành lang dọc phía xa", "Phòng học North B", "Nhà vệ sinh"
                 };
                 string[] expectedFeedKeys =
                 {
-                    "iot-cloud-night-shift-janitor.x10-entry-cross",
-                    "iot-cloud-night-shift-janitor.x10-entry-left",
-                    "iot-cloud-night-shift-janitor.x10-entry-right",
-                    "iot-cloud-night-shift-janitor.x10-hallway-1",
-                    "iot-cloud-night-shift-janitor.x10-hallway-2",
-                    "iot-cloud-night-shift-janitor.x10-07-lights"
+                    "iot-cloud-night-shift-janitor.x10-hanh-lang-ngang-gan",
+                    "iot-cloud-night-shift-janitor.x10-sanh-giua",
+                    "iot-cloud-night-shift-janitor.x10-hanh-lang-ngang-xa",
+                    "iot-cloud-night-shift-janitor.x10-hanh-lang-doc-thang-may",
+                    "iot-cloud-night-shift-janitor.x10-hanh-lang-doc-xa",
+                    "iot-cloud-night-shift-janitor.x10-phong-hoc-north-b",
+                    "iot-cloud-night-shift-janitor.x10-nha-ve-sinh"
                 };
                 long[] expectedSwitchIds =
                 {
-                    1437137153, 1075005121, 321586044, 697261201, 1640904679, 679190805
+                    321586044, 1075005121, 1437137153, 1640904679, 697261201, 2143136902, 1479833560
                 };
                 Assert.That(bindings, Has.Count.EqualTo(expectedFeedKeys.Length));
                 HashSet<long> actualSwitchIds = new HashSet<long>();
@@ -173,11 +175,17 @@ namespace NightShiftJanitor.Integrations.Adafruit.EditorTests
                     Assert.That(actualFeedKeys.Add(feedKey), Is.True);
                 }
 
-                var sceneSwitches = new HashSet<long>();
+                // The tenth floor has more switches than feeds: every switch of the lights objective is bound once.
+                var objectiveSwitches = new HashSet<long>();
                 foreach (GameObject root in scene.GetRootGameObjects())
-                    foreach (LightSwitchInteract target in root.GetComponentsInChildren<LightSwitchInteract>(true))
-                        sceneSwitches.Add((long)GlobalObjectId.GetGlobalObjectIdSlow(target).targetObjectId);
-                Assert.That(actualSwitchIds, Is.EquivalentTo(sceneSwitches), "Every authored switch must be bound exactly once.");
+                    foreach (SmillyChaseEncounter hunt in root.GetComponentsInChildren<SmillyChaseEncounter>(true))
+                    {
+                        var required = new SerializedObject(hunt).FindProperty("requiredLights");
+                        for (int i = 0; i < required.arraySize; i++)
+                            objectiveSwitches.Add((long)GlobalObjectId.GetGlobalObjectIdSlow(
+                                required.GetArrayElementAtIndex(i).objectReferenceValue).targetObjectId);
+                    }
+                Assert.That(actualSwitchIds, Is.EquivalentTo(objectiveSwitches), "Every lights-objective switch must be bound exactly once.");
                 object[] configurationArguments = { null };
                 bool valid = (bool)typeof(AdafruitLightBridge).GetMethod("ValidateConfiguration",
                     BindingFlags.Instance | BindingFlags.NonPublic).Invoke(bridge, configurationArguments);

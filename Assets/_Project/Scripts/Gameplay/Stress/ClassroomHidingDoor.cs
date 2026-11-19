@@ -22,6 +22,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private float transitDepth;
         private int _openingVersion;
         private Collider[] _leafColliders;
+        private Collider[] LeafColliders => _leafColliders ??= _hinge.GetComponentsInChildren<Collider>(true);
         private readonly List<Collider> _ignoredPlayerColliders = new();
         private CharacterController _ignoredPlayer;
         private int _lastMotionFrame;
@@ -37,7 +38,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         internal void ToggleForPlayer(GameObject interactor)
         {
             if (IsOpening || interactor == null || !interactor.TryGetComponent<CharacterController>(out _)) return;
-            StartCoroutine(SwingBoth(!IsOpen, 0.65f));
+            StartCoroutine(SwingBoth(!IsOpen, IsOpen ? 0.55f : 0.65f));
         }
 
         private void RotateLeaf(Quaternion rotation)
@@ -45,8 +46,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_hinge.rotation.Equals(rotation)) return;
             if (_hunt != null && _hunt.DoorPlayerBody is CharacterController player && player.enabled)
             {
-                _leafColliders ??= _hinge.GetComponentsInChildren<Collider>(true);
-                foreach (var collider in _leafColliders)
+                foreach (var collider in LeafColliders)
                 {
                     if (collider == null || collider.isTrigger || !collider.enabled ||
                         !collider.gameObject.activeInHierarchy || Physics.GetIgnoreCollision(player, collider)) continue;
@@ -109,18 +109,71 @@ namespace NightShiftJanitor.Gameplay.Stress
             int version = ++_openingVersion;
             Quaternion first = _hinge.rotation;
             Quaternion second = _otherLeaf._hinge.rotation;
+            Quaternion firstEnd = open ? _open : _closed;
+            Quaternion secondEnd = open ? _otherLeaf._open : _otherLeaf._closed;
             for (float elapsed = 0f; elapsed < duration;)
             {
                 if (version != _openingVersion) yield break;
                 if (canMove != null && !canMove()) { yield return null; continue; }
                 float progress = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-                RotateLeaf(Quaternion.Slerp(first, open ? _open : _closed, progress));
-                _otherLeaf.RotateLeaf(Quaternion.Slerp(second, open ? _otherLeaf._open : _otherLeaf._closed, progress));
+                if (!TryPoseLeaves(Quaternion.Slerp(first, firstEnd, progress),
+                        Quaternion.Slerp(second, secondEnd, progress)))
+                {
+                    IsOpen = true;
+                    IsOpening = false;
+                    yield break;
+                }
                 elapsed += Time.deltaTime;
                 yield return null;
             }
             while (version == _openingVersion && canMove != null && !canMove()) yield return null;
-            if (version == _openingVersion) SetBothOpen(open);
+            if (version != _openingVersion) yield break;
+            if (TryPoseLeaves(firstEnd, secondEnd)) SetBothOpen(open);
+            else
+            {
+                IsOpen = true;
+                IsOpening = false;
+            }
+        }
+
+        private static readonly Collider[] NearbyColliders = new Collider[32];
+
+        private bool TryPoseLeaves(Quaternion first, Quaternion second)
+        {
+            Quaternion oldFirst = _hinge.rotation;
+            Quaternion oldSecond = _otherLeaf._hinge.rotation;
+            RotateLeaf(first);
+            _otherLeaf.RotateLeaf(second);
+            Physics.SyncTransforms();
+            if (ClearCartSweep() && _otherLeaf.ClearCartSweep()) return true;
+            RotateLeaf(oldFirst);
+            _otherLeaf.RotateLeaf(oldSecond);
+            Physics.SyncTransforms();
+            return false;
+        }
+
+        private bool ClearCartSweep()
+        {
+            foreach (var part in LeafColliders)
+            {
+                if (part == null || !part.enabled || part.isTrigger || !part.gameObject.activeInHierarchy) continue;
+                Bounds bounds = part.bounds;
+                int count = Physics.OverlapBoxNonAlloc(bounds.center, bounds.extents + Vector3.one * 0.02f,
+                    NearbyColliders, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    Collider other = NearbyColliders[i];
+                    if (other == null || other.transform.IsChildOf(_hinge)) continue;
+                    var cart = other.GetComponentInParent<PushableCart>();
+                    if (cart == null || !Physics.ComputePenetration(other, other.transform.position,
+                            other.transform.rotation, part, part.transform.position, part.transform.rotation,
+                            out Vector3 away, out float depth) || depth <= 0.002f) continue;
+                    away.y = 0f;
+                    float flat = away.magnitude;
+                    if (flat < 0.2f || !cart.TryShove(away / flat * ((depth + 0.03f) / flat), _hinge)) return false;
+                }
+            }
+            return true;
         }
 
         internal void SetBothOpen(bool open)

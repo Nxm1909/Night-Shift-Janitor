@@ -237,10 +237,38 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         return supported;
     }
 
+    /// <summary>
+    /// Something rigid (a swinging door leaf under <paramref name="pusher"/>) shoves the cart across the floor.
+    /// The cart slides if the way is clear and stays put otherwise, so the pusher has to stop.
+    /// </summary>
+    public bool TryShove(Vector3 offset, Transform pusher)
+    {
+        if (_body == null) return false;
+        offset.y = 0f;
+        if (offset.sqrMagnitude < .000001f) return true;
+        Vector3 target = _body.position + offset;
+        Quaternion rotation = _body.rotation;
+        // The pusher already overlaps the cart; leave it out so only walls, props and the player can block.
+        _shoveIgnore = pusher;
+        bool clear;
+        try { clear = PoseIsClear(target, rotation, offset, rotation); }
+        finally { _shoveIgnore = null; }
+        if (!clear) return false;
+        // Kinematic body: move it now so the next door step sees the new pose.
+        _body.position = target;
+        transform.position = target;
+        _lastAudioPosition = target;
+        Physics.SyncTransforms();
+        return true;
+    }
+
+    private Transform _shoveIgnore;
+
     private bool IsObstacle(Collider other)
     {
         return other != null && other.enabled && !other.isTrigger &&
                !other.transform.IsChildOf(transform) &&
+               (_shoveIgnore == null || !other.transform.IsChildOf(_shoveIgnore)) &&
                !Physics.GetIgnoreLayerCollision(gameObject.layer, other.gameObject.layer);
     }
 

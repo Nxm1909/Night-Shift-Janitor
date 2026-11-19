@@ -73,7 +73,7 @@ public static class BlinkBridgeLauncher
     /// <summary>Call from the main thread after the UDP listener is bound.</summary>
     public static void Start()
     {
-        if (!AutoStartEnabled || IsRunning) return;
+        if (!AutoStartEnabled || !NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled || IsRunning) return;
         KillStaleProcess();
 
         string dir = BridgeDirectory;

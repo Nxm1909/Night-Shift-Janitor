@@ -344,7 +344,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(elevator, Is.Not.Null);
             VerifyElevatorRoundTrip(elevator, player);
             Assert.That(lights, Is.Not.Null);
-            Assert.That(lights.Length, Is.EqualTo(6));
+            Assert.That(lights.Length, Is.EqualTo(7));
             Assert.That(lights.All(light => light != null), Is.True, "Every required light switch is wired.");
             Assert.That(lights[0].LightsOn, Is.False, "The switched classroom starts dark.");
             var floorLighting = (List<LightSwitchInteract>)Get(chase, "_floorLightSwitches");

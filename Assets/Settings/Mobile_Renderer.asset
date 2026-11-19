@@ -24,6 +24,19 @@ MonoBehaviour:
   minimumDensity: 0.005
   clearNearDistance: 3
   maximumOpacity: 0.85
+--- !u!114 &-2118233528025307201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ae4d376c05df421b98c5b39b25b0d29, type: 3}
+  m_Name: ARBackgroundRendererFeature
+  m_EditorClassIdentifier: Unity.XR.ARFoundation::UnityEngine.XR.ARFoundation.ARBackgroundRendererFeature
+  m_Active: 1
 --- !u!114 &-591554077835601922
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -101,7 +114,8 @@ MonoBehaviour:
   - {fileID: -2260342829143029527}
   - {fileID: -410776294383467674}
   - {fileID: -591554077835601922}
-  m_RendererFeatureMap: 3582110462d00a66dc09f15afe1f6e75e90854362ca6a1e066431ffb22a14cfa
+  - {fileID: -2118233528025307201}
+  m_RendererFeatureMap: 3582110462d00a66dc09f15afe1f6e75e90854362ca6a1e066431ffb22a14cfabfa7ba42d4859ae2
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
