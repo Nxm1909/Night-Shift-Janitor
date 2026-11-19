@@ -176,12 +176,17 @@ namespace NightShiftJanitor.AR.EditorTools
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             if (PlayerSettings.Android.minSdkVersion < AndroidSdkVersions.AndroidApiLevel24)
                 PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
+            PlayerSettings.Android.forceInternetPermission = true;   // MQTT sync with the PC (raw sockets)
+            // M2Mqtt (shared with the Adafruit bridge) only compiles with SSL defined, as on Standalone.
+            string defines = PlayerSettings.GetScriptingDefineSymbols(android);
+            if (!(";" + defines + ";").Contains(";SSL;"))
+                PlayerSettings.SetScriptingDefineSymbols(android, string.IsNullOrEmpty(defines) ? "SSL" : defines + ";SSL");
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.SetApplicationIdentifier(android, AndroidIdentifier);
             // Only phones/tablets read this; the hand tracker assumes the camera image matches the screen.
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            return $"player (Android): IL2CPP, ARM64, minSdk {PlayerSettings.Android.minSdkVersion}, OpenGLES3, id {AndroidIdentifier}, landscape";
+            return $"player (Android): IL2CPP, ARM64, minSdk {PlayerSettings.Android.minSdkVersion}, OpenGLES3, internet, id {AndroidIdentifier}, landscape";
         }
 
         static T Load<T>(string path) where T : UnityEngine.Object

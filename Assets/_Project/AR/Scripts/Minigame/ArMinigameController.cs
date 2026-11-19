@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NightShiftJanitor.AR.Gestures;
+using NightShiftJanitor.AR.Sync;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -15,6 +16,8 @@ namespace NightShiftJanitor.AR
     /// 3. Play  - move the chibi janitor (joystick or pinch-and-drag) and clean each trash spot
     ///            (hold the button or hold a fist for about a second).
     /// 4. Result.
+    /// When the code carries a shift session (PC game connected to the Docker broker), the map follows the PC:
+    /// trash picked up there disappears here, and trash cleaned here disappears from the PC game (ArPhoneSync).
     /// </summary>
     public sealed class ArMinigameController : MonoBehaviour
     {
@@ -58,6 +61,8 @@ namespace NightShiftJanitor.AR
         GameObject _reticle;
         int _gestureCleans;
         int _buttonCleans;
+        ArPhoneSync _sync;
+        int _removedByPc;
 
         void Awake()
         {
@@ -77,11 +82,14 @@ namespace NightShiftJanitor.AR
 
         void Start() => EnterScanning();
 
+        void OnDestroy() => StopSync();
+
         // ── phases ─────────────────────────────────────────────────────────────
 
         void EnterScanning()
         {
             ClearMap(keepArea: false);
+            StopSync();
             _phase = Phase.Scanning;
             scanner.enabled = true;
             hands.enabled = false;
@@ -102,8 +110,40 @@ namespace NightShiftJanitor.AR
                 return;
             }
             _area = area;
-            Handheld.Vibrate();
+            StopSync();
+            if (ArPhoneSync.TryStart(payload, out _sync))
+            {
+                _sync.HiddenChanged += ApplyHidden;
+                _sync.ShiftEnded += () => ui.SetHint("Ca trực trên máy tính đã kết thúc, kết quả không còn được đồng bộ");
+            }
+            Vibrate();
             EnterPlacing();
+        }
+
+        void StopSync()
+        {
+            _sync?.Dispose();
+            _sync = null;
+        }
+
+        /// <summary>The PC says these spots are gone (picked up there, or not part of today's shift): drop them from the map.</summary>
+        void ApplyHidden(HashSet<string> hidden)
+        {
+            for (int i = _trash.Count - 1; i >= 0; i--)
+            {
+                var trash = _trash[i];
+                if (trash.Cleared || !hidden.Contains(trash.Point.id)) continue;
+                Destroy(trash.gameObject);
+                _trash.RemoveAt(i);
+                _removedByPc++;
+            }
+        }
+
+        string SyncStatus()
+        {
+            if (_sync == null) return "Offline";
+            if (_sync.Connected) return $"Đồng bộ PC · ca {_sync.SessionId}";
+            return _sync.LastError != null ? $"Không kết nối được PC ({_sync.Server})" : "Đang kết nối PC...";
         }
 
         void EnterPlacing()
@@ -113,7 +153,7 @@ namespace NightShiftJanitor.AR
             hands.enabled = false;
             SetPlanesVisible(true);
             ui.SetMode(scanning: false, playing: false, result: false);
-            ui.SetTitle(_area.displayName, "");
+            ui.SetTitle(_area.displayName, SyncStatus());
             ui.SetHint("Đưa camera quét mặt bàn, rồi chạm vào màn hình để đặt map");
         }
 
@@ -140,8 +180,10 @@ namespace NightShiftJanitor.AR
             var half = _area.walkableSize * 0.5f;
             _chibi.Walkable = new Rect(-half.x, -half.y, _area.walkableSize.x, _area.walkableSize.y);
 
+            _removedByPc = 0;
             foreach (var point in _area.trash)
-                _trash.Add(ArTrash.Create(_mapRoot, point, point.visual != null ? point.visual : catalog.defaultTrashVisual, chibiHeight * 0.45f));
+                if (_sync != null && _sync.Hidden.Contains(point.id)) _removedByPc++;
+                else _trash.Add(ArTrash.Create(_mapRoot, point, point.visual != null ? point.visual : catalog.defaultTrashVisual, chibiHeight * 0.45f));
             _cleared = 0;
             _gestureCleans = _buttonCleans = 0;
             _startTime = Time.time;
@@ -157,8 +199,13 @@ namespace NightShiftJanitor.AR
             _phase = Phase.Result;
             hands.enabled = false;
             float seconds = Time.time - _startTime;
-            ui.ShowResult($"Đã dọn sạch {_area.displayName}!\n\n{_trash.Count} bãi rác trong {seconds:0.0} giây\n" +
-                          $"Dọn bằng cử chỉ tay: {_gestureCleans} · bằng nút: {_buttonCleans}");
+            string text = _cleared == 0
+                ? $"{_area.displayName} đã sạch!\n\nRác ở khu này đã được dọn trên máy tính."
+                : $"Đã dọn sạch {_area.displayName}!\n\n{_cleared} bãi rác trong {seconds:0.0} giây\n" +
+                  $"Dọn bằng cử chỉ tay: {_gestureCleans} · bằng nút: {_buttonCleans}";
+            if (_sync != null && _removedByPc > 0) text += $"\n{_removedByPc} bãi đã được nhặt trên máy tính";
+            if (_sync != null) text += _sync.Connected ? "\n\nĐã đồng bộ với game PC" : "\n\nChưa đồng bộ được với game PC";
+            ui.ShowResult(text);
             ui.SetHint("Quay lại game trên máy tính và tiếp tục ca trực");
         }
 
@@ -177,6 +224,7 @@ namespace NightShiftJanitor.AR
 
         void Update()
         {
+            _sync?.Pump();
             switch (_phase)
             {
                 case Phase.Placing: UpdatePlacing(); break;
@@ -230,7 +278,8 @@ namespace NightShiftJanitor.AR
                     {
                         _cleared++;
                         if (gestureClean) _gestureCleans++; else _buttonCleans++;
-                        Handheld.Vibrate();
+                        _sync?.ReportCleaned(target.Point, gestureClean);
+                        Vibrate();
                     }
                 }
                 else target.ResetCleaning();
@@ -240,11 +289,14 @@ namespace NightShiftJanitor.AR
             UpdatePinchZoom();
 
             float elapsed = Time.time - _startTime;
-            ui.SetTitle(_area.displayName, $"Rác: {_cleared}/{_trash.Count}   ⏱ {elapsed:0}s");
+            string status = _sync != null ? "   " + SyncStatus() : "";
+            ui.SetTitle(_area.displayName, $"Rác: {_cleared}/{_trash.Count}   ⏱ {elapsed:0}s{status}");
             ui.SetHint(target != null
                 ? (cleaning ? "Đang dọn..." : "Giữ nút DỌN hoặc nắm tay để dọn bãi rác này")
                 : hands.enabled ? "Chụm ngón cái + ngón trỏ rồi kéo tay để đi, hoặc dùng joystick" : "Dùng joystick để đi tới bãi rác");
-            if (_trash.Count > 0 && _cleared >= _trash.Count) Finish();
+            // Online, every spot may already be gone on the PC: the area is clean as soon as the state says so.
+            bool allGone = _cleared >= _trash.Count && (_trash.Count > 0 || (_sync != null && _sync.HasState));
+            if (allGone) Finish();
         }
 
         ArTrash Nearest()
@@ -335,6 +387,29 @@ namespace NightShiftJanitor.AR
             if (planeManager == null) return;
             planeManager.enabled = visible || _phase == Phase.Placing;
             foreach (var plane in planeManager.trackables) plane.gameObject.SetActive(visible);
+        }
+
+        /// <summary>Short haptic tick (Android Vibrator service; nothing elsewhere).</summary>
+        static void Vibrate(long milliseconds = 60)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
+                using var vibrator = activity.Call<AndroidJavaObject>("getSystemService", "vibrator");
+                if (vibrator == null) return;
+                using var version = new AndroidJavaClass("android.os.Build$VERSION");
+                if (version.GetStatic<int>("SDK_INT") >= 26)
+                {
+                    using var effect = new AndroidJavaClass("android.os.VibrationEffect");
+                    using var oneShot = effect.CallStatic<AndroidJavaObject>("createOneShot", milliseconds, -1);
+                    vibrator.Call("vibrate", oneShot);
+                }
+                else vibrator.Call("vibrate", milliseconds);
+            }
+            catch (System.Exception) { /* no vibrator or no permission: haptics are optional */ }
+#endif
         }
 
         static GameObject MakeReticle()

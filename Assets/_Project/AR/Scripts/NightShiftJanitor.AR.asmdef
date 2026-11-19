@@ -8,7 +8,8 @@
         "Unity.InferenceEngine",
         "Unity.Mathematics",
         "Unity.InputSystem",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "M2Mqtt"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -55,8 +55,17 @@ namespace NightShiftJanitor.Gameplay
             ? GameLocalization.Pair("[E] Đóng mã AR", "[E] Close AR code")
             : GameLocalization.Pair("[E] Xem mã nhiệm vụ AR", "[E] Show AR task code");
 
-        /// <summary>Text encoded in the QR code. Session and server are added once the Docker sync is running.</summary>
-        public string Payload => new ArQrPayload(areaId).ToString();
+        /// <summary>Text encoded in the QR code. While the Docker sync is connected it also carries the shift session and server.</summary>
+        public string Payload
+        {
+            get
+            {
+                var sync = ArSyncHost.Instance;
+                return sync != null && sync.Online && !string.IsNullOrEmpty(sync.Server)
+                    ? new ArQrPayload(areaId, sync.SessionId, sync.Server).ToString()
+                    : new ArQrPayload(areaId).ToString();
+            }
+        }
 
         public ArQrSpot CurrentSpot => _spot;
 
@@ -71,6 +80,15 @@ namespace NightShiftJanitor.Gameplay
         private void OnEnable()
         {
             if (shiftEvents != null) shiftEvents.OnPhaseChanged += OnPhaseChanged;
+            ArSyncHost.Changed += OnSyncChanged;
+        }
+
+        private void OnSyncChanged()
+        {
+            if (_spot == null) return;
+            bool wasShown = _shown == this;
+            RefreshTextures();
+            if (wasShown) Show();
         }
 
         private void Start() => Relocate();
@@ -78,6 +96,7 @@ namespace NightShiftJanitor.Gameplay
         private void OnDisable()
         {
             if (shiftEvents != null) shiftEvents.OnPhaseChanged -= OnPhaseChanged;
+            ArSyncHost.Changed -= OnSyncChanged;
             if (_shown == this) Hide();
         }
 
@@ -168,9 +187,16 @@ namespace NightShiftJanitor.Gameplay
             if (_sharp == null) _sharp = MakeQrTexture(Payload, 512);
             _shown = this;
             _overlayImage.texture = _sharp;
+            var sync = ArSyncHost.Instance;
+            bool online = sync != null && sync.Online && !string.IsNullOrEmpty(sync.Server);
+            string syncLine = online
+                ? GameLocalization.Pair($"Đồng bộ với điện thoại: ca {sync.SessionId} ({sync.Server})",
+                                        $"Synced with the phone: shift {sync.SessionId} ({sync.Server})")
+                : GameLocalization.Pair("Chơi riêng trên điện thoại (máy chủ đồng bộ chưa chạy)",
+                                        "Phone plays on its own (sync server not running)");
             _overlayText.text = GameLocalization.Pair(
-                $"NHIỆM VỤ AR – {areaName}\nMở app Night Shift AR trên điện thoại và quét mã này.\n[E] để đóng",
-                $"AR TASK – {areaName}\nOpen the Night Shift AR app on your phone and scan this code.\n[E] to close");
+                $"NHIỆM VỤ AR – {areaName}\nMở app Night Shift AR trên điện thoại và quét mã này.\n{syncLine}\n[E] để đóng",
+                $"AR TASK – {areaName}\nOpen the Night Shift AR app on your phone and scan this code.\n{syncLine}\n[E] to close");
             _overlay.SetActive(true);
         }
 

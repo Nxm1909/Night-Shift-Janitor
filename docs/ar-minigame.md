@@ -1,4 +1,4 @@
-# Minigame AR dọn rác (AR · DL · Mobile)
+# Minigame AR dọn rác (AR · DL · Mobile · Docker)
 
 Trong game PC có **2 mã QR nhỏ** (khoảng 0,3 m, không có bảng hay chữ):
 - **Mã ở tầng 10** dán trên tường, sàn, bàn hoặc trần.
@@ -95,6 +95,13 @@ Bản PC không bị ảnh hưởng: Standalone không có XR loader nào, và v
 - ZXing.Net 0.16.10 (Apache-2.0), file `Assets/Plugins/ZXing/zxing.dll`.
 - BlazeHand ONNX (Apache-2.0, MediaPipe Hands), từ Unity trên Hugging Face.
 
-## Chưa làm (để giai đoạn Docker)
+## Đồng bộ với game PC (Docker)
 
-Đồng bộ với game PC: phiên chơi trong mã QR (`s=`, `h=`), dọn rác trên điện thoại thì rác trong game PC biến mất, và nhận thưởng. `ArQrPayload` đã có sẵn các trường này, và app tự chạy offline khi các trường đó trống.
+Chi tiết xem `Docker/README.md`. Tóm tắt:
+- Chạy `docker compose up -d --build` trong thư mục `Docker/` để bật 3 service: Mosquitto, Postgres và API kèm dashboard.
+- `ArSyncHost` (nằm trong "AR QR Codes" của MainScene) kết nối tới broker và tạo mã ca.
+- Khi đã kết nối, mã QR chứa thêm `s=<mã ca>` và `h=<IP LAN của PC>:1883`.
+- `ArPhoneSync` trên điện thoại:
+  - Ẩn rác đã nhặt trên PC.
+  - Gửi lên rác đã dọn trên điện thoại. PC xoá lon đó, và nếu là lon soda thì tính vào nhiệm vụ nhặt lon.
+- Không có Docker thì mã QR offline như trước và app chơi riêng.

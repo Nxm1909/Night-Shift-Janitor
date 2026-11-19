@@ -1,0 +1,58 @@
+# Night Shift Janitor - sync server for the PC game and the AR phone app.
+#   docker compose up -d --build        (from this folder)
+#   Dashboard: http://localhost:8080     MQTT: <PC LAN IP>:1883
+name: nsj
+
+services:
+  # MQTT broker: the PC game and the phone exchange the shift's trash state through it.
+  mqtt:
+    image: eclipse-mosquitto:2.0.20
+    restart: unless-stopped
+    ports:
+      - "1883:1883"   # MQTT (Unity, M2Mqtt)
+      - "9001:9001"   # MQTT over WebSocket (debug tools)
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Shift history: sessions, trash cleaned on the phone or picked up on the PC.
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nsj
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nsj}
+      POSTGRES_DB: nsj
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nsj -d nsj"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Listens to every shift on the broker, stores it in Postgres, serves the REST API and the dashboard.
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: 1883
+      DATABASE_URL: postgresql://nsj:${POSTGRES_PASSWORD:-nsj}@db:5432/nsj
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      mqtt:
+        condition: service_healthy
+
+volumes:
+  mqtt-data:
+  db-data:

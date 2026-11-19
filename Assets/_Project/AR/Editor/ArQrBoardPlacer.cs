@@ -14,6 +14,7 @@ namespace NightShiftJanitor.AR.EditorTools
     /// Night Shift > AR > Place QR Codes in MainScene: two small QR codes (no board), one for the tenth floor and one for
     /// the schoolyard. Their position in the scene does not matter: every shift each code moves to a random ArQrSpot of
     /// its group (ArQrBoard.Relocate; spots: ArQrSpotTool). Re-running replaces the codes and keeps the spots.
+    /// Also adds the Docker sync host (ArSyncHost) that puts the shift session in the codes.
     /// </summary>
     public static class ArQrBoardPlacer
     {
@@ -76,9 +77,25 @@ namespace NightShiftJanitor.AR.EditorTools
                 board.Configure(catalog, group, events, renderer);
                 log.AppendLine($"{name}: group {group}, {catalog.areas.Count(a => a.group == group)} zones, shift events {(events != null ? events.name : "none")}");
             }
+            log.AppendLine(EnsureSyncHost(parent.transform, catalog, events));
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             return log.ToString();
+        }
+
+        /// <summary>The PC end of the Docker sync (ArSyncHost), next to the codes. Keeps its inspector settings when it exists.</summary>
+        public static string EnsureSyncHost(Transform parent, ArAreaCatalog catalog, ShiftEventChannel events)
+        {
+            var host = parent.GetComponentInChildren<ArSyncHost>(true);
+            if (host == null)
+            {
+                var go = new GameObject("AR Sync (Docker)");
+                go.transform.SetParent(parent, false);
+                host = go.AddComponent<ArSyncHost>();
+            }
+            host.Configure(catalog, events);
+            EditorUtility.SetDirty(host);
+            return $"{host.name}: broker sync host, shift events {(events != null ? events.name : "none")}";
         }
 
         static Material Material()
