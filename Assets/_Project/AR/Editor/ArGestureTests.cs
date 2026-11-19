@@ -189,6 +189,108 @@ namespace NightShiftJanitor.AR.EditorTests
             Assert.That(offline.IsOnline, Is.False);
             Assert.That(ArQrPayload.TryParse("https://example.com", out _), Is.False);
         }
+
+        [Test]
+        public void JoystickReportsAllDirectionsWithCornerPivot()
+        {
+            // Same layout as ArMinigameUI: 320 px stick anchored by its bottom-left corner (pivot 0,0).
+            var go = new GameObject("Stick", typeof(RectTransform));
+            try
+            {
+                var rect = (RectTransform)go.transform;
+                rect.pivot = Vector2.zero;
+                rect.sizeDelta = new Vector2(320, 320);
+                rect.position = new Vector3(100, 50, 0);
+                var stick = go.AddComponent<VirtualJoystick>();
+                Vector2 Drag(float x, float y)
+                {
+                    stick.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { position = new Vector2(x, y) });
+                    return stick.Value;
+                }
+                Assert.That(Vector2.Distance(Drag(100, 50), new Vector2(-0.7071f, -0.7071f)), Is.LessThan(1e-3f), "bottom-left corner -> down-left");
+                Assert.That(Vector2.Distance(Drag(260, 50), Vector2.down), Is.LessThan(1e-3f), "bottom edge -> down");
+                Assert.That(Vector2.Distance(Drag(100, 210), Vector2.left), Is.LessThan(1e-3f), "left edge -> left");
+                Assert.That(Vector2.Distance(Drag(420, 210), Vector2.right), Is.LessThan(1e-3f), "right edge -> right");
+                Assert.That(Drag(265, 215), Is.EqualTo(Vector2.zero), "inside the dead zone");
+                stick.OnPointerUp(null);
+                Assert.That(stick.Value, Is.EqualTo(Vector2.zero));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void TableAxesStayStableFromTopDownToLevel()
+        {
+            var camera = new GameObject("Camera").transform;
+            try
+            {
+                foreach (float pitch in new[] { 90f, 60f, 45f, 10f, 0f })
+                {
+                    camera.rotation = Quaternion.Euler(pitch, 0f, 0f);
+                    var (right, forward) = ArMinigameController.TableAxes(camera, Vector3.up);
+                    Assert.That(Vector3.Distance(forward, Vector3.forward), Is.LessThan(1e-4f), $"forward at pitch {pitch}");
+                    Assert.That(Vector3.Distance(right, Vector3.right), Is.LessThan(1e-4f), $"right at pitch {pitch}");
+                }
+                camera.rotation = Quaternion.Euler(90f, 90f, 0f);   // looking down, screen-up = +X
+                Assert.That(Vector3.Distance(ArMinigameController.TableAxes(camera, Vector3.up).forward, Vector3.right), Is.LessThan(1e-4f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(camera.gameObject);
+            }
+        }
+
+        [Test]
+        public void RoiFromLandmarksMatchesTheDetectorConvention()
+        {
+            // Upright right hand in y-up pixels: wrist at (100,100), finger bases around y=150, tips at y≈200.
+            var hand = new Vector2[21];
+            hand[0] = new Vector2(100, 100);
+            hand[1] = new Vector2(85, 110); hand[2] = new Vector2(75, 125); hand[3] = new Vector2(70, 140); hand[4] = new Vector2(68, 155);
+            for (int finger = 0; finger < 4; finger++)
+            {
+                float x = 88 + finger * 10;
+                hand[5 + finger * 4] = new Vector2(x, 150);
+                hand[6 + finger * 4] = new Vector2(x, 168);
+                hand[7 + finger * 4] = new Vector2(x, 182);
+                hand[8 + finger * 4] = new Vector2(x, 195);
+            }
+            hand[9].x = 100;   // middle MCP straight above the wrist
+            var roi = HandLandmarkDetector.RoiFromLandmarks(hand);
+            // The palm detector uses rotation = pi/2 - atan2(dy_down, dx); for an upright hand that is pi.
+            Assert.That(roi.Rotation, Is.EqualTo(Mathf.PI).Within(1e-4f));
+            Assert.That(roi.Size, Is.EqualTo(2f * 68f).Within(0.5f), "2 x the palm/finger-base extent (y 100..168)");
+            Assert.That(roi.Centre.y, Is.GreaterThan(134f), "shifted toward the fingers");
+            Assert.That(roi.Centre.x, Is.EqualTo(94f).Within(0.5f), "middle of the x extent 70..118");
+
+            // Hand pointing right (fingers along +x): detector angle pi/2 - atan2(0, 1) = pi/2.
+            var turned = new Vector2[21];
+            for (int i = 0; i < 21; i++) turned[i] = new Vector2(hand[i].y, 200 - hand[i].x);
+            Assert.That(HandLandmarkDetector.RoiFromLandmarks(turned).Rotation, Is.EqualTo(0.5f * Mathf.PI).Within(1e-4f));
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator HandDetectorRunsOnCpuWithoutAHand()
+        {
+            const string Models = "Assets/_Project/AR/Models/";
+            using var detector = new HandLandmarkDetector(
+                AssetDatabase.LoadAssetAtPath<ModelAsset>(Models + "hand_detector.onnx"),
+                AssetDatabase.LoadAssetAtPath<ModelAsset>(Models + "hand_landmarks_detector.onnx"),
+                AssetDatabase.LoadAssetAtPath<TextAsset>(Models + "hand_anchors.csv"),
+                BackendType.CPU);
+            var blank = new byte[480 * 360 * 4];
+            var awaiter = detector.DetectAsync(blank, 480, 360).GetAwaiter();
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (!awaiter.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(awaiter.IsCompleted, Is.True, "detector finished");
+            var result = awaiter.GetResult();
+            Assert.That(result.Found, Is.False);
+            Assert.That(detector.Tracking, Is.False);
+            Assert.That(detector.LastPalmScore, Is.LessThan(detector.ScoreThreshold));
+        }
     }
 
     /// <summary>Minimal JSON reader (objects, arrays, numbers, strings) for test data.</summary>

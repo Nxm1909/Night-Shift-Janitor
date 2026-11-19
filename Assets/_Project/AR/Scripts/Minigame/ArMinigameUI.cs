@@ -9,6 +9,7 @@ namespace NightShiftJanitor.AR
     public sealed class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         public RectTransform Knob;
+        [Range(0f, 0.5f)] public float DeadZone = 0.12f;
         public Vector2 Value { get; private set; }
 
         public void OnPointerDown(PointerEventData eventData) => OnDrag(eventData);
@@ -18,12 +19,19 @@ namespace NightShiftJanitor.AR
             var rect = (RectTransform)transform;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, eventData.position, eventData.pressEventCamera, out var local))
                 return;
-            float radius = rect.rect.width * 0.5f;
-            Value = Vector2.ClampMagnitude(local / radius, 1f);
-            if (Knob != null) Knob.anchoredPosition = Value * radius * 0.6f;
+            // The local point is measured from the pivot (bottom-left here), so offset it to the centre of the rect.
+            float radius = 0.5f * Mathf.Min(rect.rect.width, rect.rect.height);
+            var stick = Vector2.ClampMagnitude((local - rect.rect.center) / radius, 1f);
+            if (Knob != null) Knob.anchoredPosition = stick * radius * 0.6f;
+            float magnitude = stick.magnitude;
+            Value = magnitude <= DeadZone ? Vector2.zero : stick / magnitude * ((magnitude - DeadZone) / (1f - DeadZone));
         }
 
-        public void OnPointerUp(PointerEventData eventData)
+        public void OnPointerUp(PointerEventData eventData) => Release();
+
+        void OnDisable() => Release();
+
+        void Release()
         {
             Value = Vector2.zero;
             if (Knob != null) Knob.anchoredPosition = Vector2.zero;
@@ -48,12 +56,12 @@ namespace NightShiftJanitor.AR
 
         public VirtualJoystick Joystick { get; private set; }
         public HoldButton CleanButton { get; private set; }
-        public event Action ZoomIn, ZoomOut, Replace, Rescan, ToggleHands, ToggleDebug, PlayAgain;
+        public event Action ZoomIn, ZoomOut, Replace, Rescan, ToggleHands, ToggleDebug, SaveFrame, PlayAgain;
 
         Font _font;
         Sprite _circle;
-        Text _title, _stats, _hint, _gesture, _result, _handsLabel;
-        GameObject _scanFrame, _playControls, _resultPanel, _gesturePanel;
+        Text _title, _stats, _hint, _gesture, _result, _handsLabel, _debug;
+        GameObject _scanFrame, _playControls, _resultPanel, _gesturePanel, _debugPanel;
         Image _progressFill;
         GameObject _progress;
         readonly Image[] _bars = new Image[4];
@@ -136,6 +144,14 @@ namespace NightShiftJanitor.AR
                 Label(gp, "Name" + i, names[i], 26, TextAnchor.MiddleCenter, new Vector2(x0, 0.02f), new Vector2(x0 + 0.2f, 0.2f));
             }
 
+            // developer diagnostics, shown with "Điểm khớp"
+            _debugPanel = Rect("Debug", controls, new Vector2(0.62f, 0.3f), new Vector2(0.88f, 0.49f), Color.clear).gameObject;
+            var dp = (RectTransform)_debugPanel.transform;
+            var debugBox = Rect("Text", dp, new Vector2(0, 0.42f), Vector2.one, Panel);
+            _debug = Label(debugBox, "Text", "", 24, TextAnchor.MiddleLeft, new Vector2(0.04f, 0), new Vector2(0.96f, 1));
+            Button(dp, "Lưu khung", new Vector2(0.4f, 0f), new Vector2(1f, 0.36f), () => SaveFrame?.Invoke());
+            _debugPanel.SetActive(false);
+
             _progress = Rect("CleanProgress", controls, new Vector2(0.35f, 0.15f), new Vector2(0.65f, 0.19f), new Color(1, 1, 1, 0.2f)).gameObject;
             _progressFill = Rect("Fill", (RectTransform)_progress.transform, Vector2.zero, Vector2.one, Accent).GetComponent<Image>();
             _progressFill.type = Image.Type.Filled;
@@ -172,6 +188,12 @@ namespace NightShiftJanitor.AR
         {
             _gesture.text = state;
             for (int i = 0; i < _bars.Length; i++) _bars[i].fillAmount = probabilities != null ? probabilities[i] : 0f;
+        }
+
+        public void SetDebug(bool visible, string text)
+        {
+            _debugPanel.SetActive(visible);
+            if (visible) _debug.text = text;
         }
 
         public void SetProgress(float progress)

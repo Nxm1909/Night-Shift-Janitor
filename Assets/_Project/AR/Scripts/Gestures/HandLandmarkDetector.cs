@@ -18,6 +18,8 @@ namespace NightShiftJanitor.AR.Gestures
     /// BlazeHand (MediaPipe palm detector + hand landmarker, Unity Inference Engine ONNX conversion).
     /// Pipeline follows Unity's BlazeDetectionSample/Hand, but the image is sampled on the CPU from a
     /// camera byte buffer so it works on phones without compute-shader support.
+    /// Like MediaPipe Hands, the palm detector only (re)acquires the hand: while the landmarker still sees a hand,
+    /// the next crop comes from the previous landmarks (palms are hard to detect in fists and pinches).
     /// </summary>
     public sealed class HandLandmarkDetector : IDisposable
     {
@@ -25,6 +27,18 @@ namespace NightShiftJanitor.AR.Gestures
         const int NumKeypoints = 21;
         const int DetectorSize = 192;
         const int LandmarkerSize = 224;
+        // MediaPipe hand_landmark_landmarks_to_roi: palm/finger-base landmarks, crop scale and shift toward the fingers.
+        static readonly int[] RoiLandmarks = { 0, 1, 2, 3, 5, 6, 9, 10, 13, 14, 17, 18 };
+        const float RoiScale = 2f;
+        const float RoiShift = 0.1f;
+
+        /// <summary>Square crop in image pixels (y-up): centre, side and the BlazeHand rotation angle.</summary>
+        public struct Roi
+        {
+            public Vector2 Centre;
+            public float Size;
+            public float Rotation;
+        }
 
         readonly Worker _detector;
         readonly Worker _landmarker;
@@ -34,9 +48,19 @@ namespace NightShiftJanitor.AR.Gestures
         readonly Tensor<float> _detectorInput;
         readonly Tensor<float> _landmarkerInput;
         readonly Vector2[] _landmarks = new Vector2[NumKeypoints];
+        readonly Vector2[] _yUp = new Vector2[NumKeypoints];
+        Roi _roi;
+        bool _hasRoi;
 
         public float ScoreThreshold = 0.5f;
         public float PresenceThreshold = 0.5f;
+        /// <summary>True when the last landmark pass used the crop tracked from the previous frame.</summary>
+        public bool Tracking { get; private set; }
+        public float LastPalmScore { get; private set; }
+        public float LastPresence { get; private set; }
+
+        /// <summary>Forget the tracked hand (next call runs the palm detector).</summary>
+        public void Reset() => _hasRoi = false;
 
         public HandLandmarkDetector(ModelAsset detectorAsset, ModelAsset landmarkerAsset, TextAsset anchorsCsv, BackendType backend)
         {
@@ -62,6 +86,29 @@ namespace NightShiftJanitor.AR.Gestures
         public async Awaitable<HandDetection> DetectAsync(byte[] rgba, int width, int height)
         {
             var result = new HandDetection { Found = false, Landmarks = _landmarks };
+            // A tracked crop that loses the hand falls back to the palm detector within the same frame.
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                Tracking = _hasRoi;
+                if (!_hasRoi)
+                {
+                    if (!await FindPalm(rgba, width, height)) break;
+                    _hasRoi = true;
+                }
+                if (await RunLandmarker(rgba, width, height))
+                {
+                    result.Found = true;
+                    break;
+                }
+                _hasRoi = false;
+                if (!Tracking) break;
+            }
+            result.Score = Tracking ? LastPresence : LastPalmScore;
+            return result;
+        }
+
+        async Awaitable<bool> FindPalm(byte[] rgba, int width, int height)
+        {
             int size = Mathf.Max(width, height);
             float scale = size / (float)DetectorSize;
             // tensor -> image (pixel, y-up) transform, letterboxed into a square
@@ -70,11 +117,15 @@ namespace NightShiftJanitor.AR.Gestures
             _detectorInput.Upload(_detectorPixels);
             _detector.Schedule(_detectorInput);
 
-            using var index = await (_detector.PeekOutput(0) as Tensor<int>).ReadbackAndCloneAsync();
-            using var score = await (_detector.PeekOutput(1) as Tensor<float>).ReadbackAndCloneAsync();
-            using var box = await (_detector.PeekOutput(2) as Tensor<float>).ReadbackAndCloneAsync();
-            result.Score = score[0];
-            if (score[0] < ScoreThreshold) return result;
+            // start all three readbacks before awaiting so they complete together
+            var indexRead = (_detector.PeekOutput(0) as Tensor<int>).ReadbackAndCloneAsync();
+            var scoreRead = (_detector.PeekOutput(1) as Tensor<float>).ReadbackAndCloneAsync();
+            var boxRead = (_detector.PeekOutput(2) as Tensor<float>).ReadbackAndCloneAsync();
+            using var index = await indexRead;
+            using var score = await scoreRead;
+            using var box = await boxRead;
+            LastPalmScore = score[0];
+            if (score[0] < ScoreThreshold) return false;
 
             int idx = index[0];
             var anchor = DetectorSize * new float2(_anchors[idx, 0], _anchors[idx, 1]);
@@ -84,30 +135,77 @@ namespace NightShiftJanitor.AR.Gestures
             var kp2 = anchor + new float2(box[0, 0, 8], box[0, 0, 9]);   // middle finger MCP
             var delta = kp2 - kp0;
             var up = delta / math.max(math.length(delta), 1e-6f);
-            float rotation = 0.5f * Mathf.PI - math.atan2(delta.y, delta.x);
             centre += 0.5f * boxSize * up;
-            boxSize *= 2.6f;
+            float2 centreImage = Mul(m, centre);
+            _roi = new Roi
+            {
+                Centre = new Vector2(centreImage.x, centreImage.y),
+                Size = boxSize * 2.6f * scale,
+                Rotation = 0.5f * Mathf.PI - math.atan2(delta.y, delta.x),   // tensor space is y-down
+            };
+            return true;
+        }
 
-            var origin = new float2(0.5f * LandmarkerSize, 0.5f * LandmarkerSize);
-            float scale2 = boxSize / LandmarkerSize;
-            float2x3 m2 = Mul(m, Mul(Mul(Mul(Translation(centre), Scale(new float2(scale2, -scale2))), Rotation(rotation)), Translation(-origin)));
+        async Awaitable<bool> RunLandmarker(byte[] rgba, int width, int height)
+        {
+            float2x3 m2 = RoiTransform(_roi);
             SampleAffine(rgba, width, height, _landmarkerPixels, LandmarkerSize, m2);
             _landmarkerInput.Upload(_landmarkerPixels);
             _landmarker.Schedule(_landmarkerInput);
 
-            using var landmarks = await (_landmarker.PeekOutput("Identity") as Tensor<float>).ReadbackAndCloneAsync();
-            using var presence = await (_landmarker.PeekOutput("Identity_1") as Tensor<float>).ReadbackAndCloneAsync();
+            var landmarksRead = (_landmarker.PeekOutput("Identity") as Tensor<float>).ReadbackAndCloneAsync();
+            var presenceRead = (_landmarker.PeekOutput("Identity_1") as Tensor<float>).ReadbackAndCloneAsync();
+            using var landmarks = await landmarksRead;
+            using var presence = await presenceRead;
             float present = presence[0];
             if (present < 0f || present > 1f) present = 1f / (1f + Mathf.Exp(-present));
-            if (present < PresenceThreshold) return result;
+            LastPresence = present;
+            if (present < PresenceThreshold) return false;
 
             for (int i = 0; i < NumKeypoints; i++)
             {
                 float2 p = Mul(m2, new float2(landmarks[3 * i], landmarks[3 * i + 1]));
+                _yUp[i] = new Vector2(p.x, p.y);
                 _landmarks[i] = new Vector2(p.x, height - p.y);   // y-up pixel -> y-down pixel
             }
-            result.Found = true;
-            return result;
+            _roi = RoiFromLandmarks(_yUp);
+            return true;
+        }
+
+        /// <summary>Landmarker tensor (224², y-down) -> image pixel (y-up) for a crop.</summary>
+        static float2x3 RoiTransform(Roi roi)
+        {
+            var origin = new float2(0.5f * LandmarkerSize, 0.5f * LandmarkerSize);
+            float s = roi.Size / LandmarkerSize;
+            return Mul(Translation(new float2(roi.Centre.x, roi.Centre.y)), Mul(Mul(Scale(new float2(s, s)), Rotation(roi.Rotation)), Translation(-origin)));
+        }
+
+        /// <summary>
+        /// Next frame's crop from this frame's landmarks (image pixels, y-up), as MediaPipe's landmarks-to-ROI:
+        /// axis wrist -> middle-finger MCP, bounding box of the palm/finger-base points in that frame, square,
+        /// scaled x2 and shifted 10% toward the fingers.
+        /// </summary>
+        public static Roi RoiFromLandmarks(Vector2[] yUp)
+        {
+            Vector2 axis = yUp[9] - yUp[0];
+            Vector2 up = axis.sqrMagnitude > 1e-8f ? axis.normalized : Vector2.up;
+            var side = new Vector2(up.y, -up.x);
+            float uMin = float.MaxValue, uMax = float.MinValue, vMin = float.MaxValue, vMax = float.MinValue;
+            foreach (int i in RoiLandmarks)
+            {
+                Vector2 d = yUp[i] - yUp[0];
+                float u = Vector2.Dot(d, side), v = Vector2.Dot(d, up);
+                uMin = Mathf.Min(uMin, u); uMax = Mathf.Max(uMax, u);
+                vMin = Mathf.Min(vMin, v); vMax = Mathf.Max(vMax, v);
+            }
+            float size = Mathf.Max(uMax - uMin, vMax - vMin);
+            Vector2 centre = yUp[0] + side * (0.5f * (uMin + uMax)) + up * (0.5f * (vMin + vMax) + RoiShift * size);
+            return new Roi
+            {
+                Centre = centre,
+                Size = size * RoiScale,
+                Rotation = 0.5f * Mathf.PI + Mathf.Atan2(up.y, up.x),   // same angle as the detector path, in y-up space
+            };
         }
 
         /// <summary>Bilinear sample like Unity's ImageTransform.compute (outside the image = black, values 0..1).</summary>

@@ -62,6 +62,13 @@ Các điểm nằm trong `AR QR Codes/Spots` của MainScene. Trong Editor, mỗ
    - Không muốn dùng tay thì dùng joystick bên trái và nút **DỌN** (giữ) bên phải.
    - Nút **+ / −** hoặc dùng hai ngón tay trên màn hình để zoom. **Đặt lại map**, **Quét khu khác**.
    - **Cử chỉ tay: BẬT/TẮT** để bật hoặc tắt nhận diện tay. **Điểm khớp** để hiện 21 điểm khớp, dùng khi demo.
+   - Khi bật **Điểm khớp**, ô chẩn đoán hiện backend, chế độ `track`/`detect`, điểm lòng bàn tay, điểm "có tay", ms mỗi lượt và FPS. Nút **Lưu khung** lưu đúng ảnh mà model nhìn thấy vào `Android/data/com.nightshiftjanitor.ar/files/hand-frames/` (lấy về bằng `adb pull`) để làm dữ liệu test.
+
+Ghi chú kỹ thuật (đo trên Galaxy Tab S11, 19/11/2026):
+- Camera sau tối đa 30 fps. ARCore xuất texture 1920×1080 (16:9), nên màn hình 16:10 thấy khoảng 62°×42°. Map mặc định dài 0,4 m để vừa khung hình khi cầm cách bàn khoảng 45 cm.
+- Map được gắn vào `ARAnchor` trên mặt phẳng đã chạm, nên không bị trôi khi ARCore tự hiệu chỉnh.
+- Nhận diện tay chạy bằng backend CPU (Burst), không tranh GPU với việc vẽ AR. Ảnh CPU được chuyển với `MirrorX` (đảo thứ tự dòng thành bottom-up). Model chỉ chạy phát hiện lòng bàn tay khi chưa có tay; các lượt sau bám theo vùng tay của khung trước như MediaPipe.
+- Các khối tạo lúc chạy (chibi, vạch rác, vòng đặt map) dùng `Materials/ArPrimitive.mat` (URP Lit), vì material mặc định của `CreatePrimitive` không có trong bản build URP và sẽ hiện màu hồng. `AR/link.xml` giữ lại các class collider mà `CreatePrimitive` cần.
 
 ## Dựng lại từ editor (menu Night Shift > AR)
 

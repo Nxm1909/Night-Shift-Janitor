@@ -15,7 +15,7 @@ namespace NightShiftJanitor.AR
         float _markerHeight;
         float _clearTime = -1f;
 
-        public static ArTrash Create(Transform areaRoot, ArTrashPoint point, GameObject visualPrefab, float size)
+        public static ArTrash Create(Transform areaRoot, ArTrashPoint point, GameObject visualPrefab, float size, Material primitiveMaterial)
         {
             var go = new GameObject("Trash " + point.id);
             go.transform.SetParent(areaRoot, false);
@@ -23,11 +23,11 @@ namespace NightShiftJanitor.AR
             var trash = go.AddComponent<ArTrash>();
             trash.Point = point;
             trash._phase = Random.value * 6f;
-            trash.Build(visualPrefab, size);
+            trash.Build(visualPrefab, size, primitiveMaterial);
             return trash;
         }
 
-        void Build(GameObject visualPrefab, float size)
+        void Build(GameObject visualPrefab, float size, Material primitiveMaterial)
         {
             if (visualPrefab != null)
             {
@@ -45,29 +45,16 @@ namespace NightShiftJanitor.AR
             }
             else
             {
-                var bag = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(bag.GetComponent<Collider>());
-                bag.transform.SetParent(transform, false);
-                bag.transform.localScale = new Vector3(size, size * 0.8f, size);
-                bag.transform.localPosition = new Vector3(0, size * 0.4f, 0);
-                bag.GetComponent<Renderer>().material.color = new Color(0.1f, 0.1f, 0.1f);
-                _visual = bag.transform;
+                var bag = ArPrimitives.Create(PrimitiveType.Sphere, transform, primitiveMaterial, new Color(0.1f, 0.1f, 0.1f)).transform;
+                bag.localScale = new Vector3(size, size * 0.8f, size);
+                bag.localPosition = new Vector3(0, size * 0.4f, 0);
+                _visual = bag;
             }
-            var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(marker.GetComponent<Collider>());
+            // Bright base colour only: a runtime _EMISSION keyword can be stripped from the player's shader variants.
+            var marker = ArPrimitives.Create(PrimitiveType.Cylinder, transform, primitiveMaterial, new Color(0.2f, 1f, 0.55f));
             marker.name = "Marker";
-            marker.transform.SetParent(transform, false);
             marker.transform.localScale = new Vector3(size * 0.35f, size * 0.05f, size * 0.35f);
             _markerHeight = size * 1.6f;
-            var material = marker.GetComponent<Renderer>().material;
-            var glow = new Color(0.2f, 1f, 0.55f);
-            material.color = glow;
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", glow);
-            if (material.HasProperty("_EmissionColor"))
-            {
-                material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor", glow * 1.5f);
-            }
             _marker = marker.transform;
         }
 

@@ -18,13 +18,15 @@ namespace NightShiftJanitor.AR
         float _walkPhase;
         float _cleanPhase;
         Transform _root;
+        Material _material;
 
-        public static ChibiJanitor Create(Transform areaRoot, float height)
+        public static ChibiJanitor Create(Transform areaRoot, float height, Material material)
         {
             var go = new GameObject("Chibi Janitor");
             go.transform.SetParent(areaRoot, false);
             var chibi = go.AddComponent<ChibiJanitor>();
             chibi._root = areaRoot;
+            chibi._material = material;
             chibi.Height = height;
             chibi.Build();
             return chibi;
@@ -35,10 +37,10 @@ namespace NightShiftJanitor.AR
             float h = Height;
             _body = new GameObject("Body").transform;
             _body.SetParent(transform, false);
-            var uniform = Mat(new Color(0.16f, 0.36f, 0.62f));
-            var skin = Mat(new Color(1f, 0.82f, 0.68f));
-            var cap = Mat(new Color(0.95f, 0.75f, 0.15f));
-            var dark = Mat(new Color(0.15f, 0.15f, 0.18f));
+            var uniform = new Color(0.16f, 0.36f, 0.62f);
+            var skin = new Color(1f, 0.82f, 0.68f);
+            var cap = new Color(0.95f, 0.75f, 0.15f);
+            var dark = new Color(0.15f, 0.15f, 0.18f);
             Part(PrimitiveType.Capsule, _body, new Vector3(0, h * 0.27f, 0), new Vector3(h * 0.34f, h * 0.22f, h * 0.30f), uniform);
             Part(PrimitiveType.Sphere, _body, new Vector3(0, h * 0.68f, 0), Vector3.one * h * 0.46f, skin);   // big chibi head
             Part(PrimitiveType.Cylinder, _body, new Vector3(0, h * 0.89f, 0), new Vector3(h * 0.44f, h * 0.05f, h * 0.44f), cap);
@@ -48,23 +50,15 @@ namespace NightShiftJanitor.AR
             _broom = new GameObject("Broom").transform;
             _broom.SetParent(_body, false);
             _broom.localPosition = new Vector3(h * 0.22f, h * 0.3f, h * 0.08f);
-            Part(PrimitiveType.Cylinder, _broom, new Vector3(0, 0, 0), new Vector3(h * 0.04f, h * 0.32f, h * 0.04f), Mat(new Color(0.55f, 0.35f, 0.2f)));
+            Part(PrimitiveType.Cylinder, _broom, new Vector3(0, 0, 0), new Vector3(h * 0.04f, h * 0.32f, h * 0.04f), new Color(0.55f, 0.35f, 0.2f));
             Part(PrimitiveType.Cube, _broom, new Vector3(0, -h * 0.33f, 0), new Vector3(h * 0.2f, h * 0.08f, h * 0.06f), cap);
         }
 
-        // Colours only: primitives keep the render pipeline's default material, so nothing can be stripped from the build.
-        static Color Mat(Color color) => color;
-
-        static void Part(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Color color)
+        void Part(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Color color)
         {
-            var part = GameObject.CreatePrimitive(type);
-            Destroy(part.GetComponent<Collider>());
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = position;
-            part.transform.localScale = scale;
-            var material = part.GetComponent<Renderer>().material;
-            material.color = color;
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", color);
+            var part = ArPrimitives.Create(type, parent, _material, color).transform;
+            part.localPosition = position;
+            part.localScale = scale;
         }
 
         /// <param name="worldDirection">desired direction in world space, magnitude 0..1</param>

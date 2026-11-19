@@ -26,16 +26,20 @@ namespace NightShiftJanitor.AR
         [SerializeField] ArAreaCatalog catalog;
         [SerializeField] ARRaycastManager raycastManager;
         [SerializeField] ARPlaneManager planeManager;
+        [Tooltip("Optional: keeps the placed map attached to its plane as ARCore refines tracking.")]
+        [SerializeField] ARAnchorManager anchorManager;
         [SerializeField] ARCameraManager cameraManager;
         [SerializeField] Camera arCamera;
         [SerializeField] QrScanner scanner;
         [SerializeField] HandGestureTracker hands;
         [SerializeField] ArMinigameUI ui;
+        [Tooltip("URP material for runtime primitives (chibi, markers, reticle); CreatePrimitive's default is missing in the player.")]
+        [SerializeField] Material primitiveMaterial;
 
         [Header("Mini map")]
-        [Tooltip("Size of the area's longer side on the table, in metres.")]
-        [SerializeField, Range(0.2f, 2f)] float tableSize = 0.6f;
-        [SerializeField, Range(0.25f, 1f)] float minZoom = 0.4f;
+        [Tooltip("Size of the area's longer side on the table, in metres. Tab S11 shows ~0.55 x 0.34 m of table at 45 cm.")]
+        [SerializeField, Range(0.2f, 2f)] float tableSize = 0.4f;
+        [SerializeField, Range(0.1f, 1f)] float minZoom = 0.25f;
         [SerializeField, Range(1f, 5f)] float maxZoom = 3f;
         [Header("Cleaning")]
         [Tooltip("Reach of the janitor's broom, in map metres.")]
@@ -57,7 +61,9 @@ namespace NightShiftJanitor.AR
         bool _showLandmarks;
         float _lastPinchDistance;
         Pose _pendingPose;
+        TrackableId _pendingPlane;
         bool _poseValid;
+        float _fps;
         GameObject _reticle;
         int _gestureCleans;
         int _buttonCleans;
@@ -76,13 +82,43 @@ namespace NightShiftJanitor.AR
             ui.PlayAgain += EnterScanning;
             ui.ToggleHands += () => { _handsOn = !_handsOn; ApplyHandsEnabled(); };
             ui.ToggleDebug += () => _showLandmarks = !_showLandmarks;
+            ui.SaveFrame += () =>
+            {
+                string path = hands.SaveDebugFrame();
+                ui.SetHint(path != null ? "Đã lưu khung: " + System.IO.Path.GetFileName(path) : "Chưa có khung hình để lưu");
+            };
             scanner.Scanned += OnScanned;
-            _reticle = MakeReticle();
+            _reticle = MakeReticle(primitiveMaterial);
         }
 
-        void Start() => EnterScanning();
+        void Start()
+        {
+            if (cameraManager != null) cameraManager.frameReceived += LogCameraConfigurations;
+            EnterScanning();
+        }
 
-        void OnDestroy() => StopSync();
+        /// <summary>Lists what ARCore offers on this device (CPU image size / fps) once the camera runs, so camera choices are evidence-based.</summary>
+        void LogCameraConfigurations(ARCameraFrameEventArgs _)
+        {
+            cameraManager.frameReceived -= LogCameraConfigurations;
+            try
+            {
+                using var configurations = cameraManager.GetConfigurations(Unity.Collections.Allocator.Temp);
+                var current = cameraManager.currentConfiguration;
+                foreach (var configuration in configurations)
+                    Debug.Log($"[AR] camera config {configuration}{(current.HasValue && current.Value == configuration ? " (current)" : "")}");
+            }
+            catch (System.Exception e)
+            {
+                Debug.Log("[AR] camera configs unavailable: " + e.Message);
+            }
+        }
+
+        void OnDestroy()
+        {
+            StopSync();
+            if (cameraManager != null) cameraManager.frameReceived -= LogCameraConfigurations;
+        }
 
         // ── phases ─────────────────────────────────────────────────────────────
 
@@ -157,13 +193,13 @@ namespace NightShiftJanitor.AR
             ui.SetHint("Đưa camera quét mặt bàn, rồi chạm vào màn hình để đặt map");
         }
 
-        void Place(Pose pose)
+        void Place(Pose pose, TrackableId plane)
         {
-            _anchor = new GameObject("AR Area Anchor").transform;
-            _anchor.SetPositionAndRotation(pose.position, Quaternion.identity);
             // the map's +Z points away from the player
-            Vector3 forward = Vector3.ProjectOnPlane(arCamera.transform.forward, Vector3.up);
-            if (forward.sqrMagnitude > 1e-4f) _anchor.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+            var rotation = Quaternion.identity;
+            Vector3 forward = Vector3.ProjectOnPlane(arCamera.transform.forward + arCamera.transform.up, Vector3.up);
+            if (forward.sqrMagnitude > 1e-4f) rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+            _anchor = CreateAnchor(new Pose(pose.position, rotation), plane);
 
             float longest = Mathf.Max(_area.walkableSize.x, _area.walkableSize.y, 1f);
             _baseScale = tableSize / longest;
@@ -174,7 +210,7 @@ namespace NightShiftJanitor.AR
             Instantiate(_area.prefab, _mapRoot, false);
 
             float chibiHeight = Mathf.Max(2.5f, longest / 18f);
-            _chibi = ChibiJanitor.Create(_mapRoot, chibiHeight);
+            _chibi = ChibiJanitor.Create(_mapRoot, chibiHeight, primitiveMaterial);
             _chibi.transform.localPosition = _area.janitorStart;
             _chibi.Speed = Mathf.Max(6f, longest / 7f);
             var half = _area.walkableSize * 0.5f;
@@ -183,7 +219,7 @@ namespace NightShiftJanitor.AR
             _removedByPc = 0;
             foreach (var point in _area.trash)
                 if (_sync != null && _sync.Hidden.Contains(point.id)) _removedByPc++;
-                else _trash.Add(ArTrash.Create(_mapRoot, point, point.visual != null ? point.visual : catalog.defaultTrashVisual, chibiHeight * 0.45f));
+                else _trash.Add(ArTrash.Create(_mapRoot, point, point.visual != null ? point.visual : catalog.defaultTrashVisual, chibiHeight * 0.45f, primitiveMaterial));
             _cleared = 0;
             _gestureCleans = _buttonCleans = 0;
             _startTime = Time.time;
@@ -192,6 +228,30 @@ namespace NightShiftJanitor.AR
             SetPlanesVisible(false);
             ApplyHandsEnabled();
             ui.SetMode(scanning: false, playing: true, result: false);
+        }
+
+        /// <summary>
+        /// Map root that follows ARCore's refinements: an ARAnchor attached to the plane that was hit, so the map
+        /// does not drift as tracking improves (AR Foundation anchors guide). Plain transform if anchoring fails.
+        /// The yaw lives on a child because a plane anchor keeps the plane's own orientation.
+        /// </summary>
+        Transform CreateAnchor(Pose pose, TrackableId planeId)
+        {
+            ARAnchor anchor = null;
+            var plane = planeManager != null ? planeManager.GetPlane(planeId) : null;
+            if (anchorManager != null && anchorManager.enabled && anchorManager.subsystem != null && plane != null)
+            {
+                try { anchor = anchorManager.AttachAnchor(plane, new Pose(pose.position, plane.transform.rotation)); }
+                catch (System.Exception e) { Debug.LogWarning("[AR] anchor not attached: " + e.Message); }
+            }
+            var root = new GameObject("AR Area Root").transform;
+            if (anchor != null)
+            {
+                root.SetParent(anchor.transform, false);
+                root.SetPositionAndRotation(pose.position, pose.rotation);
+            }
+            else root.SetPositionAndRotation(pose.position, pose.rotation);
+            return root;
         }
 
         void Finish()
@@ -211,7 +271,13 @@ namespace NightShiftJanitor.AR
 
         void ClearMap(bool keepArea)
         {
-            if (_anchor != null) Destroy(_anchor.gameObject);
+            if (_anchor != null)
+            {
+                var anchor = _anchor.GetComponentInParent<ARAnchor>();
+                Destroy(_anchor.gameObject);   // the map disappears now; the anchor is removed from ARCore below
+                bool removed = anchor != null && anchorManager != null && anchorManager.enabled && anchorManager.TryRemoveAnchor(anchor);
+                if (anchor != null && !removed) Destroy(anchor.gameObject);
+            }
             _anchor = null;
             _mapRoot = null;
             _chibi = null;
@@ -240,9 +306,10 @@ namespace NightShiftJanitor.AR
             if (_poseValid)
             {
                 _pendingPose = _hits[0].pose;
+                _pendingPlane = _hits[0].trackableId;
                 _reticle.transform.position = _pendingPose.position;
             }
-            if (_poseValid && TappedThisFrame()) Place(_pendingPose);
+            if (_poseValid && TappedThisFrame()) Place(_pendingPose, _pendingPlane);
         }
 
         void UpdatePlaying()
@@ -258,12 +325,13 @@ namespace NightShiftJanitor.AR
                 ui.SetGesture(GestureText(state) + $"\n{hands.InferenceMilliseconds:0} ms", hands.LastProbabilities);
                 ui.SetLandmarks(_showLandmarks && hands.HandFound, hands.NormalisedLandmarks);
             }
+            _fps = Mathf.Lerp(_fps <= 0f ? 30f : _fps, 1f / Mathf.Max(Time.unscaledDeltaTime, 1e-4f), 0.05f);
+            ui.SetDebug(_showLandmarks, $"{hands.DebugLine}\n{hands.InferenceMilliseconds:0} ms/lượt · {_fps:0} FPS");
             bool buttonClean = ui.CleanButton.Held;
             bool cleaning = gestureClean || buttonClean;
 
-            // camera-relative movement on the table
-            Vector3 right = Vector3.ProjectOnPlane(arCamera.transform.right, _anchor.up).normalized;
-            Vector3 forward = Vector3.ProjectOnPlane(arCamera.transform.forward, _anchor.up).normalized;
+            // screen-relative movement on the table
+            var (right, forward) = TableAxes(arCamera.transform, _anchor.up);
             if (!cleaning) _chibi.Move(right * stick.x + forward * stick.y, dt);
             else _chibi.Move(Vector3.zero, dt);
             _chibi.PlayClean(cleaning, dt);
@@ -297,6 +365,18 @@ namespace NightShiftJanitor.AR
             // Online, every spot may already be gone on the PC: the area is clean as soon as the state says so.
             bool allGone = _cleared >= _trash.Count && (_trash.Count > 0 || (_sync != null && _sync.HasState));
             if (allGone) Finish();
+        }
+
+        /// <summary>
+        /// Table directions that match "screen right" and "screen up". camera.forward alone collapses when the
+        /// device looks straight down; forward + up keeps the same horizontal heading from level to top-down.
+        /// </summary>
+        public static (Vector3 right, Vector3 forward) TableAxes(Transform camera, Vector3 tableUp)
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(camera.forward + camera.up, tableUp);
+            if (forward.sqrMagnitude < 1e-6f) forward = Vector3.ProjectOnPlane(camera.up, tableUp);
+            forward.Normalize();
+            return (Vector3.Cross(tableUp, forward).normalized, forward);
         }
 
         ArTrash Nearest()
@@ -412,16 +492,11 @@ namespace NightShiftJanitor.AR
 #endif
         }
 
-        static GameObject MakeReticle()
+        static GameObject MakeReticle(Material material)
         {
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var ring = ArPrimitives.Create(PrimitiveType.Cylinder, null, material, new Color(0.2f, 1f, 0.55f, 1f));
             ring.name = "Placement Reticle";
-            Destroy(ring.GetComponent<Collider>());
             ring.transform.localScale = new Vector3(0.12f, 0.002f, 0.12f);
-            var material = ring.GetComponent<Renderer>().material;
-            var colour = new Color(0.2f, 1f, 0.55f, 1f);
-            material.color = colour;
-            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", colour);
             ring.SetActive(false);
             return ring;
         }

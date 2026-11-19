@@ -532,13 +532,15 @@ MonoBehaviour:
   catalog: {fileID: 11400000, guid: 6eea6e0f1ecc55743aa8479e59de729f, type: 2}
   raycastManager: {fileID: 1754872165}
   planeManager: {fileID: 1754872164}
+  anchorManager: {fileID: 1754872167}
   cameraManager: {fileID: 520875151}
   arCamera: {fileID: 520875146}
   scanner: {fileID: 750543841}
   hands: {fileID: 750543840}
   ui: {fileID: 8773832}
-  tableSize: 0.6
-  minZoom: 0.4
+  primitiveMaterial: {fileID: 2100000, guid: 2658d0b9df02411fa7f107cb53af70af, type: 2}
+  tableSize: 0.4
+  minZoom: 0.25
   maxZoom: 3
   cleanReach: 3
   cleanSeconds: 1
@@ -772,6 +774,7 @@ GameObject:
   - component: {fileID: 1754872166}
   - component: {fileID: 1754872164}
   - component: {fileID: 1754872165}
+  - component: {fileID: 1754872167}
   m_Layer: 0
   m_Name: XR Origin
   m_TagString: Untagged
@@ -828,6 +831,22 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_RaycastPrefab: {fileID: 0}
+--- !u!114 &1754872167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754872162}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728ad7fae8e460a4ba41265c7308d757, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.XR.ARFoundation::UnityEngine.XR.ARFoundation.ARAnchorManager
+  <trackablesChanged>k__BackingField:
+    m_PersistentCalls:
+      m_Calls: []
+  m_AnchorPrefab: {fileID: 0}
 --- !u!114 &1754872166
 MonoBehaviour:
   m_ObjectHideFlags: 0

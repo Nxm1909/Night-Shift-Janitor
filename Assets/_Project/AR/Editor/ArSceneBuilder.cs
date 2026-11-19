@@ -32,6 +32,7 @@ namespace NightShiftJanitor.AR.EditorTools
         public const string ScenePath = "Assets/_Project/AR/Scenes/ARMinigame.unity";
         const string Models = "Assets/_Project/AR/Models/";
         const string PlanePrefabPath = "Assets/_Project/AR/Scenes/AR Plane.prefab";
+        const string PrimitiveMaterialPath = "Assets/_Project/AR/Materials/ArPrimitive.mat";
         const string MobileRenderer = "Assets/Settings/Mobile_Renderer.asset";
         public const string AndroidIdentifier = "com.nightshiftjanitor.ar";
 
@@ -70,6 +71,8 @@ namespace NightShiftJanitor.AR.EditorTools
                 planeManager.requestedDetectionMode = PlaneDetectionMode.Horizontal;
                 planeManager.planePrefab = PlanePrefab();
                 if (origin.gameObject.GetComponent<ARRaycastManager>() == null) origin.gameObject.AddComponent<ARRaycastManager>();
+                if (!origin.gameObject.TryGetComponent<ARAnchorManager>(out var anchorManager))
+                    anchorManager = origin.gameObject.AddComponent<ARAnchorManager>();
 
                 var light = new GameObject("Directional Light").AddComponent<Light>();
                 light.type = LightType.Directional;
@@ -100,6 +103,8 @@ namespace NightShiftJanitor.AR.EditorTools
                 Set(controller, "catalog", Load<ArAreaCatalog>(ArAreaBaker.CatalogPath));
                 Set(controller, "raycastManager", origin.GetComponent<ARRaycastManager>());
                 Set(controller, "planeManager", planeManager);
+                Set(controller, "anchorManager", anchorManager);
+                Set(controller, "primitiveMaterial", Load<Material>(PrimitiveMaterialPath));
                 Set(controller, "cameraManager", cameraManager);
                 Set(controller, "arCamera", camera);
                 Set(controller, "scanner", scanner);
