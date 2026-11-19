@@ -118,7 +118,14 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
 
             float hour = shift.CurrentGameHour;
-            if (_escalation == HuntEscalation.Calm && hour >= snatcherSpawnHour && Time.time >= _nextSnatcherAttempt)
+            // Settings > Controls can turn the Snatcher off, also mid-shift from the pause menu.
+            bool snatcherAllowed = GameplayOptions.SnatcherEnabled;
+            if (!snatcherAllowed && IsSnatcherHunting)
+            {
+                snatcherEncounter.StopHunt();
+                SetThreatHud(MissionHUD.ThreatStage.TheThing);
+            }
+            if (snatcherAllowed && _escalation == HuntEscalation.Calm && hour >= snatcherSpawnHour && Time.time >= _nextSnatcherAttempt)
                 TrySpawnSnatcher();
             if (_escalation != HuntEscalation.Rage && hour >= rageHour) BeginRage();
             return false;

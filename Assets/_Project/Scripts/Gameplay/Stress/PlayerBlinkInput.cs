@@ -180,7 +180,15 @@ public sealed class PlayerBlinkInput : MonoBehaviour
         _running = true;
         _thread = new Thread(ReceiveLoop) { IsBackground = true, Name = "PlayerBlinkInput UDP" };
         _thread.Start();
+        NightShiftJanitor.Gameplay.GameplayOptions.Changed += OnGameplayOptionsChanged;
         BlinkBridgeLauncher.Start();   // listener first, so the detector's first packets are not lost
+    }
+
+    /// <summary>Settings > Controls > webcam eye detection: start or stop the detector right away.</summary>
+    void OnGameplayOptionsChanged()
+    {
+        if (!NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled) BlinkBridgeLauncher.Stop();
+        else if (_running) BlinkBridgeLauncher.Start();
     }
 
     void ReceiveLoop()
@@ -216,7 +224,8 @@ public sealed class PlayerBlinkInput : MonoBehaviour
         }
 
         double age = packet == null ? double.MaxValue : (Stopwatch.GetTimestamp() - timestamp) / (double)Stopwatch.Frequency;
-        _connected = age < StaleSeconds;
+        // Turned off in Settings: ignore late packets so only the B key closes the eyes.
+        _connected = age < StaleSeconds && NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled;
         _face = _connected && packet.face;
         _probability = _connected ? packet.p : 0f;
         if (packet != null) { _blinks = packet.blinks; _backend = packet.backend; }
@@ -247,6 +256,7 @@ public sealed class PlayerBlinkInput : MonoBehaviour
 
     void Shutdown()
     {
+        NightShiftJanitor.Gameplay.GameplayOptions.Changed -= OnGameplayOptionsChanged;
         BlinkBridgeLauncher.Stop();
         _running = false;
         _udp?.Close();

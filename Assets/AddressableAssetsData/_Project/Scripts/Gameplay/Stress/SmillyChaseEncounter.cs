@@ -1319,9 +1319,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_hidingDoor == door)
                 return GameLocalization.Pair("[E] Ra ngoài\n[A/D] Hé cửa trái/phải\n[S] Lùi vào trong lớp",
                     "[E] Leave classroom\n[A/D] Peek left/right\n[S] Step back into the room");
-            // Before the blackout these are ordinary classroom doors: open both leaves and leave them open.
+            // Before the blackout these are ordinary classroom doors: [E] opens both leaves, [E] again closes them.
             if (!HasBlackoutThisShift)
-                return door.IsOpen || door.IsOpening ? string.Empty : GameLocalization.Pair("[E] Kéo mở cửa lớp", "[E] Pull classroom door open");
+                return door.IsOpening ? string.Empty
+                    : door.IsOpen ? GameLocalization.Pair("[E] Đóng cửa lớp", "[E] Close classroom door")
+                    : GameLocalization.Pair("[E] Kéo mở cửa lớp", "[E] Pull classroom door open");
             bool hunting = IsActive && shift.CurrentGameHour >= huntStartHour;
             if (door.IsInside(PlayerTarget))
             {
@@ -1342,7 +1344,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (interactor != player.gameObject || string.IsNullOrEmpty(ClassroomDoorPrompt(door))) return;
             if (!HasBlackoutThisShift)
             {
-                StartCoroutine(door.OpenBoth());
+                // Player-driven: a cart or the player in the swing is pushed aside; pinned against a wall, the door stops.
+                StartCoroutine(door.IsOpen ? door.SwingBoth(false, 0.55f, shovePlayer: true)
+                    : door.SwingBoth(true, 0.65f, shovePlayer: true));
                 return;
             }
             Vector3 target = PlayerTarget;
