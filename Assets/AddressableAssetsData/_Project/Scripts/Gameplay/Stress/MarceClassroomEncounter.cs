@@ -612,12 +612,14 @@ namespace NightShiftJanitor.Gameplay.Stress
                     return false;
             }
 
-            // Marce stands where she appears. During the floor sweep she can call from a nearby
-            // doorway or around a corner, so she does not need the player's current NavMesh island.
+            // Keep off-screen spawns in sight once the player turns around. An open classroom
+            // doorway can pass this check, while a wall or a closed door blocks it.
             if (aroundPlayer)
             {
                 if (Mathf.Abs(floor.y - playerFeet.y) > 0.6f ||
-                    offset.sqrMagnitude > Mathf.Pow(minimumSpawnDistance + 7f, 2f)) return false;
+                    offset.sqrMagnitude > Mathf.Pow(minimumSpawnDistance + 7f, 2f) ||
+                    Physics.Linecast(playerFeet + Vector3.up * 1.45f, floor + Vector3.up * (SpawnHeightPerScale * modelScale * 0.6f),
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
                 ground = floor;
                 return true;
             }

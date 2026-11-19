@@ -89,6 +89,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Invoke(marce, "RefuseVisit");
             Assert.That(run.marceRageUnlocked, Is.True);
             Assert.That(run.marceDeclinedVisits, Is.EqualTo(2));
+            cart.Interact(inventory.gameObject);
+            Assert.That(cart.IsPushing, Is.True);
+            Invoke(marce, "ScheduleNextVisit", 0f);
+            yield return null;
+            Assert.That(marce.IsTheftBlackoutActive, Is.False);
+            cart.Release();
+            PlaceCart(cart, CartStart);
+            inventory.transform.rotation = Quaternion.identity;
             Invoke(marce, "ScheduleNextVisit", 0f);
             yield return null;
 
@@ -106,9 +114,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return WaitForGameSeconds(4.1f);
 
             var clue = (GameObject)Get(marce, "_theftClue");
-            Bounds lid = cart.GetComponentInChildren<TrashBinInteractable>().GetComponent<Collider>().bounds;
-            Assert.That(clue.transform.position.y, Is.EqualTo(lid.max.y + 0.04f).Within(0.01f));
-            PlacePlayer(inventory, new Vector3(lid.center.x - 1.5f, CartStart.y, lid.center.z));
+            Bounds bin = cart.GetComponentInChildren<TrashBinInteractable>().GetComponent<Collider>().bounds;
+            Assert.That(clue.transform.position.y, Is.LessThan(bin.center.y));
+            Assert.That(Physics.Raycast(clue.transform.position + Vector3.up * 0.1f, Vector3.down, out var deck, 0.3f), Is.True);
+            Assert.That(deck.transform.IsChildOf(cart.transform), Is.True);
+            PlacePlayer(inventory, new Vector3(clue.transform.position.x - 1.5f, CartStart.y, clue.transform.position.z));
             Assert.That(marce.InteractionPrompt, Is.Not.Empty);
             marce.Interact(inventory.gameObject);
             Assert.That(marce.CaptureSaveData("test").theftClueFound, Is.True);
@@ -164,6 +174,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 Assert.That(inventory.ContainsItem(slot.Item), Is.True);
             }
             var bin = cart.GetComponentInChildren<TrashBinInteractable>();
+            inventory.transform.rotation = Quaternion.identity;
             run.marceDeclinedVisits = 2;
             run.marceRageUnlocked = true;
             Invoke(marce, "ScheduleNextVisit", 0f);

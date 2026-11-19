@@ -60,7 +60,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool TryStartTheft()
         {
             var inventory = InventorySystem.Instance;
-            if (inventory == null || deskBear == null || rageMarce == null ||
+            if (inventory == null || deskBear == null || rageMarce == null || PushableCart.Active != null ||
                 blackoutEncounter == null || !blackoutEncounter.PlayerOnHuntFloor)
                 return false;
 
@@ -79,22 +79,37 @@ namespace NightShiftJanitor.Gameplay.Stress
                 {
                     var item = slots[(first + i) % slots.Length].Item;
                     if (inventory.ContainsItem(item)) continue;
-                    oldTool = Array.Find(pickups, pickup => pickup.ItemData == item && pickup.PersistenceRoot.activeInHierarchy);
+                    oldTool = Array.Find(pickups, pickup => pickup.ItemData == item && pickup.PersistenceRoot.activeInHierarchy &&
+                        !CanSeeTheftTarget(inventory, pickup.GetComponentInChildren<Renderer>()?.bounds.center ?? pickup.transform.position,
+                            pickup.PersistenceRoot.transform));
                 }
 
                 if (oldTool == null || oldTool.ItemData.WorldPrefab == null) return false;
             }
+            else if (CanSeeTheftTarget(inventory, theftCart.BodyCenter, theftCart.transform)) return false;
 
             int firstRoom = UnityEngine.Random.Range(0, theftRooms.Length);
             for (int i = 0; i < theftRooms.Length; i++)
             {
                 int index = (firstRoom + i) % theftRooms.Length;
                 var room = theftRooms[index];
-                if (room.Contains(inventory.transform.position) ||
-                    (takeCart && room.Contains(theftCart.BodyCenter))) continue;
+                if (room.Contains(inventory.transform.position) || room.Contains(theftCart.BodyCenter) ||
+                    (oldTool != null && room.Contains(oldTool.transform.position))) continue;
                 return StartTheftInRoom(index, oldTool);
             }
             return false;
+        }
+
+        private static bool CanSeeTheftTarget(InventorySystem inventory, Vector3 target, Transform targetRoot)
+        {
+            var camera = inventory.GetComponentInChildren<Camera>();
+            if (camera == null) return false;
+            Vector3 view = camera.WorldToViewportPoint(target);
+            if (view.z <= 0f || view.x < -0.05f || view.x > 1.05f || view.y < -0.05f || view.y > 1.05f)
+                return false;
+            return !Physics.Linecast(camera.transform.position, target, out var hit,
+                       Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ||
+                   hit.transform.IsChildOf(targetRoot);
         }
 
         private bool StartTheftInRoom(int roomIndex, WorldItemPickup oldTool)
@@ -154,13 +169,17 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Vector3 ClueOnCart()
         {
             if (_theftBin == null) _theftBin = theftCart.GetComponentInChildren<TrashBinInteractable>(true);
-            if (_theftBin != null && _theftBin.TryGetComponent(out Collider bin))
-            {
-                Bounds top = bin.bounds;
-                return new Vector3(top.center.x, top.max.y + 0.04f, top.center.z);
-            }
-            return theftCart.BodyCenter + Vector3.up * 0.7f;
+            Vector3 center = theftCart.BodyCenter;
+            if (_theftBin != null)
+                center += Vector3.ProjectOnPlane(center - _theftBin.transform.position, Vector3.up).normalized * 0.23f;
+            if (Physics.Raycast(center + Vector3.up * 0.35f, Vector3.down, out var deck, 0.9f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                deck.transform.IsChildOf(theftCart.transform))
+                return deck.point + Vector3.up * 0.02f;
+            return center + Vector3.up * 0.08f;
         }
+
+        private Quaternion ClueCartYaw => Quaternion.Euler(0f, theftCart.transform.eulerAngles.y, 0f);
 
         private IEnumerator FlashTheftLights()
         {
@@ -218,7 +237,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             _theftClue = new GameObject("Humbie - Missing Equipment") { layer = LayerMask.NameToLayer("Interactable") };
             _theftClue.transform.SetParent(transform, worldPositionStays: true);
-            _theftClue.transform.position = _theftCluePosition;
+            _theftClue.transform.SetPositionAndRotation(_theftCluePosition, Quaternion.identity);
             var visual = Instantiate(deskBear, _theftCluePosition, Quaternion.Euler(90f, 0f, 0f), _theftClue.transform);
             foreach (var body in visual.GetComponentsInChildren<Rigidbody>(true))
             {
@@ -236,6 +255,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             hitbox.isTrigger = true;
             hitbox.center = Vector3.up * (bounds.size.y * 0.5f);
             hitbox.size = bounds.size + Vector3.one * 0.15f;
+            if (!CartStolen) _theftClue.transform.rotation = ClueCartYaw;
         }
 
         private void UpdateTheft()
@@ -246,7 +266,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!CartStolen && _theftClue != null)
             {
                 _theftCluePosition = ClueOnCart();
-                _theftClue.transform.position = _theftCluePosition;
+                _theftClue.transform.SetPositionAndRotation(_theftCluePosition, ClueCartYaw);
             }
             SetMissingToolsObjective(_theftClueFound);
             if (_theftBlackout != null || _conversation != null) return;

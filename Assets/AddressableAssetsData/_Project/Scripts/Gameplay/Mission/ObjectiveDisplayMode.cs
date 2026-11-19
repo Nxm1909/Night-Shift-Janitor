@@ -2,5 +2,6 @@ public enum ObjectiveDisplayMode
 {
     Count,
     Percentage,
-    CompletedOnly
+    CompletedOnly,
+    Remaining
 }

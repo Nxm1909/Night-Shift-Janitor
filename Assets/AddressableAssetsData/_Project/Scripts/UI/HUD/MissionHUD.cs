@@ -324,6 +324,10 @@ namespace NightShiftJanitor.UI
                 case ObjectiveDisplayMode.Percentage:
                     progress = $" {state.CurrentProgress / Mathf.Max(1, definition.TargetAmount) * 100f:0}%";
                     break;
+                case ObjectiveDisplayMode.Remaining:
+                    float remaining = Mathf.Max(0, definition.TargetAmount - state.CurrentProgress);
+                    progress = NightShiftJanitor.Localization.GameLocalization.Pair($" (còn {remaining:0})", $" ({remaining:0} left)");
+                    break;
             }
 
             objectiveText.text = definition.LocalizedDescription + progress;

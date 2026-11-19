@@ -16,7 +16,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
     public sealed class SmillyChaseSceneTests
     {
         [UnityTest]
-        public IEnumerator EndOfShiftCountsAllFloorSwitchesAndPreservesAlreadyOffLights()
+        public IEnumerator EndOfShiftChecksClassroomsBeforeHighlightingCommonAreaSwitches()
         {
             UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
@@ -38,7 +38,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var randomized = (List<LightSwitchInteract>)Get(chase, "_randomizedClassroomLights");
             Assert.That(floor.Count, Is.GreaterThan(7));
             Assert.That(randomized.Count, Is.GreaterThanOrEqualTo(5));
-            Assert.That(randomized.Any(item => item.SwitchOn), Is.True);
+            Assert.That(randomized.Count(item => item.SwitchOn), Is.InRange(1, 2));
             Assert.That(randomized.Any(item => !item.SwitchOn), Is.True);
             var northB = ((LightSwitchInteract[])Get(chase, "requiredLights"))[0];
             Assert.That(randomized.Contains(northB), Is.False);
@@ -52,19 +52,36 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var mission = (MissionSystem)Get(chase, "mission");
             mission.AcceptMission();
             var lights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
+            var commonLights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffCommonAreaLights);
+            var classrooms = (LightSwitchInteract[])Get(chase, "classroomSweepSwitches");
+            var commonAreas = (LightSwitchInteract[])Get(chase, "commonAreaSweepSwitches");
+            var outlines = (Dictionary<LightSwitchInteract, List<MeshRenderer>>)Get(chase, "_sweepSwitchOutlines");
+            Assert.That(classrooms.Any(item => item.name.Contains("East") || item.name.Contains("Lab") ||
+                item.name.Contains("Computer")), Is.False);
             Assert.That(mission.IsObjectiveVisible(lights), Is.False);
             yield return null;
-            int alreadyOff = floor.Count(item => !item.SwitchOn);
+            int alreadyOff = classrooms.Count(item => !item.SwitchOn);
             Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
-            Assert.That(lights.Defintion.TargetAmount, Is.EqualTo(floor.Count));
+            Assert.That(lights.Defintion.TargetAmount, Is.EqualTo(classrooms.Length));
+            Assert.That(lights.Defintion.displayMode, Is.EqualTo(ObjectiveDisplayMode.Remaining));
+            var oldSave = new GameplayMissionSaveData();
+            mission.CaptureSaveData(oldSave);
+            oldSave.objectives.RemoveAll(item => item.objectiveId == (int)ObjectiveId.TurnOffCommonAreaLights);
+            oldSave.objectives.Single(item => item.objectiveId == (int)ObjectiveId.TurnOffLights).progress =
+                floor.Count - 1;
+            Assert.That(mission.RestoreSaveData(oldSave), Is.True);
+            yield return null;
+            Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
 
             foreach (var task in mission.ObjectiveStates)
             {
-                if (task == lights) continue;
+                if (task == lights || task == commonLights) continue;
                 MissionEvents.ActivateObjective(task.Defintion.ObjectiveId);
                 MissionEvents.ReportProgress(task.Defintion.ObjectiveId, task.Defintion.TargetAmount);
             }
             Assert.That(mission.IsObjectiveVisible(lights), Is.True);
+            Assert.That(mission.IsObjectiveVisible(commonLights), Is.False);
+            Assert.That(outlines.Values.SelectMany(item => item).Any(item => item.enabled), Is.False);
             Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
 
             var marce = Object.FindAnyObjectByType<MarceClassroomEncounter>();
@@ -111,12 +128,17 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             for (int i = 0; i < 20 && !smilly.IsLightScareActive; i++) yield return null;
             Assert.That(smilly.IsLightScareActive, Is.True, "Smilly rushes in a dark room during the final sweep.");
 
-            foreach (var light in floor) light.SetLights(false);
+            foreach (var light in classrooms) light.SetLights(false);
+            yield return null;
+            Assert.That(mission.IsObjectiveVisible(commonLights), Is.True);
+            var lastSwitch = commonAreas.First(item => item.SwitchOn);
+            Assert.That(outlines[lastSwitch].Any(item => item.enabled), Is.True);
+            foreach (var light in commonAreas) light.SetLights(false);
             yield return null;
             Assert.That(mission.AreAllObjectivesCompleted, Is.True);
-            floor[0].SetLights(true);
+            lastSwitch.SetLights(true);
             yield return null;
-            Assert.That(lights.CurrentProgress, Is.EqualTo(floor.Count - 1));
+            Assert.That(commonLights.CurrentProgress, Is.EqualTo(commonAreas.Length - 1));
             Assert.That(mission.AreAllObjectivesCompleted, Is.False);
         }
 

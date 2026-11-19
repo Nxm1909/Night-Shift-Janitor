@@ -38,6 +38,7 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Material snatcherMaterial;
         [SerializeField] private Vector3 snatcherDoorPosition = new Vector3(-574.98f, 5.9f, 3.75f);
         [SerializeField, Min(0.1f)] private float snatcherScale = 3.1f;
+        [SerializeField] private float snatcherDoorYaw;
         [SerializeField] private string snatcherPose = "WA_Pose_01_Lurk";
 
         [Header("Smilly ceiling reveal")]
@@ -45,8 +46,7 @@ namespace NightShiftJanitor.UI
         [SerializeField] private RuntimeAnimatorController smillyAnimator;
         [SerializeField] private string smillyState = "ArmatureAction";
         [SerializeField] private Vector3 smillyCeilingEuler = new Vector3(3.62f, 180f, 180f);
-        [SerializeField] private Vector2 smillyCeilingViewport = new Vector2(0.75f, 0.86f);
-        [SerializeField, Min(0.1f)] private float smillyCeilingDepth = 5.5f;
+        [SerializeField] private Vector3 smillyCameraPosition = new Vector3(-0.658f, 2.402f, 3.189f);
         [SerializeField, Min(0.1f)] private float smillyCeilingScale = 1.5f;
 
         [Header("Marce floor reveal")]
@@ -60,9 +60,6 @@ namespace NightShiftJanitor.UI
         private readonly List<LightState> _lights = new List<LightState>();
         private readonly List<Renderer> _actorRenderers = new List<Renderer>();
         private GameObject _actorRoot;
-        private GameObject _actorInstance;
-        private bool _smillyCeilingActive;
-        private float _smillyCeilingY;
         private Coroutine _routine;
         private Coroutine _actorRoutine;
         private float _lastRevealTime = float.NegativeInfinity;
@@ -258,6 +255,8 @@ namespace NightShiftJanitor.UI
                         * _actorRoot.transform.rotation;
                 break;
             }
+            _actorRoot.transform.rotation = Quaternion.AngleAxis(snatcherDoorYaw, Vector3.up)
+                * _actorRoot.transform.rotation;
             if (head != null)
                 _actorRoot.transform.position += Vector3.ProjectOnPlane(snatcherDoorPosition - head.position, Vector3.up);
             if (!GroundActor()) { ClearActor(); return; }
@@ -271,20 +270,10 @@ namespace NightShiftJanitor.UI
             GameObject actor = CreateActorVisual(smillyVisual);
             if (actor == null) return;
 
-            Vector3 euler = new Vector3(smillyCeilingEuler.x, smillyCeilingEuler.y + Random.Range(-8f, 8f), smillyCeilingEuler.z);
-            PlaceActorEuler(smillyCeilingViewport, smillyCeilingDepth, smillyCeilingScale, euler);
+            _actorRoot.transform.localPosition = smillyCameraPosition;
+            _actorRoot.transform.localRotation = Quaternion.Euler(smillyCeilingEuler);
+            _actorRoot.transform.localScale = Vector3.one * smillyCeilingScale;
             ConfigureAnimator(actor, smillyAnimator, smillyState, true, Random.Range(0.55f, 0.9f), Random.value);
-            FaceActorTowardCamera(Quaternion.Euler(smillyCeilingEuler));
-            FaceSmillyHeadTowardCamera();
-            Vector3 ceilingOrigin = _actorRoot.transform.position;
-            ceilingOrigin.y = menuCamera.transform.position.y;
-            if (Physics.Raycast(ceilingOrigin, Vector3.up, out RaycastHit ceiling, 15f, ~0, QueryTriggerInteraction.Ignore)
-                || Physics.Raycast(menuCamera.transform.position, Vector3.up, out ceiling, 15f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                _smillyCeilingY = ceiling.point.y - 0.08f;
-                _smillyCeilingActive = true;
-                KeepSmillyBelowCeiling();
-            }
             SetActorVisible(true);
         }
 
@@ -295,41 +284,6 @@ namespace NightShiftJanitor.UI
             direction.y = 0f;
             if (direction.sqrMagnitude > 0.0001f)
                 _actorRoot.transform.rotation = Quaternion.LookRotation(direction, Vector3.up) * poseRotation;
-        }
-
-        private void LateUpdate()
-        {
-            if (_smillyCeilingActive) FaceSmillyHeadTowardCamera();
-            KeepSmillyBelowCeiling();
-        }
-
-        private void FaceSmillyHeadTowardCamera()
-        {
-            if (_actorInstance == null || _actorRoot == null || menuCamera == null) return;
-            Transform head = null, body = null;
-            foreach (Transform bone in _actorInstance.GetComponentsInChildren<Transform>())
-            {
-                if (bone.name == "head") head = bone;
-                else if (bone.name == "spinebase") body = bone;
-            }
-            if (head == null || body == null) return;
-            Vector3 forward = Vector3.ProjectOnPlane(head.position - body.position, Vector3.up);
-            Vector3 target = Vector3.ProjectOnPlane(menuCamera.transform.position - _actorRoot.transform.position, Vector3.up);
-            if (forward.sqrMagnitude < 0.0001f || target.sqrMagnitude < 0.0001f) return;
-            _actorRoot.transform.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(forward, target, Vector3.up), Vector3.up)
-                * _actorRoot.transform.rotation;
-        }
-
-        private void KeepSmillyBelowCeiling()
-        {
-            if (!_smillyCeilingActive || _actorRoot == null) return;
-            float highest = float.NegativeInfinity;
-            foreach (Renderer renderer in _actorRenderers)
-            {
-                if (renderer != null) highest = Mathf.Max(highest, renderer.bounds.max.y);
-            }
-            if (highest > _smillyCeilingY)
-                _actorRoot.transform.position += Vector3.down * (highest - _smillyCeilingY);
         }
 
         private void SpawnMarce(GameObject source)
@@ -447,7 +401,6 @@ namespace NightShiftJanitor.UI
             actor.name = source.name;
             actor.transform.SetParent(root.transform, false);
             DisableGameplayComponents(actor);
-            _actorInstance = actor;
             _actorRenderers.Clear();
             _actorRenderers.AddRange(actor.GetComponentsInChildren<Renderer>(true));
             return actor;
@@ -503,14 +456,12 @@ namespace NightShiftJanitor.UI
 
         private void ClearActor()
         {
-            _smillyCeilingActive = false;
             if (_actorRoot != null)
             {
                 _actorRoot.SetActive(false);
                 Destroy(_actorRoot);
             }
             _actorRoot = null;
-            _actorInstance = null;
             _actorRenderers.Clear();
         }
 

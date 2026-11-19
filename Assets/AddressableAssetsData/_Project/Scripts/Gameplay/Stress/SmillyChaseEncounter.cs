@@ -22,6 +22,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private BoxCollider classroomZone;
         [SerializeField] private MissionSystem mission;
         [SerializeField] private LightSwitchInteract[] requiredLights;
+        [SerializeField] private LightSwitchInteract[] classroomSweepSwitches;
+        [SerializeField] private LightSwitchInteract[] commonAreaSweepSwitches;
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private DayBootstrapper bootstrapper;
         [SerializeField] private StressSystem stress;
@@ -77,6 +79,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private readonly List<LightSwitchInteract> _floorLightSwitches = new();
         private readonly Dictionary<Bounds, LightSwitchInteract> _classroomLightSwitches = new();
         private readonly List<LightSwitchInteract> _randomizedClassroomLights = new();
+        private readonly Dictionary<LightSwitchInteract, List<MeshRenderer>> _sweepSwitchOutlines = new();
         private ClassroomHidingDoor[] _classroomDoors = System.Array.Empty<ClassroomHidingDoor>();
         private Material _blackoutDoorOutline;
         private bool _showBlackoutDoorOutlines;
@@ -230,7 +233,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             foreach (var objective in objectives)
             {
                 if (objective == null || !objective.IsActive) continue;
-                if (objective.Defintion.ObjectiveId == ObjectiveId.TurnOffLights)
+                if (objective.Defintion.ObjectiveId is ObjectiveId.TurnOffLights or ObjectiveId.TurnOffCommonAreaLights)
                     lightsRemain |= !objective.IsCompleted;
                 else
                 {
@@ -659,6 +662,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (light != null) light.PowerChecked -= CheckBlackoutSwitch;
             }
             _missionHud?.SetLightCheckObjective(false);
+            UpdateSweepSwitchOutlines(false);
             ResetEncounter();
             RemoveNavigation();
         }
@@ -1064,11 +1068,34 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (mission == null || !mission.IsAccepted || _floorLightSwitches.Count == 0)
                 return;
 
-            int off = 0;
-            foreach (var light in _floorLightSwitches)
-                if (light != null && !light.SwitchOn) off++;
+            if (UsesSplitSweep)
+            {
+                mission.SyncLightsOffProgress(CountOffSwitches(classroomSweepSwitches),
+                    CountOffSwitches(commonAreaSweepSwitches));
+                UpdateSweepSwitchOutlines(IsLightSweepStage && mission.IsCommonAreaSweep);
+            }
+            else mission.SyncLightsOffProgress(CountOffSwitches(_floorLightSwitches));
+        }
 
-            mission.SyncLightsOffProgress(off);
+        private bool UsesSplitSweep => classroomSweepSwitches is { Length: > 0 } &&
+            commonAreaSweepSwitches is { Length: > 0 };
+
+        private static int CountOffSwitches(IEnumerable<LightSwitchInteract> switches)
+        {
+            int off = 0;
+            foreach (var light in switches)
+                if (light != null && !light.SwitchOn) off++;
+            return off;
+        }
+
+        private void UpdateSweepSwitchOutlines(bool show)
+        {
+            foreach (var entry in _sweepSwitchOutlines)
+            {
+                bool visible = show && entry.Key != null && entry.Key.SwitchOn;
+                foreach (var outline in entry.Value)
+                    if (outline != null && outline.enabled != visible) outline.enabled = visible;
+            }
         }
 
         internal bool IsLightSweepStage => shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS &&
@@ -1087,13 +1114,36 @@ namespace NightShiftJanitor.Gameplay.Stress
                 {
                     if (!light.LightsAreInside(room)) continue;
                     _classroomLightSwitches.TryAdd(room, light);
-                    if (classroomZone == null || !light.LightsAreInside(classroomZone.bounds))
+                    if (!UsesSplitSweep && (classroomZone == null || !light.LightsAreInside(classroomZone.bounds)))
                     {
                         if (!_randomizedClassroomLights.Contains(light)) _randomizedClassroomLights.Add(light);
                     }
                 }
             }
-            if (_floorLightSwitches.Count > 0)
+            if (UsesSplitSweep)
+            {
+                mission?.ConfigureLightSweep(classroomSweepSwitches.Length, commonAreaSweepSwitches.Length);
+                // The authored list starts with the original North B classroom.
+                for (int i = 1; i < classroomSweepSwitches.Length; i++)
+                    _randomizedClassroomLights.Add(classroomSweepSwitches[i]);
+
+                if (_blackoutDoorOutline != null)
+                    foreach (var light in commonAreaSweepSwitches)
+                    {
+                        if (light == null) continue;
+                        var outlines = new List<MeshRenderer>();
+                        foreach (var mesh in light.GetComponentsInChildren<MeshFilter>(true))
+                        {
+                            if (mesh.sharedMesh == null || mesh.GetComponent<MeshRenderer>() == null ||
+                                mesh.name == "GuidanceOutline") continue;
+                            var outline = GuidanceTarget.CreateOutlineRenderer(mesh, _blackoutDoorOutline, "Light Sweep Outline");
+                            outline.enabled = false;
+                            outlines.Add(outline);
+                        }
+                        _sweepSwitchOutlines.Add(light, outlines);
+                    }
+            }
+            else if (_floorLightSwitches.Count > 0)
                 mission?.SetObjectiveTarget(ObjectiveId.TurnOffLights, _floorLightSwitches.Count);
         }
 
@@ -1101,13 +1151,13 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             int count = _randomizedClassroomLights.Count;
             if (count < 2) return;
-            int turnOffCount = Random.Range(1, count);
+            int turnOnCount = UsesSplitSweep ? Random.Range(1, Mathf.Min(2, count) + 1) : Random.Range(1, count);
             for (int i = 0; i < count; i++)
             {
                 int next = Random.Range(i, count);
                 (_randomizedClassroomLights[i], _randomizedClassroomLights[next]) =
                     (_randomizedClassroomLights[next], _randomizedClassroomLights[i]);
-                _randomizedClassroomLights[i].SetLights(i >= turnOffCount);
+                _randomizedClassroomLights[i].SetLights(i < turnOnCount);
             }
             UpdateLightsMission();
         }
