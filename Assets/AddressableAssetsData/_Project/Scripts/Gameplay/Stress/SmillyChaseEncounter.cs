@@ -1263,7 +1263,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             return IsPlayerInHuntArea && TryGetClassroomShelter(PlayerTarget, out room);
         }
 
-        internal bool PrepareForSmillyRush()
+        internal bool PrepareForSmillyScare()
         {
             if (_doorTransit != null || !TryGetSmillyShelter(out _)) return false;
             if (_hidingDoor != null)

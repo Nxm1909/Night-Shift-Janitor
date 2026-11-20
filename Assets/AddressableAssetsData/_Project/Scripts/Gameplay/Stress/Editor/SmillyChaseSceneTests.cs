@@ -126,7 +126,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(Get(smilly, "_trackingSweepRoom"), Is.EqualTo(true));
             Set(smilly, "_huntRoomTime", 20f);
             for (int i = 0; i < 20 && !smilly.IsLightScareActive; i++) yield return null;
-            Assert.That(smilly.IsLightScareActive, Is.True, "Smilly rushes in a dark room during the final sweep.");
+            Assert.That(smilly.IsLightScareActive, Is.True, "Smilly appears in a dark room during the final sweep.");
 
             foreach (var light in classrooms) light.SetLights(false);
             yield return null;

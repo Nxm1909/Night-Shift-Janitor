@@ -73949,7 +73949,7 @@ MonoBehaviour:
   snatcherAnimator: {fileID: 9100000, guid: 75948288c404a174294228c2433f3ce4, type: 2}
   snatcherMaterial: {fileID: 2100000, guid: 3d2cba2cd4584fd4e960baccd29b1bcf, type: 2}
   snatcherDoorPosition: {x: -574.77, y: 5.9, z: 3.75}
-  snatcherScale: 3.5
+  snatcherScale: 4.5
   snatcherDoorYaw: 5
   snatcherPose: WA_Pose_01_Lurk
   smillyVisual: {fileID: 919132149155446097, guid: 8df2cf82d016f504f8a2741a015c7946, type: 3}

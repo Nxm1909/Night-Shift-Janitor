@@ -101,7 +101,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visible = true;
             smilly.SetActive(true);
             if (classroomCamera != null) FaceSmillyTowards(classroomCamera.transform.position);
-            SetSmillyLight(true);
             if (entrySfx != null) sfxSource.PlayOneShot(entrySfx);
             if (Application.isPlaying && playEntryDialogue)
             {
@@ -153,13 +152,22 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void Hide(bool fadeSound = false)
         {
             _visible = false;
-            SetSmillyLight(false);
             if (smilly != null) smilly.SetActive(false);
-            if (_sfxFade != null) { StopCoroutine(_sfxFade); _sfxFade = null; }
             if (sfxSource == null) return;
             if (fadeSound && Application.isPlaying && isActiveAndEnabled && sfxSource.isPlaying)
+            {
+                if (_sfxFade != null) StopCoroutine(_sfxFade);
                 _sfxFade = StartCoroutine(FadeSound());
-            else { sfxSource.Stop(); sfxSource.volume = _sfxVolume; }
+            }
+            else
+                StopSmillySound();
+        }
+
+        private void StopSmillySound()
+        {
+            if (_sfxFade != null) { StopCoroutine(_sfxFade); _sfxFade = null; }
+            sfxSource.Stop();
+            sfxSource.volume = _sfxVolume;
         }
 
         private IEnumerator FadeSound()
@@ -207,7 +215,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_hasEntered && run != null) run.smillyClassroomIntroductionSeen = true;
             _visible = data.visible && classroomSwitch != null && !classroomSwitch.LightsOn;
             if (smilly != null) smilly.SetActive(_visible);
-            SetSmillyLight(_visible);
             // Restoring an ongoing encounter never replays its one-shot sound.
             return true;
         }
