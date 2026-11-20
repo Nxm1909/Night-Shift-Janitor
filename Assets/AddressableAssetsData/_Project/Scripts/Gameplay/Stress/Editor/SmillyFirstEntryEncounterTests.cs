@@ -183,6 +183,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return null;
             Assert.That(encounter.IsVisible, Is.True);
             Assert.That(model.activeInHierarchy, Is.True);
+            Assert.That(Get<Light>(encounter, "_smillyLight"), Is.Null);
             Assert.That(Get<Transform>(encounter, "_smillyHead"), Is.Not.Null);
             Assert.That(room.Contains(model.transform.position), Is.True);
             Assert.That(model.transform.position.y, Is.EqualTo(room.min.y).Within(0.1f));
@@ -249,14 +250,24 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Place(player, feet);
             Set(encounter, "_untilNextScare", 0f);
             for (int i = 0; i < 100 && !model.activeInHierarchy; i++) yield return null;
-            Assert.That(model.activeInHierarchy, Is.True, "Smilly rushes into view.");
-            for (int i = 0; i < 45 && !player.HasScriptedControls; i++) yield return null;
-            Assert.That(player.HasScriptedControls, Is.True, "The camera turns toward the face.");
+            Assert.That(model.activeInHierarchy, Is.True, "Smilly appears immediately in front of the camera.");
+            Assert.That(player.HasScriptedControls, Is.True);
             var camera = Get<Camera>(encounter, "classroomCamera");
-            Assert.That(Vector3.Distance(camera.transform.position, Get<Transform>(encounter, "_smillyHead").position),
-                Is.GreaterThan(1.5f));
-            for (int i = 0; i < 90 && model.activeInHierarchy; i++) yield return null;
+            var head = Get<Transform>(encounter, "_smillyHead");
+            Vector3 faceInView = camera.WorldToViewportPoint(head.position);
+            Assert.That(faceInView.x, Is.EqualTo(0.5f).Within(0.01f));
+            Assert.That(faceInView.y, Is.EqualTo(0.5f).Within(0.01f));
+            Assert.That(faceInView.z, Is.GreaterThan(camera.nearClipPlane));
+            var scareSound = Get<AudioSource>(encounter, "sfxSource");
+            var scareClip = Get<AudioClip>(encounter, "jumpscareSfx");
+            float deadline = Time.realtimeSinceStartup + scareClip.length + 3f;
+            while (model.activeInHierarchy && Time.realtimeSinceStartup < deadline)
+            {
+                Assert.That(stress.CurrentStress, Is.EqualTo(30));
+                yield return null;
+            }
             Assert.That(model.activeInHierarchy, Is.False, $"Scare should end with the lights on. Stress: {stress.CurrentStress}");
+            Assert.That(scareSound.isPlaying, Is.False);
             Assert.That(roomSwitch.LightsOn, Is.True);
             Assert.That(stress.CurrentStress, Is.EqualTo(55));
             Assert.That(blur.CurrentStrength, Is.EqualTo(1f));
@@ -303,7 +314,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(player.HasScriptedControls, Is.False);
             Assert.That(Get<float>(encounter, "_huntRoomTime"), Is.GreaterThan(19f), "Stepping back keeps the same room timer.");
             Set(encounter, "_huntRoomTime", 19.95f);
-            for (int i = 0; i < 100 && stress.CurrentStress == 55; i++) yield return null;
+            deadline = Time.realtimeSinceStartup + scareClip.length + 3f;
+            while (stress.CurrentStress == 55 && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(stress.CurrentStress, Is.EqualTo(80));
             Assert.That(roomSwitch.LightsOn, Is.False, "Smilly cannot restore the hunt's power cut.");
             for (int i = 0; i < 120 && encounter.IsLightScareActive; i++) yield return null;

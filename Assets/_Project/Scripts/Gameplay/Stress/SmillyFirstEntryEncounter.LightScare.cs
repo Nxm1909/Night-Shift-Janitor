@@ -10,10 +10,8 @@ namespace NightShiftJanitor.Gameplay.Stress
     {
         private const int ScareStress = 25;
         private const float FlickerSeconds = 0.12f;
-        private const float RushSeconds = 0.65f;
-        private const float ScareReactionSeconds = 0.45f;
-        private const float RushStopDistance = 2.2f;
-        private const float MinimumHuntStopDistance = 1.5f;
+        private const float ScareFaceDistance = 1.65f;
+        private const float MinimumScareSeconds = 0.45f;
 
         [Header("Classroom Light Scare")]
         [SerializeField] private PlayerController classroomPlayer;
@@ -35,9 +33,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Light _smillyLight;
         private Vector3 _smillyHome;
         private Quaternion _smillyHomeRotation;
+        private Vector3 _smillyHomeScale;
         private Coroutine _lightScare;
         private float _untilNextScare;
         private bool _warning;
+        private bool _showingScare;
         private bool _stunned;
         private bool _huntScare;
         private bool _sweepScare;
@@ -66,6 +66,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (smilly == null) return;
             _smillyHome = smilly.transform.localPosition;
             _smillyHomeRotation = smilly.transform.localRotation;
+            _smillyHomeScale = smilly.transform.localScale;
             foreach (Transform bone in smilly.GetComponentsInChildren<Transform>(true))
                 if (bone.name == "head") { _smillyHead = bone; break; }
         }
@@ -106,7 +107,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_visible)
             {
                 FaceSmillyTowards(classroomCamera.transform.position);
-                UpdateSmillyLight();
                 return;
             }
             if (!_hasEntered || _lightScare != null || classroomStress == null || PlayerDefeated ||
@@ -137,14 +137,13 @@ namespace NightShiftJanitor.Gameplay.Stress
             _huntRoomTime += Time.deltaTime;
             if (_huntRoomScared || _huntRoomTime < huntHideSeconds || _lightScare != null || _visible ||
                 classroomStress == null || PlayerDefeated ||
-                !TryFindRushStart(room, MinimumHuntStopDistance, out var start) ||
-                (sweeping ? classroomPlayer.HasScriptedControls : !hunt.PrepareForSmillyRush())) return;
+                (!sweeping && !hunt.PrepareForSmillyScare()) || classroomPlayer.HasScriptedControls) return;
 
             _huntRoomScared = true;
             _huntScare = !sweeping;
             _sweepScare = sweeping;
             _huntScareRoom = room;
-            _lightScare = StartCoroutine(PlayDarkRoomScare(start));
+            _lightScare = StartCoroutine(PlayDarkRoomScare());
         }
 
         private void ResetHuntRoom()
@@ -154,9 +153,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             _huntRoomScared = false;
         }
 
-        private IEnumerator PlayDarkRoomScare(Vector3 start)
+        private IEnumerator PlayDarkRoomScare()
         {
-            yield return RushAtPlayer(start);
+            yield return PlayCameraScare();
             FinishLightScare();
         }
 
@@ -185,18 +184,13 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
             _warning = false;
 
-            if (!escaped && CanScarePlayer() && TryFindRushStart(_classroom.bounds, RushStopDistance, out var start))
-                yield return RushAtPlayer(start);
+            if (!escaped && CanPlayClassroomScare()) yield return PlayCameraScare();
             FinishLightScare();
         }
 
-        private bool CanScarePlayer()
-        {
-            if (PlayerDefeated || classroomPlayer.HasScriptedControls) return false;
-            if (_huntScare || _sweepScare) return PlayerInScareRoom();
-            return classroomSwitch.IsSmillyBlackout && !classroomSwitch.IsPowerInterrupted &&
-                hunt?.IsActive != true && hunt?.IsLightSweepStage != true && PlayerInsideClassroom();
-        }
+        private bool CanPlayClassroomScare() => !PlayerDefeated && !classroomPlayer.HasScriptedControls &&
+            classroomSwitch.IsSmillyBlackout && !classroomSwitch.IsPowerInterrupted &&
+            hunt?.IsActive != true && hunt?.IsLightSweepStage != true && PlayerInsideClassroom();
 
         private bool PlayerInScareRoom()
         {
@@ -205,68 +199,50 @@ namespace NightShiftJanitor.Gameplay.Stress
             return inRoom && room == _huntScareRoom;
         }
 
-        private bool TryFindRushStart(Bounds room, float stopDistance, out Vector3 start)
-        {
-            start = default;
-            Vector3 eyes = classroomCamera.transform.position;
-            // Cast from the player toward open space so the charge begins on the visible side of walls and furniture.
-            Vector3 forward = classroomPlayer.transform.forward;
-            float best = 0f;
-            for (int i = 0; i < 8; i++)
-            {
-                Vector3 direction = Quaternion.AngleAxis(45f * i, Vector3.up) * forward;
-                float distance = 5.5f;
-                if (Physics.Raycast(eyes, direction, out RaycastHit hit, distance,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                    distance = hit.distance - 0.5f;
-                while (distance > stopDistance + 0.6f && !room.Contains(eyes + direction * distance))
-                    distance -= 0.4f;
-                if (distance <= stopDistance + 0.6f) continue;
-                float score = distance + Vector3.Dot(direction, forward) * 0.65f;
-                if (score <= best) continue;
-                best = score;
-                start = eyes + direction * distance;
-            }
-            return best > 0f;
-        }
-
         private void FaceSmillyTowards(Vector3 target)
         {
             Vector3 direction = Vector3.ProjectOnPlane(target - smilly.transform.position, Vector3.up);
             if (direction.sqrMagnitude > 0.01f) smilly.transform.rotation = Quaternion.LookRotation(direction);
         }
 
-        private IEnumerator RushAtPlayer(Vector3 start)
+        private void LateUpdate()
         {
-            smilly.SetActive(true);
-            Vector3 approach = start - classroomCamera.transform.position;
-            Vector3 direction = approach.normalized;
-            float stopDistance = Mathf.Min(RushStopDistance, approach.magnitude - 0.6f);
-            smilly.transform.position += start - SmillyFacePosition;
-            FaceSmillyTowards(classroomCamera.transform.position);
-            SetSmillyLight(true);
-            _playerLook?.FocusOn(start, 0.2f, interruptible: true);
+            if (_showingScare) FrameScareFace();
+        }
 
-            for (float elapsed = 0f; elapsed < RushSeconds; elapsed += Time.deltaTime)
-            {
-                if (!CanScarePlayer()) yield break;
-                Vector3 target = classroomCamera.transform.position + direction * stopDistance;
-                FaceSmillyTowards(classroomCamera.transform.position);
-                smilly.transform.position += Vector3.Lerp(start, target, elapsed / RushSeconds) - SmillyFacePosition;
-                UpdateSmillyLight();
-                yield return null;
-            }
-            if (!CanScarePlayer()) yield break;
+        private void FrameScareFace()
+        {
+            Transform view = classroomCamera.transform;
+            Transform model = smilly.transform;
+            float distance = ScareFaceDistance;
+            // Keep the close-up readable when the player is looking at nearby scenery.
+            if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, distance,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                distance = Mathf.Max(classroomCamera.nearClipPlane + 0.12f, hit.distance - 0.1f);
+            model.localScale = _smillyHomeScale * (distance / ScareFaceDistance);
+            model.rotation = Quaternion.LookRotation(-view.forward, view.up);
+            model.position += view.position + view.forward * distance - SmillyFacePosition;
+            UpdateSmillyLight();
+        }
 
+        private IEnumerator PlayCameraScare()
+        {
             _stunned = true;
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
-            Vector3 face = classroomCamera.transform.position + direction * stopDistance;
-            smilly.transform.position += face - SmillyFacePosition;
-            UpdateSmillyLight();
-            _playerLook?.FocusOn(face, 0.15f);
+            _playerLook?.CancelFocus();
+            _showingScare = true;
+            smilly.SetActive(true);
+            FrameScareFace();
+            SetSmillyLight(true);
+            StopSmillySound();
             if (jumpscareSfx != null) sfxSource.PlayOneShot(jumpscareSfx);
-            yield return new WaitForSeconds(ScareReactionSeconds);
 
+            // The minimum also covers scenes without a jumpscare clip. Let the actual playback
+            // finish before hiding the face, including when the game's pause menu suspends audio.
+            yield return new WaitForSeconds(MinimumScareSeconds);
+            while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying) yield return null;
+
+            _showingScare = false;
             SetSmillyLight(false);
             smilly.SetActive(false);
             classroomSwitch.SetSmillyBlackout(false);
@@ -298,8 +274,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_smillyLight == null || !_smillyLight.enabled) return;
             Vector3 face = SmillyFacePosition;
-            Vector3 view = classroomCamera != null ? classroomCamera.transform.position : face + Vector3.forward;
-            _smillyLight.transform.position = face + (view - face).normalized * 0.55f;
+            _smillyLight.transform.position = Vector3.Lerp(face, classroomCamera.transform.position, 1f / 3f);
         }
 
         private void CancelLightScare()
@@ -316,6 +291,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             _lightScare = null;
             _warning = false;
+            _showingScare = false;
             _huntScare = false;
             _sweepScare = false;
             if (classroomSwitch != null) classroomSwitch.SetSmillyBlackout(false);
@@ -331,6 +307,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 smilly.SetActive(false);
                 smilly.transform.SetLocalPositionAndRotation(_smillyHome, _smillyHomeRotation);
+                smilly.transform.localScale = _smillyHomeScale;
             }
             ScheduleLightScare();
         }

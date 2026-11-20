@@ -46,6 +46,7 @@ namespace NightShiftJanitor.UI
         private void ApplyThreatStage()
         {
             if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
+            if (missionSystem?.AreAllObjectivesCompleted == true) HandleAllObjectivesCompleted();
             if (_threatStage == ThreatStage.None)
             {
                 if (_escapeText != null) Destroy(_escapeText.gameObject);
@@ -289,14 +290,14 @@ namespace NightShiftJanitor.UI
         
         private void HandleAllObjectivesCompleted()
         {
-            //Show hint text to end shift
             if (closeShiftHintText != null)
             {
+                closeShiftHintText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
+                    "Đỗ xe vào ô sáng, rồi trả ca tại sổ giao ca.",
+                    "Park the cart in the highlighted bay, then hand in the shift at the notebook.");
                 closeShiftHintText.transform.SetAsLastSibling();
-                closeShiftHintText.gameObject.SetActive(true);
+                closeShiftHintText.gameObject.SetActive(_threatStage != ThreatStage.Escaped);
             }
-            
-            //Hide all previous button on preview panel, only endShift button left
         }
 
         private void UpdateObjective(MissionObjectiveState state)

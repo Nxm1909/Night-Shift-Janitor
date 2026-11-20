@@ -20,9 +20,7 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button declineButton;
         [SerializeField] private Button endShiftButton;
-        [SerializeField] private PushableCart shiftCart;
-        [SerializeField] private ShiftNotebook shiftReturnPoint;
-        [SerializeField, Min(0.1f)] private float cartReturnRadius = 10f;
+        [SerializeField] private CartReturnZone cartReturnZone;
         [Header("Shift Pay")]
         [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
         [SerializeField, Min(0)] private int shiftWage = 150000;
@@ -31,17 +29,8 @@ namespace NightShiftJanitor.UI
 
         private readonly List<TMP_Text> objectiveTexts = new List<TMP_Text>();
 
-        /// <summary>Escaping The Thing ends the night: the shift can be handed in without the tasks or the cart.</summary>
-        private static bool EscapedTheThingToday
-        {
-            get
-            {
-                RunSaveData run = PlayerDataManager.Instance?.Data?.run;
-                return run != null && run.theThingEscapedDay > 0 && run.theThingEscapedDay == run.currentDay;
-            }
-        }
-
-        private bool CanEndShift => EscapedTheThingToday || (missionSystem != null && missionSystem.AreAllObjectivesCompleted);
+        private bool CanEndShift => CartReturnZone.EscapedTheThingToday ||
+            (missionSystem != null && missionSystem.AreAllObjectivesCompleted);
         public bool IsOpen => previewPanel != null && previewPanel.activeSelf;
 
         private void Awake()
@@ -182,14 +171,13 @@ namespace NightShiftJanitor.UI
 
         private void EndShift()
         {
-            bool escaped = EscapedTheThingToday;
-            if (!escaped && missionSystem != null && !missionSystem.AreAllObjectivesCompleted) return;
-            if (!escaped && shiftReturnPoint != null && (shiftCart == null ||
-                (shiftCart.Center - shiftReturnPoint.transform.position).sqrMagnitude > cartReturnRadius * cartReturnRadius))
+            if (!CanEndShift) return;
+            if (!CartReturnZone.EscapedTheThingToday && (cartReturnZone == null || !cartReturnZone.IsCartParked))
             {
+                Close();
                 PlayerDialogueUI.Show(NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Mình phải đưa xe đẩy về gần sổ giao ca trước.",
-                    "I need to bring the cart back near the shift notebook first."));
+                    "Mình phải đỗ xe đẩy vào ô có viền sáng trước.",
+                    "I need to park the cart inside the highlighted bay first."));
                 return;
             }
 
@@ -199,6 +187,7 @@ namespace NightShiftJanitor.UI
                 Debug.LogError("MissionPreview is missing ShiftTimeManager.", this);
                 return;
             }
+            if (shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return;
 
             Close();
             // Pay and rest before the shift ends, so the end-of-day panel and the day checkpoint include both.

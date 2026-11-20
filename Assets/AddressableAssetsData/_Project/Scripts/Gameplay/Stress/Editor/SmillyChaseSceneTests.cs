@@ -51,6 +51,16 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var mission = (MissionSystem)Get(chase, "mission");
             mission.AcceptMission();
+            var parking = Object.FindAnyObjectByType<CartReturnZone>();
+            Assert.That(parking, Is.Not.Null);
+            var parkingBox = parking.GetComponent<BoxCollider>();
+            var parkingMarker = parking.GetComponent<LineRenderer>();
+            var shiftCart = (PushableCart)Get(parking, "cart");
+            Assert.That(parkingBox.isTrigger, Is.True);
+            var cartSize = (Vector3)typeof(PushableCart).GetProperty("BodySize", Private).GetValue(shiftCart);
+            Assert.That(parkingBox.size, Is.EqualTo(cartSize * 1.3f));
+            Assert.That(parkingMarker.sharedMaterial.shader.isSupported, Is.True);
+            Assert.That(parkingMarker.enabled, Is.False);
             var lights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
             var commonLights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffCommonAreaLights);
             var classrooms = (LightSwitchInteract[])Get(chase, "classroomSweepSwitches");
@@ -126,7 +136,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(Get(smilly, "_trackingSweepRoom"), Is.EqualTo(true));
             Set(smilly, "_huntRoomTime", 20f);
             for (int i = 0; i < 20 && !smilly.IsLightScareActive; i++) yield return null;
-            Assert.That(smilly.IsLightScareActive, Is.True, "Smilly rushes in a dark room during the final sweep.");
+            Assert.That(smilly.IsLightScareActive, Is.True, "Smilly appears in a dark room during the final sweep.");
 
             foreach (var light in classrooms) light.SetLights(false);
             yield return null;
@@ -136,10 +146,37 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             foreach (var light in commonAreas) light.SetLights(false);
             yield return null;
             Assert.That(mission.AreAllObjectivesCompleted, Is.True);
+            Assert.That(parkingMarker.enabled, Is.True);
             lastSwitch.SetLights(true);
             yield return null;
             Assert.That(commonLights.CurrentProgress, Is.EqualTo(commonAreas.Length - 1));
             Assert.That(mission.AreAllObjectivesCompleted, Is.False);
+            Assert.That(parkingMarker.enabled, Is.False);
+
+            lastSwitch.SetLights(false);
+            yield return null;
+            Assert.That(mission.AreAllObjectivesCompleted, Is.True);
+            var cartBody = shiftCart.GetComponent<Rigidbody>();
+            Vector3 parkedPosition = cartBody.position + parkingBox.bounds.center - shiftCart.BodyCenter;
+            cartBody.position = parkedPosition + Vector3.right * (parkingBox.bounds.extents.x + 0.1f);
+            Assert.That(parking.IsCartParked, Is.False);
+
+            var notebook = Object.FindAnyObjectByType<ShiftNotebook>();
+            var preview = (MissionPreview)Get(notebook, "missionPreview");
+            var endShiftButton = (UnityEngine.UI.Button)Get(preview, "endShiftButton");
+            Set(preview, "shiftWage", 0);
+            Set(preview, "shiftStressRelief", 0f);
+            notebook.Interact(player.gameObject);
+            Assert.That(endShiftButton.gameObject.activeInHierarchy, Is.True);
+            endShiftButton.onClick.Invoke();
+            Assert.That(shift.CurrentPhase, Is.EqualTo(ShiftPhase.IN_PROGRESS));
+            Assert.That(preview.IsOpen, Is.False);
+
+            cartBody.position = parkedPosition;
+            Assert.That(parking.IsCartParked, Is.True);
+            notebook.Interact(player.gameObject);
+            endShiftButton.onClick.Invoke();
+            Assert.That(shift.CurrentPhase, Is.EqualTo(ShiftPhase.ENDED));
         }
 
         private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
