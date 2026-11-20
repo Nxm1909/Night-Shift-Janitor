@@ -36,9 +36,11 @@ namespace NightShiftJanitor.UI
         [SerializeField] private GameObject snatcherVisual;
         [SerializeField] private RuntimeAnimatorController snatcherAnimator;
         [SerializeField] private Material snatcherMaterial;
-        [SerializeField] private Vector3 snatcherDoorPosition = new Vector3(-574.98f, 5.9f, 3.75f);
-        [SerializeField, Min(0.1f)] private float snatcherScale = 3.1f;
-        [SerializeField] private float snatcherDoorYaw;
+        [Tooltip("World position of the Snatcher actor root.")]
+        [SerializeField] private Vector3 snatcherDoorPosition = new Vector3(-575.382f, 3.24f, 5.05f);
+        [SerializeField, Min(0.1f)] private float snatcherScale = 4.5f;
+        [Tooltip("World rotation around the Y axis, in degrees.")]
+        [SerializeField] private float snatcherDoorYaw = 45.249f;
         [SerializeField] private string snatcherPose = "WA_Pose_01_Lurk";
 
         [Header("Smilly ceiling reveal")]
@@ -239,28 +241,17 @@ namespace NightShiftJanitor.UI
                 foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
                     renderer.sharedMaterial = snatcherMaterial;
 
-            _actorRoot.transform.position = snatcherDoorPosition;
-            _actorRoot.transform.localScale = Vector3.one * snatcherScale;
+            Transform root = _actorRoot.transform;
+            root.SetParent(null, false);
+            root.SetPositionAndRotation(snatcherDoorPosition, Quaternion.Euler(0f, snatcherDoorYaw, 0f));
+            root.localScale = Vector3.one * snatcherScale;
             ConfigureAnimator(actor, snatcherAnimator, snatcherPose, false, 0f, 0f);
-            FaceActorTowardCamera(Quaternion.identity);
-            Transform head = null;
             foreach (Transform bone in actor.GetComponentsInChildren<Transform>())
             {
                 if (bone.name != "mixamorig:Head") continue;
-                head = bone;
-                Vector3 forward = Vector3.ProjectOnPlane(bone.forward, Vector3.up);
-                Vector3 target = Vector3.ProjectOnPlane(menuCamera.transform.position - bone.position, Vector3.up);
-                if (forward.sqrMagnitude > 0.0001f && target.sqrMagnitude > 0.0001f)
-                    _actorRoot.transform.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(forward, target, Vector3.up), Vector3.up)
-                        * _actorRoot.transform.rotation;
+                AddFaceFill(bone.position, 1.2f, 0.3f);
                 break;
             }
-            _actorRoot.transform.rotation = Quaternion.AngleAxis(snatcherDoorYaw, Vector3.up)
-                * _actorRoot.transform.rotation;
-            if (head != null)
-                _actorRoot.transform.position += Vector3.ProjectOnPlane(snatcherDoorPosition - head.position, Vector3.up);
-            if (!GroundActor()) { ClearActor(); return; }
-            if (head != null) AddFaceFill(head.position, 1.2f, 0.3f);
             SetActorVisible(true);
         }
 

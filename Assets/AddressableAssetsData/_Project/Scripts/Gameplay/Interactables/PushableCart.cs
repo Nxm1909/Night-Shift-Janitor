@@ -42,6 +42,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         Array.TrueForAll(_toolSlots, slot => slot != null && slot.Occupied);
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
     public Vector3 BodyCenter => _body != null ? _body.position + _body.rotation * _bodyCenterOffset : transform.position;
+    internal Vector3 BodySize { get; private set; }
     public float HoldDuration => 0f;
     public string InteractionPrompt
     {
@@ -78,6 +79,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         }
         if (hasBounds)
         {
+            BodySize = cartBounds.size;
             Quaternion inverse = Quaternion.Inverse(_body.rotation);
             Vector3 offset = cartBounds.center - _body.position;
             _bodyCenterOffset = inverse * offset;
