@@ -1,0 +1,42 @@
+{
+    "name": "NightShiftJanitor.Tests",
+    "rootNamespace": "NightShiftJanitor",
+    "references": [
+        "NightShiftJanitor.Runtime",
+        "NightShiftJanitor.Editor",
+        "NightShiftJanitor.AR",
+        "NightShiftJanitor.AR.Editor",
+        "NightShiftJanitor.MenuMusic",
+        "DOTween.Modules",
+        "M2Mqtt",
+        "Unity.InputSystem",
+        "Unity.Localization",
+        "Unity.Localization.Editor",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Universal.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.InferenceEngine",
+        "Unity.Mathematics",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.CoreUtils",
+        "Unity.XR.ARCore"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "zxing.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false,
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ]
+}

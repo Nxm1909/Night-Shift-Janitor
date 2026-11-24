@@ -100613,7 +100613,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d2921a4cc264531bee622624505707a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Rendering.PlanarMirror
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Rendering.PlanarMirror
   reflectionShader: {fileID: 4800000, guid: eb25818580d24584905be087a305967a, type: 3}
   localNormal: {x: 1, y: 0, z: 0}
   viewDistance: 16
