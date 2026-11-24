@@ -32,8 +32,6 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private SkyPreset _current;
         private bool      _initialised;
-        private bool _startTransitionPending;
-        private float _lastProgress;
 
         public SkyPreset CurrentPreset { get { return _current; } }
 
@@ -54,47 +52,34 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (eventChannel == null) return;
             eventChannel.OnPhaseChanged += HandlePhaseChanged;
-            eventChannel.OnTimeProgress += HandleTimeProgress;
+            eventChannel.OnWorkFloorReached += HandleWorkFloorReached;
         }
 
         private void OnDisable()
         {
-            _startTransitionPending = false;
-            if (skyRenderer != null) skyRenderer.CancelShiftTransition();
             if (eventChannel == null) return;
             eventChannel.OnPhaseChanged -= HandlePhaseChanged;
-            eventChannel.OnTimeProgress -= HandleTimeProgress;
+            eventChannel.OnWorkFloorReached -= HandleWorkFloorReached;
         }
 
         private void HandlePhaseChanged(ShiftPhase phase)
         {
             if (phase == ShiftPhase.PREPARING && shiftConfig != null)
+            {
                 ApplyPreset(shiftConfig.PreShiftSky);
-            _startTransitionPending = phase == ShiftPhase.IN_PROGRESS;
+                // A new shift can reset an already active night sky.
+                if (skyRenderer != null)
+                    skyRenderer.ApplyTimeBlend(shiftConfig.PreShiftSky, shiftConfig.PreShiftSky, 0f);
+            }
+            else if (phase == ShiftPhase.IN_PROGRESS)
+                HandleWorkFloorReached();
         }
 
-        private void HandleTimeProgress(TimePayload payload)
-        {
-            if (shiftConfig == null) return;
-            if (_startTransitionPending)
-            {
-                _startTransitionPending = false;
-                if (payload.Progress <= 0f && skyRenderer != null) skyRenderer.BeginShiftTransition();
-            }
-            else if (Mathf.Abs(payload.Progress - _lastProgress) > 0.01f && skyRenderer != null)
-                skyRenderer.CancelShiftTransition();
-            _lastProgress = payload.Progress;
-            SkyPreset target = shiftConfig.GetSkyPresetForHour(payload.GameHour);
-            if (!_initialised || target != _current) ApplyPreset(target);
-            if (skyRenderer != null)
-            {
-                shiftConfig.GetSkyBlendForHour(payload.GameHour, out var from, out var to, out float blend);
-                skyRenderer.ApplyTimeBlend(from, to, blend);
-            }
-        }
+        private void HandleWorkFloorReached() => ApplyPreset(SkyPreset.NIGHT);
 
         private void ApplyPreset(SkyPreset preset)
         {
+            if (_initialised && _current == preset) return;
             _current     = preset;
             _initialised = true;
             if (onSkyPresetChanged != null) onSkyPresetChanged.Invoke(preset);

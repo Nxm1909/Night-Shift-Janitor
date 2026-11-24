@@ -7,6 +7,7 @@ namespace NightShiftJanitor.Core
     /// <summary>
     /// Handles First-Person camera look (Pitch) and character body rotation (Yaw).
     /// </summary>
+    [DefaultExecutionOrder(20)]
     public class PlayerLook : MonoBehaviour
     {
         public const float MinimumSensitivityMultiplier = 0.01f;
@@ -36,6 +37,9 @@ namespace NightShiftJanitor.Core
         [Header("Cursor Settings")]
         [SerializeField] private bool lockCursorOnStart = true;
 
+        [Header("Camera Motion")]
+        [SerializeField, Range(0f, 1f)] private float locomotionMotion = 1f;
+
         private float _cameraPitch = 0f;
         private float _authoredSensitivityX;
         private float _authoredSensitivityY;
@@ -43,11 +47,28 @@ namespace NightShiftJanitor.Core
         private Coroutine _focusRoutine;
         private bool _focusIsInterruptible;
         private bool _scriptedView;
+        private PlayerMovement _movement;
+        private PlayerController _controller;
+        private float _stepPhase;
+        private float _stepWeight;
+        private float _sprintMotion;
+        private float _previousVerticalSpeed;
+        private bool _wasGrounded;
+        private float _landingOffset;
+        private float _landingVelocity;
+        private Vector3 _baseCameraPosition;
+        private Vector3 _animatedCameraPosition;
+        private Quaternion _baseCameraRotation;
+        private Quaternion _animatedCameraRotation;
+        private bool _cameraMotionApplied;
 
         public Transform PlayerCamera => playerCamera;
         public bool IsFocusing => _focusRoutine != null;
         public float SensitivityMultiplier => _sensitivityMultiplier;
         public float CameraPitch => _cameraPitch;
+        internal float StepBob { get; private set; }
+        internal float StepSway { get; private set; }
+        internal float SprintMotion => _sprintMotion;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSingleton() => Instance = null;
@@ -62,6 +83,7 @@ namespace NightShiftJanitor.Core
 
         public void RestoreCameraPitch(float pitch)
         {
+            ClearCameraMotion();
             _cameraPitch = Mathf.Clamp(pitch > 180f ? pitch - 360f : pitch, minPitchAngle, maxPitchAngle);
             if (playerCamera != null)
                 playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
@@ -70,6 +92,8 @@ namespace NightShiftJanitor.Core
         private void Awake()
         {
             Instance = this;
+            _movement = GetComponent<PlayerMovement>();
+            _controller = GetComponent<PlayerController>();
             _authoredSensitivityX = mouseSensitivityX;
             _authoredSensitivityY = mouseSensitivityY;
             if (playerCamera == null)
@@ -110,6 +134,7 @@ namespace NightShiftJanitor.Core
 
         private void OnDisable()
         {
+            ClearCameraMotion();
             PushableCart.PushingStateChanged -= OnPushingStateChanged;
         }
 
@@ -135,6 +160,7 @@ namespace NightShiftJanitor.Core
 
         public void ProcessLook(Vector2 lookInput)
         {
+            ClearCameraMotion();
             if (lookInput == Vector2.zero) return;
             if (_focusRoutine != null)
             {
@@ -197,12 +223,87 @@ namespace NightShiftJanitor.Core
 
         public void SetScriptedView(bool active)
         {
+            ClearCameraMotion();
             _scriptedView = active;
             if (active) CancelFocus();
         }
 
+        private void LateUpdate()
+        {
+            ClearCameraMotion();
+            if (playerCamera == null || _movement == null) return;
+
+            bool grounded = _movement.IsGrounded;
+            Vector3 velocity = transform.InverseTransformDirection(_movement.CurrentVelocity);
+            bool controlsUnavailable = _controller != null && (!_controller.isActiveAndEnabled || _controller.HasScriptedControls);
+            if (locomotionMotion <= 0f || _scriptedView || IsFocusing || controlsUnavailable)
+            {
+                _stepWeight = 0f;
+                _sprintMotion = 0f;
+                _landingOffset = 0f;
+                _landingVelocity = 0f;
+                _wasGrounded = grounded;
+                _previousVerticalSpeed = 0f;
+                StepBob = 0f;
+                StepSway = 0f;
+                return;
+            }
+
+            float deltaTime = Time.deltaTime;
+            float speed = new Vector2(velocity.x, velocity.z).magnitude;
+            float sprintBlend = _movement.IsSprinting ? Mathf.InverseLerp(3.5f, 7f, speed) : 0f;
+            float movementWeight = Mathf.InverseLerp(0.2f, 3.5f, speed);
+            float motionResponse = 1f - Mathf.Exp(-8f * deltaTime);
+            _sprintMotion = Mathf.Lerp(_sprintMotion, grounded ? sprintBlend : 0f, 1f - Mathf.Exp(-5f * deltaTime));
+            float targetWeight = grounded ? movementWeight * Mathf.Lerp(0.45f, 0.52f, _sprintMotion) : 0f;
+            _stepWeight = Mathf.Lerp(_stepWeight, targetWeight, motionResponse);
+            if (targetWeight > 0f)
+            {
+                float walkCadence = Mathf.Lerp(0.8f, 1.35f, movementWeight);
+                float stepsPerSecond = Mathf.Lerp(walkCadence, 3.55f, _sprintMotion);
+                _stepPhase = Mathf.Repeat(_stepPhase + stepsPerSecond * deltaTime, 2f);
+            }
+
+            if (grounded && !_wasGrounded && _previousVerticalSpeed < -2f)
+                _landingOffset = -Mathf.Min(0.045f, -_previousVerticalSpeed * 0.004f);
+
+            _wasGrounded = grounded;
+            _previousVerticalSpeed = velocity.y;
+            _landingOffset = Mathf.SmoothDamp(_landingOffset, 0f, ref _landingVelocity, 0.085f, Mathf.Infinity, deltaTime);
+
+            float step = _stepPhase * Mathf.PI;
+            float weight = _stepWeight * locomotionMotion;
+            float verticalBob = Mathf.Sin(step * 2f);
+            StepBob = verticalBob * weight;
+            StepSway = Mathf.Sin(step) * weight;
+            float strafe = Mathf.Clamp(velocity.x / 4f, -1f, 1f) * weight;
+
+            _baseCameraPosition = playerCamera.localPosition;
+            _baseCameraRotation = playerCamera.localRotation;
+            _animatedCameraPosition = _baseCameraPosition + Vector3.up * (StepBob * 0.024f + _landingOffset * locomotionMotion);
+            float pitch = StepBob * Mathf.Lerp(0.32f, 0.2f, _sprintMotion);
+            float yaw = StepSway * Mathf.Lerp(0.4f, 0.28f, _sprintMotion);
+            float roll = StepSway * Mathf.Lerp(0.48f, 0.36f, _sprintMotion) - strafe * 0.35f;
+            _animatedCameraRotation = _baseCameraRotation * Quaternion.Euler(pitch, yaw, roll);
+            playerCamera.SetLocalPositionAndRotation(_animatedCameraPosition, _animatedCameraRotation);
+            _cameraMotionApplied = true;
+        }
+
+        private void ClearCameraMotion()
+        {
+            if (!_cameraMotionApplied || playerCamera == null) return;
+
+            // Camera collision and scripted sequences can supply their own pose.
+            if (playerCamera.localPosition == _animatedCameraPosition)
+                playerCamera.localPosition = _baseCameraPosition;
+            if (playerCamera.localRotation == _animatedCameraRotation)
+                playerCamera.localRotation = _baseCameraRotation;
+            _cameraMotionApplied = false;
+        }
+
         private IEnumerator FocusRoutine(Vector3 targetPoint, float duration)
         {
+            ClearCameraMotion();
             Vector3 direction = targetPoint - playerCamera.position;
             if (direction.sqrMagnitude < 0.0001f) { _focusRoutine = null; yield break; }
             Quaternion startBody = transform.rotation;

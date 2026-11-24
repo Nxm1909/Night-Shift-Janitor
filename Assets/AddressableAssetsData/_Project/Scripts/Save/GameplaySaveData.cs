@@ -30,6 +30,7 @@ public sealed class PlayerRuntimeSaveData
 public sealed class GameplayClockSaveData
 {
     public bool captured;
+    public bool workFloorReached;
     public float elapsedSeconds;
     public float shiftDurationSeconds;
     public float startHour;

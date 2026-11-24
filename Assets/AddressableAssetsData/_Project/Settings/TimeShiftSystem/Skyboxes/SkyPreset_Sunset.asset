@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 027a209f13ab3a34095c86919ae8c65e, type: 3}
   m_Name: SkyPreset_Sunset
   m_EditorClassIdentifier: Assembly-CSharp::SkyPresetData
-  skyColorTop: {r: 0.014443844, g: 0.01850022, b: 0.031896033, a: 1}
-  skyColorHorizon: {r: 0.038204372, g: 0.031896033, b: 0.046665086, a: 1}
-  sunColor: {r: 0.93962264, g: 0.36964512, b: 0.3315272, a: 1}
-  sunIntensity: 0.15
-  sunRotationX: 5
-  ambientColor: {r: 0.09, g: 0.105, b: 0.13, a: 1}
-  fogColor: {r: 0.014443844, g: 0.016807376, b: 0.02518686, a: 1}
-  fogDensity: 0.016
+  skyColorTop: {r: 0.055, g: 0.06, b: 0.085, a: 1}
+  skyColorHorizon: {r: 0.36, g: 0.16, b: 0.075, a: 1}
+  sunColor: {r: 1, g: 0.65, b: 0.43, a: 1}
+  sunIntensity: 0.4
+  sunRotationX: 9
+  ambientColor: {r: 0.24, g: 0.20, b: 0.18, a: 1}
+  fogColor: {r: 0.09, g: 0.065, b: 0.055, a: 1}
+  fogDensity: 0.008

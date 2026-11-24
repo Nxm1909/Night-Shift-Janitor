@@ -15,6 +15,10 @@ public class SkyPresetData : ScriptableObject
     [Tooltip("Skybox horizon color; keep night values dark to avoid a bright horizon.")]
     public Color skyColorHorizon = new Color(0.74f, 0.89f, 0.97f);
 
+    [Tooltip("Amount of night panorama visible in this preset.")]
+    [Range(0f, 1f)]
+    public float nightPanoramaBlend;
+
     [Header("Sun / Directional Light")]
     public Color sunColor = Color.white;
 
