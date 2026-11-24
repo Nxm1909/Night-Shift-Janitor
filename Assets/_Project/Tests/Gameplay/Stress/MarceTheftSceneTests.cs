@@ -5,6 +5,7 @@ using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Inventory;
 using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Localization;
+using NightShiftJanitor.UI;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -144,6 +145,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(run.marceDeclinedVisits, Is.Zero);
             Assert.That(run.marceReconciliations, Is.EqualTo(1));
             yield return WaitForGameSeconds(2.2f);
+            var feedback = (PlayerDialogueUI)Get(marce, "_dialogue");
+            Assert.That(feedback.IsPlaying, Is.True);
+            Assert.That(feedback.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSize, Is.EqualTo(52f));
+            yield return WaitForGameSeconds(3.5f);
+            Assert.That(feedback.IsPlaying, Is.False);
 
             var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
                 .Single(p => p.RuntimeSaveId == stolen.stolenRuntimeId);

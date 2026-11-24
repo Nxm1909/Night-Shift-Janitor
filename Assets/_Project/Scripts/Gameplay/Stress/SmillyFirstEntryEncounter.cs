@@ -12,6 +12,8 @@ namespace NightShiftJanitor.Gameplay.Stress
     [RequireComponent(typeof(BoxCollider), typeof(AudioSource))]
     public sealed partial class SmillyFirstEntryEncounter : MonoBehaviour
     {
+        private const float SwitchApproachDistance = 2.2f;
+        private const float SwitchSideTolerance = 1.25f;
         [SerializeField] private string encounterId = "smilly-classroom-first-entry";
         [SerializeField] private GameObject smilly;
         [SerializeField] private LightSwitchInteract classroomSwitch;
@@ -27,6 +29,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private PlayerDialogueUI _dialogue;
         private Coroutine _sfxFade;
         private float _sfxVolume;
+        private bool _introductionControlsActive;
 
         public string EncounterId => encounterId;
         public bool HasEntered => _hasEntered;
@@ -58,7 +61,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
-            if (_dialogue != null) _dialogue.Clear();
+            if (_introductionControlsActive) _dialogue?.Clear();
+            ReleaseIntroductionControls();
             if (classroomSwitch != null) classroomSwitch.LightsChanged -= OnLightsChanged;
             CancelLightScare();
             ResetHuntRoom();
@@ -83,7 +87,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 classroomSwitch.IsPowerInterrupted || smilly == null) return false;
             if (Application.isPlaying && (Time.timeScale <= 0f ||
                 (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
-                (bootstrapper != null && (!bootstrapper.IsGameplayActive || bootstrapper.IsGameplayPaused)))) return false;
+                (bootstrapper != null && (!bootstrapper.IsGameplayActive || bootstrapper.IsGameplayPaused)) ||
+                (classroomPlayer != null && !PlayerHasReachedSwitch()))) return false;
             // Run state survives day checkpoints, which reset scene-local world data.
             RunSaveData run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
             if (run?.smillyClassroomIntroductionSeen == true)
@@ -107,11 +112,26 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Collider switchCollider = classroomSwitch.GetComponent<Collider>();
                 Vector3 switchFocusPoint = switchCollider != null ? switchCollider.bounds.center : classroomSwitch.transform.position;
                 Vector3 smillyFocusPoint = SmillyFacePosition;
+                _introductionControlsActive = true;
+                classroomPlayer?.LockScriptedControls(this, blockInteraction: true);
+                _playerItems?.SetCinematicFlashlightSuppressed(true);
                 _dialogue = PlayerDialogueUI.ShowWithCameraTargets(smillyFocusPoint, switchFocusPoint, classroomSwitch,
+                    FinishSwitchFocus, ReleaseIntroductionControls,
                     GameLocalization.Pair("Gì thế nhỉ?", "What is that?"),
                     GameLocalization.Pair("Mình cần bật đèn...", "I should turn on the light..."));
             }
             return true;
+        }
+
+        private bool PlayerHasReachedSwitch()
+        {
+            if (!PlayerInsideClassroom()) return false;
+            Transform lightSwitch = classroomSwitch.transform;
+            Vector3 offset = classroomPlayer.transform.position - lightSwitch.position;
+            offset.y = 0f;
+            return offset.sqrMagnitude <= SwitchApproachDistance * SwitchApproachDistance &&
+                Vector3.Dot(offset, lightSwitch.forward) >= 0.25f &&
+                Mathf.Abs(Vector3.Dot(offset, lightSwitch.right)) <= SwitchSideTolerance;
         }
 
         internal void YieldToMarce(bool beforeDialogue = true)
@@ -122,8 +142,24 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _playerLook?.CancelFocus();
                 if (beforeDialogue) _dialogue?.Clear();
                 _dialogue = null;
+                ReleaseIntroductionControls();
                 Hide();
             }
+        }
+
+        private void FinishSwitchFocus()
+        {
+            if (!_introductionControlsActive) return;
+            classroomPlayer?.SetScriptedControlPermissions(this, allowLook: true, scriptedInteraction: classroomSwitch);
+        }
+
+        private void ReleaseIntroductionControls()
+        {
+            if (!_introductionControlsActive) return;
+            _introductionControlsActive = false;
+            _playerLook?.CancelFocus();
+            classroomPlayer?.UnlockScriptedControls(this);
+            _playerItems?.SetCinematicFlashlightSuppressed(false);
         }
 
         private Vector3 ResolveSmillyFocusPoint()
@@ -153,6 +189,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             _visible = false;
             if (smilly != null) smilly.SetActive(false);
+            if (_introductionControlsActive) _playerItems?.SetCinematicFlashlightSuppressed(false);
             if (sfxSource == null) return;
             if (fadeSound && Application.isPlaying && isActiveAndEnabled && sfxSource.isPlaying)
             {
@@ -187,7 +224,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void ResetEncounter()
         {
-            if (_dialogue != null) _dialogue.Clear();
+            if (_introductionControlsActive) _dialogue?.Clear();
+            ReleaseIntroductionControls();
             CancelLightScare();
             ResetHuntRoom();
             _hasEntered = false;
@@ -208,6 +246,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool RestoreSaveData(SmillyEncounterSaveData data)
         {
             if (!CanRestoreSaveData(data)) return false;
+            if (_introductionControlsActive) _dialogue?.Clear();
+            ReleaseIntroductionControls();
             CancelLightScare();
             Hide();
             var run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;

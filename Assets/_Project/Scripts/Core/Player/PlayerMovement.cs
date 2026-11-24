@@ -104,7 +104,9 @@ namespace NightShiftJanitor.Core
             Vector3 finalMove = _currentMoveVelocity + Vector3.up * _velocity.y;
 
             // Move CharacterController
-            _characterController.Move(finalMove * Time.deltaTime);
+            CollisionFlags contacts = _characterController.Move(finalMove * Time.deltaTime);
+            if (_velocity.y > 0f && (contacts & CollisionFlags.Above) != 0)
+                _velocity.y = 0f;
         }
 
         public void SetExternalSpeedMultiplier(float multiplier)

@@ -1,5 +1,6 @@
 using System.Collections;
 using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.UI;
 using UnityEngine;
@@ -30,7 +31,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private CharacterController _playerBody;
         private PlayerLook _playerLook;
         private Transform _smillyHead;
-        private Light _smillyLight;
+        private PlayerItemUseController _playerItems;
         private Vector3 _smillyHome;
         private Quaternion _smillyHomeRotation;
         private Vector3 _smillyHomeScale;
@@ -62,6 +63,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 _playerBody = classroomPlayer.GetComponent<CharacterController>();
                 _playerLook = classroomPlayer.GetComponent<PlayerLook>();
+                _playerItems = classroomPlayer.GetComponent<PlayerItemUseController>();
             }
             if (smilly == null) return;
             _smillyHome = smilly.transform.localPosition;
@@ -222,18 +224,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             model.localScale = _smillyHomeScale * (distance / ScareFaceDistance);
             model.rotation = Quaternion.LookRotation(-view.forward, view.up);
             model.position += view.position + view.forward * distance - SmillyFacePosition;
-            UpdateSmillyLight();
         }
 
         private IEnumerator PlayCameraScare()
         {
             _stunned = true;
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
+            _playerItems?.SetCinematicFlashlightSuppressed(true);
             _playerLook?.CancelFocus();
             _showingScare = true;
             smilly.SetActive(true);
             FrameScareFace();
-            SetSmillyLight(true);
             StopSmillySound();
             if (jumpscareSfx != null) sfxSource.PlayOneShot(jumpscareSfx);
 
@@ -243,38 +244,15 @@ namespace NightShiftJanitor.Gameplay.Stress
             while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying) yield return null;
 
             _showingScare = false;
-            SetSmillyLight(false);
+            _playerItems?.SetCinematicFlashlightSuppressed(false);
             smilly.SetActive(false);
             classroomSwitch.SetSmillyBlackout(false);
             if (_huntScare) classroomStress.ForceStress(classroomStress.CurrentStress + ScareStress, this);
             else classroomStress.SetStress(classroomStress.CurrentStress + ScareStress, this);
             if (stressEffects?.IsFaintSequenceStarted == true) yield break;
+            classroomPlayer.SetScriptedControlPermissions(this, allowMovement: true);
             scareBlur?.SetScareBlur(true);
             yield return new WaitForSeconds(stunSeconds);
-        }
-
-        private void SetSmillyLight(bool lit)
-        {
-            if (lit && _smillyLight == null && Application.isPlaying)
-            {
-                var lightObject = new GameObject("Smilly face light");
-                lightObject.transform.SetParent(transform);
-                _smillyLight = lightObject.AddComponent<Light>();
-                _smillyLight.type = LightType.Point;
-                _smillyLight.range = 2.2f;
-                _smillyLight.intensity = 2f;
-                _smillyLight.color = new Color(0.82f, 0.87f, 1f);
-            }
-            if (_smillyLight == null) return;
-            _smillyLight.enabled = lit;
-            if (lit) UpdateSmillyLight();
-        }
-
-        private void UpdateSmillyLight()
-        {
-            if (_smillyLight == null || !_smillyLight.enabled) return;
-            Vector3 face = SmillyFacePosition;
-            _smillyLight.transform.position = Vector3.Lerp(face, classroomCamera.transform.position, 1f / 3f);
         }
 
         private void CancelLightScare()
@@ -297,12 +275,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (classroomSwitch != null) classroomSwitch.SetSmillyBlackout(false);
             if (_stunned)
             {
+                _playerItems?.SetCinematicFlashlightSuppressed(false);
                 classroomPlayer?.UnlockScriptedControls(this);
                 scareBlur?.SetScareBlur(false);
                 sfxSource.Stop();
                 _stunned = false;
             }
-            SetSmillyLight(false);
             if (smilly != null)
             {
                 smilly.SetActive(false);

@@ -21,12 +21,18 @@ namespace NightShiftJanitor.Core
         private bool _blockScriptedInteraction;
         private IInteractable _scriptedInteraction;
         private bool _waitForInteractRelease;
+        private bool _allowScriptedMovement;
+        private bool _allowScriptedLook;
 
         public bool HasScriptedControls => _scriptedControlOwner != null;
+        public bool IsScriptedMovementLocked => HasScriptedControls && !_allowScriptedMovement;
+        public bool IsScriptedLookLocked => HasScriptedControls && !_allowScriptedLook;
 
         public void LockScriptedControls(Object owner, bool blockInteraction = false, IInteractable scriptedInteraction = null)
         {
             _scriptedControlOwner = owner;
+            _allowScriptedMovement = false;
+            _allowScriptedLook = false;
             _blockScriptedInteraction = blockInteraction;
             _scriptedInteraction = scriptedInteraction;
             _waitForInteractRelease = scriptedInteraction != null && _inputs != null && _inputs.IsInteractHeld;
@@ -40,6 +46,20 @@ namespace NightShiftJanitor.Core
             _scriptedControlOwner = null;
             _scriptedInteraction = null;
             if (_inputs != null) _inputs.InventoryInputBlocked = false;
+        }
+
+        public void SetScriptedControlPermissions(Object owner, bool allowMovement = false, bool allowLook = false,
+            IInteractable scriptedInteraction = null)
+        {
+            if (owner == null || _scriptedControlOwner != owner) return;
+            _allowScriptedMovement = allowMovement;
+            _allowScriptedLook = allowLook;
+            if (scriptedInteraction != null)
+            {
+                _scriptedInteraction = scriptedInteraction;
+                _waitForInteractRelease = _inputs != null && _inputs.IsInteractHeld;
+                if (_inputs != null) _inputs.InventoryInputBlocked = true;
+            }
         }
 
         private void Awake()
@@ -56,11 +76,10 @@ namespace NightShiftJanitor.Core
 
             // 1. Process First-Person Camera & Body Rotation
             bool controlsLocked = _scriptedControlOwner != null;
-            if (!controlsLocked)
-            {
+            if (!IsScriptedLookLocked)
                 _look.ProcessLook(_inputs.LookInput);
+            if (!IsScriptedMovementLocked)
                 _movement.ProcessMovement(_inputs.MoveInput, _inputs.SprintHeld, _inputs.JumpPressed);
-            }
 
             // Process Interaction
             if (controlsLocked && _scriptedInteraction != null)

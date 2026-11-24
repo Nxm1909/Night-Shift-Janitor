@@ -20,13 +20,13 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Light[] menuRoomLights;
         [SerializeField, Range(0f, 2f)] private float cameraSwayDegrees = 0.65f;
         [SerializeField, Range(0f, 1f)] private float flickerFadeAlpha = 0.85f;
-        [SerializeField, Min(1f)] private float flickerIntervalSeconds = 10f;
+        [Tooltip("Glitch windows in the Bài Ca Xe Rác menu track, in playback seconds.")]
+        [SerializeField] private Vector2[] musicGlitchWindows =
+        {
+            new(31f, 32f), new(37f, 38f), new(42f, 44f), new(92f, 94f), new(111f, 112f)
+        };
         [SerializeField] private Vector2 actorHoldSeconds = new Vector2(2f, 3.5f);
         [SerializeField] private Vector2Int actorFlickerPulses = new Vector2Int(2, 4);
-        [Tooltip("Chance that a periodic flicker reveals a character.")]
-        [SerializeField, Range(0f, 1f)] private float actorRevealChance = 0.5f;
-        [Tooltip("Minimum real seconds between two character reveals.")]
-        [SerializeField, Min(0f)] private float minSecondsBetweenReveals = 8f;
         [Tooltip("Music time where the title track cuts to silence (measured at 116.00 s); the menu flickers off here until the loop restarts.")]
         [SerializeField, Min(0f)] private float screenOffStartSeconds = 116f;
 
@@ -61,7 +61,6 @@ namespace NightShiftJanitor.UI
         private GameObject _actorRoot;
         private Coroutine _routine;
         private Coroutine _actorRoutine;
-        private float _lastRevealTime = float.NegativeInfinity;
         private MenuMusicTimeline _musicTimeline;
         private bool _menuVisible;
         private bool _cameraPoseCached;
@@ -102,7 +101,6 @@ namespace NightShiftJanitor.UI
             _cameraStartLocalPosition = menuCamera.transform.localPosition;
             _cameraStartLocalRotation = menuCamera.transform.localRotation;
             _cameraPoseCached = true;
-            _lastRevealTime = float.NegativeInfinity;
             if (menuRoomLights != null)
             {
                 _roomLightStates = new bool[menuRoomLights.Length];
@@ -135,23 +133,36 @@ namespace NightShiftJanitor.UI
 
         private IEnumerator AtmosphereLoop()
         {
-            float nextFlicker = Time.unscaledTime + flickerIntervalSeconds;
+            int session = -1;
+            int loop = -1;
+            int nextCue = 0;
             while (_menuVisible)
             {
-                bool screenOff = _musicTimeline != null && _musicTimeline.IsRunning
-                    && IsScreenOff(_musicTimeline.PlaybackSeconds);
+                bool playing = _musicTimeline != null && _musicTimeline.IsRunning;
+                float playback = playing ? _musicTimeline.PlaybackSeconds : -1f;
+                if (playing && (session != _musicTimeline.SessionId || loop != _musicTimeline.LoopIndex))
+                {
+                    session = _musicTimeline.SessionId;
+                    loop = _musicTimeline.LoopIndex;
+                    nextCue = 0;
+                }
+
+                bool screenOff = playing && IsScreenOff(playback);
                 SetScreenOff(screenOff);
-                if (screenOff)
+                if (!playing || screenOff)
                 {
                     if (_actorRoutine != null) CancelActorReveal();
                 }
-                else if (_actorRoutine == null && Time.unscaledTime >= nextFlicker)
+                else if (musicGlitchWindows != null)
                 {
-                    nextFlicker = Time.unscaledTime + Mathf.Max(1f, flickerIntervalSeconds);
-                    bool reveal = Time.unscaledTime - _lastRevealTime >= minSecondsBetweenReveals
-                        && Random.value < actorRevealChance;
-                    if (reveal) _lastRevealTime = Time.unscaledTime;
-                    _actorRoutine = StartCoroutine(PlayFlicker(reveal ? ChooseActor() : (ActorKind?)null));
+                    while (nextCue < musicGlitchWindows.Length && playback >= musicGlitchWindows[nextCue].x)
+                    {
+                        Vector2 cue = musicGlitchWindows[nextCue++];
+                        // Drop stale cues after opening the menu during an existing music session.
+                        if (playback >= cue.y) continue;
+                        if (_actorRoutine != null) CancelActorReveal();
+                        _actorRoutine = StartCoroutine(PlayFlicker(ChooseActor()));
+                    }
                 }
                 yield return null;
             }
@@ -166,7 +177,7 @@ namespace NightShiftJanitor.UI
             return _lastActor.Value;
         }
 
-        private IEnumerator PlayFlicker(ActorKind? kind)
+        private IEnumerator PlayFlicker(ActorKind kind)
         {
             if (!_menuVisible)
             {
@@ -175,7 +186,7 @@ namespace NightShiftJanitor.UI
                 yield break;
             }
 
-            if (kind.HasValue) SpawnActor(kind.Value);
+            SpawnActor(kind);
 
             // Keep one selected actor visible through the flicker, then leave it visible for a few seconds.
             SetFlickerDark(false);
