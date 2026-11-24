@@ -102,3 +102,9 @@ PRE_CODE_WORKFLOW.md
 /DL/**/data/
 /DL/**/runs/
 /DL/**/__pycache__/
+
+# Local generated report/slide artifacts
+/report_artifacts/
+
+# Unity Profiler captures (large .data files)
+/[Pp]rofiler[Cc]aptures/
