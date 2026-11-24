@@ -1,0 +1,27 @@
+{
+    "name": "NightShiftJanitor.Runtime",
+    "rootNamespace": "NightShiftJanitor",
+    "references": [
+        "NightShiftJanitor.AR",
+        "NightShiftJanitor.MenuMusic",
+        "DOTween.Modules",
+        "M2Mqtt",
+        "Unity.InputSystem",
+        "Unity.Localization",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.Addressables",
+        "Unity.ResourceManager"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
