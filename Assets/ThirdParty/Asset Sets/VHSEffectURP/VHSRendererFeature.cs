@@ -7,6 +7,17 @@ using UnityEngine.Rendering.Universal;
 
 public sealed class VHSRendererFeature : ScriptableRendererFeature
 {
+    private static readonly int StrengthProperty = Shader.PropertyToID("_JanitorVhsStrength");
+
+    private static float Strength
+    {
+        get
+        {
+            float value = Shader.GetGlobalFloat(StrengthProperty);
+            return Application.isPlaying && value >= 1f ? Mathf.Clamp(value, 1f, 2f) : 1f;
+        }
+    }
+
     private static class ShaderIDs
     {
         public static readonly int HorizontalNoise = Shader.PropertyToID("_HorizontalNoise");
@@ -56,7 +67,8 @@ public sealed class VHSRendererFeature : ScriptableRendererFeature
             return;
 
         // Skip rendering if the target is a Reflection Probe or a preview camera.
-        if (renderingData.cameraData.cameraType == CameraType.Preview || renderingData.cameraData.cameraType == CameraType.Reflection)
+        if (renderingData.cameraData.cameraType == CameraType.Preview || renderingData.cameraData.cameraType == CameraType.Reflection ||
+            renderingData.cameraData.renderType == CameraRenderType.Overlay)
             return;
 
         // Skip rendering if the camera is outside the custom volume.
@@ -268,13 +280,17 @@ public sealed class VHSRendererFeature : ScriptableRendererFeature
         {
             UniversalResourceData resourcesData = frameData.Get<UniversalResourceData>();
             UniversalCameraData cameraData = frameData.Get<UniversalCameraData>();
-            TextureDesc camTexDesc = renderGraph.GetTextureDesc(resourcesData.cameraColor);
+            TextureHandle color = resourcesData.activeColorTexture;
+            if (!color.IsValid() || resourcesData.isActiveTargetBackBuffer) return;
+            TextureDesc camTexDesc = renderGraph.GetTextureDesc(color);
 
             VHSData vhsData = frameData.Create<VHSData>();
             
             VHSVolumeComponent myVolume = VolumeManager.instance.stack?.GetComponent<VHSVolumeComponent>();
             if (myVolume == null) return;
 
+            float strength = VHSRendererFeature.Strength;
+            float intensity = myVolume.intensity.GetValue<float>() * strength;
             bool enableNoise = myVolume.stripeNoiseDensity.GetValue<float>() > 0 && myVolume.stripeNoiseOpacity.GetValue<float>() > 0;
             
             int halfWidth = camTexDesc.width / 2;
@@ -359,7 +375,7 @@ public sealed class VHSRendererFeature : ScriptableRendererFeature
                     passData.noiseTex = vhsData.noiseTex;
                     builder.UseTexture(passData.noiseTex);
                 }
-                passData.noiseOpacity = enableNoise ? myVolume.stripeNoiseOpacity.GetValue<float>() * myVolume.intensity.GetValue<float>() : 0;
+                passData.noiseOpacity = enableNoise ? myVolume.stripeNoiseOpacity.GetValue<float>() * intensity : 0;
                 passData.blurBias = myVolume.colorBleedDirection.GetValue<float>();
                 
                 builder.AllowPassCulling(false);
@@ -409,7 +425,7 @@ public sealed class VHSRendererFeature : ScriptableRendererFeature
                 passData.blurredTex = vhsData.blurTex;
                 builder.UseTexture(vhsData.blurTex);
                 
-                passData.smearIntensity = myVolume.smearIntensity.GetValue<float>() * myVolume.intensity.GetValue<float>();
+                passData.smearIntensity = myVolume.smearIntensity.GetValue<float>() * intensity;
                 passData.enableSmearing = passData.smearIntensity > 0;
                 if (passData.enableSmearing)
                 {
@@ -417,19 +433,17 @@ public sealed class VHSRendererFeature : ScriptableRendererFeature
                     builder.UseTexture(vhsData.smearTex);
                 }
                 
-                passData.colorBleedIntensity = myVolume.colorBleedingIntensity.GetValue<float>() * myVolume.intensity.GetValue<float>();
-                passData.grainIntensity = myVolume.grainIntensity.GetValue<float>() * myVolume.intensity.GetValue<float>();
+                passData.colorBleedIntensity = myVolume.colorBleedingIntensity.GetValue<float>() * intensity;
+                passData.grainIntensity = myVolume.grainIntensity.GetValue<float>() * intensity;
                 passData.grainScale = myVolume.grainScale.GetValue<float>();
-                passData.edgeIntensity = myVolume.edgeIntensity.GetValue<float>() * myVolume.intensity.GetValue<float>();
+                passData.edgeIntensity = myVolume.edgeIntensity.GetValue<float>() * intensity;
                 passData.edgeDistance = myVolume.edgeDistance.GetValue<float>();
                 passData.crtSize = myVolume.crtSize.GetValue<float>();
-                passData.crtPixelIntensity = myVolume.crtPixelIntensity.GetValue<float>();
-                passData.crtScalineIntensity = myVolume.crtScanLineIntensity.GetValue<float>();
+                passData.crtPixelIntensity = myVolume.crtPixelIntensity.GetValue<float>() * strength;
+                passData.crtScalineIntensity = myVolume.crtScanLineIntensity.GetValue<float>() * strength;
 
-                //builder.SetRenderAttachment(finalTexture, 0, AccessFlags.WriteAll);
-                builder.UseTexture(resourcesData.cameraColor, AccessFlags.WriteAll);
-
-                passData.targetTex = resourcesData.cameraColor;
+                builder.UseTexture(color, AccessFlags.WriteAll);
+                passData.targetTex = color;
                 
                 builder.AllowPassCulling(false);
                 builder.SetRenderFunc((CompositePassData data, UnsafeGraphContext context) => ExecuteCompositePass(data, context));

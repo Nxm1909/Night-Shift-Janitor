@@ -26,6 +26,11 @@ namespace NightShiftJanitor.Core
         public event Action OnCancelPressed;
         public static bool MenuEntryRequested { get; set; }
         private bool _uiModeRequested;
+        private const double TelexWindowSeconds = .055;
+        private double _dropAt = double.PositiveInfinity;
+        private double _lastTelexText = double.NegativeInfinity;
+        private double _lastWPress = double.NegativeInfinity;
+        private Keyboard _dropKeyboard;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -108,6 +113,9 @@ namespace NightShiftJanitor.Core
 
             //--Drop item
             _inputActions.Player.DropItem.performed += OnItemDropPerformed;
+            foreach (var device in InputSystem.devices) WatchKeyboard(device, InputDeviceChange.Added);
+            InputSystem.onDeviceChange += WatchKeyboard;
+            InputSystem.onAfterUpdate += TrackTelexKey;
             _inputActions.UI.Cancel.performed += OnCancel;
         }
 
@@ -138,6 +146,9 @@ namespace NightShiftJanitor.Core
 
                 //--Drop item
                 _inputActions.Player.DropItem.performed -= OnItemDropPerformed;
+                InputSystem.onDeviceChange -= WatchKeyboard;
+                InputSystem.onAfterUpdate -= TrackTelexKey;
+                foreach (var device in InputSystem.devices) WatchKeyboard(device, InputDeviceChange.Removed);
                 _inputActions.UI.Cancel.performed -= OnCancel;
 
 
@@ -156,6 +167,8 @@ namespace NightShiftJanitor.Core
 
         public void ClearBufferedInputs()
         {
+            CancelPendingDrop();
+            _lastTelexText = _lastWPress = double.NegativeInfinity;
             MoveInput = Vector2.zero;
             LookInput = Vector2.zero;
             JumpPressed = false;
@@ -204,10 +217,66 @@ namespace NightShiftJanitor.Core
             if (!InventoryInputBlocked) OnSlotSelected?.Invoke(slot);
         }
 
+        private void WatchKeyboard(InputDevice device, InputDeviceChange change)
+        {
+            if (device is not Keyboard keyboard) return;
+            if (change == InputDeviceChange.Added) keyboard.onTextInput += OnKeyboardText;
+            if (change == InputDeviceChange.Removed)
+            {
+                keyboard.onTextInput -= OnKeyboardText;
+                if (_dropKeyboard == keyboard) CancelPendingDrop();
+            }
+        }
+
+        private void TrackTelexKey()
+        {
+            if (_uiModeRequested || Keyboard.current?.wKey.wasPressedThisFrame != true) return;
+            _lastWPress = Time.realtimeSinceStartupAsDouble;
+            CancelPendingDrop();
+        }
+
+        private void OnKeyboardText(char character)
+        {
+            if (character != '\u01af' && character != '\u01b0') return;
+            _lastTelexText = Time.realtimeSinceStartupAsDouble;
+            CancelPendingDrop();
+        }
+
         private void OnItemDropPerformed(InputAction.CallbackContext ctx)
         {
-            if (!InventoryInputBlocked) OnDropItemPressed?.Invoke();
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (InventoryInputBlocked || now - _lastTelexText <= TelexWindowSeconds) return;
+            if (ctx.control.device is not Keyboard keyboard)
+            {
+                OnDropItemPressed?.Invoke();
+                return;
+            }
+
+            if (keyboard.wKey.wasPressedThisFrame || now - _lastWPress <= TelexWindowSeconds) return;
+            _dropKeyboard = keyboard;
+            _dropAt = now + TelexWindowSeconds;
         }
+
+        private void Update()
+        {
+            if (_dropKeyboard == null) return;
+            if (_uiModeRequested || InventoryInputBlocked || _dropKeyboard.wKey.wasPressedThisFrame)
+            {
+                CancelPendingDrop();
+                return;
+            }
+
+            if (Time.realtimeSinceStartupAsDouble < _dropAt) return;
+            CancelPendingDrop();
+            OnDropItemPressed?.Invoke();
+        }
+
+        private void CancelPendingDrop()
+        {
+            _dropKeyboard = null;
+            _dropAt = double.PositiveInfinity;
+        }
+
         /// <summary>
         /// Call this after consumption of jump input in Update or FixedUpdate.
         /// </summary>
