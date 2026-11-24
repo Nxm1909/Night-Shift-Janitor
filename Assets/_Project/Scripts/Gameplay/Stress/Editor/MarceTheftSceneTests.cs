@@ -42,11 +42,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(marce.transform.parent.name, Is.EqualTo("North_B"));
             var zone = (BoxCollider)Get(marce, "classroomZone");
             Assert.That(zone.bounds.Contains(bear.transform.position), Is.True);
-            Assert.That(bear.transform.position.x, Is.EqualTo(-587.4262f).Within(1f));
-            Vector3 feet = bear.transform.position - Vector3.forward * 1.9f;
+            var desk = GameObject.Find("T10_Source_North_B_Desk__4__18").GetComponent<Renderer>().bounds;
+            var bearBounds = bear.GetComponent<Renderer>().bounds;
+            Assert.That(bearBounds.center.x, Is.InRange(desk.min.x, desk.max.x));
+            Assert.That(bearBounds.center.z, Is.InRange(desk.min.z, desk.max.z));
+            Assert.That(bearBounds.min.y, Is.EqualTo(desk.max.y).Within(0.02f));
+            Vector3 feet = bear.transform.position + Vector3.left * 1.8f;
             feet.y = zone.bounds.min.y;
             PlacePlayer(inventory, feet);
-            inventory.transform.rotation = Quaternion.identity;
+            inventory.transform.rotation = Quaternion.LookRotation(Vector3.right);
 
             marce.Interact(inventory.gameObject);
             Assert.That(inventory.ContainsItem((ItemDataSO)Get(marce, "humbie")), Is.True);

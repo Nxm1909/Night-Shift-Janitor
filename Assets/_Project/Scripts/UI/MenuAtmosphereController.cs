@@ -17,7 +17,7 @@ namespace NightShiftJanitor.UI
 
         [Header("Shared")]
         [SerializeField] private Camera menuCamera;
-        [SerializeField, Range(0.1f, 1f)] private float darkenMultiplier = 0.62f;
+        [SerializeField] private Light[] menuRoomLights;
         [SerializeField, Range(0f, 2f)] private float cameraSwayDegrees = 0.65f;
         [SerializeField, Range(0f, 1f)] private float flickerFadeAlpha = 0.85f;
         [SerializeField, Min(1f)] private float flickerIntervalSeconds = 10f;
@@ -29,15 +29,13 @@ namespace NightShiftJanitor.UI
         [SerializeField, Min(0f)] private float minSecondsBetweenReveals = 8f;
         [Tooltip("Music time where the title track cuts to silence (measured at 116.00 s); the menu flickers off here until the loop restarts.")]
         [SerializeField, Min(0f)] private float screenOffStartSeconds = 116f;
-        [SerializeField, Min(0f)] private float actorFillIntensity = 0.45f;
-        [SerializeField, Min(0.1f)] private float actorFillRange = 3.5f;
 
         [Header("Snatcher")]
         [SerializeField] private GameObject snatcherVisual;
         [SerializeField] private RuntimeAnimatorController snatcherAnimator;
         [SerializeField] private Material snatcherMaterial;
         [Tooltip("World position of the Snatcher actor root.")]
-        [SerializeField] private Vector3 snatcherDoorPosition = new Vector3(-575.382f, 3.24f, 5.05f);
+        [SerializeField] private Vector3 snatcherDoorPosition = new Vector3(-574.9f, 3.24f, 5.05f);
         [SerializeField, Min(0.1f)] private float snatcherScale = 4.5f;
         [Tooltip("World rotation around the Y axis, in degrees.")]
         [SerializeField] private float snatcherDoorYaw = 45.249f;
@@ -56,10 +54,9 @@ namespace NightShiftJanitor.UI
         [SerializeField] private GameObject marceRageVisual;
         [SerializeField] private Vector2 marceViewportX = new Vector2(0.66f, 0.82f);
         [SerializeField] private Vector2 marceDepth = new Vector2(7.2f, 8f);
-        [SerializeField, Min(0f)] private float marceFaceFillIntensity = 0.28f;
-        [SerializeField, Min(0.1f)] private float marceFaceFillRange = 1.4f;
+        [SerializeField] private Vector2 marceRageFaceViewport = new Vector2(0.185f, 0.15f);
+        [SerializeField, Min(0.5f)] private float marceRageDepth = 1.85f;
 
-        private readonly List<LightState> _lights = new List<LightState>();
         private readonly List<Renderer> _actorRenderers = new List<Renderer>();
         private GameObject _actorRoot;
         private Coroutine _routine;
@@ -74,13 +71,7 @@ namespace NightShiftJanitor.UI
         private Image _screenOffOverlay;
         private Color _fadeBaseColor;
         private bool _screenOff;
-
-        private struct LightState
-        {
-            public Light Light;
-            public float Intensity;
-            public bool Enabled;
-        }
+        private bool[] _roomLightStates;
 
         public void SetMenuVisible(bool visible, Image fadeSurface = null)
         {
@@ -112,7 +103,13 @@ namespace NightShiftJanitor.UI
             _cameraStartLocalRotation = menuCamera.transform.localRotation;
             _cameraPoseCached = true;
             _lastRevealTime = float.NegativeInfinity;
-            CacheAndDimVisibleLights();
+            if (menuRoomLights != null)
+            {
+                _roomLightStates = new bool[menuRoomLights.Length];
+                for (int i = 0; i < menuRoomLights.Length; i++)
+                    _roomLightStates[i] = menuRoomLights[i] != null && menuRoomLights[i].enabled;
+            }
+            SetRoomLights(true);
             _routine = StartCoroutine(AtmosphereLoop());
         }
 
@@ -129,19 +126,11 @@ namespace NightShiftJanitor.UI
                 0f);
         }
 
-        private void CacheAndDimVisibleLights()
+        private void SetRoomLights(bool on)
         {
-            _lights.Clear();
-            foreach (Light lightSource in FindObjectsByType<Light>(FindObjectsSortMode.None))
-            {
-                if (lightSource == null || !lightSource.isActiveAndEnabled || lightSource.type == LightType.Rectangle || lightSource.type == LightType.Directional) continue;
-                Vector3 view = menuCamera.WorldToViewportPoint(lightSource.transform.position);
-                if (view.z <= 0f || view.x < -0.15f || view.x > 1.15f || view.y < -0.2f || view.y > 1.2f) continue;
-                if (Vector3.Distance(menuCamera.transform.position, lightSource.transform.position) > 35f) continue;
-
-                _lights.Add(new LightState { Light = lightSource, Intensity = lightSource.intensity, Enabled = lightSource.enabled });
-                lightSource.intensity *= darkenMultiplier;
-            }
+            if (menuRoomLights == null) return;
+            foreach (Light lightSource in menuRoomLights)
+                if (lightSource != null) lightSource.enabled = on;
         }
 
         private IEnumerator AtmosphereLoop()
@@ -190,7 +179,6 @@ namespace NightShiftJanitor.UI
 
             // Keep one selected actor visible through the flicker, then leave it visible for a few seconds.
             SetFlickerDark(false);
-            RestoreDimmedLights();
             yield return new WaitForSecondsRealtime(Random.Range(0.12f, 0.2f));
 
             int minPulses = Mathf.Max(1, Mathf.Min(actorFlickerPulses.x, actorFlickerPulses.y));
@@ -199,17 +187,14 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < pulses && _menuVisible; i++)
             {
                 SetFlickerDark(true);
-                PulseOneLight();
                 yield return new WaitForSecondsRealtime(Random.Range(0.07f, 0.14f));
                 SetFlickerDark(false);
-                RestoreDimmedLights();
                 yield return new WaitForSecondsRealtime(Random.Range(0.06f, 0.16f));
             }
 
             if (_menuVisible && _actorRoot != null)
             {
                 SetFlickerDark(false);
-                RestoreDimmedLights();
                 float holdMin = Mathf.Max(0f, Mathf.Min(actorHoldSeconds.x, actorHoldSeconds.y));
                 float holdMax = Mathf.Max(holdMin, Mathf.Max(actorHoldSeconds.x, actorHoldSeconds.y));
                 yield return new WaitForSecondsRealtime(Random.Range(holdMin, holdMax));
@@ -226,8 +211,8 @@ namespace NightShiftJanitor.UI
             {
                 case ActorKind.Snatcher: SpawnSnatcher(); break;
                 case ActorKind.Smilly: SpawnSmilly(); break;
-                case ActorKind.MarceNormal: SpawnMarce(marceNormalVisual); break;
-                case ActorKind.MarceRage: SpawnMarce(marceRageVisual); break;
+                case ActorKind.MarceNormal: SpawnMarce(marceNormalVisual, false); break;
+                case ActorKind.MarceRage: SpawnMarce(marceRageVisual, true); break;
             }
         }
 
@@ -246,12 +231,6 @@ namespace NightShiftJanitor.UI
             root.SetPositionAndRotation(snatcherDoorPosition, Quaternion.Euler(0f, snatcherDoorYaw, 0f));
             root.localScale = Vector3.one * snatcherScale;
             ConfigureAnimator(actor, snatcherAnimator, snatcherPose, false, 0f, 0f);
-            foreach (Transform bone in actor.GetComponentsInChildren<Transform>())
-            {
-                if (bone.name != "mixamorig:Head") continue;
-                AddFaceFill(bone.position, 1.2f, 0.3f);
-                break;
-            }
             SetActorVisible(true);
         }
 
@@ -277,7 +256,7 @@ namespace NightShiftJanitor.UI
                 _actorRoot.transform.rotation = Quaternion.LookRotation(direction, Vector3.up) * poseRotation;
         }
 
-        private void SpawnMarce(GameObject source)
+        private void SpawnMarce(GameObject source, bool rage)
         {
             if (source == null) return;
             GameObject actor = CreateActorVisual(source);
@@ -285,12 +264,26 @@ namespace NightShiftJanitor.UI
             if (animator != null)
                 ConfigureAnimator(animator.gameObject, animator.runtimeAnimatorController, "Pose", false, 0f, 0f);
 
-            var viewport = new Vector2(Random.Range(marceViewportX.x, marceViewportX.y), 0.5f);
-            PlaceActorEuler(viewport, Random.Range(marceDepth.x, marceDepth.y), 1.5f, Vector3.zero);
-            FaceActorTowardCamera(Quaternion.identity);
-            if (!GroundActor()) { ClearActor(); return; }
-            _actorRoot.GetComponent<Light>().enabled = false;
-            AddMarceFaceFill(actor, marceFaceFillRange, marceFaceFillIntensity);
+            if (rage)
+            {
+                PlaceActorEuler(marceRageFaceViewport, marceRageDepth, 1.5f, Vector3.zero);
+                FaceActorTowardCamera(Quaternion.identity);
+                Transform root = _actorRoot.transform;
+                Vector3 facePosition = root.position;
+                foreach (Renderer renderer in _actorRenderers)
+                {
+                    if (renderer.name != "Ymr-Head") continue;
+                    root.position += facePosition - renderer.bounds.center;
+                    break;
+                }
+            }
+            else
+            {
+                var viewport = new Vector2(Random.Range(marceViewportX.x, marceViewportX.y), 0.5f);
+                PlaceActorEuler(viewport, Random.Range(marceDepth.x, marceDepth.y), 1.5f, Vector3.zero);
+                FaceActorTowardCamera(Quaternion.identity);
+                if (!GroundActor()) { ClearActor(); return; }
+            }
             SetActorVisible(true);
         }
 
@@ -350,44 +343,12 @@ namespace NightShiftJanitor.UI
             return true;
         }
 
-        private void AddMarceFaceFill(GameObject actor, float fillRange, float fillIntensity)
-        {
-            if (_actorRoot == null || fillIntensity <= 0f) return;
-            Renderer head = null;
-            foreach (Renderer renderer in actor.GetComponentsInChildren<Renderer>(true))
-            {
-                if (string.Equals(renderer.name, "Ymr-Head", System.StringComparison.OrdinalIgnoreCase)) { head = renderer; break; }
-            }
-            if (head == null) return;
-
-            AddFaceFill(head.bounds.center, fillRange, fillIntensity);
-        }
-
-        private void AddFaceFill(Vector3 facePosition, float fillRange, float fillIntensity)
-        {
-            GameObject fillObject = new GameObject("MenuActorFaceFill");
-            fillObject.transform.SetParent(_actorRoot.transform, true);
-            fillObject.transform.position = facePosition + (menuCamera.transform.position - facePosition).normalized * 0.35f;
-            Light fill = fillObject.AddComponent<Light>();
-            fill.type = LightType.Point;
-            fill.color = new Color(1f, 0.9f, 0.78f);
-            fill.intensity = Mathf.Max(0f, fillIntensity);
-            fill.range = Mathf.Max(0.1f, fillRange);
-            fill.shadows = LightShadows.None;
-        }
-
         private GameObject CreateActorVisual(GameObject source)
         {
             GameObject root = new GameObject("MenuActor_" + source.name);
             root.hideFlags = HideFlags.DontSave;
             _actorRoot = root;
             root.transform.SetParent(menuCamera.transform, false);
-            Light fill = root.AddComponent<Light>();
-            fill.type = LightType.Point;
-            fill.color = new Color(0.62f, 0.72f, 0.9f);
-            fill.intensity = Mathf.Max(0f, actorFillIntensity);
-            fill.range = Mathf.Max(0.1f, actorFillRange);
-            fill.shadows = LightShadows.None;
             GameObject actor = Instantiate(source);
             actor.name = source.name;
             actor.transform.SetParent(root.transform, false);
@@ -405,6 +366,7 @@ namespace NightShiftJanitor.UI
                 if (component is Collider || component is Rigidbody || component is AudioSource ||
                     component is Camera || component is Light)
                 {
+                    if (component is Light lightSource) lightSource.enabled = false;
                     Destroy(component);
                 }
                 else if (component is Behaviour behaviour)
@@ -458,24 +420,11 @@ namespace NightShiftJanitor.UI
 
         private void SetFlickerDark(bool dark)
         {
-            if (_fadeSurface == null) return;
+            SetRoomLights(_menuVisible && !_screenOff && !dark);
+            if (_fadeSurface == null || (_screenOff && _screenOffOverlay == null)) return;
             Color color = _fadeBaseColor;
             color.a = dark ? Mathf.Max(_fadeBaseColor.a, flickerFadeAlpha) : _fadeBaseColor.a;
             _fadeSurface.color = color;
-        }
-
-        private void PulseOneLight()
-        {
-            if (_lights.Count == 0) return;
-            LightState state = _lights[Random.Range(0, _lights.Count)];
-            if (state.Light == null) return;
-            state.Light.intensity = Random.value < 0.7f ? 0f : state.Intensity * Random.Range(1.15f, 1.45f);
-        }
-
-        private void RestoreDimmedLights()
-        {
-            foreach (LightState state in _lights)
-                if (state.Light != null) state.Light.intensity = state.Intensity * darkenMultiplier;
         }
 
         private void EndAtmosphere()
@@ -485,13 +434,12 @@ namespace NightShiftJanitor.UI
             if (_actorRoutine != null) StopCoroutine(_actorRoutine);
             _actorRoutine = null;
             SetScreenOff(false);
-            foreach (LightState state in _lights)
+            if (_roomLightStates != null)
             {
-                if (state.Light == null) continue;
-                state.Light.intensity = state.Intensity;
-                state.Light.enabled = state.Enabled;
+                for (int i = 0; i < menuRoomLights.Length; i++)
+                    if (menuRoomLights[i] != null) menuRoomLights[i].enabled = _roomLightStates[i];
+                _roomLightStates = null;
             }
-            _lights.Clear();
             if (menuCamera != null && _cameraPoseCached)
             {
                 menuCamera.transform.localPosition = _cameraStartLocalPosition;
@@ -549,6 +497,7 @@ namespace NightShiftJanitor.UI
         {
             if (_screenOff == screenOff) return;
             _screenOff = screenOff;
+            SetRoomLights(_menuVisible && !screenOff);
 
             if (_screenOffOverlay != null)
             {
@@ -569,7 +518,6 @@ namespace NightShiftJanitor.UI
             if (_actorRoutine != null) StopCoroutine(_actorRoutine);
             _actorRoutine = null;
             SetFlickerDark(false);
-            RestoreDimmedLights();
             ClearActor();
         }
 
