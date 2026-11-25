@@ -20,7 +20,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const int SpawnAttempts = 64;
         private const float SpawnRadiusPerScale = 0.4f;
         private const float SpawnHeightPerScale = 1.44f;
-        private const float PlayBlackoutSeconds = 2f;
+        private const float PlayBlackoutSeconds = 4.5f;
+        private const float PlayBlackoutFadeSeconds = 0.45f;
         private const float IntroductionTurnSeconds = 0.55f;
         private static readonly float[] IntroductionSpawnAngles = { 0f, -20f, 20f, -40f, 40f, -65f, 65f, -80f, 80f };
         private static readonly float[] IntroductionSpawnDistances = { 1.8f, 2.45f, 3.1f, 3.75f };
@@ -358,12 +359,12 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             _controlledPlayer = inventory.GetComponent<PlayerController>();
             _controlledPlayer?.LockScriptedControls(this);
-            _dialogue = PlayerDialogueUI.ShowBlackout(PlayBlackoutSeconds,
+            _dialogue = PlayerDialogueUI.ShowBlackout(PlayBlackoutSeconds, PlayBlackoutFadeSeconds, RemoveMarce,
                 GameLocalization.Pair(
-                    "Bạn đã dành 1 ít thời gian với con bé, bạn cảm thấy tốt hơn và dường như đã sẵn sàng trở lại với cộng việc",
+                    "Bạn đã dành một ít thời gian với con bé. Bạn cảm thấy tốt hơn và đã sẵn sàng trở lại với công việc.",
                     "You spent a little time with her. You feel better and ready to get back to work."));
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
             RemoveMarce();
-            yield return new WaitForSeconds(PlayBlackoutSeconds);
             _dialogue = null;
             ReleasePlayer();
             _conversation = null;

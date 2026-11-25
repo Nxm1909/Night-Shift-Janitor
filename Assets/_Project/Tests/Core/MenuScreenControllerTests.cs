@@ -54,6 +54,58 @@ public sealed class MenuScreenControllerTests
     public IEnumerator Initialize_CreatesEnglishMenusWithValidFonts() =>
         VerifyInPlayMode(1, "New Game", "Load Game", "Settings", "Quit Game");
 
+    [UnityTest]
+    public IEnumerator MenuActorsTriggerOncePerMusicGlitch()
+    {
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        yield return new EnterPlayMode();
+        var root = new GameObject("Menu music cue test");
+        root.AddComponent<AudioListener>();
+        root.AddComponent<Camera>();
+        var music = root.AddComponent<AudioSource>();
+        var timeline = root.AddComponent<MenuMusicTimeline>();
+        var atmosphere = root.AddComponent<MenuAtmosphereController>();
+        var clip = AudioClip.Create("Cue clock", 120 * 22050, 1, 22050, false);
+        music.clip = clip;
+        timeline.Configure(music, null);
+        atmosphere.SetMusicTimeline(timeline);
+        var lastActor = typeof(MenuAtmosphereController).GetField("_lastActor",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        try
+        {
+            Assert.That(timeline.StartTimeline(), Is.True);
+            atmosphere.SetMenuVisible(true);
+            yield return null;
+            music.timeSamples = 12 * clip.frequency;
+            yield return null;
+            yield return null;
+            Assert.That(lastActor.GetValue(atmosphere), Is.Null);
+
+            music.timeSamples = 31 * clip.frequency;
+            yield return null;
+            yield return null;
+            var first = lastActor.GetValue(atmosphere);
+            Assert.That(first, Is.Not.Null);
+
+            music.timeSamples = Mathf.RoundToInt(31.4f * clip.frequency);
+            yield return null;
+            yield return null;
+            Assert.That(lastActor.GetValue(atmosphere), Is.EqualTo(first));
+
+            music.timeSamples = 37 * clip.frequency;
+            yield return null;
+            yield return null;
+            Assert.That(lastActor.GetValue(atmosphere), Is.Not.EqualTo(first));
+        }
+        finally
+        {
+            atmosphere.SetMenuVisible(false);
+            timeline.StopTimeline();
+            UnityEngine.Object.Destroy(root);
+            UnityEngine.Object.Destroy(clip);
+        }
+    }
+
     [UnityTearDown]
     public IEnumerator LeavePlayMode()
     {

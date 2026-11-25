@@ -13,6 +13,7 @@ namespace NightShiftJanitor.Gameplay.Items
         public Light BeamLight => flashlight;
 
         private Camera _aimCamera;
+        private bool _beamSuppressed;
 
         private void Awake()
         {
@@ -78,9 +79,20 @@ namespace NightShiftJanitor.Gameplay.Items
         public void SetLit(bool value)
         {
             IsOn = value;
+            RefreshBeam();
+        }
+
+        internal void SetBeamSuppressed(bool suppressed)
+        {
+            _beamSuppressed = suppressed;
+            RefreshBeam();
+        }
+
+        private void RefreshBeam()
+        {
             if (flashlight != null)
             {
-                flashlight.enabled = value;
+                flashlight.enabled = IsOn && !_beamSuppressed;
             }
         }
     }
