@@ -110,7 +110,8 @@ namespace NightShiftJanitor.UI
                 RestoreCanvases();
 
             bool cursorVisible = Current > 0f && Cursor.visible && Cursor.lockState != CursorLockMode.Locked && Mouse.current != null;
-            SetShaderCursor(cursorVisible);
+            // Keep the OS arrow hidden during gameplay too: the Editor briefly frees a locked cursor on Escape.
+            SetShaderCursor(cursorVisible || Cursor.lockState == CursorLockMode.Locked);
             Vector2 position = cursorVisible ? Mouse.current.position.ReadValue() : Vector2.zero;
             position -= _displayViewport.position;
             Shader.SetGlobalVector(CursorProperty, new Vector4(position.x / Mathf.Max(1f, _displayViewport.width),

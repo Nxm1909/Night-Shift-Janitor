@@ -72,6 +72,77 @@ namespace NightShiftJanitor.Core
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
+            _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
+        }
+
+        // The Editor's Game view frees the cursor when Escape is pressed, after scripts ran that frame,
+        // so closing a panel with Escape would leave the OS cursor free. Re-lock until the key is up.
+        private const int CursorRelockFrames = 2;
+        private int _relockCursorUntilFrame = -1;
+
+        private void LateUpdate()
+        {
+            if (_relockCursorUntilFrame < 0) return;
+            if (_uiModeRequested) { _relockCursorUntilFrame = -1; return; }
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.escapeKey.isPressed)
+                _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
+
+            AllowEditorCursorLock();
+            // The Editor can release the lock while lockState still reports Locked, so force a real re-apply.
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            if (Time.frameCount >= _relockCursorUntilFrame) _relockCursorUntilFrame = -1;
+        }
+
+#if UNITY_EDITOR
+        private static System.Reflection.MethodInfo s_setAllowCursorLock;
+        private static System.Reflection.MethodInfo s_setAllowCursorHide;
+        private static object s_cursorLockReason;
+        private static bool s_editorCursorApiResolved;
+#endif
+
+        /// <summary>
+        /// The Game view answers Escape with Unsupported.SetAllowCursorLock(false) and only allows it
+        /// again after a click inside the view. Undo that the same way the Game view does on click.
+        /// </summary>
+        private static void AllowEditorCursorLock()
+        {
+#if UNITY_EDITOR
+            if (!s_editorCursorApiResolved)
+            {
+                s_editorCursorApiResolved = true;
+                Type unsupported = Type.GetType("UnityEditor.Unsupported, UnityEditor.CoreModule");
+                if (unsupported == null)
+                    foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                        if ((unsupported = assembly.GetType("UnityEditor.Unsupported")) != null) break;
+                Type reasons = unsupported?.GetNestedType("DisallowCursorLockReasons",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static |
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                if (reasons != null && Enum.IsDefined(reasons, "Other"))
+                {
+                    s_cursorLockReason = Enum.Parse(reasons, "Other");
+                    s_setAllowCursorLock = unsupported.GetMethod("SetAllowCursorLock", flags, null,
+                        new[] { typeof(bool), reasons }, null);
+                }
+                s_setAllowCursorHide = unsupported?.GetMethod("SetAllowCursorHide", flags, null,
+                    new[] { typeof(bool) }, null);
+            }
+
+            try
+            {
+                s_setAllowCursorLock?.Invoke(null, new[] { (object)true, s_cursorLockReason });
+                s_setAllowCursorHide?.Invoke(null, new object[] { true });
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"Could not re-allow the Editor cursor lock: {exception.Message}");
+                s_setAllowCursorLock = s_setAllowCursorHide = null;
+            }
+#endif
         }
 
         private void OnEnable()
