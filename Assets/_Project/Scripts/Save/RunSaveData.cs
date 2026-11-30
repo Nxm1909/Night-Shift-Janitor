@@ -27,6 +27,7 @@ public class RunSaveData
     public bool usesExpandedCanPool;
     public bool usesProgressiveCanSchedule;
     public int canScheduleSeed;
+    public int waterStainSeed;
     public float[] dailyMissionProgress = new float[5];
     public int arRewardDay; // day the AR minigame reward was last paid (0 = never); one reward per day
 }

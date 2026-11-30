@@ -99,11 +99,14 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
             
             if (isAdded == true)
             {
+                if (itemData.ItemType == ItemType.Trash && interactor.TryGetComponent<PlayerInteraction>(out var interaction))
+                    interaction.PlayTrashPickupSound(PersistenceRoot.transform.position);
                 if(objectiveId != ObjectiveId.None && itemData.ItemType != ItemType.Trash)
                 {
                     MissionEvents.ReportProgress(objectiveId, 1);
                 }
-                PersistentWorldObject.MarkRemoved(PersistenceRoot);
+                if (PersistentWorldObject.MarkRemoved(PersistenceRoot))
+                    ShopStation.ThankForPickup(runtimeSaveId);
                 Destroy(pickupRoot != null ? pickupRoot : gameObject);
             }
             else

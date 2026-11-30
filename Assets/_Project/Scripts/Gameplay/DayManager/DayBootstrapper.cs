@@ -39,8 +39,23 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private ShiftEventChannel classroomShiftEvents;
         [SerializeField] private GameObject classroomTrashRoot;
         [SerializeField] private TaskInteractable classroomPuddle;
+        [SerializeField] private AbnormalArea classroomStainArea;
+        [SerializeField] private Collider classroomStainFloor;
+        [SerializeField] private BleedingEventController classroomStainBleeding;
+        [SerializeField] private ClassroomStainArtwork[] classroomStainArtwork;
+        [SerializeField] private Shader classroomStainChromaShader;
         [SerializeField] private Shader classroomCanOutlineShader;
         private Material _classroomCanOutline;
+        private Material _classroomStainChromaMaterial;
+        private readonly List<TaskInteractable> _classroomStains = new();
+        private bool _classroomStainsConfigured;
+
+        [Serializable]
+        private struct ClassroomStainArtwork
+        {
+            public Sprite sprite;
+            public bool removeNeutralBackground;
+        }
 
         [Header("Menu Audio")]
         [SerializeField] private MenuScreenView menuViewPrefab;
@@ -291,6 +306,62 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 run.usesProgressiveCanSchedule = true;
             }
             DailyCanTaskSetup.Configure(day, _mission, schedule, _classroomCanOutline, run?.canScheduleSeed ?? 0);
+            bool resume = data?.gameplay?.hasResumeState == true;
+            ConfigureClassroomStains(day, run, resume);
+        }
+
+        private void ConfigureClassroomStains(int day, RunSaveData run, bool resume)
+        {
+            if (classroomPuddle == null || classroomStainArea == null || classroomStainFloor == null ||
+                classroomStainArtwork == null || classroomStainArtwork.Length == 0 ||
+                Array.Exists(classroomStainArtwork, artwork => artwork.sprite == null))
+                return;
+
+            foreach (TaskInteractable stain in _classroomStains)
+            {
+                if (stain == null) continue;
+                stain.gameObject.SetActive(false);
+                Destroy(stain.gameObject);
+            }
+            _classroomStains.Clear();
+            _classroomStainsConfigured = true;
+            classroomPuddle.gameObject.SetActive(false);
+            if (_classroomStainChromaMaterial == null && classroomStainChromaShader != null)
+                _classroomStainChromaMaterial = new Material(classroomStainChromaShader);
+
+            // Saves written before the stain pool keep their one-puddle objective for that shift.
+            bool legacyShift = resume && run != null && run.waterStainSeed == 0;
+            if (!legacyShift && run != null && run.waterStainSeed == 0)
+                run.waterStainSeed = Guid.NewGuid().GetHashCode() | 1;
+            int stainCount = legacyShift ? 1 : Mathf.Max(1, day) + 2;
+            var random = new System.Random(unchecked(day * 48611 ^ (run?.waterStainSeed ?? 0)));
+            List<Vector3> positions = DailyPuddleTaskSetup.SelectPositions(classroomStainArea, classroomStainFloor,
+                stainCount, random, day == 1 ? classroomStainBleeding : null);
+            if (positions.Count < stainCount)
+                Debug.LogWarning($"[Classroom Water Stains] Found {positions.Count} of {stainCount} clear floor positions.", this);
+
+            var artworkPool = (ClassroomStainArtwork[])classroomStainArtwork.Clone();
+            for (int index = 0; index < positions.Count; index++)
+            {
+                int artworkIndex = index % artworkPool.Length;
+                if (artworkIndex == 0)
+                {
+                    for (int i = artworkPool.Length - 1; i > 0; i--)
+                    {
+                        int swap = random.Next(i + 1);
+                        (artworkPool[i], artworkPool[swap]) = (artworkPool[swap], artworkPool[i]);
+                    }
+                }
+                ClassroomStainArtwork artwork = artworkPool[artworkIndex];
+                Material material = artwork.removeNeutralBackground ? _classroomStainChromaMaterial : null;
+                string id = $"classroom-water-stain:{day}:{index}";
+                TaskInteractable stain = DailyPuddleTaskSetup.Create(transform, classroomPuddle, _mission,
+                    completed => _abnormalDirector?.ArmGeneratedObjectiveEncounter(classroomPuddle, completed),
+                    positions[index], artwork.sprite, material, random.Next(360), id);
+                _classroomStains.Add(stain);
+            }
+            _mission?.SetObjectiveTarget(ObjectiveId.CleanPuddle, _classroomStains.Count);
+            if (shiftTimeManager != null) SetClassroomTasksVisible(shiftTimeManager.CurrentPhase);
         }
 
         public bool BeginNewGame(out string error)
@@ -421,7 +492,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (classroomPuddle != null)
             {
                 GameObject puddle = classroomPuddle.gameObject;
-                puddle.SetActive(visible && !PersistentWorldObject.IsRemoved(PersistentWorldObject.EnsureIdentity(puddle).StableId));
+                bool oldPuddleCleaned = PersistentWorldObject.IsRemoved(PersistentWorldObject.EnsureIdentity(puddle).StableId);
+                puddle.SetActive(visible && !_classroomStainsConfigured && !oldPuddleCleaned);
+                foreach (TaskInteractable stain in _classroomStains)
+                {
+                    if (stain == null) continue;
+                    string id = PersistentWorldObject.EnsureIdentity(stain.gameObject).StableId;
+                    stain.gameObject.SetActive(visible && !oldPuddleCleaned && !PersistentWorldObject.IsRemoved(id));
+                }
             }
         }
 
@@ -435,6 +513,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void OnDestroy()
         {
             if (_classroomCanOutline != null) Destroy(_classroomCanOutline);
+            if (_classroomStainChromaMaterial != null) Destroy(_classroomStainChromaMaterial);
         }
 
         private void BeginThreatSlowPause()

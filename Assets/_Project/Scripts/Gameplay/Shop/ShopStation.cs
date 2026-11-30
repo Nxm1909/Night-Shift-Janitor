@@ -1,23 +1,54 @@
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Gameplay.Economy;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
 using System;
-using NightShiftJanitor.Save;
+using NightShiftJanitor.UI;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay
 {
     public class ShopStation : MonoBehaviour, IInteractable
     {
+        private const string PurchaseIdPrefix = "shop-purchase-";
         [SerializeField] private BuyableItemDataSO[] itemForSale;
         [SerializeField] private Transform _tableTransform;
+        [SerializeField, Min(0.1f)] private float greetingDistance = 3f;
         public BuyableItemDataSO[] ItemForSale => itemForSale;
         [SerializeField] private float holdDuration = 0f;
         [SerializeField] private string promptInteractShop = "";
         public float HoldDuration => holdDuration;
-        public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(promptInteractShop == "" ? "Open shop" : promptInteractShop);
+        public string InteractionPrompt => GameLocalization.Text(promptInteractShop == "" ? "Open shop" : promptInteractShop);
+
+        private DayBootstrapper _gameplay;
+        private bool _hasGreeted;
 
         public static event Action<ShopStation> OnShopOpened;
+
+        private void Start() => _gameplay = FindAnyObjectByType<DayBootstrapper>();
+
+        private void Update()
+        {
+            var player = PlayerInputs.Instance;
+            if (player == null || itemForSale == null || itemForSale.Length == 0 || Time.timeScale <= 0f ||
+                (_gameplay != null && (!_gameplay.IsGameplayActive || _gameplay.IsGameplayPaused))) return;
+
+            float distanceSquared = (player.transform.position - transform.position).sqrMagnitude;
+            float rearmDistance = greetingDistance + 1f;
+            if (distanceSquared >= rearmDistance * rearmDistance) _hasGreeted = false;
+            if (_hasGreeted || distanceSquared > greetingDistance * greetingDistance) return;
+
+            _hasGreeted = true;
+            PlayerDialogueUI.Show(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop"));
+        }
+
+        internal static void ThankForPickup(string runtimeId)
+        {
+            if (runtimeId != null && runtimeId.StartsWith(PurchaseIdPrefix, StringComparison.Ordinal))
+                PlayerDialogueUI.Show(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase"));
+        }
+
         public void Interact(GameObject interactor)
         {
             if (itemForSale.Length != 0)
@@ -46,7 +77,7 @@ namespace NightShiftJanitor.Gameplay
 
             GameObject spawnedItem = Instantiate(itemDataSO.WorldPrefab, spawnPosition, _tableTransform.rotation);
             WorldItemPickup pickup = spawnedItem.GetComponentInChildren<WorldItemPickup>(true);
-            if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
+            if (pickup != null) pickup.AssignRuntimeSaveId(PurchaseIdPrefix + Guid.NewGuid().ToString("N"));
             else Debug.LogWarning($"Purchased item prefab '{spawnedItem.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawnedItem);
             Collider itemCollider = spawnedItem.GetComponentInChildren<Collider>();
             if (itemCollider != null)

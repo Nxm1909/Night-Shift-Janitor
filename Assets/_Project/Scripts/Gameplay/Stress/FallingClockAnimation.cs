@@ -29,6 +29,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private Vector3 localRotationOffset = new(-90f, 0f, 0f);
         [SerializeField] private Ease ease = Ease.InQuad;
         [SerializeField] private Ease slideEase = Ease.OutQuad;
+        [SerializeField] private AudioClip landingSfx;
+        [SerializeField, Range(0f, 1f)] private float landingSfxVolume = 0.85f;
 
         [Header("Controlled Landing Variation")]
         [SerializeField] private bool useControlledLandingVariation;
@@ -103,10 +105,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 .Append(visualTarget.DOMove(landingPosition, duration).SetEase(ease))
                 .Join(visualTarget.DORotateQuaternion(landingRotation, duration).SetEase(ease));
 
-            if (!disableSlide)
+            fallSequence.OnComplete(() =>
             {
-                fallSequence.OnComplete(() => BeginSlide(GetSlideOffset()));
-            }
+                PlayLandingSound();
+                if (!disableSlide) BeginSlide(GetSlideOffset());
+            });
 
             _motionTween = fallSequence.SetTarget(this);
         }
@@ -121,12 +124,18 @@ namespace NightShiftJanitor.Gameplay.Stress
                 .Append(visualTarget.DOMove(_preparedLandingPosition, duration).SetEase(ease))
                 .Join(visualTarget.DORotateQuaternion(_preparedLandingRotation, duration).SetEase(ease));
 
-            if (_preparedVariant == LandingVariant.DropAndSlide)
+            fallSequence.OnComplete(() =>
             {
-                fallSequence.OnComplete(() => BeginSlide(_preparedSlideOffset));
-            }
+                PlayLandingSound();
+                if (_preparedVariant == LandingVariant.DropAndSlide) BeginSlide(_preparedSlideOffset);
+            });
 
             _motionTween = fallSequence.SetTarget(this);
+        }
+
+        private void PlayLandingSound()
+        {
+            if (landingSfx != null) AudioSource.PlayClipAtPoint(landingSfx, visualTarget.position, landingSfxVolume);
         }
 
         public void ResetToInitialState()

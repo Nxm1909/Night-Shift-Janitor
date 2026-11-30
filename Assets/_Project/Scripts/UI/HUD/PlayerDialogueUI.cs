@@ -1,6 +1,9 @@
 using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using NightShiftJanitor.Localization;
 using NightShiftJanitor.Core;
@@ -8,12 +11,25 @@ using NightShiftJanitor.Core.Interfaces;
 
 namespace NightShiftJanitor.UI
 {
-    /// <summary>Short player thoughts shown above the hotbar without blocking controls.</summary>
+    /// <summary>In-game subtitles and opt-in player thoughts above the hotbar.</summary>
     public sealed class PlayerDialogueUI : MonoBehaviour
     {
+        private const float DefaultReadSeconds = 2f;
+        private const float BaseCharacterSeconds = 0.082f;
+        [SerializeField] private AudioClip thoughtSfx;
+        [SerializeField, Range(0f, 1f)] private float thoughtVolume = 0.3f;
+        [FormerlySerializedAs("thoughtPlaybackSpeed")]
+        [SerializeField, Range(0.5f, 3f)] private float dialoguePlaybackSpeed = 1.25f;
+
         private static PlayerDialogueUI _gameplayDialogue;
+        private RectTransform _canvasRect;
+        private Image _frame;
         private CanvasGroup _group;
         private TextMeshProUGUI _text;
+        private Sprite _frameSprite;
+        private AudioSource _thoughtAudio;
+        private int[] _beatSamples;
+        private bool _playTypingSound;
         private Image _blackout;
         private Coroutine _sequence;
         private string _currentLine = string.Empty;
@@ -28,17 +44,44 @@ namespace NightShiftJanitor.UI
 
         private void LateUpdate()
         {
-            if (_text == null) return;
-            _text.text = _currentLine switch
+            if (_text == null || _currentLine.Length == 0) return;
+            UpdateLocalizedLine();
+            ResizeFrame();
+            if (_thoughtAudio.isPlaying)
+            {
+                _thoughtAudio.pitch = dialoguePlaybackSpeed;
+                _thoughtAudio.volume = thoughtVolume;
+            }
+        }
+
+        private void UpdateLocalizedLine()
+        {
+            string localized = _currentLine switch
             {
                 "gì thế nhỉ" => GameLocalization.Pair(_currentLine, "What was that?"),
                 "mình cần bật đèn..." => GameLocalization.Pair(_currentLine, "I need to turn on the lights..."),
                 _ => GameLocalization.Text(_currentLine)
             };
+            if (_text.text == localized) return;
+            _text.text = localized;
+            ResizeFrame(force: true);
+            _text.ForceMeshUpdate();
         }
 
         public static PlayerDialogueUI Show(params string[] lines)
-            => ShowSequence(null, lines);
+            => ShowSequence(null, null, null, lines);
+
+        public static PlayerDialogueUI ShowThought(params string[] lines)
+            => ShowSequence(null, null, null, lines, playTypingSound: true);
+
+        public static PlayerDialogueUI ShowConversation(params (string Text, bool IsPlayer)[] lines)
+        {
+            var text = new string[lines.Length];
+            var playerLines = new bool[lines.Length];
+            for (int i = 0; i < lines.Length; i++)
+                (text[i], playerLines[i]) = lines[i];
+            return ShowSequence(null, null, null, text, playerLines: playerLines);
+        }
 
         public static PlayerDialogueUI ShowForSeconds(float seconds, params string[] lines)
             => ShowSequence(null, null, null, lines, lineSeconds: seconds);
@@ -53,7 +96,7 @@ namespace NightShiftJanitor.UI
         public static PlayerDialogueUI ShowWithCameraTargets(Transform first, Vector3 secondPoint, params string[] lines)
             => ShowSequence(new[] { first, (Transform)null }, new[] { Vector3.zero, secondPoint }, new[] { false, true }, lines);
 
-        public static PlayerDialogueUI ShowWithCameraTargets(
+        public static PlayerDialogueUI ShowThoughtWithCameraTargets(
             Vector3 firstPoint,
             Vector3 secondPoint,
             IInteractable secondLineInteractable,
@@ -66,11 +109,9 @@ namespace NightShiftJanitor.UI
                 new[] { true, true },
                 lines,
                 secondLineInteractable,
+                playTypingSound: true,
                 onSecondFocusComplete: onSecondFocusComplete,
                 onComplete: onComplete);
-
-        private static PlayerDialogueUI ShowSequence(Transform[] targets, string[] lines)
-            => ShowSequence(targets, null, null, lines);
 
         private static PlayerDialogueUI ShowSequence(
             Transform[] targets,
@@ -78,16 +119,20 @@ namespace NightShiftJanitor.UI
             bool[] usesPoints,
             string[] lines,
             IInteractable secondLineInteractable = null,
-            float lineSeconds = 2f,
+            float lineSeconds = DefaultReadSeconds,
             bool blackout = false,
+            bool playTypingSound = false,
             System.Action onSecondFocusComplete = null,
             System.Action onComplete = null,
             float blackoutFadeSeconds = 0f,
-            System.Action onBlackoutCovered = null)
+            System.Action onBlackoutCovered = null,
+            bool[] playerLines = null)
         {
-            if (_gameplayDialogue == null) _gameplayDialogue = CreateOverlay("Player Dialogue", 50);
+            if (_gameplayDialogue == null)
+                new GameObject("Player Dialogue").AddComponent<PlayerDialogueUI>();
             var dialogue = _gameplayDialogue;
             dialogue.Clear();
+            if (lines == null || lines.Length == 0) return dialogue;
             if (blackout) dialogue.SetBlackout(true);
             dialogue._lookTargets = targets;
             dialogue._lookPoints = points;
@@ -96,41 +141,46 @@ namespace NightShiftJanitor.UI
             dialogue._onSecondFocusComplete = onSecondFocusComplete;
             dialogue._onComplete = onComplete;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds, blackoutFadeSeconds,
-                onBlackoutCovered));
+                onBlackoutCovered, playTypingSound, playerLines));
             return dialogue;
-        }
-
-        private static PlayerDialogueUI CreateOverlay(string name, int sortingOrder)
-        {
-            var root = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = sortingOrder;
-            var scaler = root.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-            return root.AddComponent<PlayerDialogueUI>();
         }
 
         private void Awake()
         {
+            _gameplayDialogue = this;
+            _thoughtAudio = gameObject.AddComponent<AudioSource>();
+            _thoughtAudio.playOnAwake = false;
+            _thoughtAudio.loop = true;
+            _thoughtAudio.spatialBlend = 0f;
+            _thoughtAudio.priority = 64;
+
+            var root = new GameObject("Dialogue Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            root.transform.SetParent(transform, false);
+            _canvasRect = root.GetComponent<RectTransform>();
+            var canvas = root.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 50;
+            var scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
             var panel = new GameObject("Dialogue Frame", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-            panel.transform.SetParent(transform, false);
+            panel.transform.SetParent(_canvasRect, false);
             var rect = panel.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0);
             rect.anchoredPosition = new Vector2(0, 220);
             rect.sizeDelta = new Vector2(860, 104);
-            var image = panel.GetComponent<Image>();
-            image.color = new Color(0.055f, 0.05f, 0.045f, 0.32f);
-            image.sprite = Resources.Load<Sprite>("UI/Worn Glass");
-            if (image.sprite != null) image.color = Color.white;
-            image.raycastTarget = false;
+            _frame = panel.GetComponent<Image>();
+            _frameSprite = CreateRoundedFrameSprite();
+            _frame.sprite = _frameSprite;
+            _frame.type = Image.Type.Sliced;
+            _frame.color = new Color(0.012f, 0.012f, 0.015f, 0.9f);
+            _frame.raycastTarget = false;
             _group = panel.GetComponent<CanvasGroup>();
             _group.alpha = 0;
             _group.interactable = false;
             _group.blocksRaycasts = false;
-            var label = new GameObject("Player Thought", typeof(RectTransform), typeof(TextMeshProUGUI));
+            var label = new GameObject("Dialogue Text", typeof(RectTransform), typeof(TextMeshProUGUI));
             label.transform.SetParent(panel.transform, false);
             var labelRect = label.GetComponent<RectTransform>();
             labelRect.anchorMin = Vector2.zero;
@@ -145,8 +195,45 @@ namespace NightShiftJanitor.UI
             _text.raycastTarget = false;
         }
 
+        private void ResizeFrame(bool force = false)
+        {
+            float canvasWidth = _canvasRect.rect.width;
+            float maxWidth = _blackout != null && _blackout.gameObject.activeSelf ? 1440f : 1300f;
+            float width = Mathf.Min(maxWidth, (canvasWidth > 0f ? canvasWidth : 1920f) * 0.86f);
+            var rect = _frame.rectTransform;
+            if (!force && Mathf.Approximately(rect.sizeDelta.x, width)) return;
+            float height = _text.GetPreferredValues(_text.text, width - 48f, 0f).y;
+            rect.sizeDelta = new Vector2(width, Mathf.Max(76f, Mathf.Ceil(height) + 28f));
+        }
+
+        private static Sprite CreateRoundedFrameSprite()
+        {
+            const int size = 48;
+            const int radius = 14;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: false)
+            {
+                name = "Dialogue Frame Corners",
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Abs(x + 0.5f - size * 0.5f) - (size * 0.5f - radius));
+                    float dy = Mathf.Max(0f, Mathf.Abs(y + 0.5f - size * 0.5f) - (size * 0.5f - radius));
+                    byte alpha = (byte)Mathf.RoundToInt(255f * Mathf.Clamp01(radius + 0.5f - Mathf.Sqrt(dx * dx + dy * dy)));
+                    pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f,
+                0, SpriteMeshType.FullRect, new Vector4(radius, radius, radius, radius));
+        }
+
         private IEnumerator Play(string[] lines, float lineSeconds, float blackoutFadeSeconds,
-            System.Action onBlackoutCovered)
+            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines)
         {
             if (blackoutFadeSeconds > 0f)
             {
@@ -173,16 +260,130 @@ namespace NightShiftJanitor.UI
                     else
                         PlayerLook.Instance?.FocusOn(_lookTargets[i], 0.45f);
                 }
-                string line = lines[i];
-                _currentLine = line;
-                LateUpdate();
+                _currentLine = lines[i] ?? string.Empty;
+                _playTypingSound = playerLines == null ? playTypingSound : playerLines[i];
+                _text.maxVisibleCharacters = 0;
+                UpdateLocalizedLine();
                 _group.alpha = 1;
+                yield return RevealLine();
                 yield return new WaitForSeconds(lineSeconds);
             }
             if (blackoutFadeSeconds > 0f)
                 yield return FadeBlackout(1f, 0f, blackoutFadeSeconds, fadeText: true);
             _sequence = null;
             Clear();
+        }
+
+        private IEnumerator RevealLine()
+        {
+            if (_playTypingSound && _thoughtAudio.clip != thoughtSfx)
+            {
+                _thoughtAudio.clip = thoughtSfx;
+                _beatSamples = FindBeatSamples(thoughtSfx);
+            }
+            bool hasAudio = _playTypingSound && _beatSamples is { Length: > 0 };
+            if (hasAudio)
+            {
+                _thoughtAudio.pitch = dialoguePlaybackSpeed;
+                _thoughtAudio.volume = thoughtVolume;
+                _thoughtAudio.Play();
+            }
+
+            int nextBeat = 0;
+            int previousSample = 0;
+            float pendingCharacters = 0f;
+            bool sourcePaused = false;
+            while (_text.maxVisibleCharacters < _text.textInfo.characterCount)
+            {
+                if (Time.timeScale <= 0f || (hasAudio && AudioListener.pause))
+                {
+                    if (hasAudio && !sourcePaused && Time.timeScale <= 0f && !AudioListener.pause)
+                    {
+                        _thoughtAudio.Pause();
+                        sourcePaused = true;
+                    }
+                    yield return null;
+                    continue;
+                }
+                if (sourcePaused)
+                {
+                    _thoughtAudio.UnPause();
+                    sourcePaused = false;
+                }
+
+                int beats = 0;
+                if (hasAudio && _thoughtAudio.isPlaying)
+                {
+                    // Sample positions already account for pitch changes and audio pauses.
+                    int sample = _thoughtAudio.timeSamples;
+                    if (sample < previousSample)
+                    {
+                        beats = _beatSamples.Length - nextBeat;
+                        nextBeat = 0;
+                    }
+                    while (nextBeat < _beatSamples.Length && _beatSamples[nextBeat] <= sample)
+                    {
+                        nextBeat++;
+                        beats++;
+                    }
+                    previousSample = sample;
+                }
+                else
+                {
+                    pendingCharacters += Time.unscaledDeltaTime * dialoguePlaybackSpeed / BaseCharacterSeconds;
+                    beats = Mathf.FloorToInt(pendingCharacters);
+                    pendingCharacters -= beats;
+                }
+                while (beats-- > 0 && _text.maxVisibleCharacters < _text.textInfo.characterCount)
+                    RevealNextCharacter();
+                yield return null;
+            }
+            if (hasAudio) _thoughtAudio.Stop();
+            _text.maxVisibleCharacters = int.MaxValue;
+        }
+
+        private void RevealNextCharacter()
+        {
+            int count = _text.textInfo.characterCount;
+            int index = _text.maxVisibleCharacters;
+            while (index < count && char.IsWhiteSpace(_text.textInfo.characterInfo[index].character)) index++;
+            if (index < count) index++;
+            while (index < count)
+            {
+                char next = _text.textInfo.characterInfo[index].character;
+                UnicodeCategory category = char.GetUnicodeCategory(next);
+                if (!char.IsWhiteSpace(next) && category != UnicodeCategory.NonSpacingMark &&
+                    category != UnicodeCategory.SpacingCombiningMark && category != UnicodeCategory.EnclosingMark) break;
+                index++;
+            }
+            _text.maxVisibleCharacters = index;
+        }
+
+        private static int[] FindBeatSamples(AudioClip clip)
+        {
+            if (clip == null || clip.samples == 0) return System.Array.Empty<int>();
+            var pcm = new float[clip.samples * clip.channels];
+            if (!clip.GetData(pcm, 0)) return System.Array.Empty<int>();
+
+            var beats = new List<int>();
+            int window = Mathf.Max(1, clip.frequency / 200);
+            bool aboveThreshold = false;
+            for (int start = 0; start + window <= clip.samples; start += window)
+            {
+                float energy = 0f;
+                int end = (start + window) * clip.channels;
+                for (int index = start * clip.channels; index < end; index++)
+                    energy += pcm[index] * pcm[index];
+                float rms = Mathf.Sqrt(energy / (window * clip.channels));
+                if (rms >= 0.06f && !aboveThreshold)
+                {
+                    if (beats.Count == 0 || start - beats[beats.Count - 1] >= clip.frequency / 20)
+                        beats.Add(start);
+                    aboveThreshold = true;
+                }
+                else if (rms < 0.025f) aboveThreshold = false;
+            }
+            return beats.ToArray();
         }
 
         private IEnumerator FadeBlackout(float start, float end, float seconds, bool fadeText)
@@ -205,6 +406,7 @@ namespace NightShiftJanitor.UI
         {
             if (_sequence != null) StopCoroutine(_sequence);
             _sequence = null;
+            if (_thoughtAudio != null) _thoughtAudio.Stop();
             _currentLine = string.Empty;
             _lookTargets = null;
             _lookPoints = null;
@@ -214,7 +416,11 @@ namespace NightShiftJanitor.UI
             _secondLineInteractable = null;
             SetBlackout(false);
             if (_group != null) _group.alpha = 0;
-            if (_text != null) _text.text = string.Empty;
+            if (_text != null)
+            {
+                _text.maxVisibleCharacters = int.MaxValue;
+                _text.text = string.Empty;
+            }
             _onSecondFocusComplete = null;
             var onComplete = _onComplete;
             _onComplete = null;
@@ -223,31 +429,40 @@ namespace NightShiftJanitor.UI
 
         private void SetBlackout(bool visible)
         {
-            if (_blackout == null)
+            if (_blackout == null && visible)
             {
-                if (!visible) return;
                 var background = new GameObject("Dialogue Blackout", typeof(RectTransform), typeof(Image));
                 _blackout = background.GetComponent<Image>();
                 _blackout.color = Color.black;
                 _blackout.raycastTarget = false;
                 var rect = _blackout.rectTransform;
-                rect.SetParent(transform, false);
+                rect.SetParent(_canvasRect, false);
                 rect.SetAsFirstSibling();
                 rect.anchorMin = Vector2.zero;
                 rect.anchorMax = Vector2.one;
                 rect.offsetMin = rect.offsetMax = Vector2.zero;
             }
 
-            _blackout.gameObject.SetActive(visible);
-            _blackout.color = Color.black;
+            if (_blackout != null)
+            {
+                _blackout.gameObject.SetActive(visible);
+                _blackout.color = Color.black;
+            }
             var frame = (RectTransform)_group.transform;
             frame.anchorMin = frame.anchorMax = new Vector2(0.5f, visible ? 0.5f : 0f);
             frame.anchoredPosition = visible ? Vector2.zero : new Vector2(0, 220);
             frame.sizeDelta = visible ? new Vector2(1440, 230) : new Vector2(860, 104);
             _text.fontSize = visible ? 52f : 36f;
-            frame.GetComponent<Image>().enabled = !visible;
         }
 
         private void OnDisable() => Clear();
+
+        private void OnDestroy()
+        {
+            if (_gameplayDialogue == this) _gameplayDialogue = null;
+            if (_frameSprite == null) return;
+            Destroy(_frameSprite.texture);
+            Destroy(_frameSprite);
+        }
     }
 }

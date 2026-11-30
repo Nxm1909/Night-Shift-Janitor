@@ -18,6 +18,9 @@ public class PlayerInteraction : MonoBehaviour
     [Tooltip("The looping clip played while mopping a task.")]
     [SerializeField] private AudioClip mopCleaningSfx;
     [SerializeField] private AudioSource cleaningAudioSource;
+    [Header("Pickup SFX")]
+    [SerializeField] private AudioClip trashPickupSfx;
+    [SerializeField, Range(0f, 1f)] private float trashPickupVolume = 0.75f;
     [SerializeField, Min(0f)] private float feedbackDuration = 2.5f;
 
     private float _currentHoldTime;
@@ -33,6 +36,11 @@ public class PlayerInteraction : MonoBehaviour
     private RectTransform _promptBackdrop;
 
     public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
+
+    internal void PlayTrashPickupSound(Vector3 position)
+    {
+        if (trashPickupSfx != null) AudioSource.PlayClipAtPoint(trashPickupSfx, position, trashPickupVolume);
+    }
 
     public void SetTemporaryTarget(IInteractable target)
     {

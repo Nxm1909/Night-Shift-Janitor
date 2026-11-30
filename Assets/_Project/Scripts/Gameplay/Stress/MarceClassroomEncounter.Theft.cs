@@ -196,7 +196,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             RestoreTheftLights();
             _theftBlackout = null;
             if (!BlackoutStarted)
-                _dialogue = PlayerDialogueUI.ShowForSeconds(4f, GameLocalization.Pair(
+                _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair(
                     "Vừa rồi là gì vậy? Đèn tắt mất một lúc.",
                     "What was that? The lights went out for a moment."));
         }
@@ -296,7 +296,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 {
                     _theftQuestionAsked = true;
                     _theftPromptAfter = Time.time + TheftQuestionSeconds;
-                    _dialogue = PlayerDialogueUI.ShowForSeconds(TheftQuestionSeconds, GameLocalization.Pair(
+                    _dialogue = PlayerDialogueUI.Show(GameLocalization.Pair(
                         "Chú thật sự không muốn chơi với cháu à?", "You really don't want to play with me?"));
                 }
             }
@@ -361,7 +361,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _theftClueFound = true;
             RemoveTheftClue();
             SetMissingToolsObjective(true);
-            _dialogue = PlayerDialogueUI.ShowForSeconds(3f,
+            _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Đây là Humbie của Marce à? Sao nó lại ở đây?",
                     "Is this Marce's teddy bear? Why is it here?"),
                 MissingEquipmentLine());

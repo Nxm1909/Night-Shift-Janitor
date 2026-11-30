@@ -1,7 +1,12 @@
 using System.Collections;
+using System.Linq;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
+using NightShiftJanitor.Gameplay.Economy;
 using NightShiftJanitor.Gameplay.Inventory;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
+using NightShiftJanitor.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -12,6 +17,64 @@ public sealed class JanitorGameplayTests
 {
     [UnityTearDown]
     public IEnumerator Exit() { if (Application.isPlaying) yield return new ExitPlayMode(); }
+
+    [UnityTest]
+    public IEnumerator ShopGreetsOnApproachAndThanksAfterPurchasedItemPickup()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        yield return new EnterPlayMode();
+        yield return null;
+        var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+        typeof(DayBootstrapper).GetMethod("EnterGameplay",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(bootstrapper, new object[] { false });
+
+        var shop = Object.FindAnyObjectByType<ShopStation>();
+        var player = PlayerInputs.Instance;
+        var inventory = player.GetComponent<InventorySystem>();
+        var controller = player.GetComponent<CharacterController>();
+        var dialogue = Object.FindAnyObjectByType<PlayerDialogueUI>();
+        var text = dialogue.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+        Vector3 near = shop.transform.position + shop.transform.forward * 2f;
+        Vector3 far = shop.transform.position + shop.transform.forward * 6f;
+
+        void SetPlayerPosition(Vector3 position)
+        {
+            controller.enabled = false;
+            player.transform.position = position;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        SetPlayerPosition(far);
+        dialogue.Clear();
+        yield return null;
+        Assert.That(dialogue.IsPlaying, Is.False);
+        SetPlayerPosition(near);
+        yield return null;
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+        dialogue.Clear();
+        yield return null;
+        Assert.That(dialogue.IsPlaying, Is.False);
+        SetPlayerPosition(far);
+        yield return null;
+        SetPlayerPosition(near);
+        yield return null;
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+
+        var item = shop.ItemForSale[0];
+        EconomySystem.Instance.AddMoney(item.Price);
+        dialogue.Clear();
+        shop.SpawnPurchasedItem(item);
+        var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
+            .Single(candidate => candidate.RuntimeSaveId?.StartsWith("shop-purchase-", System.StringComparison.Ordinal) == true);
+        Assert.That(dialogue.IsPlaying, Is.False);
+        pickup.Interact(player.gameObject);
+        Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase")));
+        Assert.That(dialogue.GetComponent<AudioSource>().isPlaying, Is.False);
+    }
+
     [Test]
     public void Stamina_15SecondsDrain_30SecondsRefill_IdleDoesNotDrain()
     {

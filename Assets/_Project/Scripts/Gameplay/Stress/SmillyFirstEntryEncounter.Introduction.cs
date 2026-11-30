@@ -19,7 +19,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const float RevealTurnSeconds = 0.9f;
         private const float RevealStareSeconds = 1.1f;
         private const float RevealTurnBackSeconds = 0.35f;
-        private const float RevealLineSeconds = 2.2f;
         private const float RevealSwitchHoldSeconds = 1f;
 
         private Coroutine _introRoutine;
@@ -72,7 +71,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             // Controls come back from the dialogue's own completion so they are free the moment it ends.
             Vector3 lookPoint = LookPoint(view, forward);
-            _dialogue = PlayerDialogueUI.ShowWithCameraTargets(lookPoint, SwitchFocusPoint, null, null,
+            _dialogue = PlayerDialogueUI.ShowThoughtWithCameraTargets(lookPoint, SwitchFocusPoint, null, null,
                 FinishIntroductionStep,
                 GameLocalization.Pair("Sao tối vậy ta...", "Why is it so dark in here..."),
                 GameLocalization.Pair("Phải bật công tắc đèn lên mới được.", "I need to flip the light switch."));
@@ -84,13 +83,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             classroomPlayer?.LockScriptedControls(this, blockInteraction: true);
             _playerItems?.SetCinematicFlashlightSuppressed(true);
 
-            _dialogue = PlayerDialogueUI.ShowForSeconds(RevealNoticeDelay + RevealTurnSeconds + RevealStareSeconds,
+            _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Tiếng gì vậy?", "What was that noise?"));
             yield return new WaitForSeconds(RevealNoticeDelay);
             yield return Focus(SmillyFacePosition, RevealTurnSeconds);
             yield return new WaitForSeconds(RevealStareSeconds);
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
 
-            _dialogue = PlayerDialogueUI.ShowForSeconds(RevealLineSeconds,
+            _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Mình phải mở đèn nhanh mới được!", "I have to turn the lights on, quick!"));
             ForceSwitchTarget();
             yield return Focus(SwitchFocusPoint, RevealTurnBackSeconds);

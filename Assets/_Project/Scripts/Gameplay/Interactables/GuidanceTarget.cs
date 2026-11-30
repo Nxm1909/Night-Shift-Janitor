@@ -18,6 +18,8 @@ public sealed class GuidanceTarget : MonoBehaviour
     public ObjectiveId Objective => objective;
     public bool Interacted { get; private set; }
     private NightShiftJanitor.Gameplay.LightSwitchInteract _lightSwitch;
+    private SpriteRenderer _objectiveSprite;
+    private Color _spriteColor;
     public bool IsAvailable => !Interacted && (_lightSwitch == null || _lightSwitch.LightsOn);
     private void Awake() => _lightSwitch = GetComponent<NightShiftJanitor.Gameplay.LightSwitchInteract>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -32,6 +34,14 @@ public sealed class GuidanceTarget : MonoBehaviour
         role = targetRole;
         outlineMaterial = material;
         BuildOutlines(sources);
+    }
+
+    internal void ConfigureObjectiveSprite(ObjectiveId targetObjective, SpriteRenderer sprite)
+    {
+        role = GuidanceRole.Objective;
+        objective = targetObjective;
+        _objectiveSprite = sprite;
+        _spriteColor = sprite.color;
     }
 
     internal void SetFrontSlice(Vector3 outward, float depth)
@@ -88,6 +98,12 @@ public sealed class GuidanceTarget : MonoBehaviour
 
     public void SetHighlighted(bool value)
     {
+        if (_objectiveSprite != null)
+        {
+            Color color = _spriteColor;
+            if (value) color.a = 1f;
+            _objectiveSprite.color = color;
+        }
         foreach (var outline in _outlines)
             if (outline != null && outline.activeSelf != value) outline.SetActive(value);
     }

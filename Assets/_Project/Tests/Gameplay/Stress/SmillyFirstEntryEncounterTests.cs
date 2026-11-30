@@ -6,10 +6,12 @@ using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Localization;
 using NightShiftJanitor.UI;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress.Editor
 {
@@ -131,6 +133,87 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         {
             Time.captureFramerate = 0;
             if (Application.isPlaying) yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
+        public IEnumerator AllDialogueRevealsProgressivelyButOnlyThoughtsPlayTypingAudio()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            yield return new EnterPlayMode();
+            yield return null;
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+
+            const string thought = "I should check the lights before leaving.";
+            PlayerDialogueUI dialogue = PlayerDialogueUI.ShowThought(thought);
+            var label = dialogue.GetComponentInChildren<TextMeshProUGUI>();
+            var audio = dialogue.GetComponent<AudioSource>();
+            var frame = label.GetComponentInParent<Image>();
+            Assert.That(frame.type, Is.EqualTo(Image.Type.Sliced));
+            Assert.That(frame.color.a, Is.GreaterThan(0.85f));
+            Assert.That(label.maxVisibleCharacters, Is.Zero);
+
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(audio.clip.name, Is.EqualTo("dialog SFX"));
+            Assert.That(audio.volume, Is.EqualTo(0.3f).Within(0.001f));
+            Assert.That(audio.pitch, Is.EqualTo(1.25f).Within(0.001f));
+            Assert.That(audio.isPlaying, Is.True);
+            Assert.That(label.maxVisibleCharacters, Is.InRange(1, thought.Length - 1));
+
+            AudioListener.pause = true;
+            int visibleBeforePause = label.maxVisibleCharacters;
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.That(label.maxVisibleCharacters, Is.EqualTo(visibleBeforePause));
+            AudioListener.pause = false;
+
+            float deadline = Time.realtimeSinceStartup + 6f;
+            while (audio.isPlaying && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(audio.isPlaying, Is.False);
+            Assert.That(label.maxVisibleCharacters, Is.GreaterThanOrEqualTo(thought.Length));
+            Assert.That(dialogue.IsPlaying, Is.True);
+            yield return new WaitForSecondsRealtime(1.65f);
+            Assert.That(dialogue.IsPlaying, Is.True);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.That(dialogue.IsPlaying, Is.False);
+
+            PlayerDialogueUI.ShowThought(thought);
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.That(audio.isPlaying, Is.True);
+            const string npcLine = "Marce: Can I have Humbie back?";
+            PlayerDialogueUI.Show(npcLine);
+            Assert.That(audio.isPlaying, Is.False);
+            Assert.That(label.maxVisibleCharacters, Is.Zero);
+            Assert.That(frame.type, Is.EqualTo(Image.Type.Sliced));
+            Assert.That(frame.color.a, Is.GreaterThan(0.85f));
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.That(audio.isPlaying, Is.False);
+            Assert.That(label.maxVisibleCharacters, Is.InRange(1, npcLine.Length - 1));
+            deadline = Time.realtimeSinceStartup + 6f;
+            while (label.maxVisibleCharacters < npcLine.Length && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(label.maxVisibleCharacters, Is.GreaterThanOrEqualTo(npcLine.Length));
+            yield return new WaitForSecondsRealtime(1.65f);
+            Assert.That(dialogue.IsPlaying, Is.True);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.That(dialogue.IsPlaying, Is.False);
+
+            const string playerResponse = "I still have work to do.";
+            const string marceResponse = "Marce: Just a little while.";
+            PlayerDialogueUI.ShowConversation((npcLine, false), (playerResponse, true), (marceResponse, false));
+            yield return new WaitForSecondsRealtime(0.15f);
+            Assert.That(label.text, Is.EqualTo(npcLine));
+            Assert.That(audio.isPlaying, Is.False);
+
+            deadline = Time.realtimeSinceStartup + 6f;
+            while (!audio.isPlaying && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(label.text, Is.EqualTo(playerResponse));
+            Assert.That(audio.isPlaying, Is.True);
+
+            deadline = Time.realtimeSinceStartup + 6f;
+            while (label.text != marceResponse && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(label.text, Is.EqualTo(marceResponse));
+            Assert.That(audio.isPlaying, Is.False);
+            dialogue.Clear();
+            yield return new ExitPlayMode();
         }
 
         [UnityTest]

@@ -47,6 +47,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private bool[] _lightStates;
     private bool _flashlightWasOn;
     private bool _active;
+    private bool _footstepsPaused;
     private bool _warning;
     private bool _ownsControls;
     private bool _playerWasEnabled;
@@ -309,6 +310,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         brain.BeginEncounter();
         _warning = false;
         _warningRoutine = null;
+        PlayScream();
     }
 
     private void Update()
@@ -331,11 +333,21 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             brain.observationLight = _flashlight != null && inventory.ActiveHeldVisual != null &&
                 _flashlight.transform.IsChildOf(inventory.ActiveHeldVisual.transform) ? _flashlight.BeamLight : null;
         }
-        if (footsteps != null)
+    }
+
+    private void LateUpdate()
+    {
+        if (!_active || footsteps == null) return;
+        if (!_warning && brain.IsMoving && Time.timeScale > 0f && !AudioListener.pause)
         {
-            bool moving = !_warning && !paused && brain.IsHunting;
-            if (moving && !footsteps.isPlaying) footsteps.Play();
-            else if (!moving && footsteps.isPlaying) footsteps.Stop();
+            if (_footstepsPaused) footsteps.UnPause();
+            else if (!footsteps.isPlaying) footsteps.Play();
+            _footstepsPaused = false;
+        }
+        else if (footsteps.isPlaying)
+        {
+            footsteps.Pause();
+            _footstepsPaused = true;
         }
     }
 
@@ -358,6 +370,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         if (_interaction != null) _interaction.enabled = false;
         if (_itemUse != null) _itemUse.enabled = false;
         if (footsteps != null) footsteps.Stop();
+        _footstepsPaused = false;
     }
 
     private void Blackout()
@@ -392,6 +405,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             brain.gameObject.SetActive(false);
         }
         if (footsteps != null) footsteps.Stop();
+        _footstepsPaused = false;
         if (_lightStates != null)
             for (int i = 0; i < hallwayLights.Length; i++) if (hallwayLights[i] != null) hallwayLights[i].SetLights(_lightStates[i]);
         if (_flashlight != null && !_huntMode) _flashlight.SetLit(_flashlightWasOn);

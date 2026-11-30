@@ -71,7 +71,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             int accepted = run.marceAcceptedVisits;
             marce.Interact(inventory.gameObject);
             Assert.That(inventory.ContainsItem((ItemDataSO)Get(marce, "humbie")), Is.False);
-            yield return WaitForGameSeconds(7f);
+            yield return WaitForDialogueEnd(marce);
+            yield return WaitForGameSeconds(1f);
             Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted));
             Assert.That(smilly.IsLightScareActive, Is.False, "Smilly waits through the invitation and the two-second delay.");
             yield return WaitForGameSeconds(1.2f);
@@ -116,7 +117,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return WaitForGameSeconds(0.4f);
             Assert.That(marce.IsTheftBlackoutActive, Is.False);
             Assert.That(floor.GetComponentsInChildren<Light>().Any(light => light.enabled), Is.True);
-            yield return WaitForGameSeconds(4.1f);
+            yield return WaitForDialogueEnd(marce);
 
             var clue = (GameObject)Get(marce, "_theftClue");
             Bounds bin = cart.GetComponentInChildren<TrashBinInteractable>().GetComponent<Collider>().bounds;
@@ -128,7 +129,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             marce.Interact(inventory.gameObject);
             Assert.That(marce.CaptureSaveData("test").theftClueFound, Is.True);
             Assert.That(MarceClassroomEncounter.CanRestore(marce.CaptureSaveData("test")), Is.True);
-            yield return WaitForGameSeconds(6.1f);
+            yield return WaitForDialogueEnd(marce);
 
             var room = Get(marce, "CurrentTheftRoom");
             var door = ((ClassroomHidingDoor[])GetPublic(room, "doors"))[0];
@@ -138,8 +139,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             Vector3 hidingSpot = (Vector3)GetPublic(room, "marcePosition");
             PlacePlayer(inventory, hidingSpot);
-            yield return WaitForGameSeconds(3f);
+            yield return null;
             Assert.That(marce.CaptureSaveData("test").theftQuestionAsked, Is.True);
+            yield return WaitForDialogueEnd(marce);
             Assert.That(marce.InteractionPrompt, Is.Not.Empty);
             marce.Interact(inventory.gameObject);
             Assert.That(run.marceDeclinedVisits, Is.Zero);
@@ -148,8 +150,12 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var feedback = (PlayerDialogueUI)Get(marce, "_dialogue");
             Assert.That(feedback.IsPlaying, Is.True);
             Assert.That(feedback.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSize, Is.EqualTo(52f));
-            yield return WaitForGameSeconds(3.5f);
+            yield return WaitForDialogueEnd(marce);
             Assert.That(feedback.IsPlaying, Is.False);
+            float releaseDeadline = Time.realtimeSinceStartup + 2f;
+            while (Get(marce, "_conversation") != null && Time.realtimeSinceStartup < releaseDeadline)
+                yield return null;
+            Assert.That(Get(marce, "_conversation"), Is.Null);
 
             var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
                 .Single(p => p.RuntimeSaveId == stolen.stolenRuntimeId);
@@ -249,6 +255,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             float timeout = Time.realtimeSinceStartup + 20f;
             while (Time.time < deadline && Time.realtimeSinceStartup < timeout) yield return null;
             Assert.That(Time.time, Is.GreaterThanOrEqualTo(deadline));
+        }
+
+        private static IEnumerator WaitForDialogueEnd(MarceClassroomEncounter marce)
+        {
+            var dialogue = (PlayerDialogueUI)Get(marce, "_dialogue");
+            float timeout = Time.realtimeSinceStartup + 25f;
+            while (dialogue != null && dialogue.IsPlaying && Time.realtimeSinceStartup < timeout) yield return null;
+            Assert.That(dialogue == null || !dialogue.IsPlaying, Is.True, "Marce's dialogue should finish.");
         }
 
         private static bool DoorIsOpen(ClassroomHidingDoor door) =>

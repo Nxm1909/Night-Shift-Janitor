@@ -25,7 +25,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.1f)] private float warningSeconds = 8f;
         [SerializeField, Min(0.1f)] private float stunSeconds = 3f;
         [SerializeField, Min(0.1f)] private float huntHideSeconds = 20f;
+        [SerializeField, Range(1f, 1.5f)] private float scareFramingScale = 1.2f;
         [SerializeField] private AudioClip jumpscareSfx;
+        [SerializeField] private AudioClip tinnitusSfx;
+        [SerializeField, Range(0f, 1f)] private float tinnitusVolume = 0.3f;
 
         private BoxCollider _classroom;
         private CharacterController _playerBody;
@@ -220,14 +223,16 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             Transform view = classroomCamera.transform;
             Transform model = smilly.transform;
+            // Place the face above center so the lower part of the frame holds the shoulders.
+            Vector3 faceDirection = (view.forward + view.up * 0.07f).normalized;
             float distance = ScareFaceDistance;
             // Keep the close-up readable when the player is looking at nearby scenery.
-            if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, distance,
+            if (Physics.Raycast(view.position, faceDirection, out RaycastHit hit, distance,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 distance = Mathf.Max(classroomCamera.nearClipPlane + 0.12f, hit.distance - 0.1f);
-            model.localScale = _smillyHomeScale * (distance / ScareFaceDistance);
+            model.localScale = _smillyHomeScale * (scareFramingScale * distance / ScareFaceDistance);
             model.rotation = Quaternion.LookRotation(-view.forward, view.up);
-            model.position += view.position + view.forward * distance - SmillyFacePosition;
+            model.position += view.position + faceDirection * distance - SmillyFacePosition;
         }
 
         private IEnumerator PlayCameraScare()
@@ -256,6 +261,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (stressEffects?.IsFaintSequenceStarted == true) yield break;
             classroomPlayer.SetScriptedControlPermissions(this, allowMovement: true);
             scareBlur?.SetScareBlur(true);
+            if (tinnitusSfx != null) sfxSource.PlayOneShot(tinnitusSfx, tinnitusVolume);
             yield return new WaitForSeconds(stunSeconds);
         }
 

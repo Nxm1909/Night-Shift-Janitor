@@ -202,7 +202,7 @@ public sealed class DayGuidance : MonoBehaviour
                     if (classroomSmilly == null || (!classroomSmilly.IsIntroductionPending &&
                         !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
                     {
-                        _classroomDialogue = PlayerDialogueUI.Show(
+                        _classroomDialogue = PlayerDialogueUI.ShowThought(
                             GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
                             GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
                     }

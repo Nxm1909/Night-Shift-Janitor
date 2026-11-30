@@ -2285,9 +2285,11 @@ MonoBehaviour:
   holdProgressImage: {fileID: 1957254405}
   promptText: {fileID: 2118107036}
   heldItemUseController: {fileID: 35779180}
-  broomSweepSfx: {fileID: 8300000, guid: ab2fd534fada13e4b881852b3a712584, type: 3}
-  mopCleaningSfx: {fileID: 8300000, guid: 75a30cfba3d1e7040b51fafc209c0b0b, type: 3}
+  broomSweepSfx: {fileID: 8300000, guid: 2874eca7bb0f40779ee88941afc4bbdc, type: 3}
+  mopCleaningSfx: {fileID: 8300000, guid: 2c4d000f77764f4382fd77c0563fe53e, type: 3}
   cleaningAudioSource: {fileID: 3100000702}
+  trashPickupSfx: {fileID: 8300000, guid: ca6249c997ad4f3a95bd9f202c24f451, type: 3}
+  trashPickupVolume: 0.75
   feedbackDuration: 2.5
 --- !u!114 &35779177
 MonoBehaviour:
@@ -9311,6 +9313,8 @@ MonoBehaviour:
   localRotationOffset: {x: -90, y: 0, z: 0}
   ease: 5
   slideEase: 6
+  landingSfx: {fileID: 8300000, guid: e34f62068b3a463990f3b878bd601c5b, type: 3}
+  landingSfxVolume: 0.85
   useControlledLandingVariation: 1
   controlledDelayMinimum: 0
   controlledDelayMaximum: 0.3
@@ -14321,7 +14325,10 @@ MonoBehaviour:
   warningSeconds: 10
   stunSeconds: 3
   huntHideSeconds: 20
+  scareFramingScale: 1.2
   jumpscareSfx: {fileID: 8300000, guid: a1135d1d83c52c14bbbba8fedced912f, type: 3}
+  tinnitusSfx: {fileID: 8300000, guid: ccd22af2861c47d689dc86af6eb9be0d, type: 3}
+  tinnitusVolume: 0.3
   encounterId: smilly-classroom-first-entry
   smilly: {fileID: 323815510}
   classroomSwitch: {fileID: 2143136902}
@@ -39752,10 +39759,10 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 70e6df27f3684694eb9bb0ebc9240717, type: 3}
+  m_Resource: {fileID: 8300000, guid: 0bb4ad4d75824030afc25b824d62ae68, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
-  m_Pitch: 1.5
+  m_Pitch: 1
   Loop: 1
   Mute: 0
   Spatialize: 0
@@ -41876,7 +41883,7 @@ MonoBehaviour:
   footsteps: {fileID: 842567927}
   killFill: {fileID: 1740049149}
   blinkSeconds: 0.15
-  spawnScream: {fileID: 0}
+  spawnScream: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
   spawnScreamVolume: 1
   fallbackScreamPitch: 1.75
   killSfx: {fileID: 0}
@@ -94126,6 +94133,19 @@ MonoBehaviour:
   sightScreamSeconds: 0.85
   breakerSfx: {fileID: 8300000, guid: e8e348ba4f4e42047b56eab15b72700e, type: 3}
   captureSfx: {fileID: 8300000, guid: fb06b7a3b52d30b4ca81b9c5077f733b, type: 3}
+  regularDoorSfx: {fileID: 8300000, guid: 4b7c72d7d6f44de2a0ef4c118ab41fae, type: 3}
+  regularDoorVolume: 0.7
+  hideDoorOpenSfx: {fileID: 8300000, guid: b33ee934863b42688c0fa1110292aed1, type: 3}
+  hideDoorCloseSfx: {fileID: 8300000, guid: 27e2f0083d9d4fbfac1111fbb7264ef8, type: 3}
+  hideDoorVolume: 0.75
+  lockedDoorSfx: {fileID: 8300000, guid: 182555876c8d42699ba07ab3193a9830, type: 3}
+  lockedDoorVolume: 0.7
+  doorBreakSfx: {fileID: 8300000, guid: 6fee887614744040b86102faae767cbe, type: 3}
+  doorBreakVolume: 0.8
+  hunterFootsteps: {fileID: 8300000, guid: 109f18eeaf344dc792d041eab13a87b1, type: 3}
+  hunterFootstepVolume: 0.8
+  hunterFootstepMinDistance: 2
+  hunterFootstepMaxDistance: 20
 --- !u!1 &2081590338
 GameObject:
   m_ObjectHideFlags: 0
@@ -96469,6 +96489,19 @@ MonoBehaviour:
   classroomShiftEvents: {fileID: 11400000, guid: aff140947d813484c8016861707b3aab, type: 2}
   classroomTrashRoot: {fileID: 61558376}
   classroomPuddle: {fileID: 1596699471}
+  classroomStainArea: {fileID: 2058464818}
+  classroomStainFloor: {fileID: 1558703605}
+  classroomStainBleeding: {fileID: 2040738177}
+  classroomStainArtwork:
+  - sprite: {fileID: 21300000, guid: 8b3c913f25b94f51bd0bc161bc79d67c, type: 3}
+    removeNeutralBackground: 1
+  - sprite: {fileID: 21300000, guid: bac249cbb06e4111bb2f8eddeba636b0, type: 3}
+    removeNeutralBackground: 1
+  - sprite: {fileID: 21300000, guid: 443f28e62ec148d4b38223e31a435e2e, type: 3}
+    removeNeutralBackground: 0
+  - sprite: {fileID: 21300000, guid: a42fbca40723410cb129a01db9faa2fc, type: 3}
+    removeNeutralBackground: 0
+  classroomStainChromaShader: {fileID: 4800000, guid: 54742d12249e435c96f682a2659393b5, type: 3}
   classroomCanOutlineShader: {fileID: 4800000, guid: 3d5fcebf73afb7a469d0366c8c449d91, type: 3}
   menuViewPrefab: {fileID: 5996757917761632209, guid: 9824d278cc514c848b04d3ff4c278934, type: 3}
   menuAmbientClip: {fileID: 8300000, guid: 22d7fd9ccbc24151b306d55327a347db, type: 3}
@@ -101500,6 +101533,53 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
   m_PrefabInstance: {fileID: 4207838768419316331}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &3121000400
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3121000401}
+  - component: {fileID: 3121000402}
+  m_Layer: 5
+  m_Name: Player Dialogue
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3121000401
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3121000400}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3121000402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3121000400}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 173b20862fb0ab449a67a2b351b561e3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.UI.PlayerDialogueUI
+  thoughtSfx: {fileID: 8300000, guid: 995d6ebc92494d7899740e0567bd041e, type: 3}
+  thoughtVolume: 0.3
+  dialoguePlaybackSpeed: 1.25
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -101533,3 +101613,4 @@ SceneRoots:
   - {fileID: 864184824}
   - {fileID: 3121000311}
   - {fileID: 3121000351}
+  - {fileID: 3121000401}

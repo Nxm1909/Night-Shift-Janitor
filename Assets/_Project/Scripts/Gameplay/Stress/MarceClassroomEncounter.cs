@@ -20,7 +20,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const int SpawnAttempts = 64;
         private const float SpawnRadiusPerScale = 0.4f;
         private const float SpawnHeightPerScale = 1.44f;
-        private const float PlayBlackoutSeconds = 4.5f;
+        private const float PlayBlackoutSeconds = 2f;
         private const float PlayBlackoutFadeSeconds = 0.45f;
         private const float IntroductionTurnSeconds = 0.55f;
         private static readonly float[] IntroductionSpawnAngles = { 0f, -20f, 20f, -40f, 40f, -65f, 65f, -80f, 80f };
@@ -263,7 +263,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (IsComplete || deskBear == null || normalMarce == null || humbie == null) return;
                     if (!inventory.TryAddItemToHand(humbie))
                     {
-                        PlayerDialogueUI.Show(GameLocalization.Pair("Túi đồ đầy rồi.", "My inventory is full."));
+                        PlayerDialogueUI.ShowThought(GameLocalization.Pair("Túi đồ đầy rồi.", "My inventory is full."));
                         return;
                     }
                     _stage = Stage.CarryingBear;
@@ -291,12 +291,12 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private IEnumerator PlayIntroduction(Transform player)
         {
-            _dialogue = PlayerDialogueUI.ShowForSeconds(1.75f,
+            _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Cái gì đây? Gấu bông à?", "What's this? A teddy bear?"));
-            yield return new WaitForSeconds(1.75f);
-            _dialogue = PlayerDialogueUI.ShowForSeconds(1.9f,
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
+            _dialogue = PlayerDialogueUI.Show(
                 GameLocalization.Pair("Marce: Đấy là bạn của cháu, Humbie.", "Marce: That's my friend, Humbie."));
-            yield return new WaitForSeconds(1.9f);
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
 
             while (player != null && !TryFindIntroductionSpawn(player))
                 yield return new WaitForSeconds(0.25f);
@@ -318,22 +318,23 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield return new WaitForSeconds(IntroductionTurnSeconds);
             }
 
-            _dialogue = PlayerDialogueUI.Show(
-                GameLocalization.Pair("Cái quái? Nhóc chui từ đâu ra vậy?", "What the hell? Where did you come from, kid?"),
-                GameLocalization.Pair("Marce: Cháu là Marce. Chú cho cháu xin lại Humbie nhé.",
-                    "Marce: I'm Marce. Can I have Humbie back, please?"));
-            yield return new WaitForSeconds(4f);
+            _dialogue = PlayerDialogueUI.ShowConversation(
+                (GameLocalization.Pair("Cái quái? Nhóc chui từ đâu ra vậy?", "What the hell? Where did you come from, kid?"), IsPlayer: true),
+                (GameLocalization.Pair("Marce: Cháu là Marce. Chú cho cháu xin lại Humbie nhé.",
+                    "Marce: I'm Marce. Can I have Humbie back, please?"), IsPlayer: false));
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
             _dialogue = null;
             _conversation = null;
         }
 
         private IEnumerator PlayInvitation(InventorySystem inventory)
         {
-            _dialogue = PlayerDialogueUI.Show(
-                GameLocalization.Pair("Marce: Cảm ơn chú! Chú chơi với cháu một lát được không?", "Marce: Thank you! Will you play with me for a little while?"),
-                GameLocalization.Pair("Player: Chú còn phải làm việc...", "Player: I've still got work to do..."),
-                GameLocalization.Pair("Marce: Một lát thôi. Năn nỉ chú đó!", "Marce: Just a little while. Pretty please?"));
-            yield return new WaitForSeconds(6f);
+            _dialogue = PlayerDialogueUI.ShowConversation(
+                (GameLocalization.Pair("Marce: Cảm ơn chú! Chú chơi với cháu một lát được không?",
+                    "Marce: Thank you! Will you play with me for a little while?"), IsPlayer: false),
+                (GameLocalization.Pair("Player: Chú còn phải làm việc...", "Player: I've still got work to do..."), IsPlayer: true),
+                (GameLocalization.Pair("Marce: Một lát thôi. Năn nỉ chú đó!", "Marce: Just a little while. Pretty please?"), IsPlayer: false));
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
             _dialogue = null;
             yield return new WaitForSeconds(2f);
             if (inventory != null) PlayWithMarce(inventory);
@@ -402,7 +403,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void SayIgnored()
         {
             PlayMarceSound(ignoredSfx);
-            _dialogue = PlayerDialogueUI.ShowForSeconds(farewellSeconds,
+            _dialogue = PlayerDialogueUI.Show(
                 GameLocalization.Pair("Marce: Chắc là không rồi.", "Marce: I guess not."));
         }
 

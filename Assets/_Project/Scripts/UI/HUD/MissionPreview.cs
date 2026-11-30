@@ -252,7 +252,7 @@ namespace NightShiftJanitor.UI
             if (!CartReturnZone.EscapedTheThingToday && (cartReturnZone == null || !cartReturnZone.IsCartParked))
             {
                 Close();
-                PlayerDialogueUI.Show(NightShiftJanitor.Localization.GameLocalization.Pair(
+                PlayerDialogueUI.ShowThought(NightShiftJanitor.Localization.GameLocalization.Pair(
                     "Mình phải đỗ xe đẩy vào ô có viền sáng trước.",
                     "I need to park the cart inside the highlighted bay first."));
                 return;

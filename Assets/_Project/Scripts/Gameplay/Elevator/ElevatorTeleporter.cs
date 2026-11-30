@@ -138,7 +138,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (controller == null || !IsInsideCabin(controller.bounds.center))
             {
                 if (chaseGate != null && chaseGate.HasBlackoutThisShift)
-                    PlayerDialogueUI.Show(GameLocalization.Pair("Mình phải vào hẳn trong thang máy.",
+                    PlayerDialogueUI.ShowThought(GameLocalization.Pair("Mình phải vào hẳn trong thang máy.",
                         "I need to step fully inside the elevator."));
                 return false;
             }
@@ -153,7 +153,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 IsInsideCabin(nightEscapeCart.BodyCenter))
                 return true;
 
-            PlayerDialogueUI.Show(GameLocalization.Pair(
+            PlayerDialogueUI.ShowThought(GameLocalization.Pair(
                 "Mình phải đưa xe đẩy và đủ dụng cụ vào thang máy.",
                 "I need to bring the cart and all its tools into the elevator."));
             return false;

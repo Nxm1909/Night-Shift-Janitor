@@ -16,6 +16,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Quaternion _closed;
         private Quaternion _open;
         private MeshRenderer _blackoutOutline;
+        private AudioSource _regularDoorAudio;
         [SerializeField] private MeshFilter _leafMesh;
         [SerializeField] private Vector3 inward;
         [SerializeField] private float transitOffset;
@@ -72,7 +73,11 @@ namespace NightShiftJanitor.Gameplay.Stress
             RestorePlayerCollision();
         }
 
-        private void OnDisable() => RestorePlayerCollision();
+        private void OnDisable()
+        {
+            if (_regularDoorAudio != null) _regularDoorAudio.Stop();
+            RestorePlayerCollision();
+        }
 
         private void RestorePlayerCollision()
         {
@@ -103,7 +108,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             return Mathf.Max(0.8f, Mathf.Sqrt(safety * (2f * width + safety)));
         }
 
-        internal IEnumerator SwingBoth(bool open, float duration, Func<bool> canMove = null)
+        internal IEnumerator SwingBoth(bool open, float duration, Func<bool> canMove = null, bool playHideSfx = false)
         {
             IsOpening = true;
             int version = ++_openingVersion;
@@ -111,6 +116,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             Quaternion second = _otherLeaf._hinge.rotation;
             Quaternion firstEnd = open ? _open : _closed;
             Quaternion secondEnd = open ? _otherLeaf._open : _otherLeaf._closed;
+            bool soundPending = _hunt != null && (first != firstEnd || second != secondEnd);
+            // The closing clip reaches its latch impact 0.32 seconds after it starts.
+            float soundTime = playHideSfx && !open ? Mathf.Max(0f, duration - 0.32f) : 0f;
             for (float elapsed = 0f; elapsed < duration;)
             {
                 if (version != _openingVersion) yield break;
@@ -123,6 +131,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                     IsOpening = false;
                     yield break;
                 }
+                if (soundPending && elapsed >= soundTime)
+                {
+                    _hunt.PlayDoorSwingSfx(this, open, playHideSfx);
+                    soundPending = false;
+                }
                 elapsed += Time.deltaTime;
                 yield return null;
             }
@@ -134,6 +147,20 @@ namespace NightShiftJanitor.Gameplay.Stress
                 IsOpen = true;
                 IsOpening = false;
             }
+        }
+
+        internal void PlayRegularDoorSfx(AudioClip clip, float volume)
+        {
+            if (clip == null) return;
+            if (_regularDoorAudio == null)
+            {
+                _regularDoorAudio = gameObject.AddComponent<AudioSource>();
+                _regularDoorAudio.playOnAwake = false;
+                _regularDoorAudio.spatialBlend = 1f;
+            }
+            _regularDoorAudio.clip = clip;
+            _regularDoorAudio.volume = volume;
+            _regularDoorAudio.Play();
         }
 
         private static readonly Collider[] NearbyColliders = new Collider[32];
