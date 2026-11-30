@@ -56,6 +56,13 @@ namespace NightShiftJanitor.UI
                 _restPosition = brainRoot.anchoredPosition;
             }
 
+            if (stressText != null)
+            {
+                stressText.outlineColor = Color.black;
+                stressText.outlineWidth = .27f;
+                stressText.fontStyle |= FontStyles.Bold;
+            }
+
             if (brainFill != null)
             {
                 brainFill.type = Image.Type.Filled;

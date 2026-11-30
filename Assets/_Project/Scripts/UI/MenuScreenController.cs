@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.TimeShift;
 using UnityEngine;
@@ -11,9 +12,9 @@ using UnityEngine.EventSystems;
 namespace NightShiftJanitor.UI
 {
     /// <summary>Builds the title, load, settings and pause screens for the single gameplay scene.</summary>
-    public sealed class MenuScreenController : MonoBehaviour
+    public sealed partial class MenuScreenController : MonoBehaviour
     {
-        private enum SettingsPage { Controls, Audio, Display }
+        private enum SettingsPage { None = -1, Controls, Audio, Display, Gameplay }
         private static readonly Color Background = new Color32(8, 13, 17, 255);
         private static readonly Color PanelColor = new Color32(10, 16, 20, 255);
         private static readonly Color ButtonColor = new Color32(19, 28, 33, 255);
@@ -60,10 +61,10 @@ namespace NightShiftJanitor.UI
         private Slider _sensitivitySlider;
         private InputField _sensitivityInput;
         private Slider _soundSlider;
-        private SettingsPage _settingsPage;
-        private readonly Button[] _settingsTabs = new Button[3];
-        private readonly GameObject[] _settingsPages = new GameObject[3];
-        private readonly Image[] _settingsTabIndicators = new Image[3];
+        private SettingsPage _settingsPage = SettingsPage.None;
+        private readonly Button[] _settingsTabs = new Button[4];
+        private readonly GameObject[] _settingsPages = new GameObject[4];
+        private readonly Image[] _settingsTabIndicators = new Image[4];
         private int _draftLanguage;
         private float _draftSensitivity;
         private float _draftVolume;
@@ -204,6 +205,7 @@ namespace NightShiftJanitor.UI
 
         private void Build()
         {
+            FinishSettingsTransition();
             if (_menuViewPrefab == null)
             {
                 const string message = "MenuScreenController needs a MenuScreenView prefab. Assign it on DayBootstrapper.";
@@ -217,6 +219,20 @@ namespace NightShiftJanitor.UI
             _menuFont = _view.MenuFont;
             Text logo = _view.Find<Text>("Logo");
             _headingFont = logo != null ? logo.font : _menuFont;
+            foreach (var label in _view.GetComponentsInChildren<Text>(true))
+            {
+                if (label != logo) StyleMenuLabel(label);
+            }
+            if (logo != null)
+            {
+                logo.fontSize = 103;
+                logo.fontStyle = FontStyle.Bold;
+                logo.lineSpacing = 0.91f;
+                logo.horizontalOverflow = HorizontalWrapMode.Overflow;
+                logo.color = Color.white;
+                if (logo.TryGetComponent<Outline>(out var outline)) outline.enabled = false;
+                logo.gameObject.AddComponent<MenuTitleLettering>();
+            }
             _pointerHoverSelectable = null;
             _designRoot = _view.DesignRoot;
             _titleBackground = FindObject("BackgroundRoot");
@@ -263,7 +279,11 @@ namespace NightShiftJanitor.UI
             BindStaticButtons();
             BindSettingsControls();
             EnsureGameplayToggles();
+            LayoutSettings();
+            LayoutMainMenuButtons();
             RefreshLocalizedTexts();
+            foreach (var button in _mainPanel.GetComponentsInChildren<Button>(true))
+                MenuButtonMotion.Attach(button, true);
             SelectSettingsPage(_settingsPage);
             _view.BackgroundPresenter?.SetMenuVisible(false);
         }
@@ -329,6 +349,7 @@ namespace NightShiftJanitor.UI
             SetButtonLabel("MainLoad", L("Tải trò chơi", "Load Game"));
             SetButtonLabel("MainSettings", L("Cài đặt", "Settings"));
             SetButtonLabel("MainQuit", L("Thoát trò chơi", "Quit Game"));
+            MatchMainMenuLabelSizes();
             SetText("LoadGamePanel/Header", L("TẢI TRÒ CHƠI", "LOAD GAME"));
             SetButtonLabel("LoadSelected", L("Tải bản đã chọn", "Load Selected"));
             SetButtonLabel("LoadBack", L("Quay lại", "Back"));
@@ -455,7 +476,61 @@ namespace NightShiftJanitor.UI
         {
             Button button = FindButton(name);
             Text label = button != null ? button.GetComponentInChildren<Text>(true) : null;
-            if (label != null) label.text = value.ToUpperInvariant();
+            if (label != null)
+            {
+                label.text = value.ToUpperInvariant();
+                FitButtonLabel(label);
+            }
+        }
+
+        private static void FitButtonLabel(Text label)
+        {
+            float width = label.rectTransform.rect.width - 8f;
+            if (width <= 0f) return;
+
+            var settings = label.GetGenerationSettings(Vector2.zero);
+            settings.horizontalOverflow = HorizontalWrapMode.Overflow;
+            settings.resizeTextForBestFit = false;
+            float preferred = label.cachedTextGeneratorForLayout.GetPreferredWidth(label.text, settings) / label.pixelsPerUnit;
+            if (preferred > width) label.fontSize = Mathf.Max(1, Mathf.FloorToInt(label.fontSize * width / preferred));
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        }
+
+        private void LayoutMainMenuButtons()
+        {
+            // Fixed size (no best fit) so every row matches and the hover underline can measure the glyph run.
+            const int labelSize = 56;
+            const float rowHeight = 72f;
+            const float rowPitch = 82f;
+            const float rowWidth = 540f;
+            string[] names = { "MainNewGame", "MainLoad", "MainSettings", "MainQuit" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                Button button = FindButton(names[i]);
+                if (button == null) continue;
+                var rect = (RectTransform)button.transform;
+                rect.sizeDelta = new Vector2(rowWidth, rowHeight);
+                rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -i * rowPitch);
+                Text label = button.GetComponentInChildren<Text>(true);
+                if (label == null) continue;
+                label.resizeTextForBestFit = false;
+                label.fontSize = labelSize;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+                if (i == 0 && rect.parent is RectTransform group)
+                    group.sizeDelta = new Vector2(rowWidth, rowPitch * (names.Length - 1) + rowHeight);
+            }
+        }
+
+        private void MatchMainMenuLabelSizes()
+        {
+            var labels = _mainPanel.GetComponentsInChildren<Button>(true)
+                .Select(button => button.GetComponentInChildren<Text>(true))
+                .Where(label => label != null)
+                .ToArray();
+            if (labels.Length == 0) return;
+
+            int size = labels.Min(label => label.fontSize);
+            foreach (var label in labels) label.fontSize = size;
         }
 
         private void BindSettingsControls()
@@ -465,8 +540,6 @@ namespace NightShiftJanitor.UI
             TrackPointerControl(_brightnessSlider);
             TrackPointerControl(_resolutionDropdown);
             TrackPointerControl(_languageDropdown);
-            TrackDropdownOptions(_resolutionDropdown);
-            TrackDropdownOptions(_languageDropdown);
             ConfigureSliderVisual(_sensitivitySlider);
             ConfigureSliderVisual(_soundSlider);
             ConfigureSliderVisual(_brightnessSlider);
@@ -548,14 +621,6 @@ namespace NightShiftJanitor.UI
 
         }
 
-        private void TrackDropdownOptions(Dropdown dropdown)
-        {
-            if (dropdown == null) return;
-            Selectable[] options = dropdown.GetComponentsInChildren<Selectable>(true);
-            for (int i = 0; i < options.Length; i++)
-                if (options[i] != dropdown) TrackPointerControl(options[i]);
-        }
-
         private void TrackPointerControl(Selectable selectable)
         {
             if (selectable == null) return;
@@ -563,13 +628,13 @@ namespace NightShiftJanitor.UI
             if (trigger == null) trigger = selectable.gameObject.AddComponent<EventTrigger>();
 
             if (!HasPointerEvent(trigger, EventTriggerType.PointerEnter))
-                AddPointerEvent(trigger, EventTriggerType.PointerEnter, _ =>
+                AddPointerEvent(trigger, EventTriggerType.PointerEnter, eventData =>
                 {
                     if (!selectable.IsActive() || !selectable.IsInteractable()) return;
                     _pointerHoverSelectable = selectable;
                     EventSystem eventSystem = EventSystem.current;
                     if (eventSystem != null && eventSystem.currentSelectedGameObject != selectable.gameObject)
-                        eventSystem.SetSelectedGameObject(selectable.gameObject);
+                        eventSystem.SetSelectedGameObject(selectable.gameObject, eventData);
                     if (selectable is Button && _menuButtonSource != null && _buttonHoverClip != null)
                         _menuButtonSource.PlayOneShot(_buttonHoverClip);
                 });
@@ -803,7 +868,8 @@ namespace NightShiftJanitor.UI
             _settingsPages[0] = Rect("ControlsPage", _settingsPanel.transform, new Vector2(.20f, .22f), new Vector2(.80f, .69f), Vector2.zero, Vector2.zero, Color.clear);
             _settingsPages[1] = Rect("AudioPage", _settingsPanel.transform, new Vector2(.20f, .22f), new Vector2(.80f, .69f), Vector2.zero, Vector2.zero, Color.clear);
             _settingsPages[2] = Rect("DisplayPage", _settingsPanel.transform, new Vector2(.20f, .22f), new Vector2(.80f, .69f), Vector2.zero, Vector2.zero, Color.clear);
-            foreach (GameObject page in _settingsPages) page.GetComponent<Image>().raycastTarget = false;
+            foreach (GameObject page in _settingsPages)
+                if (page != null) page.GetComponent<Image>().raycastTarget = false;
 
             AddText(_settingsPages[0].transform, "ControlsSection", L("CHUỘT", "MOUSE"), 30, PrimaryText,
                 new Vector2(0, .80f), new Vector2(1, .98f), TextAnchor.MiddleLeft);
@@ -892,6 +958,8 @@ namespace NightShiftJanitor.UI
 
         private void SelectSettingsPage(SettingsPage page)
         {
+            bool changed = _settingsPage != page;
+            if (changed) FinishSettingsTransition();
             _settingsPage = page;
             for (int i = 0; i < _settingsPages.Length; i++)
             {
@@ -904,6 +972,9 @@ namespace NightShiftJanitor.UI
                 }
                 if (_settingsTabIndicators[i] != null) _settingsTabIndicators[i].enabled = selected;
             }
+            RefreshSettingsCategory(page);
+            if (changed && page != SettingsPage.None && _settingsPanel.activeInHierarchy && _settingsCategoryTitle != null)
+                AnimateSettingsCategory(_settingsPages[(int)page]);
         }
 
         private void BuildPausePanel()
@@ -971,8 +1042,7 @@ namespace NightShiftJanitor.UI
 
         private void ShowMain()
         {
-            _settingsPage = SettingsPage.Controls;
-            SelectSettingsPage(_settingsPage);
+            SelectSettingsPage(SettingsPage.None);
             if (_titleBackground != null) _titleBackground.SetActive(true);
             SetPanels(_mainPanel);
             RefreshLoadCards();
@@ -990,13 +1060,15 @@ namespace NightShiftJanitor.UI
         private void OpenSettings(bool fromPause)
         {
             _settingsFromPause = fromPause;
-            _settingsPage = SettingsPage.Controls;
+            SelectSettingsPage(SettingsPage.None);
             _settingsEditing = true;
             _committedSensitivity = Mathf.Clamp(PlayerLook.Instance != null ? PlayerLook.Instance.SensitivityMultiplier : PlayerPrefs.GetFloat("NSJ.Settings.Sensitivity", 1f),
                 PlayerLook.MinimumSensitivityMultiplier, PlayerLook.MaximumSensitivityMultiplier);
             _committedVolume = Mathf.Clamp(AudioListener.volume * 100f, 0f, 100f);
             _committedLanguage = Language;
             _committedBrightness = DisplayBrightness.Current;
+            _committedCurvature = _draftCurvature = DisplayCurvature.Current;
+            _committedVhs = _draftVhs = DisplayVhs.Strength;
             _draftBrightness = _committedBrightness;
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
@@ -1017,6 +1089,8 @@ namespace NightShiftJanitor.UI
             if (_sensitivityInput != null) _sensitivityInput.SetTextWithoutNotify(_draftSensitivity.ToString("0.###", CultureInfo.InvariantCulture));
             if (_soundSlider != null) _soundSlider.SetValueWithoutNotify(_draftVolume);
             if (_brightnessSlider != null) _brightnessSlider.SetValueWithoutNotify(_draftBrightness);
+            RefreshDisplaySliders();
+            SelectSettingsPage(_settingsPage);
             SetPanels(_settingsPanel);
         }
 
@@ -1044,6 +1118,8 @@ namespace NightShiftJanitor.UI
         private bool SettingsDirty()
         {
             return Mathf.Abs(_draftBrightness - _committedBrightness) > .01f ||
+                   Mathf.Abs(_draftCurvature - _committedCurvature) > .01f ||
+                   Mathf.Abs(_draftVhs - _committedVhs) > .01f ||
                    Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
                    Mathf.Abs(_draftVolume - _committedVolume) > .1f || _draftLanguage != _committedLanguage ||
                    _draftWebcamBlink != _committedWebcamBlink || _draftSnatcher != _committedSnatcher ||
@@ -1056,6 +1132,8 @@ namespace NightShiftJanitor.UI
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
             _draftBrightness = _committedBrightness;
+            _draftCurvature = _committedCurvature;
+            _draftVhs = _committedVhs;
             _draftLanguage = _committedLanguage;
             _draftWebcamBlink = _committedWebcamBlink;
             _draftSnatcher = _committedSnatcher;
@@ -1063,6 +1141,8 @@ namespace NightShiftJanitor.UI
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
             AudioListener.volume = _committedVolume / 100f;
             DisplayBrightness.Set(_committedBrightness);
+            DisplayCurvature.Set(_committedCurvature);
+            DisplayVhs.Strength = _committedVhs;
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(_committedSensitivity);
             RebuildKeepingMode();
             if (_settingsFromPause) ShowPause(); else ShowMain();
@@ -1121,6 +1201,10 @@ namespace NightShiftJanitor.UI
             PlayerPrefs.SetFloat("NSJ.Settings.Volume", _draftVolume);
             PlayerPrefs.SetFloat(DisplayBrightness.PreferenceKey, _draftBrightness);
             DisplayBrightness.Set(_draftBrightness);
+            PlayerPrefs.SetFloat(DisplayCurvature.PreferenceKey, _draftCurvature);
+            PlayerPrefs.SetFloat(DisplayVhs.PreferenceKey, _draftVhs);
+            DisplayCurvature.Set(_draftCurvature);
+            DisplayVhs.Strength = _draftVhs;
             PlayerPrefs.SetInt("NSJ.Settings.Language", _draftLanguage);
             if (_resolutions.Count > 0 && _draftResolution >= 0 && _draftResolution < _resolutions.Count)
             {
@@ -1134,6 +1218,8 @@ namespace NightShiftJanitor.UI
             _committedSensitivity = _draftSensitivity;
             _committedVolume = _draftVolume;
             _committedBrightness = _draftBrightness;
+            _committedCurvature = _draftCurvature;
+            _committedVhs = _draftVhs;
             _committedLanguage = _draftLanguage;
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_draftLanguage);
@@ -1148,9 +1234,13 @@ namespace NightShiftJanitor.UI
             _draftSensitivity = 1f;
             _draftVolume = 100f;
             _draftBrightness = 50f;
+            _draftCurvature = DisplayCurvature.Default;
+            _draftVhs = DisplayVhs.DefaultStrength;
             _draftWebcamBlink = true;
             _draftSnatcher = true;
             DisplayBrightness.Set(50f);
+            DisplayCurvature.Set(_draftCurvature);
+            DisplayVhs.Strength = _draftVhs;
             // Defaults reset gameplay preferences, not the player's chosen language.
             _draftLanguage = Language;
             _draftResolution = _resolutions.FindIndex(r => r.width == Screen.currentResolution.width && r.height == Screen.currentResolution.height);
@@ -1215,8 +1305,7 @@ namespace NightShiftJanitor.UI
 
         private void ShowPause()
         {
-            _settingsPage = SettingsPage.Controls;
-            SelectSettingsPage(_settingsPage);
+            SelectSettingsPage(SettingsPage.None);
             if (_titleBackground != null) _titleBackground.SetActive(false);
             SetPanels(_pausePanel);
             string reason = string.Empty;
@@ -1314,9 +1403,9 @@ namespace NightShiftJanitor.UI
                 grain.sprite = glass;
                 grain.raycastTarget = false;
             }
-            AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), 60, new Color32(176, 31, 35, 255),
+            AddText(card.transform, "DialogTitle", L("XÁC NHẬN", "CONFIRM"), SettingsHeadingSize, new Color32(176, 31, 35, 255),
                 new Vector2(.08f, .72f), new Vector2(.92f, .89f), TextAnchor.MiddleCenter, FontStyle.Normal);
-            AddText(card.transform, "DialogMessage", message, 34, PrimaryText,
+            AddText(card.transform, "DialogMessage", message, SettingsValueSize, PrimaryText,
                 new Vector2(.08f, .36f), new Vector2(.92f, .68f), TextAnchor.MiddleLeft, FontStyle.Normal);
             GameObject row = Rect("DialogButtons", card.transform, new Vector2(.05f, .08f), new Vector2(.95f, .28f), Vector2.zero, Vector2.zero, Color.clear);
             int count = thirdLabel == null ? 2 : 3;
@@ -1328,6 +1417,8 @@ namespace NightShiftJanitor.UI
             if (thirdLabel != null)
                 cancel = AddButton(row.transform, thirdLabel, new Vector2(.03f + width * 2, 0), new Vector2(.97f, 1), Vector2.zero, Vector2.zero, () => { HideDialog(); third?.Invoke(); });
             else cancel = secondButton;
+            foreach (Button button in row.GetComponentsInChildren<Button>(true))
+                StyleSettingsAction(button);
             _dialog.AddComponent<DialogCancel>().button = cancel;
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(firstButton.gameObject);
         }
@@ -1556,10 +1647,33 @@ namespace NightShiftJanitor.UI
                 parent.GetComponent<Button>() != null;
             text.font = heading && _headingFont != null ? _headingFont :
                 _menuFont != null ? _menuFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.text = value; text.fontSize = Mathf.Max(size, 36); text.color = color; text.alignment = alignment;
+            text.text = value; text.fontSize = size; text.color = color; text.alignment = alignment;
             text.fontStyle = style;
             text.horizontalOverflow = HorizontalWrapMode.Wrap; text.verticalOverflow = VerticalWrapMode.Overflow; text.raycastTarget = false;
+            AddMenuTextShadow(text);
             return text;
+        }
+
+        private static void StyleMenuLabel(Text text)
+        {
+            text.fontSize = Mathf.RoundToInt(text.fontSize * .86f);
+            if (text.resizeTextForBestFit)
+            {
+                text.resizeTextMaxSize = Mathf.Max(1, Mathf.RoundToInt(text.resizeTextMaxSize * .86f));
+                text.resizeTextMinSize = Mathf.Min(text.resizeTextMinSize, text.resizeTextMaxSize);
+            }
+
+            AddMenuTextShadow(text);
+        }
+
+        private static void AddMenuTextShadow(Text text)
+        {
+            foreach (var effect in text.GetComponents<Shadow>())
+                if (effect is not Outline) return;
+
+            var shadow = text.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.065f, 0.025f, 0.018f, .85f);
+            shadow.effectDistance = new Vector2(2f, -3f);
         }
 
         private Button AddButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax,
@@ -1593,7 +1707,9 @@ namespace NightShiftJanitor.UI
                 labelRect.anchorMax = Vector2.one;
                 labelRect.offsetMin = new Vector2(18, 0);
                 labelRect.offsetMax = new Vector2(-14, 0);
+                StyleMenuLabel(text);
             }
+            FitButtonLabel(text);
             StyleButton(button);
             BindButton(button, onClick);
             return button;

@@ -5,14 +5,13 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
 /// <summary>Rebuildable typography and restrained CRT terminal styling for the game UI.</summary>
 public static class RetroUIThemeBuilder
 {
     const string FontRoot = "Assets/_Project/Fonts/";
-    const string FontAssetPath = "Assets/Resources/UI/VT323 UI.asset";
+    const string FontAssetPath = "Assets/Resources/UI/Departure Mono Viet.asset";
     static readonly Color Ink = Color.white;
     static readonly Color Ash = Color.white;
     static readonly Color Blood = new Color32(190, 65, 57, 255);
@@ -23,34 +22,10 @@ public static class RetroUIThemeBuilder
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)
             throw new InvalidOperationException("Stop Play Mode before applying the UI theme.");
-        Font source = AssetDatabase.LoadAssetAtPath<Font>(FontRoot + "VT323-Regular.ttf");
-        System.IO.Directory.CreateDirectory("Assets/Resources/UI");
-        AssetDatabase.Refresh();
+        Font source = AssetDatabase.LoadAssetAtPath<Font>(FontRoot + "DepartureMonoViet-Regular.otf");
         TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontAssetPath);
-        if (font == null)
-        {
-            font = TMP_FontAsset.CreateFontAsset(source, 32, 4, GlyphRenderMode.SDFAA, 1024, 1024,
-                AtlasPopulationMode.Dynamic, true);
-            font.name = "VT323 UI";
-            AssetDatabase.CreateAsset(font, FontAssetPath);
-            AssetDatabase.AddObjectToAsset(font.material, font);
-            foreach (Texture2D atlas in font.atlasTextures) AssetDatabase.AddObjectToAsset(atlas, font);
-        }
-        // Include Vietnamese and combining accents before shipping, rather than waiting for a locale switch.
-        var chars = new StringBuilder();
-        for (int c = 32; c <= 0x024F; c++) chars.Append((char)c);
-        for (int c = 0x0300; c <= 0x036F; c++) chars.Append((char)c);
-        for (int c = 0x1E00; c <= 0x1EFF; c++) chars.Append((char)c);
-        chars.Append("\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u2022");
-        font.TryAddCharacters(chars.ToString(), out string missing);
-        string vietnamese = "Mục tiêu: Căng thẳng Đèn pin ẮẰẲẴẶẤẦẨẪẬẾỀỂỄỆỐỒỔỖỘỚỜỞỠỢỨỪỬỮỰ ắằẳẵặấầẩẫậếềểễệốồổỗộớờởỡợứừửữự";
-        if (vietnamese.Any(c => !char.IsWhiteSpace(c) && !font.HasCharacter(c)))
-            throw new InvalidOperationException("VT323 atlas is missing Vietnamese glyphs.");
-        font.isMultiAtlasTexturesEnabled = true;
-        var fontData = new SerializedObject(font);
-        var clearOnBuild = fontData.FindProperty("m_ClearDynamicDataOnBuild");
-        if (clearOnBuild != null) { clearOnBuild.boolValue = false; fontData.ApplyModifiedPropertiesWithoutUndo(); }
-        EditorUtility.SetDirty(font);
+        if (source == null || font == null)
+            throw new InvalidOperationException("Import Departure Mono Viet before applying the UI theme.");
         var settings = new SerializedObject(TMP_Settings.instance);
         settings.FindProperty("m_defaultFontAsset").objectReferenceValue = font;
         settings.ApplyModifiedPropertiesWithoutUndo();
@@ -70,7 +45,7 @@ public static class RetroUIThemeBuilder
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
-        Debug.Log($"[Retro UI] Styled {count} labels; Vietnamese glyph audit passed; atlas characters: {font.characterTable.Count}.");
+        Debug.Log($"[Retro UI] Styled {count} labels; atlas characters: {font.characterTable.Count}.");
     }
 
     static int Style(GameObject root, Font legacy, TMP_FontAsset font)

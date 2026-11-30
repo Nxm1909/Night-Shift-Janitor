@@ -16,12 +16,15 @@ namespace NightShiftJanitor.Gameplay.TimeShift.Editor
             var go = new GameObject("Sky transition test");
             var from = ScriptableObject.CreateInstance<SkyPresetData>();
             var to = ScriptableObject.CreateInstance<SkyPresetData>();
+            var sky = new Material(Shader.Find("TimeShift/SkyGradient"));
             try
             {
                 from.ambientColor = Color.white;
                 to.ambientColor = Color.black;
+                to.nightPanoramaBlend = 1f;
                 var renderer = go.AddComponent<SkyRenderer>();
                 var serialized = new SerializedObject(renderer);
+                serialized.FindProperty("skyboxMaterial").objectReferenceValue = sky;
                 var map = serialized.FindProperty("presetMap");
                 map.arraySize = 2;
                 map.GetArrayElementAtIndex(0).FindPropertyRelative("preset").enumValueIndex = (int)SkyPreset.AFTERNOON;
@@ -33,9 +36,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift.Editor
                 renderer.BeginShiftTransition();
                 renderer.ApplyTimeBlend(SkyPreset.NIGHT, SkyPreset.NIGHT, 0f);
                 Assert.That(RenderSettings.ambientLight.r, Is.EqualTo(1f).Within(0.01f));
+                Assert.That(sky.GetFloat("_NightBlend"), Is.EqualTo(0f).Within(0.01f));
                 renderer.CancelShiftTransition();
                 renderer.ApplyTimeBlend(SkyPreset.NIGHT, SkyPreset.NIGHT, 0f);
                 Assert.That(RenderSettings.ambientLight.r, Is.EqualTo(0f).Within(0.01f));
+                Assert.That(sky.GetFloat("_NightBlend"), Is.EqualTo(1f).Within(0.01f));
             }
             finally
             {
@@ -46,6 +51,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift.Editor
                 Object.DestroyImmediate(go);
                 Object.DestroyImmediate(from);
                 Object.DestroyImmediate(to);
+                Object.DestroyImmediate(sky);
             }
         }
         [TestCase(18f, SkyPreset.SUNSET, SkyPreset.NIGHT, 0f)]

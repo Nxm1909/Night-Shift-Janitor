@@ -293,7 +293,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             var writing = new GameObject(name).AddComponent<TextMeshPro>();
             writing.transform.SetParent(transform, false);
             writing.transform.SetLocalPositionAndRotation(localPosition, localRotation);
-            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("UI/VT323 UI");
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
             if (font != null) writing.font = font;
             writing.text = text;
             writing.color = color;
@@ -460,7 +460,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             rect.pivot = new Vector2(1f, 0.5f);
             rect.anchoredPosition = new Vector2(-56f, 0f);
             rect.sizeDelta = new Vector2(560f, 220f);
-            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("UI/VT323 UI");
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
             if (font != null) label.font = font;
             label.fontSize = 44f;
             label.alignment = TextAlignmentOptions.Right;

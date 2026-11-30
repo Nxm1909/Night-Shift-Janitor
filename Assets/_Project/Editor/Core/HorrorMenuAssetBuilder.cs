@@ -22,8 +22,8 @@ internal static class HorrorMenuAssetBuilder
     private const string SaveCardPath = PrefabRoot + "/SaveSlotCard.prefab";
     private const string ScenePath = "Assets/Scenes/MainScene.unity";
     private const string RequestPath = "Temp/horror-menu-ui-build.request";
-    private const string MenuFontRegularPath = "Assets/_Project/Fonts/VT323-Regular.ttf";
-    private const string MenuFontBoldPath = "Assets/_Project/Fonts/VT323-Regular.ttf";
+    private const string MenuFontRegularPath = "Assets/_Project/Fonts/DepartureMonoViet-Regular.otf";
+    private const string MenuFontBoldPath = "Assets/_Project/Fonts/DepartureMonoViet-Regular.otf";
 
     static HorrorMenuAssetBuilder()
     {
@@ -137,7 +137,7 @@ internal static class HorrorMenuAssetBuilder
         regular = AssetDatabase.LoadAssetAtPath<Font>(MenuFontRegularPath);
         bold = AssetDatabase.LoadAssetAtPath<Font>(MenuFontBoldPath);
         if (regular == null || bold == null)
-            throw new InvalidOperationException("VT323 fonts must be imported before building menu prefabs.");
+            throw new InvalidOperationException("Departure Mono Viet fonts must be imported before building menu prefabs.");
     }
 
     private static Sprite LoadSprite(string relativePath)
@@ -350,7 +350,7 @@ internal static class HorrorMenuAssetBuilder
 
     private static void StyleX10Main(GameObject root, Font font)
     {
-        if (font == null) throw new InvalidOperationException("VT323 font is missing.");
+        if (font == null) throw new InvalidOperationException("Departure Mono Viet font is missing.");
         Transform background = root.transform.Find("BackgroundRoot");
         if (background == null) return;
         foreach (string name in new[] { "RightPanel", "TornDivider", "TopAccent", "Atmosphere", "Tagline", "LeftPanel", "CCTVDecoration" })

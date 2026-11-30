@@ -37,7 +37,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [Test]
-        public void HiddenBloodObjectiveBlocksCompletionUntilActivatedAndCleaned()
+        public void OptionalBloodObjectiveNeverBlocksCompletion()
         {
             MissionSystem system = CreateMissionSystem();
             int completedEvents = 0;
@@ -45,20 +45,18 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(system.AcceptMission(), Is.True);
 
             MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
-            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, 8f);
             MissionEvents.ReportProgress(ObjectiveId.CollectCan, 3f);
             MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
-
-            Assert.That(system.AreAllObjectivesCompleted, Is.False);
-            Assert.That(system.ObjectiveStates[4].IsActive, Is.False);
             MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
-            Assert.That(system.AreAllObjectivesCompleted, Is.False, "A hidden objective cannot receive progress before activation.");
+            Assert.That(system.ObjectiveStates[4].IsActive, Is.False);
+            Assert.That(system.ObjectiveStates[4].CurrentProgress, Is.Zero, "A hidden objective cannot receive progress before activation.");
+            Assert.That(system.AreAllObjectivesCompleted, Is.False, "The lights are still required.");
 
             MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
             Assert.That(system.ObjectiveStates[4].IsActive, Is.True);
-            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
+            MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, 8f);
 
-            Assert.That(system.AreAllObjectivesCompleted, Is.True);
+            Assert.That(system.AreAllObjectivesCompleted, Is.True, "Uncleaned blood is a side task and does not hold the shift.");
             Assert.That(completedEvents, Is.EqualTo(1));
             MissionEvents.ReportProgress(ObjectiveId.TurnOffLights, -1f);
             MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
@@ -81,7 +79,7 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [Test]
-        public void NormalizedProgressIncludesHiddenRequiredTargetAndWaitsForAcceptance()
+        public void NormalizedProgressCountsRequiredObjectivesOnlyAndWaitsForAcceptance()
         {
             MissionSystem system = CreateMissionSystem();
 
@@ -89,10 +87,11 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(system.AcceptMission(), Is.True);
             MissionEvents.ReportProgress(ObjectiveId.CollectCan, 1f);
 
-            Assert.That(system.NormalizedProgress, Is.EqualTo(1f / 21f).Within(0.0001f));
+            Assert.That(system.NormalizedProgress, Is.EqualTo(1f / 20f).Within(0.0001f));
             MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
             MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
-            Assert.That(system.NormalizedProgress, Is.EqualTo(2f / 21f).Within(0.0001f));
+            Assert.That(system.NormalizedProgress, Is.EqualTo(1f / 20f).Within(0.0001f),
+                "The optional blood task neither adds to nor dilutes shift progress.");
         }
 
         [Test]
@@ -110,6 +109,7 @@ namespace NightShiftJanitor.Gameplay.Editor
                 Assert.That(definition, Is.Not.Null);
                 Assert.That(definition.objectives.Count, Is.EqualTo(5));
                 Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanBlood).HiddenUntilActivated, Is.True);
+                Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanBlood).Optional, Is.True);
                 Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanPuddle).TargetAmount, Is.EqualTo(1));
                 Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.SweepTrash).TargetAmount, Is.EqualTo(3));
                 Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).TargetAmount, Is.EqualTo(7));
@@ -358,20 +358,22 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [Test]
-        public void DayOneLightsDefinitionRequiresAllCleanupObjectives()
+        public void DayOneLightsDefinitionRequiresMainCleanupOnly()
         {
             MissionDefinitionSO definition = AssetDatabase.LoadAssetAtPath<MissionDefinitionSO>(
                 "Assets/_Project/Settings/Missions/MissionsDayOne.asset");
             Assert.That(definition, Is.Not.Null);
             Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.TurnOffLights).ShowAfterObjectivesCompleted,
-                Is.EquivalentTo(new[] { ObjectiveId.CollectCan, ObjectiveId.CleanPuddle, ObjectiveId.SweepTrash, ObjectiveId.CleanBlood }));
+                Is.EquivalentTo(new[] { ObjectiveId.CollectCan, ObjectiveId.CleanPuddle, ObjectiveId.SweepTrash }));
+            Assert.That(definition.objectives.Find(item => item.ObjectiveId == ObjectiveId.CleanBlood).Optional, Is.True);
         }
 
         [Test]
-        public void LightsAppearLastAfterBloodAndOtherCleanupWhilePreservingEarlySwitchProgress()
+        public void LightsAppearAfterMainCleanupWithoutWaitingForOptionalBlood()
         {
             MissionSystem system = CreateMissionSystem();
             MissionObjectiveState lights = system.ObjectiveStates[3];
+            // Even an authored dependency on the optional blood task must not lock the lights away.
             lights.Defintion.ShowAfterObjectivesCompleted = new[]
                 { ObjectiveId.CollectCan, ObjectiveId.CleanPuddle, ObjectiveId.SweepTrash, ObjectiveId.CleanBlood };
             system.AcceptMission();
@@ -379,19 +381,19 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(system.IsObjectiveVisible(lights), Is.False);
             MissionEvents.ReportProgress(ObjectiveId.CollectCan, 3f);
             MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
-            MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
             Assert.That(system.IsObjectiveVisible(lights), Is.False);
-            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
-            Assert.That(system.IsObjectiveVisible(lights), Is.False);
-            bool refreshedAfterBlood = false;
+            bool refreshedAfterCleanup = false;
             system.OnObjectiveUpdated += state =>
             {
-                if (state == lights && system.IsObjectiveVisible(lights)) refreshedAfterBlood = true;
+                if (state == lights && system.IsObjectiveVisible(lights)) refreshedAfterCleanup = true;
             };
-            MissionEvents.ReportProgress(ObjectiveId.CleanBlood, 1f);
-            Assert.That(system.IsObjectiveVisible(lights), Is.True);
-            Assert.That(refreshedAfterBlood, Is.True);
+            MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True, "No blood event happened, the lights still appear.");
+            Assert.That(refreshedAfterCleanup, Is.True);
             Assert.That(lights.CurrentProgress, Is.EqualTo(2f));
+
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True, "A blood event mid-sweep does not hide the lights.");
 
             GameplayMissionSaveData snapshot = new GameplayMissionSaveData();
             system.CaptureSaveData(snapshot);
@@ -399,7 +401,7 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(system.RestoreSaveData(snapshot), Is.True);
             Assert.That(system.IsObjectiveVisible(lights), Is.True);
             Assert.That(lights.CurrentProgress, Is.EqualTo(2f));
-            snapshot.objectives.Find(item => item.objectiveId == (int)ObjectiveId.CleanBlood).progress = 0f;
+            snapshot.objectives.Find(item => item.objectiveId == (int)ObjectiveId.SweepTrash).progress = 0f;
             Assert.That(system.RestoreSaveData(snapshot), Is.True);
             Assert.That(system.IsObjectiveVisible(lights), Is.False);
         }
@@ -476,7 +478,7 @@ namespace NightShiftJanitor.Gameplay.Editor
                 Objective(ObjectiveId.CleanPuddle, 1),
                 Objective(ObjectiveId.SweepTrash, 8),
                 Objective(ObjectiveId.TurnOffLights, 8),
-                Objective(ObjectiveId.CleanBlood, 1, true)
+                Objective(ObjectiveId.CleanBlood, 1, hidden: true, optional: true)
             };
 
             GameObject host = new("MissionSystemTest");
@@ -513,14 +515,15 @@ namespace NightShiftJanitor.Gameplay.Editor
             method.Invoke(system, null);
         }
 
-        private static MissionObjectiveDefinition Objective(ObjectiveId id, int amount, bool hidden = false)
+        private static MissionObjectiveDefinition Objective(ObjectiveId id, int amount, bool hidden = false, bool optional = false)
         {
             return new MissionObjectiveDefinition
             {
                 ObjectiveId = id,
                 Description = id.ToString(),
                 TargetAmount = amount,
-                HiddenUntilActivated = hidden
+                HiddenUntilActivated = hidden,
+                Optional = optional
             };
         }
 

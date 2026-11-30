@@ -22,6 +22,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private ShiftPhase _phase = ShiftPhase.PREPARING;
         private GameClock  _clock;
         private readonly List<Elevator> _shiftStarters = new();
+        private readonly HashSet<ElevatorTeleporter> _workFloorElevators = new();
+        private bool _workFloorReached;
 
         public ShiftPhase CurrentPhase { get { return _phase; } }
 
@@ -63,6 +65,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (data == null || _clock == null) return;
             data.captured = true;
+            data.workFloorReached = _workFloorReached;
             data.elapsedSeconds = _clock.Elapsed;
             data.shiftDurationSeconds = _clock.Duration;
             data.startHour = ShiftStartHour;
@@ -78,7 +81,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             _clock.Restore(data.elapsedSeconds, restoredPhase == ShiftPhase.IN_PROGRESS);
             _phase = restoredPhase;
+            _workFloorReached = data.workFloorReached || restoredPhase == ShiftPhase.IN_PROGRESS;
             eventChannel.PublishPhaseChanged(_phase);
+            if (_workFloorReached) eventChannel.PublishWorkFloorReached();
             BroadcastProgress();
             return true;
         }
@@ -167,6 +172,15 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
                 shiftStarter.OnPlayerExited += TryStartShift;
                 _shiftStarters.Add(shiftStarter);
+
+                // The floor-10 exit trigger and its cabin teleporter share the same cabin.
+                if (candidate.transform.parent != null &&
+                    candidate.transform.parent.TryGetComponent(out ElevatorDoorController cabin))
+                {
+                    var teleporter = cabin.GetComponentInChildren<ElevatorTeleporter>();
+                    if (teleporter != null && _workFloorElevators.Add(teleporter))
+                        teleporter.PlayerArrived += HandleWorkFloorReached;
+                }
             }
 
             if (_shiftStarters.Count == 0)
@@ -188,6 +202,17 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
 
             _shiftStarters.Clear();
+            foreach (var teleporter in _workFloorElevators)
+                if (teleporter != null) teleporter.PlayerArrived -= HandleWorkFloorReached;
+            _workFloorElevators.Clear();
+        }
+
+        private void HandleWorkFloorReached()
+        {
+            if (_workFloorReached || _phase != ShiftPhase.PREPARING) return;
+
+            _workFloorReached = true;
+            eventChannel.PublishWorkFloorReached();
         }
 
         private void Start()
@@ -245,6 +270,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
 
             _clock.Start();
+            HandleWorkFloorReached();
             ChangePhase(ShiftPhase.IN_PROGRESS);
             ShiftStarted?.Invoke();
             BroadcastProgress();

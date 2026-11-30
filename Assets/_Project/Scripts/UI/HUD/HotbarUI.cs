@@ -1,6 +1,7 @@
 using NightShiftjanitor.UI;
 using NightShiftJanitor.Gameplay.Inventory;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NightShiftJanitor.UI
 {
@@ -10,6 +11,11 @@ namespace NightShiftJanitor.UI
 
         [Tooltip("Kéo thả các ui object chứa SlotUI class lần lượt theo thứ tự vào đây")]
         [SerializeField] private SlotUI[] slots;
+
+        private void Awake()
+        {
+            if (TryGetComponent(out Image panel)) panel.enabled = false;
+        }
 
         private void OnEnable()
         {

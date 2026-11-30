@@ -17,6 +17,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     public sealed class ElevatorTeleporter : MonoBehaviour
     {
         public event System.Action Travelled;
+        internal event System.Action PlayerArrived;
         [Header("Destination")]
         [Tooltip("The ElevatorTeleporter inside the receiving elevator. Link A to B and B to A.")]
         [SerializeField] private ElevatorTeleporter destinationElevator;
@@ -241,6 +242,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             colliderRoots.Clear();
             if (chaseGate != null && playerPassenger != null)
                 chaseGate.NotifyEscaped();
+            if (playerPassenger != null)
+                destinationElevator.PlayerArrived?.Invoke();
             Travelled?.Invoke();
             return true;
         }

@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NightShiftJanitor.UI
 {
@@ -37,6 +38,26 @@ namespace NightShiftJanitor.UI
             if (dayLabel != null) dayLabel.text = NightShiftJanitor.Localization.GameLocalization.Format("Ngày {0}", currentDay);
         }
 
+        private void Awake()
+        {
+            if (TryGetComponent(out Image backdrop))
+            {
+                backdrop.sprite = null;
+                backdrop.overrideSprite = null;
+                backdrop.type = Image.Type.Simple;
+                backdrop.color = new Color32(12, 9, 10, 100);
+                backdrop.rectTransform.offsetMin = new Vector2(-24f, -24f);
+                backdrop.rectTransform.offsetMax = new Vector2(24f, 24f);
+            }
+
+            if (dayLabel == null) return;
+            dayLabel.fontStyle |= FontStyles.Bold;
+            dayLabel.enableAutoSizing = false;
+            dayLabel.fontSize = 132f;
+            dayLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 900f);
+            dayLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 220f);
+        }
+
         public void Show(int day)
         {
             currentDay = day;
@@ -53,14 +74,14 @@ namespace NightShiftJanitor.UI
 
         private IEnumerator FadeOutRoutine()
         {
-            yield return new WaitForSeconds(holdDuration);
+            yield return new WaitForSecondsRealtime(holdDuration);
 
             if (canvasGroup != null)
             {
                 float elapsed = 0f;
                 while (elapsed < fadeDuration)
                 {
-                    elapsed += Time.deltaTime;
+                    elapsed += Time.unscaledDeltaTime;
                     canvasGroup.alpha = 1f - Mathf.Clamp01(elapsed / fadeDuration);
                     yield return null;
                 }

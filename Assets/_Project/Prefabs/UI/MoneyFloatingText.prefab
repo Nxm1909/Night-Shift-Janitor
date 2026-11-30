@@ -67,8 +67,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: +1000$
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 3a1d800a183dfa04faeb104259bff43e, type: 2}
-  m_sharedMaterial: {fileID: 3324471484711383397, guid: 3a1d800a183dfa04faeb104259bff43e, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 57546e6269ccaab4d92765833ace3d1e, type: 2}
+  m_sharedMaterial: {fileID: 1839625023055553701, guid: 57546e6269ccaab4d92765833ace3d1e, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []

@@ -232,7 +232,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool lightsRemain = false;
             foreach (var objective in objectives)
             {
-                if (objective == null || !objective.IsActive) continue;
+                if (objective == null || !objective.IsActive || objective.IsOptional) continue;
                 if (objective.Defintion.ObjectiveId is ObjectiveId.TurnOffLights or ObjectiveId.TurnOffCommonAreaLights)
                     lightsRemain |= !objective.IsCompleted;
                 else

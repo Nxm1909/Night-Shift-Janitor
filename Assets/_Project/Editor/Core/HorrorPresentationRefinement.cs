@@ -20,7 +20,7 @@ public static class HorrorPresentationRefinement
         if (EditorApplication.isPlaying) throw new InvalidOperationException("Stop Play Mode first.");
         RetroUIThemeBuilder.Apply();
         Sprite glass = MakeWornGlass();
-        var font = Resources.Load<TMP_FontAsset>("UI/VT323 UI");
+        var font = Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
         font.material.SetColor("_OutlineColor", Color.black);
         font.material.SetFloat("_OutlineWidth", .025f);
         font.material.SetFloat("_FaceDilate", .08f);
