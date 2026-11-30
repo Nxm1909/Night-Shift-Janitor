@@ -206,12 +206,17 @@ namespace NightShiftJanitor.Core
             FocusOn(targetPoint, duration, interruptible: false);
         }
 
-        public void FocusOn(Vector3 targetPoint, float duration, bool interruptible)
+        public void FocusOn(Vector3 targetPoint, float duration, bool interruptible, Action onComplete = null)
         {
-            if (playerCamera == null || _scriptedView) return;
+            if (playerCamera == null || _scriptedView ||
+                (targetPoint - playerCamera.position).sqrMagnitude < 0.0001f)
+            {
+                onComplete?.Invoke();
+                return;
+            }
             CancelFocus();
             _focusIsInterruptible = interruptible;
-            _focusRoutine = StartCoroutine(FocusRoutine(targetPoint, Mathf.Max(0f, duration)));
+            _focusRoutine = StartCoroutine(FocusRoutine(targetPoint, Mathf.Max(0f, duration), onComplete));
         }
 
         public void CancelFocus()
@@ -301,11 +306,10 @@ namespace NightShiftJanitor.Core
             _cameraMotionApplied = false;
         }
 
-        private IEnumerator FocusRoutine(Vector3 targetPoint, float duration)
+        private IEnumerator FocusRoutine(Vector3 targetPoint, float duration, Action onComplete)
         {
             ClearCameraMotion();
             Vector3 direction = targetPoint - playerCamera.position;
-            if (direction.sqrMagnitude < 0.0001f) { _focusRoutine = null; yield break; }
             Quaternion startBody = transform.rotation;
             float startPitch = _cameraPitch;
             Quaternion targetBody = Quaternion.Euler(0f, Quaternion.LookRotation(new Vector3(direction.x, 0f, direction.z)).eulerAngles.y, 0f);
@@ -324,6 +328,7 @@ namespace NightShiftJanitor.Core
             _cameraPitch = targetPitch;
             playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
             _focusRoutine = null;
+            onComplete?.Invoke();
         }
 
         public void SetCursorState(bool isLocked)

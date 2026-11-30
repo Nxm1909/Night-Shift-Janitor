@@ -34,6 +34,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private Vector2 _heldStep;
         private float _retraction;
         private float _retractionVelocity;
+        private bool _beamSuppressed;
 
         private void Awake()
         {
@@ -178,9 +179,20 @@ namespace NightShiftJanitor.Gameplay.Items
         {
             if (IsOn != value) _hasBeamRotation = false;
             IsOn = value;
+            RefreshBeam();
+        }
+
+        internal void SetBeamSuppressed(bool suppressed)
+        {
+            _beamSuppressed = suppressed;
+            RefreshBeam();
+        }
+
+        private void RefreshBeam()
+        {
             if (flashlight != null)
             {
-                flashlight.enabled = value;
+                flashlight.enabled = IsOn && !_beamSuppressed;
             }
         }
     }

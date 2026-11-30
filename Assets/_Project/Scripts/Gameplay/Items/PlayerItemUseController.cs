@@ -38,6 +38,8 @@ namespace NightShiftJanitor.Gameplay.Items
         private bool _isUseSfxPlaying;
         private float _sourceBaseVolume = 1f;
         private float _sourceBasePitch = 1f;
+        private bool _flashlightSuppressed;
+        private FlashlightHeldVisual _suppressedFlashlight;
 
         public bool CanInteract
         {
@@ -109,23 +111,45 @@ namespace NightShiftJanitor.Gameplay.Items
         private void OnDisable()
         {
             if (inventory != null) inventory.OnActiveSlotChanged -= HandleActiveSlotChanged;
+            SetCinematicFlashlightSuppressed(false);
             StopUseAudioImmediately();
             ApplyNearVisibilityProfile(false);
         }
 
-        private void HandleActiveSlotChanged(int _) => ApplyNearVisibilityProfile(IsFlashlightOn());
+        private void HandleActiveSlotChanged(int _) => RefreshCinematicFlashlight();
 
-        private bool IsFlashlightOn()
+        private FlashlightHeldVisual CurrentFlashlight()
         {
-            FlashlightHeldVisual visual = inventory != null && inventory.ActiveHeldVisual != null
+            return inventory != null && inventory.ActiveHeldVisual != null
                 ? inventory.ActiveHeldVisual.GetComponentInChildren<FlashlightHeldVisual>(true)
                 : null;
-            return visual != null && visual.IsOn;
+        }
+
+        private bool IsFlashlightOn() => CurrentFlashlight()?.IsOn == true;
+
+        internal void SetCinematicFlashlightSuppressed(bool suppressed)
+        {
+            _flashlightSuppressed = suppressed;
+            RefreshCinematicFlashlight();
+        }
+
+        private void RefreshCinematicFlashlight()
+        {
+            var current = CurrentFlashlight();
+            var suppress = _flashlightSuppressed ? current : null;
+            if (_suppressedFlashlight != suppress)
+            {
+                if (_suppressedFlashlight != null) _suppressedFlashlight.SetBeamSuppressed(false);
+                _suppressedFlashlight = suppress;
+                if (suppress != null) suppress.SetBeamSuppressed(true);
+            }
+            ApplyNearVisibilityProfile(current?.IsOn == true);
         }
 
         private void ApplyNearVisibilityProfile(bool flashlightOn)
         {
             if (nearVisibilityLight == null) return;
+            flashlightOn &= !_flashlightSuppressed;
             nearVisibilityLight.range = flashlightOn ? flashlightOnVisibilityRange : flashlightOffVisibilityRange;
             nearVisibilityLight.intensity = flashlightOn ? flashlightOnVisibilityIntensity : flashlightOffVisibilityIntensity;
             nearVisibilityLight.spotAngle = flashlightOn ? flashlightOnVisibilitySpotAngle : flashlightOffVisibilitySpotAngle;

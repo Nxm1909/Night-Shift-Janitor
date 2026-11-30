@@ -21,6 +21,8 @@ namespace NightShiftJanitor.UI
         private Vector3[] _lookPoints;
         private bool[] _usesLookPoints;
         private IInteractable _secondLineInteractable;
+        private System.Action _onSecondFocusComplete;
+        private System.Action _onComplete;
 
         public bool IsPlaying => _sequence != null;
 
@@ -41,8 +43,9 @@ namespace NightShiftJanitor.UI
         public static PlayerDialogueUI ShowForSeconds(float seconds, params string[] lines)
             => ShowSequence(null, null, null, lines, lineSeconds: seconds);
 
-        public static PlayerDialogueUI ShowBlackout(float seconds, string line)
-            => ShowSequence(null, null, null, new[] { line }, lineSeconds: seconds, blackout: true);
+        public static PlayerDialogueUI ShowBlackout(float seconds, float fadeSeconds, System.Action onCovered, string line)
+            => ShowSequence(null, null, null, new[] { line }, lineSeconds: seconds, blackout: true,
+                blackoutFadeSeconds: fadeSeconds, onBlackoutCovered: onCovered);
 
         public static PlayerDialogueUI ShowWithCameraTargets(Transform first, Transform second, params string[] lines)
             => ShowSequence(new[] { first, second }, null, null, lines);
@@ -54,13 +57,17 @@ namespace NightShiftJanitor.UI
             Vector3 firstPoint,
             Vector3 secondPoint,
             IInteractable secondLineInteractable,
+            System.Action onSecondFocusComplete,
+            System.Action onComplete,
             params string[] lines)
             => ShowSequence(
                 new Transform[2],
                 new[] { firstPoint, secondPoint },
                 new[] { true, true },
                 lines,
-                secondLineInteractable);
+                secondLineInteractable,
+                onSecondFocusComplete: onSecondFocusComplete,
+                onComplete: onComplete);
 
         private static PlayerDialogueUI ShowSequence(Transform[] targets, string[] lines)
             => ShowSequence(targets, null, null, lines);
@@ -72,7 +79,11 @@ namespace NightShiftJanitor.UI
             string[] lines,
             IInteractable secondLineInteractable = null,
             float lineSeconds = 2f,
-            bool blackout = false)
+            bool blackout = false,
+            System.Action onSecondFocusComplete = null,
+            System.Action onComplete = null,
+            float blackoutFadeSeconds = 0f,
+            System.Action onBlackoutCovered = null)
         {
             if (_gameplayDialogue == null) _gameplayDialogue = CreateOverlay("Player Dialogue", 50);
             var dialogue = _gameplayDialogue;
@@ -82,7 +93,10 @@ namespace NightShiftJanitor.UI
             dialogue._lookPoints = points;
             dialogue._usesLookPoints = usesPoints;
             dialogue._secondLineInteractable = secondLineInteractable;
-            dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds));
+            dialogue._onSecondFocusComplete = onSecondFocusComplete;
+            dialogue._onComplete = onComplete;
+            dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds, blackoutFadeSeconds,
+                onBlackoutCovered));
             return dialogue;
         }
 
@@ -131,8 +145,15 @@ namespace NightShiftJanitor.UI
             _text.raycastTarget = false;
         }
 
-        private IEnumerator Play(string[] lines, float lineSeconds)
+        private IEnumerator Play(string[] lines, float lineSeconds, float blackoutFadeSeconds,
+            System.Action onBlackoutCovered)
         {
+            if (blackoutFadeSeconds > 0f)
+            {
+                _blackout.color = Color.clear;
+                yield return FadeBlackout(0f, 1f, blackoutFadeSeconds, fadeText: false);
+                onBlackoutCovered?.Invoke();
+            }
             for (int i = 0; i < lines.Length; i++)
             {
                 if (i == 1 && _secondLineInteractable != null)
@@ -141,7 +162,14 @@ namespace NightShiftJanitor.UI
                 if (_lookTargets != null && i < _lookTargets.Length)
                 {
                     if (_usesLookPoints != null && i < _usesLookPoints.Length && _usesLookPoints[i])
-                        PlayerLook.Instance?.FocusOn(_lookPoints[i], 0.55f);
+                    {
+                        var look = PlayerLook.Instance;
+                        var onFocusComplete = i == 1 ? _onSecondFocusComplete : null;
+                        if (look != null)
+                            look.FocusOn(_lookPoints[i], 0.55f, interruptible: false, onComplete: onFocusComplete);
+                        else
+                            onFocusComplete?.Invoke();
+                    }
                     else
                         PlayerLook.Instance?.FocusOn(_lookTargets[i], 0.45f);
                 }
@@ -151,17 +179,26 @@ namespace NightShiftJanitor.UI
                 _group.alpha = 1;
                 yield return new WaitForSeconds(lineSeconds);
             }
-            _group.alpha = 0;
-            _text.text = string.Empty;
-            _currentLine = string.Empty;
-            _lookTargets = null;
-            _lookPoints = null;
-            _usesLookPoints = null;
-            if (_secondLineInteractable != null)
-                FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
-            _secondLineInteractable = null;
-            SetBlackout(false);
+            if (blackoutFadeSeconds > 0f)
+                yield return FadeBlackout(1f, 0f, blackoutFadeSeconds, fadeText: true);
             _sequence = null;
+            Clear();
+        }
+
+        private IEnumerator FadeBlackout(float start, float end, float seconds, bool fadeText)
+        {
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                float alpha = Mathf.SmoothStep(start, end, elapsed / seconds);
+                _blackout.color = new Color(0f, 0f, 0f, alpha);
+                if (fadeText) _group.alpha = alpha;
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+
+            _blackout.color = new Color(0f, 0f, 0f, end);
+            if (fadeText) _group.alpha = end;
         }
 
         public void Clear()
@@ -178,6 +215,10 @@ namespace NightShiftJanitor.UI
             SetBlackout(false);
             if (_group != null) _group.alpha = 0;
             if (_text != null) _text.text = string.Empty;
+            _onSecondFocusComplete = null;
+            var onComplete = _onComplete;
+            _onComplete = null;
+            onComplete?.Invoke();
         }
 
         private void SetBlackout(bool visible)
@@ -198,10 +239,12 @@ namespace NightShiftJanitor.UI
             }
 
             _blackout.gameObject.SetActive(visible);
+            _blackout.color = Color.black;
             var frame = (RectTransform)_group.transform;
             frame.anchorMin = frame.anchorMax = new Vector2(0.5f, visible ? 0.5f : 0f);
             frame.anchoredPosition = visible ? Vector2.zero : new Vector2(0, 220);
-            frame.sizeDelta = visible ? new Vector2(1160, 160) : new Vector2(860, 104);
+            frame.sizeDelta = visible ? new Vector2(1440, 230) : new Vector2(860, 104);
+            _text.fontSize = visible ? 52f : 36f;
             frame.GetComponent<Image>().enabled = !visible;
         }
 

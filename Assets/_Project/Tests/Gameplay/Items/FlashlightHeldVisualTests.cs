@@ -59,6 +59,12 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             Vector3 expectedDirection = crosshairHit.point - light.transform.position;
             Assert.That(Vector3.Angle(light.transform.forward, expectedDirection), Is.LessThan(0.1f));
 
+            InvokePrivateMethod(visual, "SetBeamSuppressed", true);
+            Assert.That(visual.IsOn, Is.True);
+            Assert.That(light.enabled, Is.False);
+            InvokePrivateMethod(visual, "SetBeamSuppressed", false);
+            Assert.That(light.enabled, Is.True);
+
             Object.DestroyImmediate(heldVisual);
             Object.DestroyImmediate(target);
             Object.DestroyImmediate(cameraObject);
@@ -103,12 +109,12 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
             InvokePrivateMethod(visual, "Awake");
         }
 
-        private static void InvokePrivateMethod(FlashlightHeldVisual visual, string methodName)
+        private static void InvokePrivateMethod(FlashlightHeldVisual visual, string methodName, params object[] args)
         {
             MethodInfo method = typeof(FlashlightHeldVisual).GetMethod(
                 methodName, BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null);
-            method.Invoke(visual, null);
+            method.Invoke(visual, args);
         }
 
         private static void SetPrivateField(FlashlightHeldVisual visual, string fieldName, object value)
