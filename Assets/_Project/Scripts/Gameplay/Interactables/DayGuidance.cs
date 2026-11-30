@@ -195,11 +195,12 @@ public sealed class DayGuidance : MonoBehaviour
             else if (_classroomDoor != null && PlayerIsInsideClassroom())
             {
                 if (classroomSmilly?.IsMarceMeetingActive == true) return null;
-                if (classroomSmilly != null) classroomSmilly.TryEnterClassroom();
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    if (classroomSmilly?.IsVisible != true)
+                    // On day one Smilly's encounter plays its own look-around and lines for the dark room.
+                    if (classroomSmilly == null || (!classroomSmilly.IsIntroductionPending &&
+                        !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
                     {
                         _classroomDialogue = PlayerDialogueUI.Show(
                             GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),

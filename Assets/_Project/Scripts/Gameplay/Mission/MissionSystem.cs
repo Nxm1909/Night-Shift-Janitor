@@ -25,7 +25,7 @@ namespace NightShiftJanitor.Gameplay
                 float completed = 0f;
                 foreach (MissionObjectiveState state in objectiveStates)
                 {
-                    if (state?.Defintion == null || state.Defintion.TargetAmount <= 0f) continue;
+                    if (state?.Defintion == null || state.IsOptional || state.Defintion.TargetAmount <= 0f) continue;
                     total += state.Defintion.TargetAmount;
                     completed += Mathf.Clamp(state.CurrentProgress, 0f, state.Defintion.TargetAmount);
                 }
@@ -45,6 +45,8 @@ namespace NightShiftJanitor.Gameplay
             foreach (ObjectiveId id in prerequisites)
             {
                 MissionObjectiveState prerequisite = objectiveStates.Find(item => item.Defintion.ObjectiveId == id);
+                // Side tasks are random and may never appear, so they never hold back the main objectives.
+                if (prerequisite != null && prerequisite.IsOptional) continue;
                 if (prerequisite == null || !prerequisite.IsCompleted) return false;
             }
             return true;
@@ -145,6 +147,7 @@ namespace NightShiftJanitor.Gameplay
                 TargetAmount = source.TargetAmount,
                 displayMode = source.displayMode,
                 HiddenUntilActivated = source.HiddenUntilActivated,
+                Optional = source.Optional,
                 ShowAfterObjectivesCompleted = source.ShowAfterObjectivesCompleted != null
                     ? (ObjectiveId[])source.ShowAfterObjectivesCompleted.Clone()
                     : Array.Empty<ObjectiveId>()
@@ -240,7 +243,8 @@ namespace NightShiftJanitor.Gameplay
         private void RefreshCompletion()
         {
             bool wasComplete = completeReported;
-            completeReported = objectiveStates.Count > 0 && objectiveStates.TrueForAll(objective => objective.IsCompleted);
+            completeReported = objectiveStates.Exists(objective => !objective.IsOptional) &&
+                objectiveStates.TrueForAll(objective => objective.IsOptional || objective.IsCompleted);
             if (completeReported && !wasComplete) AllObjectivesCompleted?.Invoke();
         }
 

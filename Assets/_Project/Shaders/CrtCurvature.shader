@@ -42,15 +42,19 @@ Shader "Hidden/NightShiftJanitor/CRT Curvature"
 
                 float softness = 0.65 + 5.1 * edge;
                 float fringe = 7.5 * edge;
+                const float outline = 2.0;
                 float body = CursorDistance(samplePoint);
-                half red = smoothstep(-softness, softness, CursorDistance(samplePoint - float2(fringe, 0)));
-                half green = smoothstep(-softness, softness, CursorDistance(samplePoint + float2(fringe, 0)));
-                half blue = smoothstep(-softness, softness, body);
-                half3 ink = half3(red, green * .60, blue * .12);
-                half coverage = max(red, max(green, blue));
+                float redDistance = CursorDistance(samplePoint - float2(fringe, 0));
+                float greenDistance = CursorDistance(samplePoint + float2(fringe, 0));
+                // White fill is inset by the outline width; the full shape is drawn black underneath.
+                half red = smoothstep(-softness, softness, redDistance - outline);
+                half green = smoothstep(-softness, softness, greenDistance - outline);
+                half blue = smoothstep(-softness, softness, body - outline);
+                half3 ink = half3(red, green, blue);
+                half coverage = smoothstep(-softness, softness, max(body, max(redDistance, greenDistance)));
                 half glow = smoothstep(-14.0, 0.0, body) * edge * .29;
                 half bleed = smoothstep(-12.0, 0.0, CursorDistance(samplePoint + float2(11.0 * edge, 0))) * edge * .18;
-                return color * (1.0 - coverage) + ink + half3(1, .47, .07) * glow + half3(.16, .8, .24) * bleed;
+                return color * (1.0 - coverage) + ink + half3(1, 1, 1) * glow + half3(.16, .8, .24) * bleed;
             }
 
             half4 Fragment(Varyings input) : SV_Target

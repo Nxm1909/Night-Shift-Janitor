@@ -105,7 +105,11 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (_visible) Hide(true);
                 return;
             }
-            if (!_hasEntered && PlayerInsideClassroom()) TryEnterClassroom();
+            if (!_hasEntered && PlayerInsideClassroom())
+            {
+                if (!_arrivalPlayed) TryPlayDarkArrival();
+                else TryEnterClassroom();
+            }
             if (_visible)
             {
                 FaceSmillyTowards(classroomCamera.transform.position);

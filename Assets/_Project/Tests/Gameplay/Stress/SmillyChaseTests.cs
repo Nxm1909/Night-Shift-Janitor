@@ -57,17 +57,18 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void ObjectivesMustBeCompleteExceptLightsAndIgnoreUnactivatedOptionalTask()
+        public void ObjectivesMustBeCompleteExceptLightsAndIgnoreOptionalTask()
         {
             var work = new MissionObjectiveState(new MissionObjectiveDefinition { ObjectiveId = ObjectiveId.CollectCan, TargetAmount = 3 });
             var lights = new MissionObjectiveState(new MissionObjectiveDefinition { ObjectiveId = ObjectiveId.TurnOffLights, TargetAmount = 2 });
-            var optional = new MissionObjectiveState(new MissionObjectiveDefinition { ObjectiveId = ObjectiveId.CleanBlood, TargetAmount = 1, HiddenUntilActivated = true });
+            var optional = new MissionObjectiveState(new MissionObjectiveDefinition
+                { ObjectiveId = ObjectiveId.CleanBlood, TargetAmount = 1, HiddenUntilActivated = true, Optional = true });
             var objectives = new List<MissionObjectiveState> { work, lights, optional };
             Assert.That(SmillyChaseEncounter.OnlyLightsRemain(objectives), Is.False);
             work.AddProgress(3);
             Assert.That(SmillyChaseEncounter.OnlyLightsRemain(objectives), Is.True);
             optional.Activate();
-            Assert.That(SmillyChaseEncounter.OnlyLightsRemain(objectives), Is.False);
+            Assert.That(SmillyChaseEncounter.OnlyLightsRemain(objectives), Is.True, "Uncleaned blood is a side task.");
             optional.AddProgress(1);
             lights.AddProgress(2);
             Assert.That(SmillyChaseEncounter.OnlyLightsRemain(objectives), Is.False);
