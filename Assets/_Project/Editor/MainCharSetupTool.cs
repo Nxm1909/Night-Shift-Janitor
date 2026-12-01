@@ -13,10 +13,15 @@ namespace NightShiftJanitor.Editor
     [InitializeOnLoad]
     public static class MainCharSetupTool
     {
-        private const string ModelPath = "Assets/_Project/Models/Characters/CHR_MainChar_Unity.fbx";
+        private const string MainCharFbxPath = "Assets/_Project/Models/Characters/CHR_MainChar_Unity.fbx";
+        private const string MainCharPrefabPath = "Assets/_Project/Prefabs/Characters/CHR_MainChar.prefab";
         private const string ControllerDir = "Assets/_Project/Animations/CharactersAnim/MainChar";
         private const string ControllerPath = ControllerDir + "/MainCharController.controller";
         private const string MaskPath = ControllerDir + "/UpperBodyMask.mask";
+
+        private const string SecurityPrefabPath = "Assets/_Project/Prefabs/Characters/security_guard_v8.prefab";
+        private const string SecurityControllerPath = "Assets/_Project/Animations/CharactersAnim/Security/SecurityController.controller";
+
         private const string MainScenePath = "Assets/Scenes/MainScene.unity";
 
         static MainCharSetupTool()
@@ -30,18 +35,30 @@ namespace NightShiftJanitor.Editor
 
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
             var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(MaskPath);
-            bool needsUpperBody = controller == null || mask == null || controller.layers.Length < 2;
-            bool needsSceneSwap = DoesMainSceneNeedSwap();
+            var mainCharPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MainCharPrefabPath);
+            var securityPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SecurityPrefabPath);
 
-            if (!needsUpperBody && !needsSceneSwap) return;
+            bool needsController = controller == null || mask == null || controller.layers.Length < 2;
+            bool needsMainCharPrefab = mainCharPrefab == null;
+            bool needsSecurityFix = DoesSecurityPrefabNeedFix(securityPrefab);
+
+            if (!needsController && !needsMainCharPrefab && !needsSecurityFix) return;
 
             SetupAll(saveSceneIfLoaded: true);
         }
 
-        [MenuItem("Tools/MainChar/Setup UpperBody Layer & Mask")]
+        [MenuItem("Tools/MainChar/Setup Character Prefabs & Fix Security Guard")]
         public static void SetupFromMenu()
         {
             SetupAll(saveSceneIfLoaded: true);
+        }
+
+        private static bool DoesSecurityPrefabNeedFix(GameObject securityPrefab)
+        {
+            if (securityPrefab == null) return true;
+            var anim = securityPrefab.GetComponent<Animator>();
+            var col = securityPrefab.GetComponent<Collider>();
+            return anim == null || anim.runtimeAnimatorController == null || anim.avatar != null || col == null;
         }
 
         private static void SetupAll(bool saveSceneIfLoaded)
@@ -49,28 +66,28 @@ namespace NightShiftJanitor.Editor
             EnsureLoopingClips();
 
             AvatarMask upperBodyMask = CreateOrLoadUpperBodyMask();
-            AnimatorController controller = RebuildController(upperBodyMask);
-            if (controller == null)
+            AnimatorController mainCharController = RebuildController(upperBodyMask);
+            if (mainCharController == null)
             {
                 Debug.LogError($"[MainCharSetup] Failed to create/update AnimatorController at {ControllerPath}");
                 return;
             }
 
-            Avatar avatar = LoadAvatar();
-            if (avatar == null)
+            Avatar mainCharAvatar = LoadAvatar(MainCharFbxPath);
+            if (mainCharAvatar == null)
             {
-                Debug.LogWarning($"[MainCharSetup] No Avatar found inside {ModelPath}. Make sure Rig is set to Humanoid.");
+                Debug.LogWarning($"[MainCharSetup] No Avatar found inside {MainCharFbxPath}. Make sure Rig is set to Humanoid.");
             }
 
-            if (DoesMainSceneNeedSwap())
-            {
-                ReplacePlayerModelInMainScene(controller, avatar, saveSceneIfLoaded);
-            }
+            GameObject mainCharPrefab = CreateOrUpdateMainCharPrefab(mainCharController, mainCharAvatar);
+            GameObject securityPrefab = UpdateSecurityGuardPrefab();
+
+            UpdateMainScene(mainCharPrefab, securityPrefab, saveSceneIfLoaded);
         }
 
         private static void EnsureLoopingClips()
         {
-            var importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
+            var importer = AssetImporter.GetAtPath(MainCharFbxPath) as ModelImporter;
             if (importer == null) return;
 
             if (importer.clipAnimations != null && importer.clipAnimations.Length > 0) return;
@@ -96,7 +113,6 @@ namespace NightShiftJanitor.Editor
             {
                 importer.clipAnimations = defaults;
                 importer.SaveAndReimport();
-                Debug.Log("[MainCharSetup] Enabled Loop Time on looping clips in CHR_MainChar_Unity.fbx.");
             }
         }
 
@@ -138,9 +154,9 @@ namespace NightShiftJanitor.Editor
             return mask;
         }
 
-        private static Avatar LoadAvatar()
+        private static Avatar LoadAvatar(string fbxPath)
         {
-            return AssetDatabase.LoadAllAssetsAtPath(ModelPath)
+            return AssetDatabase.LoadAllAssetsAtPath(fbxPath)
                 .OfType<Avatar>()
                 .FirstOrDefault();
         }
@@ -148,7 +164,7 @@ namespace NightShiftJanitor.Editor
         private static Dictionary<string, AnimationClip> LoadClips()
         {
             var clips = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
-            foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(ModelPath))
+            foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(MainCharFbxPath))
             {
                 if (asset is AnimationClip clip && !clip.name.StartsWith("__preview__", StringComparison.OrdinalIgnoreCase))
                 {
@@ -183,7 +199,7 @@ namespace NightShiftJanitor.Editor
             Dictionary<string, AnimationClip> clips = LoadClips();
             if (clips.Count == 0)
             {
-                Debug.LogError($"[MainCharSetup] No AnimationClips found inside {ModelPath}");
+                Debug.LogError($"[MainCharSetup] No AnimationClips found inside {MainCharFbxPath}");
                 return null;
             }
 
@@ -202,7 +218,6 @@ namespace NightShiftJanitor.Editor
             }
             else
             {
-                // Keep existing asset GUID intact while clearing old states/layers.
                 for (int i = controller.layers.Length - 1; i >= 1; i--)
                 {
                     controller.RemoveLayer(i);
@@ -217,7 +232,6 @@ namespace NightShiftJanitor.Editor
                     existingBaseSm.RemoveStateMachine(sm.stateMachine);
             }
 
-            // --- Layer 0: Base Layer (Full-body Locomotion + PickUp) ---
             AnimatorStateMachine baseSm = controller.layers[0].stateMachine;
 
             BlendTree locomotionTree;
@@ -237,10 +251,8 @@ namespace NightShiftJanitor.Editor
             baseSm.defaultState = locomotionState;
             locomotionState.motion = locomotionTree;
 
-            // PickUp stays on Base Layer (full body)
             AddTriggerState(baseSm, locomotionState, null, "PickUp", FindClip(clips, "PickUp"), "PickUp", new Vector3(320, 0, 0));
 
-            // --- Layer 1: UpperBody Layer (Body/Head/Arms from waist up) ---
             controller.AddLayer("UpperBody");
             AnimatorControllerLayer[] layers = controller.layers;
             layers[1].avatarMask = upperBodyMask;
@@ -296,8 +308,160 @@ namespace NightShiftJanitor.Editor
 
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
-            Debug.Log($"[MainCharSetup] Rebuilt {ControllerPath} with Base Layer (Locomotion + PickUp) and UpperBody Layer (mask: {MaskPath}).");
             return controller;
+        }
+
+        private static GameObject CreateOrUpdateMainCharPrefab(AnimatorController controller, Avatar avatar)
+        {
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(MainCharFbxPath);
+            if (fbx == null)
+            {
+                Debug.LogError($"[MainCharSetup] Missing FBX at {MainCharFbxPath}");
+                return null;
+            }
+
+            GameObject temp = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
+            try
+            {
+                Animator anim = temp.GetComponent<Animator>();
+                if (anim == null) anim = temp.AddComponent<Animator>();
+                anim.runtimeAnimatorController = controller;
+                if (avatar != null) anim.avatar = avatar;
+                anim.applyRootMotion = false;
+
+                GameObject saved = PrefabUtility.SaveAsPrefabAsset(temp, MainCharPrefabPath);
+                Debug.Log($"[MainCharSetup] Saved main character prefab at {MainCharPrefabPath}.");
+                return saved;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(temp);
+            }
+        }
+
+        private static GameObject UpdateSecurityGuardPrefab()
+        {
+            GameObject securityPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SecurityPrefabPath);
+            if (securityPrefab == null)
+            {
+                Debug.LogError($"[MainCharSetup] Missing security guard prefab at {SecurityPrefabPath}");
+                return null;
+            }
+
+            var securityController = AssetDatabase.LoadAssetAtPath<AnimatorController>(SecurityControllerPath);
+            GameObject root = PrefabUtility.LoadPrefabContents(SecurityPrefabPath);
+            try
+            {
+                Animator anim = root.GetComponent<Animator>();
+                if (anim == null) anim = root.AddComponent<Animator>();
+                if (securityController != null) anim.runtimeAnimatorController = securityController;
+                // Generic Sec_Idle.anim must NOT use a Humanoid Avatar (which caused the guard to collapse underground).
+                anim.avatar = null;
+                anim.applyRootMotion = false;
+
+                CapsuleCollider capsule = root.GetComponent<CapsuleCollider>();
+                if (capsule == null) capsule = root.AddComponent<CapsuleCollider>();
+                // Guard prefab scale is 1.7 -> local height 1.1 / radius 0.22 = ~1.87m tall, ~0.37m radius in world space.
+                capsule.direction = 1;
+                capsule.center = new Vector3(0f, 0.55f, 0f);
+                capsule.radius = 0.22f;
+                capsule.height = 1.1f;
+
+                GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, SecurityPrefabPath);
+                Debug.Log($"[MainCharSetup] Updated {SecurityPrefabPath}: assigned SecurityController, cleared Humanoid Avatar (Generic fix), added CapsuleCollider.");
+                return saved;
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        private static void UpdateMainScene(GameObject mainCharPrefab, GameObject securityPrefab, bool saveScene)
+        {
+            Scene activeScene = SceneManager.GetActiveScene();
+            bool openedTemporarily = false;
+            Scene targetScene = activeScene;
+
+            if (!activeScene.IsValid() || activeScene.path != MainScenePath)
+            {
+                if (activeScene.isDirty)
+                {
+                    Debug.LogWarning("[MainCharSetup] Active scene has unsaved changes. Please open MainScene.unity and run Tools/MainChar/Setup Character Prefabs & Fix Security Guard.");
+                    return;
+                }
+                targetScene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
+                openedTemporarily = true;
+            }
+
+            bool sceneModified = false;
+
+            // 1. Replace PlayerHolder/Model/CHR_MainChar_Unity with CHR_MainChar.prefab
+            if (mainCharPrefab != null)
+            {
+                GameObject playerHolder = targetScene.GetRootGameObjects()
+                    .SelectMany(r => r.GetComponentsInChildren<Transform>(true))
+                    .FirstOrDefault(t => t.name == "PlayerHolder")?.gameObject;
+
+                Transform modelParent = playerHolder != null ? playerHolder.transform.Find("Model") : null;
+                if (modelParent != null)
+                {
+                    Transform existing = modelParent.Find("CHR_MainChar_Unity") ?? modelParent.Find("CHR_MainChar");
+                    if (existing == null || PrefabUtility.GetCorrespondingObjectFromSource(existing.gameObject) != mainCharPrefab)
+                    {
+                        if (existing != null) Undo.DestroyObjectImmediate(existing.gameObject);
+
+                        var inst = (GameObject)PrefabUtility.InstantiatePrefab(mainCharPrefab, modelParent);
+                        inst.name = "CHR_MainChar";
+                        // PlayerHolder CharacterController has Center=(0,0,0), Height=2 -> bottom is at localY = -1.
+                        inst.transform.localPosition = new Vector3(0f, -1f, 0f);
+                        inst.transform.localRotation = Quaternion.identity;
+                        inst.transform.localScale = Vector3.one;
+                        sceneModified = true;
+                    }
+                }
+            }
+
+            // 2. Replace raw FBX security_guard_v8 in scene with security_guard_v8.prefab
+            if (securityPrefab != null)
+            {
+                var guards = targetScene.GetRootGameObjects()
+                    .SelectMany(r => r.GetComponentsInChildren<Transform>(true))
+                    .Where(t => t.name == "security_guard_v8")
+                    .ToList();
+
+                foreach (Transform oldGuard in guards)
+                {
+                    if (PrefabUtility.GetCorrespondingObjectFromSource(oldGuard.gameObject) == securityPrefab)
+                        continue;
+
+                    Transform parent = oldGuard.parent;
+                    Vector3 pos = oldGuard.localPosition;
+                    Quaternion rot = oldGuard.localRotation;
+                    Vector3 scale = oldGuard.localScale;
+                    int siblingIndex = oldGuard.GetSiblingIndex();
+
+                    Undo.DestroyObjectImmediate(oldGuard.gameObject);
+
+                    var newGuard = (GameObject)PrefabUtility.InstantiatePrefab(securityPrefab, parent);
+                    newGuard.name = "security_guard_v8";
+                    newGuard.transform.localPosition = pos;
+                    newGuard.transform.localRotation = rot;
+                    newGuard.transform.localScale = scale;
+                    newGuard.transform.SetSiblingIndex(siblingIndex);
+                    sceneModified = true;
+                }
+            }
+
+            if (sceneModified)
+            {
+                EditorSceneManager.MarkSceneDirty(targetScene);
+                if (saveScene || openedTemporarily)
+                {
+                    EditorSceneManager.SaveScene(targetScene);
+                }
+                Debug.Log("[MainCharSetup] Updated MainScene.unity with CHR_MainChar.prefab and security_guard_v8.prefab.");
+            }
         }
 
         private static AnimatorState AddState(AnimatorStateMachine sm, string name, AnimationClip clip, Vector3 pos)
@@ -371,95 +535,6 @@ namespace NightShiftJanitor.Editor
                 exit.exitTime = 0.9f;
                 exit.duration = 0.1f;
             }
-        }
-
-        private static bool DoesMainSceneNeedSwap()
-        {
-            Scene activeScene = SceneManager.GetActiveScene();
-            if (activeScene.IsValid() && activeScene.path == MainScenePath)
-            {
-                GameObject playerHolder = GameObject.Find("PlayerHolder");
-                if (playerHolder == null) return false;
-                Transform model = playerHolder.transform.Find("Model");
-                if (model == null) return false;
-                return model.Find("BillyRig") != null || model.Find("CHR_MainChar_Unity") == null;
-            }
-            return false;
-        }
-
-        private static void ReplacePlayerModelInMainScene(AnimatorController controller, Avatar avatar, bool saveScene)
-        {
-            Scene activeScene = SceneManager.GetActiveScene();
-            bool openedTemporarily = false;
-            Scene targetScene = activeScene;
-
-            if (!activeScene.IsValid() || activeScene.path != MainScenePath)
-            {
-                if (activeScene.isDirty)
-                {
-                    Debug.LogWarning("[MainCharSetup] Active scene has unsaved changes. Please open MainScene.unity and run Tools/MainChar/Setup UpperBody Layer & Mask.");
-                    return;
-                }
-                targetScene = EditorSceneManager.OpenScene(MainScenePath, OpenSceneMode.Single);
-                openedTemporarily = true;
-            }
-
-            GameObject playerHolder = targetScene.GetRootGameObjects()
-                .SelectMany(r => r.GetComponentsInChildren<Transform>(true))
-                .FirstOrDefault(t => t.name == "PlayerHolder")?.gameObject;
-
-            if (playerHolder == null)
-            {
-                Debug.LogError("[MainCharSetup] Could not find PlayerHolder in MainScene.unity.");
-                return;
-            }
-
-            Transform modelParent = playerHolder.transform.Find("Model");
-            if (modelParent == null)
-            {
-                Debug.LogError("[MainCharSetup] Could not find Model under PlayerHolder.");
-                return;
-            }
-
-            GameObject newModelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
-            if (newModelPrefab == null)
-            {
-                Debug.LogError($"[MainCharSetup] Could not load model prefab at {ModelPath}");
-                return;
-            }
-
-            Transform oldRig = modelParent.Find("BillyRig");
-            if (oldRig != null)
-            {
-                Undo.DestroyObjectImmediate(oldRig.gameObject);
-            }
-
-            Transform existingNew = modelParent.Find("CHR_MainChar_Unity");
-            GameObject instance = existingNew != null
-                ? existingNew.gameObject
-                : (GameObject)PrefabUtility.InstantiatePrefab(newModelPrefab, modelParent);
-
-            instance.name = "CHR_MainChar_Unity";
-            instance.transform.localPosition = Vector3.zero;
-            instance.transform.localRotation = Quaternion.identity;
-            instance.transform.localScale = Vector3.one;
-
-            Animator animator = instance.GetComponent<Animator>();
-            if (animator == null) animator = Undo.AddComponent<Animator>(instance);
-
-            animator.runtimeAnimatorController = controller;
-            if (avatar != null) animator.avatar = avatar;
-            animator.applyRootMotion = false;
-
-            EditorUtility.SetDirty(instance);
-            EditorSceneManager.MarkSceneDirty(targetScene);
-
-            if (saveScene || openedTemporarily)
-            {
-                EditorSceneManager.SaveScene(targetScene);
-            }
-
-            Debug.Log("[MainCharSetup] Replaced BillyRig with CHR_MainChar_Unity under PlayerHolder/Model and wired MainCharController.");
         }
     }
 }

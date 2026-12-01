@@ -75,6 +75,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 370721dc47274594391e014e96fff506, type: 3}
       insertIndex: -1
       addedObject: {fileID: -4734789786212520933}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 370721dc47274594391e014e96fff506, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8009378979346299349}
   m_SourcePrefab: {fileID: 100100000, guid: 370721dc47274594391e014e96fff506, type: 3}
 --- !u!1 &710828867640111041 stripped
 GameObject:
@@ -91,7 +94,7 @@ Animator:
   m_GameObject: {fileID: 710828867640111041}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 87a1c7ca0074aaa4b85b4cfb16184998, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -103,3 +106,26 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!136 &8009378979346299349
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 710828867640111041}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.22
+  m_Height: 1.1
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.55, z: 0}
