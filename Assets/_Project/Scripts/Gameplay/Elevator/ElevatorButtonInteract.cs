@@ -1,6 +1,7 @@
 using System.Collections;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
+using NightShiftJanitor.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -130,11 +131,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (_transferMask == null)
             {
-                var root = new GameObject("Elevator Transfer Mask", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup));
+                var root = new GameObject("Elevator Transfer Mask", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup), typeof(UnwarpedScreenOverlay));
                 root.transform.SetParent(transform, false);
                 var canvas = root.GetComponent<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                canvas.sortingOrder = 70;
+                canvas.sortingOrder = 200;
                 _transferMask = root.GetComponent<CanvasGroup>();
                 _transferMask.blocksRaycasts = false;
 

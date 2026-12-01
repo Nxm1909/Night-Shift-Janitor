@@ -75,6 +75,22 @@ public sealed class DayGuidance : MonoBehaviour
                     mesh => (callButton == null || !mesh.transform.IsChildOf(callButton.transform)) &&
                         (rideButton == null || !mesh.transform.IsChildOf(rideButton.transform)));
                 _cabinTarget = Guide(cabinRoot.gameObject, GuidanceRole.Elevator, cabinMeshes);
+                if (callButton != null)
+                {
+                    Vector3 outward = Vector3.ProjectOnPlane(callButton.transform.position -
+                        elevator.GetComponent<Collider>().bounds.center, Vector3.up).normalized;
+                    Vector3 absOutward = new Vector3(Mathf.Abs(outward.x), 0f, Mathf.Abs(outward.z));
+                    float front = float.NegativeInfinity;
+                    foreach (MeshFilter mesh in cabinMeshes)
+                    {
+                        if (!mesh.TryGetComponent(out MeshRenderer renderer)) continue;
+                        Bounds bounds = renderer.bounds;
+                        front = Mathf.Max(front, Vector3.Dot(bounds.center, outward) +
+                            Vector3.Dot(bounds.extents, absOutward));
+                    }
+                    if (outward != Vector3.zero && !float.IsNegativeInfinity(front))
+                        _cabinTarget.SetFrontSlice(outward, front - 0.65f);
+                }
             }
         }
 
@@ -179,11 +195,12 @@ public sealed class DayGuidance : MonoBehaviour
             else if (_classroomDoor != null && PlayerIsInsideClassroom())
             {
                 if (classroomSmilly?.IsMarceMeetingActive == true) return null;
-                if (classroomSmilly != null) classroomSmilly.TryEnterClassroom();
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    if (classroomSmilly?.IsVisible != true)
+                    // On day one Smilly's encounter plays its own look-around and lines for the dark room.
+                    if (classroomSmilly == null || (!classroomSmilly.IsIntroductionPending &&
+                        !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
                     {
                         _classroomDialogue = PlayerDialogueUI.Show(
                             GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),

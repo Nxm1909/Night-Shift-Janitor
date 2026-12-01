@@ -38,6 +38,28 @@ public sealed class SkyRenderer : MonoBehaviour
     private float _shiftTransitionStart;
     private Color _startTop, _startHorizon, _startSun, _startAmbient, _startFog;
     private float _startIntensity, _startRotation, _startFogDensity;
+    private float _startNightBlend;
+    private Material _runtimeSkybox;
+    private Material _previousSkybox;
+
+    private void Awake()
+    {
+        if (skyboxMaterial == null) return;
+
+        _previousSkybox = RenderSettings.skybox;
+        _runtimeSkybox = new Material(skyboxMaterial);
+        skyboxMaterial = _runtimeSkybox;
+        RenderSettings.skybox = _runtimeSkybox;
+    }
+
+    private void OnDestroy()
+    {
+        if (_runtimeSkybox == null) return;
+
+        if (RenderSettings.skybox == _runtimeSkybox)
+            RenderSettings.skybox = _previousSkybox;
+        Destroy(_runtimeSkybox);
+    }
 
     public void BeginShiftTransition()
     {
@@ -47,6 +69,7 @@ public sealed class SkyRenderer : MonoBehaviour
         {
             _startTop = skyboxMaterial.GetColor("_TopColor");
             _startHorizon = skyboxMaterial.GetColor("_HorizonColor");
+            _startNightBlend = skyboxMaterial.GetFloat("_NightBlend");
         }
         if (sunLight != null)
         {
@@ -137,6 +160,7 @@ public sealed class SkyRenderer : MonoBehaviour
     {
         Color top = Color.Lerp(from.skyColorTop, to.skyColorTop, t);
         Color horizon = Color.Lerp(from.skyColorHorizon, to.skyColorHorizon, t);
+        float nightBlend = Mathf.Lerp(from.nightPanoramaBlend, to.nightPanoramaBlend, t);
         Color sunColor = Color.Lerp(from.sunColor, to.sunColor, t);
         float sunIntensity = Mathf.Lerp(from.sunIntensity, to.sunIntensity, t);
         float sunRotX = Mathf.Lerp(from.sunRotationX, to.sunRotationX, t);
@@ -149,6 +173,7 @@ public sealed class SkyRenderer : MonoBehaviour
             float weight = Mathf.Clamp01((Time.time - _shiftTransitionStart) / Mathf.Max(0.01f, crossfadeDuration));
             top = Color.Lerp(_startTop, top, weight);
             horizon = Color.Lerp(_startHorizon, horizon, weight);
+            nightBlend = Mathf.Lerp(_startNightBlend, nightBlend, weight);
             sunColor = Color.Lerp(_startSun, sunColor, weight);
             sunIntensity = Mathf.Lerp(_startIntensity, sunIntensity, weight);
             sunRotX = Mathf.LerpAngle(_startRotation, sunRotX, weight);
@@ -162,6 +187,7 @@ public sealed class SkyRenderer : MonoBehaviour
         {
             skyboxMaterial.SetColor("_TopColor", top);
             skyboxMaterial.SetColor("_HorizonColor", horizon);
+            skyboxMaterial.SetFloat("_NightBlend", nightBlend);
         }
 
         if (sunLight != null)

@@ -8,7 +8,7 @@ using NightShiftJanitor.Scripts.UI;
 
 public static class RetroShopLayoutBuilder
 {
-    static TMP_FontAsset Font => Resources.Load<TMP_FontAsset>("UI/VT323 UI");
+    static TMP_FontAsset Font => Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
     static readonly Color Face = new Color32(24, 34, 40, 255);
     static readonly Color Edge = new Color32(124, 143, 146, 255);
 

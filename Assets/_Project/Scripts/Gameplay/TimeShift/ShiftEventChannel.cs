@@ -23,6 +23,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         /// <summary>Fired on every ShiftPhase change.</summary>
         public event Action<ShiftPhase> OnPhaseChanged;
+        public event Action OnWorkFloorReached;
+
+        internal void PublishWorkFloorReached() => OnWorkFloorReached?.Invoke();
 
         internal void PublishTimeProgress(TimePayload p) { if (OnTimeProgress != null) OnTimeProgress(p); }
         internal void PublishShiftEnded()                { if (OnShiftEnded   != null) OnShiftEnded();    }

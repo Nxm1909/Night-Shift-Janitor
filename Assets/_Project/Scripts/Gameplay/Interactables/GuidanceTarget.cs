@@ -9,6 +9,9 @@ public sealed class GuidanceTarget : MonoBehaviour
     [SerializeField] private Material outlineMaterial;
     private readonly List<GameObject> _outlines = new();
     private readonly List<Renderer> _outlineRenderers = new();
+    private Vector4 _frontSlice;
+    private static readonly int FrontSlice = Shader.PropertyToID("_GuidanceFrontSlice");
+    private static readonly int FlatAxis = Shader.PropertyToID("_GuidanceFlatAxis");
     public IReadOnlyList<Renderer> OutlineRenderers => _outlineRenderers;
     public static readonly List<GuidanceTarget> Targets = new();
     public GuidanceRole Role => role;
@@ -31,6 +34,20 @@ public sealed class GuidanceTarget : MonoBehaviour
         BuildOutlines(sources);
     }
 
+    internal void SetFrontSlice(Vector3 outward, float depth)
+    {
+        _frontSlice = new Vector4(outward.x, outward.y, outward.z, depth);
+        foreach (Renderer renderer in _outlineRenderers) SetFrontSlice(renderer);
+    }
+
+    private void SetFrontSlice(Renderer renderer)
+    {
+        var properties = new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(properties);
+        properties.SetVector(FrontSlice, _frontSlice);
+        renderer.SetPropertyBlock(properties);
+    }
+
     private void BuildOutlines(IEnumerable<MeshFilter> sources)
     {
         if (outlineMaterial == null || _outlines.Count != 0) return;
@@ -38,6 +55,7 @@ public sealed class GuidanceTarget : MonoBehaviour
         {
             if (source.name == "GuidanceOutline" || source.sharedMesh == null || source.GetComponent<MeshRenderer>() == null) continue;
             var renderer = CreateOutlineRenderer(source, outlineMaterial, "GuidanceOutline");
+            if (_frontSlice != Vector4.zero) SetFrontSlice(renderer);
             renderer.gameObject.SetActive(false);
             _outlines.Add(renderer.gameObject);
             _outlineRenderers.Add(renderer);
@@ -54,6 +72,17 @@ public sealed class GuidanceTarget : MonoBehaviour
         renderer.sharedMaterials = materials;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
+        Vector3 size = source.sharedMesh.bounds.size;
+        float largest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+        if (Mathf.Min(size.x, Mathf.Min(size.y, size.z)) < largest * 0.12f)
+        {
+            // Floor and panel meshes keep their flat face even when viewed at a shallow angle.
+            Vector3 axis = size.x <= size.y && size.x <= size.z ? Vector3.right :
+                size.y <= size.z ? Vector3.up : Vector3.forward;
+            var properties = new MaterialPropertyBlock();
+            properties.SetVector(FlatAxis, axis);
+            renderer.SetPropertyBlock(properties);
+        }
         return renderer;
     }
 

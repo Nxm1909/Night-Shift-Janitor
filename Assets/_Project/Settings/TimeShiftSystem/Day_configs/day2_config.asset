@@ -15,7 +15,7 @@ MonoBehaviour:
   startShiftHour: 18
   endShiftHour: 23
   shiftDuration: 60
-  preShiftSky: 0
+  preShiftSky: 1
   skyThresholds:
   - hour: 18
     preset: 1

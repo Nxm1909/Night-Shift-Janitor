@@ -7,6 +7,7 @@ namespace NightShiftJanitor.Gameplay
         public float CurrentProgress { get; private set;  }
         public bool IsActive { get; private set; }
         public bool IsCompleted => CurrentProgress >= Defintion.TargetAmount;
+        public bool IsOptional => Defintion != null && Defintion.Optional;
 
         public MissionObjectiveState(MissionObjectiveDefinition _objective)
         {

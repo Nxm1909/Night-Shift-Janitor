@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,6 +30,9 @@ namespace NightShiftJanitor.UI
         [SerializeField, Range(0f, 1f)] private float shiftStressRelief = 0.3f;
 
         private readonly List<TMP_Text> objectiveTexts = new List<TMP_Text>();
+        private TMP_FontAsset notebookFont;
+        private Material notebookInkMaterial;
+        private static readonly Color32 PaperLettering = new Color32(34, 28, 17, 255);
 
         private bool CanEndShift => CartReturnZone.EscapedTheThingToday ||
             (missionSystem != null && missionSystem.AreAllObjectivesCompleted);
@@ -35,6 +40,29 @@ namespace NightShiftJanitor.UI
 
         private void Awake()
         {
+            if (previewPanel != null && previewPanel.TryGetComponent<Image>(out var paper))
+            {
+                var paperMaterial = Resources.Load<Material>("UI/Shift Note Paper");
+                if (paperMaterial != null) paper.material = paperMaterial;
+                const float extraPageHeight = 100f;
+                RectTransform page = paper.rectTransform;
+                page.sizeDelta += Vector2.up * extraPageHeight;
+                page.anchoredPosition += Vector2.up * (extraPageHeight * page.pivot.y);
+            }
+
+            notebookFont = Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
+            notebookInkMaterial = Resources.Load<Material>("UI/Shift Note Ink");
+            StyleNotebookLabel(missionNameText, notebookInkMaterial, PaperLettering);
+            if (missionNameText != null && notebookFont != null && notebookInkMaterial != null)
+            {
+                missionNameText.fontStyle |= FontStyles.Bold;
+                missionNameText.enableAutoSizing = true;
+                missionNameText.fontSizeMax = Mathf.Min(missionNameText.fontSize, 42f);
+                missionNameText.fontSizeMin = Mathf.Min(missionNameText.fontSizeMax, 30f);
+            }
+            StyleNotebookAction(acceptButton);
+            StyleNotebookAction(endShiftButton);
+
             if (objectiveTextTemplate != null && objectivesHolder != null &&
                 objectiveTextTemplate.transform.IsChildOf(objectivesHolder))
                 objectiveTextTemplate.gameObject.SetActive(false);
@@ -42,17 +70,63 @@ namespace NightShiftJanitor.UI
             if (acceptButton != null)
                 acceptButton.onClick.AddListener(Accept);
             if (declineButton != null)
-                declineButton.onClick.AddListener(Close);
+                declineButton.gameObject.SetActive(false);
             if (endShiftButton != null)
                 endShiftButton.onClick.AddListener(EndShift);
+        }
+
+        private void StyleNotebookAction(Button button)
+        {
+            if (button == null) return;
+
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label == null) return;
+
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 88f);
+            if (button.targetGraphic is Image background)
+                background.color = Color.clear;
+
+            StyleNotebookLabel(label, notebookInkMaterial, PaperLettering);
+            label.alignment = TextAlignmentOptions.Center;
+            if (button == acceptButton)
+            {
+                label.fontStyle &= ~FontStyles.Underline;
+                label.fontStyle |= FontStyles.Bold;
+                label.enableAutoSizing = false;
+                label.fontSize = 49f;
+                rect.anchoredPosition = new Vector2(0f, 108f);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 80f);
+                button.transition = Selectable.Transition.None;
+                button.gameObject.AddComponent<NotebookAcceptHover>().Initialize(button, label, PaperLettering);
+                return;
+            }
+            label.fontStyle |= FontStyles.Underline;
+            button.targetGraphic = label;
+            button.transition = Selectable.Transition.ColorTint;
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = colors.selectedColor = new Color(0.73f, 0.68f, 0.58f);
+            colors.pressedColor = new Color(0.58f, 0.53f, 0.45f);
+            button.colors = colors;
+        }
+
+        private void StyleNotebookLabel(TMP_Text label, Material material, Color32 color)
+        {
+            if (label == null || notebookFont == null || material == null) return;
+
+            label.font = notebookFont;
+            label.fontSharedMaterial = material;
+            label.fontStyle &= ~(FontStyles.Bold | FontStyles.Italic);
+            label.color = color;
+            label.extraPadding = true;
         }
 
         private void OnDestroy()
         {
             if (acceptButton != null)
                 acceptButton.onClick.RemoveListener(Accept);
-            if (declineButton != null)
-                declineButton.onClick.RemoveListener(Close);
             if (endShiftButton != null)
                 endShiftButton.onClick.RemoveListener(EndShift);
         }
@@ -79,9 +153,9 @@ namespace NightShiftJanitor.UI
         {
             if (IsOpen)
             {
-                missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
+                RefreshHeading();
                 RefreshObjectiveTexts();
-                if (endShiftButton != null) endShiftButton.gameObject.SetActive(CanEndShift);
+                ShowEndShiftButton();
             }
         }
 
@@ -94,13 +168,18 @@ namespace NightShiftJanitor.UI
                 return;
             }
 
-            missionNameText.text = NightShiftJanitor.Localization.GameLocalization.Text(missionDefinition.missionName);
+            RefreshHeading();
 
             RefreshObjectiveTexts();
-            if (endShiftButton != null) endShiftButton.gameObject.SetActive(CanEndShift);
-            if (CanEndShift) ShowEndShiftButton();
+            ShowEndShiftButton();
             previewPanel.SetActive(true);
             PlayerInputs.Instance?.SwitchUIActionMap();
+        }
+
+        private void RefreshHeading()
+        {
+            int day = Mathf.Max(1, PlayerDataManager.Instance?.Data?.run?.currentDay ?? 1);
+            missionNameText.text = string.Format(GameLocalization.Pair("Nhiệm vụ ngày {0}", "Day {0} tasks"), day);
         }
 
         private void RefreshObjectiveTexts()
@@ -127,7 +206,8 @@ namespace NightShiftJanitor.UI
             foreach (var objective in definitions.OrderBy(item => item.ShowAfterObjectivesCompleted?.Length > 0))
             {
                 TMP_Text objectiveText = Instantiate(objectiveTextTemplate, objectivesHolder);
-                objectiveText.text = objective.LocalizedDescription;
+                objectiveText.text = objective.LocalizedDescription.Normalize(NormalizationForm.FormC);
+                StyleNotebookLabel(objectiveText, notebookInkMaterial, PaperLettering);
                 objectiveText.gameObject.SetActive(true);
                 objectiveTexts.Add(objectiveText);
             }
@@ -161,12 +241,9 @@ namespace NightShiftJanitor.UI
 
         public void ShowEndShiftButton()
         {
-            if (acceptButton != null && declineButton != null && endShiftButton != null)
-            {
-                acceptButton.gameObject.SetActive(false);
-                declineButton.gameObject.SetActive(false);
-                endShiftButton.gameObject.SetActive(true);
-            }
+            bool canEndShift = CanEndShift;
+            if (acceptButton != null) acceptButton.gameObject.SetActive(!canEndShift);
+            if (endShiftButton != null) endShiftButton.gameObject.SetActive(canEndShift);
         }
 
         private void EndShift()

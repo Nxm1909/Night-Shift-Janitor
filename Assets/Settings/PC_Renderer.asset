@@ -45,7 +45,8 @@ MonoBehaviour:
   - {fileID: 1998663928222425651}
   - {fileID: 3358761474954148838}
   - {fileID: -7288759807969022423}
-  m_RendererFeatureMap: ad6b866f10d7b46c3482110462d00a66db09f15afe1f6e75c1cf257b6bb68a6133a215db40aebc1be6bbe817c4b79c2e29aedc78921fd99a
+  - {fileID: 7882531340351927001}
+  m_RendererFeatureMap: ad6b866f10d7b46c3482110462d00a66db09f15afe1f6e75c1cf257b6bb68a6133a215db40aebc1be6bbe817c4b79c2e29aedc78921fd99ad9728f987d60646d
   m_UseNativeRenderPass: 1
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
@@ -180,9 +181,9 @@ MonoBehaviour:
   m_Active: 1
   m_Settings:
     AOMethod: 0
-    Downsample: 0
+    Downsample: 1
     AfterOpaque: 0
-    Source: 1
+    Source: 0
     NormalSamples: 1
     Intensity: 0.4
     DirectLightingStrength: 0
@@ -211,3 +212,23 @@ MonoBehaviour:
   passIndex: 0
   bindDepthStencilAttachment: 0
   m_Version: 2
+--- !u!114 &7882531340351927001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d24d882e425c4ef0882484b40a0dc88f, type: 3}
+  m_Name: CRT Curvature
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Rendering.CrtCurvatureRendererFeature
+  m_Active: 1
+  injectionPoint: 600
+  fetchColorBuffer: 1
+  requirements: 0
+  passMaterial: {fileID: 2100000, guid: 8f8955cf051d4beebb16a4f7958c20f0, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 0
+  m_Version: 1

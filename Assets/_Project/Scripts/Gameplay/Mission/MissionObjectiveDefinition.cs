@@ -23,6 +23,8 @@ namespace NightShiftJanitor.Gameplay
         };
         public ObjectiveDisplayMode displayMode;
         public bool HiddenUntilActivated;
+        [UnityEngine.Tooltip("Side task: never gates other objectives, mission completion or progress.")]
+        public bool Optional;
         public ObjectiveId[] ShowAfterObjectivesCompleted = Array.Empty<ObjectiveId>();
     }
 

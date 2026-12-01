@@ -25,6 +25,7 @@ namespace NightShiftJanitor.UI
                 var text = child.GetComponent<TMP_Text>();
                 if (text == null || !child.gameObject.activeInHierarchy) continue;
                 _labels.Add(text);
+                signature = unchecked(signature * 31 + text.GetInstanceID());
                 signature = unchecked(signature * 31 + text.text.GetHashCode());
             }
             if (signature == _signature) return;
