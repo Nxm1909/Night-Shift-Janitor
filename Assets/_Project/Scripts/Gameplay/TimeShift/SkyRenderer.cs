@@ -22,6 +22,11 @@ public sealed class SkyRenderer : MonoBehaviour
     [SerializeField] private Material skyboxMaterial; // material dung shader "TimeShift/SkyGradient"
     [SerializeField] private Light sunLight;
 
+    [Tooltip("Disable for an enclosed interior that uses the scene's fixed sun and ambient lighting settings.")]
+    [SerializeField] private bool driveEnvironmentLighting = true;
+    [SerializeField, Min(0.2f)] private float environmentUpdateInterval = 1f;
+    [SerializeField, Range(0f, 1f)] private float outdoorReflectionIntensity = 1f;
+
     [Header("Preset Mapping (gan du 3 preset: AFTERNOON, SUNSET, NIGHT)")]
     [SerializeField] private SkyPresetEntry[] presetMap;
 
@@ -41,6 +46,54 @@ public sealed class SkyRenderer : MonoBehaviour
     private float _startNightBlend;
     private Material _runtimeSkybox;
     private Material _previousSkybox;
+    private bool _hasEnvironmentState;
+    private Color _outdoorSunColor, _outdoorAmbient;
+    private float _outdoorSunIntensity, _outdoorSunRotation;
+    private Color _outdoorFog;
+    private float _outdoorFogDensity;
+    private bool _environmentNeedsUpdate;
+    private bool _needsProbeFallback = true;
+
+    public bool DrivesEnvironmentLighting => driveEnvironmentLighting;
+
+    /// <summary>The sky keeps animating indoors; only its environment contribution is suspended.</summary>
+    public void SetEnvironmentLightingEnabled(bool enabled)
+    {
+        if (driveEnvironmentLighting == enabled) return;
+        driveEnvironmentLighting = enabled;
+        if (!enabled) return;
+        _needsProbeFallback = true;
+        ApplyOutdoorEnvironment();
+        _environmentNeedsUpdate = true;
+        _nextEnvironmentUpdate = 0f;
+    }
+
+    private void ApplyOutdoorEnvironment()
+    {
+        if (!_hasEnvironmentState) return;
+        if (sunLight != null)
+        {
+            sunLight.color = _outdoorSunColor;
+            sunLight.intensity = _outdoorSunIntensity;
+            Vector3 rotation = sunLight.transform.eulerAngles;
+            sunLight.transform.eulerAngles = new Vector3(_outdoorSunRotation, rotation.y, rotation.z);
+        }
+        RenderSettings.ambientMode = AmbientMode.Skybox;
+        RenderSettings.ambientIntensity = 1f;
+        RenderSettings.ambientLight = _outdoorAmbient;
+        // Supply a neutral fallback while the asynchronous skybox probe update completes.
+        if (_needsProbeFallback)
+        {
+            var ambientProbe = new SphericalHarmonicsL2();
+            ambientProbe.AddAmbientLight(_outdoorAmbient.linear);
+            RenderSettings.ambientProbe = ambientProbe;
+            _needsProbeFallback = false;
+        }
+        RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+        RenderSettings.reflectionIntensity = outdoorReflectionIntensity;
+        RenderSettings.fogColor = _outdoorFog;
+        RenderSettings.fogDensity = _outdoorFogDensity;
+    }
 
     private void Awake()
     {
@@ -73,11 +126,11 @@ public sealed class SkyRenderer : MonoBehaviour
         }
         if (sunLight != null)
         {
-            _startSun = sunLight.color;
-            _startIntensity = sunLight.intensity;
-            _startRotation = sunLight.transform.eulerAngles.x;
+            _startSun = _hasEnvironmentState ? _outdoorSunColor : sunLight.color;
+            _startIntensity = _hasEnvironmentState ? _outdoorSunIntensity : sunLight.intensity;
+            _startRotation = _hasEnvironmentState ? _outdoorSunRotation : sunLight.transform.eulerAngles.x;
         }
-        _startAmbient = RenderSettings.ambientLight;
+        _startAmbient = _hasEnvironmentState ? _outdoorAmbient : RenderSettings.ambientLight;
         _startFog = RenderSettings.fogColor;
         _startFogDensity = RenderSettings.fogDensity;
     }
@@ -85,6 +138,15 @@ public sealed class SkyRenderer : MonoBehaviour
     public void CancelShiftTransition() => _shiftTransition = false;
 
     private void OnDisable() => CancelShiftTransition();
+    private void LateUpdate() => UpdateEnvironmentIfNeeded();
+
+    private void UpdateEnvironmentIfNeeded()
+    {
+        if (!driveEnvironmentLighting || !_environmentNeedsUpdate || Time.unscaledTime < _nextEnvironmentUpdate) return;
+        DynamicGI.UpdateEnvironment();
+        _nextEnvironmentUpdate = Time.unscaledTime + environmentUpdateInterval;
+        _environmentNeedsUpdate = false;
+    }
 
     public static float EvaluateDuskBlend(float progress, float power)
     {
@@ -190,24 +252,17 @@ public sealed class SkyRenderer : MonoBehaviour
             skyboxMaterial.SetFloat("_NightBlend", nightBlend);
         }
 
-        if (sunLight != null)
-        {
-            sunLight.color = sunColor;
-            sunLight.intensity = sunIntensity;
-            Vector3 rot = sunLight.transform.eulerAngles;
-            sunLight.transform.eulerAngles = new Vector3(sunRotX, rot.y, rot.z);
-        }
-
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = ambient;
-        RenderSettings.fogColor = fog;
-        RenderSettings.fogDensity = fogDensity;
+        _environmentNeedsUpdate |= !_hasEnvironmentState || Mathf.Abs(sunIntensity - _outdoorSunIntensity) > 0.0001f || ambient != _outdoorAmbient;
+        _outdoorSunColor = sunColor;
+        _outdoorSunIntensity = sunIntensity;
+        _outdoorSunRotation = sunRotX;
+        _outdoorAmbient = ambient;
+        _outdoorFog = fog;
+        _outdoorFogDensity = fogDensity;
+        _hasEnvironmentState = true;
+        if (driveEnvironmentLighting) ApplyOutdoorEnvironment();
         
         // Time progress is published every frame; do not request GI readback on every tick.
-        if (Time.unscaledTime >= _nextEnvironmentUpdate)
-        {
-            DynamicGI.UpdateEnvironment();
-            _nextEnvironmentUpdate = Time.unscaledTime + 0.5f;
-        }
+        UpdateEnvironmentIfNeeded();
     }
 }

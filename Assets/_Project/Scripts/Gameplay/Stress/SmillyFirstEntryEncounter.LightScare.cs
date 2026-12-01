@@ -233,6 +233,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             model.localScale = _smillyHomeScale * (scareFramingScale * distance / ScareFaceDistance);
             model.rotation = Quaternion.LookRotation(-view.forward, view.up);
             model.position += view.position + faceDirection * distance - SmillyFacePosition;
+            UpdateScareLighting();
         }
 
         private IEnumerator PlayCameraScare()
@@ -244,6 +245,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _showingScare = true;
             smilly.SetActive(true);
             FrameScareFace();
+            BeginScareLighting();
             StopSmillySound();
             if (jumpscareSfx != null) sfxSource.PlayOneShot(jumpscareSfx);
 
@@ -253,6 +255,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying) yield return null;
 
             _showingScare = false;
+            EndScareLighting();
             _playerItems?.SetCinematicFlashlightSuppressed(false);
             smilly.SetActive(false);
             classroomSwitch.SetSmillyBlackout(false);
@@ -277,6 +280,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void FinishLightScare()
         {
+            EndScareLighting();
             _lightScare = null;
             _warning = false;
             _showingScare = false;

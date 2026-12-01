@@ -61,6 +61,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            EndScareLighting();
             StopIntroduction();
             if (classroomSwitch != null) classroomSwitch.LightsChanged -= OnLightsChanged;
             CancelLightScare();

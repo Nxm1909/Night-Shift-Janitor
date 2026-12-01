@@ -473,6 +473,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 controller.enabled = true;
             }
             if (motor != null) motor.RestoreVelocity(cabinRotation * motorVelocity);
+            LightingModeController.NotifyTeleported(passenger);
         }
 
         private bool HasOccupants()
