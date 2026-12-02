@@ -112,6 +112,11 @@ public class PlayerInteraction : MonoBehaviour
 
     public void ProcessInteraction(bool isInteractHeld, bool isAttackPressed, IInteractable onlyInteraction = null)
     {
+        if (NightShiftJanitor.UI.PlayerDialogueUI.IsInteractionActive)
+        {
+            CancelCurrentInteraction();
+            return;
+        }
         _feedbackRemaining = Mathf.Max(0f, _feedbackRemaining - Time.deltaTime);
 
         if (onlyInteraction == null && PushableCart.Active != null && _temporaryTarget == null)

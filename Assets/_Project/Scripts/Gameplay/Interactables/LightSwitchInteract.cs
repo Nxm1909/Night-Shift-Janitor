@@ -71,6 +71,8 @@ namespace NightShiftJanitor.Gameplay
         internal bool IsSmillyBlackout => _smillyBlackout;
         public int ControlledGroupCount => controlledLightGroups.Length;
         public event System.Action<bool> LightsChanged;
+        // A local story encounter can consume the press before it toggles the lights.
+        public event System.Func<GameObject, bool> InteractionRequested;
         public event System.Action<GameObject> PowerChecked;
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
 
@@ -146,6 +148,9 @@ namespace NightShiftJanitor.Gameplay
                 return;
             }
 
+            if (InteractionRequested != null)
+                foreach (System.Func<GameObject, bool> handler in InteractionRequested.GetInvocationList())
+                    if (handler(interactor)) return;
             bool wasOn = _lightsOn;
             bool turningOff = wasOn && !_smillyBlackout;
             SetLights(!turningOff);

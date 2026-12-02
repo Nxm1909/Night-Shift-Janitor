@@ -46,6 +46,7 @@ public static class GuidanceDiagnostics
         public long GetLastWriteTimeUtcTicks(string id)=>DateTime.UtcNow.Ticks;public void Delete(string id)=>data.Remove(id);
     }
     public static void Before()=>Run("Before"); public static void After()=>Run("After");
+    public static void PuddleRevision()=>Run("PuddleRevision");
     static void Run(string label)
     {
         EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
@@ -85,7 +86,7 @@ public static class GuidanceDiagnostics
                 foreach(var stain in stains)
                 {
                     stain.gameObject.SetActive(true);var r=stain.GetComponentInChildren<SpriteRenderer>();
-                    b.AppendLine($"STAIN {stain.name} sprite={r.sprite.name} material={r.sharedMaterial.name} shader={r.sharedMaterial.shader.name} color={r.color} bounds={r.bounds} collider={stain.GetComponent<BoxCollider>().size} guidance={stain.GetComponent<GuidanceTarget>()!=null}");
+                    b.AppendLine($"STAIN {stain.name} sprite={r.sprite.name} material={r.sharedMaterial.name} shader={r.sharedMaterial.shader.name} color={r.color} bounds={r.bounds} collider={stain.GetComponent<BoxCollider>().size} guidance={stain.GetComponent<GuidanceTarget>()!=null} localScale={r.transform.localScale:F4} localRotation={r.transform.localEulerAngles:F2}");
                 }
                 var focus=stains[0].transform.position;
                 var body=player.GetComponent<CharacterController>();body.enabled=false;player.transform.position=focus+new Vector3(0,.7f,1.8f);body.enabled=true;

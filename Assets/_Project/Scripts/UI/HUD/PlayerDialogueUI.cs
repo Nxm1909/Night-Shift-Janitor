@@ -12,7 +12,7 @@ using NightShiftJanitor.Core.Interfaces;
 namespace NightShiftJanitor.UI
 {
     /// <summary>In-game subtitles and opt-in player thoughts above the hotbar.</summary>
-    public sealed class PlayerDialogueUI : MonoBehaviour
+    public sealed partial class PlayerDialogueUI : MonoBehaviour
     {
         private const float DefaultReadSeconds = 2f;
         private const float BaseCharacterSeconds = 0.082f;
@@ -26,6 +26,8 @@ namespace NightShiftJanitor.UI
         private Image _frame;
         private CanvasGroup _group;
         private TextMeshProUGUI _text;
+        private TextMeshProUGUI _speakerText;
+        private string _currentSpeaker;
         private Sprite _frameSprite;
         private AudioSource _thoughtAudio;
         private int[] _beatSamples;
@@ -39,11 +41,13 @@ namespace NightShiftJanitor.UI
         private IInteractable _secondLineInteractable;
         private System.Action _onSecondFocusComplete;
         private System.Action _onComplete;
+        private System.IDisposable _lineHudLease;
 
         public bool IsPlaying => _sequence != null;
 
         private void LateUpdate()
         {
+            UpdateChoicesAndWarning();
             if (_text == null || _currentLine.Length == 0) return;
             UpdateLocalizedLine();
             ResizeFrame();
@@ -62,6 +66,15 @@ namespace NightShiftJanitor.UI
                 "mình cần bật đèn..." => GameLocalization.Pair(_currentLine, "I need to turn on the lights..."),
                 _ => GameLocalization.Text(_currentLine)
             };
+            string speaker = _currentSpeaker;
+            // Older Marce lines still include the name in their localized text.
+            if (localized.StartsWith("Marce:", System.StringComparison.Ordinal))
+            {
+                speaker = "Marce";
+                localized = localized.Substring("Marce:".Length).TrimStart();
+            }
+            _speakerText.text = string.IsNullOrEmpty(speaker) ? string.Empty : GameLocalization.Text(speaker);
+            _speakerText.gameObject.SetActive(!string.IsNullOrEmpty(speaker));
             if (_text.text == localized) return;
             _text.text = localized;
             ResizeFrame(force: true);
@@ -75,12 +88,15 @@ namespace NightShiftJanitor.UI
             => ShowSequence(null, null, null, lines, playTypingSound: true);
 
         public static PlayerDialogueUI ShowConversation(params (string Text, bool IsPlayer)[] lines)
+            => ShowConversation(null, lines);
+
+        public static PlayerDialogueUI ShowConversation(string speaker, params (string Text, bool IsPlayer)[] lines)
         {
             var text = new string[lines.Length];
             var playerLines = new bool[lines.Length];
             for (int i = 0; i < lines.Length; i++)
                 (text[i], playerLines[i]) = lines[i];
-            return ShowSequence(null, null, null, text, playerLines: playerLines);
+            return ShowSequence(null, null, null, text, playerLines: playerLines, conversation: true, speaker: speaker);
         }
 
         public static PlayerDialogueUI ShowForSeconds(float seconds, params string[] lines)
@@ -126,13 +142,16 @@ namespace NightShiftJanitor.UI
             System.Action onComplete = null,
             float blackoutFadeSeconds = 0f,
             System.Action onBlackoutCovered = null,
-            bool[] playerLines = null)
+            bool[] playerLines = null,
+            bool conversation = false,
+            string speaker = null)
         {
             if (_gameplayDialogue == null)
                 new GameObject("Player Dialogue").AddComponent<PlayerDialogueUI>();
             var dialogue = _gameplayDialogue;
             dialogue.Clear();
             if (lines == null || lines.Length == 0) return dialogue;
+            if (conversation) dialogue._lineHudLease = BeginInteraction();
             if (blackout) dialogue.SetBlackout(true);
             dialogue._lookTargets = targets;
             dialogue._lookPoints = points;
@@ -141,7 +160,7 @@ namespace NightShiftJanitor.UI
             dialogue._onSecondFocusComplete = onSecondFocusComplete;
             dialogue._onComplete = onComplete;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds, blackoutFadeSeconds,
-                onBlackoutCovered, playTypingSound, playerLines));
+                onBlackoutCovered, playTypingSound, playerLines, speaker));
             return dialogue;
         }
 
@@ -193,6 +212,20 @@ namespace NightShiftJanitor.UI
             _text.color = Color.white;
             _text.alignment = TextAlignmentOptions.Center;
             _text.raycastTarget = false;
+            var nameLabel = new GameObject("Dialogue Speaker", typeof(RectTransform), typeof(TextMeshProUGUI));
+            nameLabel.transform.SetParent(panel.transform, false);
+            var nameRect = nameLabel.GetComponent<RectTransform>();
+            nameRect.anchorMin = nameRect.anchorMax = new Vector2(.5f, 1);
+            nameRect.pivot = new Vector2(.5f, 0);
+            nameRect.anchoredPosition = new Vector2(0, 8);
+            nameRect.sizeDelta = new Vector2(860, 42);
+            _speakerText = nameLabel.GetComponent<TextMeshProUGUI>();
+            _speakerText.font = _text.font;
+            _speakerText.fontSize = 30;
+            _speakerText.color = new Color(.8f, .8f, .8f);
+            _speakerText.alignment = TextAlignmentOptions.Center;
+            _speakerText.raycastTarget = false;
+            nameLabel.SetActive(false);
         }
 
         private void ResizeFrame(bool force = false)
@@ -233,7 +266,7 @@ namespace NightShiftJanitor.UI
         }
 
         private IEnumerator Play(string[] lines, float lineSeconds, float blackoutFadeSeconds,
-            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines)
+            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines, string speaker)
         {
             if (blackoutFadeSeconds > 0f)
             {
@@ -261,6 +294,8 @@ namespace NightShiftJanitor.UI
                         PlayerLook.Instance?.FocusOn(_lookTargets[i], 0.45f);
                 }
                 _currentLine = lines[i] ?? string.Empty;
+                _currentSpeaker = playerLines != null && playerLines[i]
+                    ? GameLocalization.Pair("Bạn", "You") : speaker;
                 _playTypingSound = playerLines == null ? playTypingSound : playerLines[i];
                 _text.maxVisibleCharacters = 0;
                 UpdateLocalizedLine();
@@ -404,10 +439,15 @@ namespace NightShiftJanitor.UI
 
         public void Clear()
         {
+            CancelChoices();
+            _lineHudLease?.Dispose();
+            _lineHudLease = null;
             if (_sequence != null) StopCoroutine(_sequence);
             _sequence = null;
             if (_thoughtAudio != null) _thoughtAudio.Stop();
             _currentLine = string.Empty;
+            _currentSpeaker = null;
+            if (_speakerText) { _speakerText.text = string.Empty; _speakerText.gameObject.SetActive(false); }
             _lookTargets = null;
             _lookPoints = null;
             _usesLookPoints = null;
@@ -450,12 +490,12 @@ namespace NightShiftJanitor.UI
             }
             var frame = (RectTransform)_group.transform;
             frame.anchorMin = frame.anchorMax = new Vector2(0.5f, visible ? 0.5f : 0f);
-            frame.anchoredPosition = visible ? Vector2.zero : new Vector2(0, 220);
+            frame.anchoredPosition = visible ? Vector2.zero : new Vector2(0, _interactionDepth>0?64:220);
             frame.sizeDelta = visible ? new Vector2(1440, 230) : new Vector2(860, 104);
             _text.fontSize = visible ? 52f : 36f;
         }
 
-        private void OnDisable() => Clear();
+        private void OnDisable(){Clear();_interactionDepth=1;ReleaseHud();}
 
         private void OnDestroy()
         {

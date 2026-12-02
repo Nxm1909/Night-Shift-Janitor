@@ -24,6 +24,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private readonly List<Elevator> _shiftStarters = new();
         private readonly HashSet<ElevatorTeleporter> _workFloorElevators = new();
         private bool _workFloorReached;
+        private readonly HashSet<Object> _cinematicPauses=new();
+        public bool IsCinematicPaused=>_cinematicPauses.Count>0;
+        public void SetCinematicPaused(Object owner,bool paused)
+        {if(owner==null)return;if(paused)_cinematicPauses.Add(owner);else _cinematicPauses.Remove(owner);}
 
         public ShiftPhase CurrentPhase { get { return _phase; } }
 
@@ -224,7 +228,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void Update()
         {
             if (_phase != ShiftPhase.IN_PROGRESS) return;
-            if (_devPaused) return;
+            _cinematicPauses.RemoveWhere(owner=>owner==null);
+            if (_devPaused || IsCinematicPaused) return;
             if (!continueAfterEnd && _clock.IsFinished())
             {
                 _clock.Stop();

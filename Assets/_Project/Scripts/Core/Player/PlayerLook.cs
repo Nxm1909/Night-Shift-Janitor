@@ -25,7 +25,7 @@ namespace NightShiftJanitor.Core
 
         [Header("Pitch Constraints")]
         [SerializeField] private float minPitchAngle = -85f;
-        [SerializeField] private float maxPitchAngle = 85f;
+        [SerializeField] private float maxPitchAngle = 75f;
 
         [Header("Pushing Cart Configs")]
         private bool _isUsingCart;
@@ -112,7 +112,7 @@ namespace NightShiftJanitor.Core
                 }
             }
             int bodyLayer = LayerMask.NameToLayer("FirstPersonBody");
-            if (firstPersonBody != null && bodyLayer >= 0 && playerCamera != null &&
+            if (firstPersonBody != null && firstPersonBody.GetComponent<ProceduralCharacterBody>() == null && bodyLayer >= 0 && playerCamera != null &&
                 playerCamera.TryGetComponent(out Camera view))
             {
                 foreach (var renderer in firstPersonBody.GetComponentsInChildren<Renderer>(true))

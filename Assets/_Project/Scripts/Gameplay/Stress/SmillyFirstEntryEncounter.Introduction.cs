@@ -12,7 +12,6 @@ namespace NightShiftJanitor.Gameplay.Stress
     /// </summary>
     public sealed partial class SmillyFirstEntryEncounter
     {
-        private const float LookAroundYaw = 55f;
         private const float LookAroundDistance = 6f;
         private const float LookAroundDrop = 0.35f;
         private const float RevealNoticeDelay = 0.55f;
@@ -58,19 +57,20 @@ namespace NightShiftJanitor.Gameplay.Stress
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
 
             Transform view = classroomCamera != null ? classroomCamera.transform : _playerLook.PlayerCamera;
-            Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
-            if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(classroomPlayer.transform.forward, Vector3.up);
-            forward.Normalize();
+            // Room-space anchors do not depend on the player's diagonal entry heading.
+            Vector3 left = ArrivalLookPoint(-1f);
+            Vector3 right = ArrivalLookPoint(1f);
+            Vector3 center = ArrivalLookPoint(0f);
 
             yield return new WaitForSeconds(0.25f);
-            yield return LookAlong(view, Quaternion.Euler(0f, -LookAroundYaw, 0f) * forward, 0.85f);
+            yield return Focus(left, 0.85f);
             yield return new WaitForSeconds(0.35f);
-            yield return LookAlong(view, Quaternion.Euler(0f, LookAroundYaw, 0f) * forward, 1.2f);
+            yield return Focus(right, 1.2f);
             yield return new WaitForSeconds(0.35f);
-            yield return LookAlong(view, forward, 0.7f);
+            yield return Focus(center, 0.7f);
 
             // Controls come back from the dialogue's own completion so they are free the moment it ends.
-            Vector3 lookPoint = LookPoint(view, forward);
+            Vector3 lookPoint = center;
             _dialogue = PlayerDialogueUI.ShowThoughtWithCameraTargets(lookPoint, SwitchFocusPoint, null, null,
                 FinishIntroductionStep,
                 GameLocalization.Pair("Sao tối vậy ta...", "Why is it so dark in here..."),
@@ -117,9 +117,33 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             get
             {
-                Collider switchCollider = classroomSwitch.GetComponent<Collider>();
+                Collider switchCollider = classroomSwitch.GetComponentInChildren<Collider>();
                 return switchCollider != null ? switchCollider.bounds.center : classroomSwitch.transform.position;
             }
+        }
+
+        private Vector3 ArrivalLookPoint(float side)
+        {
+            Bounds room = _classroom.bounds;
+            Vector3 forward = Vector3.ProjectOnPlane(classroomSwitch.transform.forward, Vector3.up).normalized;
+            if (Vector3.Dot(forward, room.center - classroomSwitch.transform.position) < 0f) forward = -forward;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            float width = Mathf.Abs(right.x) * room.extents.x + Mathf.Abs(right.z) * room.extents.z;
+            float depth = Mathf.Abs(forward.x) * room.extents.x + Mathf.Abs(forward.z) * room.extents.z;
+            // First show the desks/interior, then the board wall beside the entry switch.
+            // Two far corners would only pan a few degrees in this long classroom.
+            Vector3 point = room.center + forward * (side < -0.5f ? depth * 0.2f : 0f);
+            if (side > 0.5f)
+            {
+                Vector3 alongWall = Vector3.ProjectOnPlane(room.center - classroomSwitch.transform.position, forward);
+                alongWall.y = 0f;
+                if (alongWall.sqrMagnitude < 0.01f) alongWall = right;
+                point = classroomSwitch.transform.position + alongWall.normalized * Mathf.Min(3f, width) + forward * 0.2f;
+                point.x = Mathf.Clamp(point.x, room.min.x + 0.25f, room.max.x - 0.25f);
+                point.z = Mathf.Clamp(point.z, room.min.z + 0.25f, room.max.z - 0.25f);
+            }
+            point.y = classroomCamera.transform.position.y - LookAroundDrop;
+            return point;
         }
 
         private static Vector3 LookPoint(Transform view, Vector3 direction) =>

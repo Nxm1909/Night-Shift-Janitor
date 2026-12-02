@@ -128,6 +128,37 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
     {
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        [UnityTest]
+        public IEnumerator DiagonalSwitchPressStartsFirstMeetingBeforeTurningLightsOn()
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            yield return new EnterPlayMode();yield return null;
+            var bootstrapper=Object.FindAnyObjectByType<DayBootstrapper>();
+            bootstrapper.GetType().GetMethod("EnterGameplay",Private).Invoke(bootstrapper,new object[]{false});
+            Time.timeScale=1f;
+            var shift=Object.FindAnyObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.PREPARING);shift.TryStartShift();
+            Object.FindAnyObjectByType<MarceClassroomEncounter>().enabled=false;
+            Object.FindAnyObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+            var encounter=Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
+            var run=PlayerDataManager.Instance.Data.run;run.currentDay=1;run.smillyClassroomIntroductionSeen=false;
+            encounter.ResetEncounter();Set(encounter,"_arrivalPlayed",true);
+            var player=Get<PlayerController>(encounter,"classroomPlayer");
+            var room=encounter.GetComponent<BoxCollider>().bounds;
+            var lightSwitch=Get<LightSwitchInteract>(encounter,"classroomSwitch");lightSwitch.SetLights(false);
+            Vector3 position=lightSwitch.transform.position+lightSwitch.transform.forward*.8f+lightSwitch.transform.right*1.6f;
+            position.y=room.min.y+.02f;Place(player,position);
+            var view=Get<Camera>(encounter,"classroomCamera");
+            var switchCollider=lightSwitch.GetComponentInChildren<Collider>();
+            view.transform.LookAt(switchCollider!=null?switchCollider.bounds.center:lightSwitch.transform.position);
+            // No intervening Update: the press and eligibility happen in the same frame.
+            lightSwitch.Interact(player.gameObject);
+            Assert.That(encounter.HasEntered,Is.True);
+            Assert.That(encounter.IsVisible,Is.True);
+            Assert.That(lightSwitch.LightsOn,Is.False,"The first press must start Smilly, not skip him by lighting the room.");
+            Assert.That(run.smillyClassroomIntroductionSeen,Is.True);
+            yield return new ExitPlayMode();
+        }
+
         [UnityTearDown]
         public IEnumerator LeavePlayMode()
         {
@@ -297,6 +328,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Vector3 switchApproach = roomSwitch.transform.position + roomSwitch.transform.forward * 1.35f;
             switchApproach.y = feet.y;
             Place(player, switchApproach);
+            var introSwitchCollider=roomSwitch.GetComponentInChildren<Collider>();
+            playerView.transform.LookAt(introSwitchCollider!=null?introSwitchCollider.bounds.center:roomSwitch.transform.position);
             yield return null;
             Assert.That(encounter.IsVisible, Is.True);
             Assert.That(model.activeInHierarchy, Is.True);
@@ -501,17 +534,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             switchApproach.y = feet.y;
             Place(player, switchApproach);
             float deadline = Time.realtimeSinceStartup + 20f;
-            while (IntroPlaying(encounter) && Time.realtimeSinceStartup < deadline)
+            while (IntroPlaying(encounter) && !encounter.IsVisible && Time.realtimeSinceStartup < deadline)
             {
                 widestTurn = Mathf.Max(widestTurn, Mathf.Abs(Mathf.DeltaAngle(startYaw, player.transform.eulerAngles.y)));
                 Assert.That(encounter.IsVisible, Is.False, "Smilly waits for the look-around even beside the switch.");
                 yield return null;
             }
             Assert.That(widestTurn, Is.GreaterThan(40f), "The player looks around the room.");
-            Assert.That(encounter.HasEntered, Is.False);
-
             for (int i = 0; i < 10 && !encounter.IsVisible; i++) yield return null;
-            Assert.That(encounter.IsVisible, Is.True, "Smilly appears once the player is at the switch.");
+            Assert.That(encounter.IsVisible, Is.True, "Smilly appears once the player is inside and facing the switch.");
             Assert.That(player.IsScriptedLookLocked, Is.True);
             Transform head = Get<Transform>(encounter, "_smillyHead");
             float facedSmilly = -1f;

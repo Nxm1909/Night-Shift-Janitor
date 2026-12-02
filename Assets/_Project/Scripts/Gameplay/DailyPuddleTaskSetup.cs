@@ -9,6 +9,10 @@ namespace NightShiftJanitor.Gameplay
     internal static class DailyPuddleTaskSetup
     {
         internal const float MinimumSize = 0.9f;
+        internal const float MinimumArtworkScale = 0.3f;
+        internal const float MaximumArtworkScale = 0.5f;
+        internal static float RandomArtworkScale(System.Random random) =>
+            Mathf.Lerp(MinimumArtworkScale, MaximumArtworkScale, (float)random.NextDouble());
         private const float Clearance = 0.72f;
         private const float FurnitureTravel = 0.35f;
         private const float MinimumSpacing = 1.5f;
@@ -71,7 +75,8 @@ namespace NightShiftJanitor.Gameplay
 
             // Check up to standing height so table tops block the footprint even between their legs.
             Vector3 center = point + Vector3.up * 0.92f;
-            Vector3 halfSize = new Vector3(clearance, 0.88f, clearance);
+            // Large stains may extend under furniture; keep the interaction/standing centre clear.
+            Vector3 halfSize = new Vector3(Clearance, 0.88f, Clearance);
             var standingRoom = new Bounds(center, halfSize * 2f);
             if (furniture.Exists(standingRoom.Intersects)) return false;
             foreach (Collider obstacle in Physics.OverlapBox(center, halfSize, Quaternion.identity,
@@ -145,7 +150,7 @@ namespace NightShiftJanitor.Gameplay
 
         internal static TaskInteractable Create(Transform parent, TaskInteractable template, MissionSystem mission,
             Action<TaskInteractable> completion, Vector3 position, Sprite sprite, Material material, float yaw, string saveId,
-            float size = MinimumSize, bool removeNeutralBackground = false)
+            float size = MinimumSize, bool removeNeutralBackground = false, float artworkScale = -1f)
         {
             var stain = new GameObject("Classroom Water Stain");
             stain.SetActive(false);
@@ -163,8 +168,8 @@ namespace NightShiftJanitor.Gameplay
             var artwork = new GameObject("Water Stain Artwork");
             artwork.transform.SetParent(stain.transform, false);
             artwork.transform.localPosition = Vector3.up * SurfaceOffset;
-            artwork.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            float scale = size / Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
+            artwork.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            float scale = artworkScale > 0f ? artworkScale : size / Mathf.Max(sprite.bounds.size.x, sprite.bounds.size.y);
             artwork.transform.localScale = Vector3.one * scale;
             var renderer = artwork.AddComponent<SpriteRenderer>();
             renderer.sprite = sprite;

@@ -31,6 +31,7 @@ namespace NightShiftJanitor.UI
         private bool _isDetailFrameEnabled;
         private BuyableItemDataSO _selectedItem;
         private ShopStation _currentStation;
+        private System.IDisposable _dialogueHud;
         private static readonly Dictionary<GameObject, ShopUIController> Owners = new();
         private bool CanPresent => shopUI != null && (!Owners.TryGetValue(shopUI, out var owner) || owner == null || owner == this);
         private bool OwnsUI => shopUI != null && Owners.TryGetValue(shopUI, out var owner) && owner == this;
@@ -63,6 +64,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDisable()
         {
+            _dialogueHud?.Dispose();_dialogueHud=null;
             ReleaseControls();
             NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
             ShopStation.OnShopOpened -= HandleOpenUI;   
@@ -138,7 +140,9 @@ namespace NightShiftJanitor.UI
         }
         private void HandleOpenUI(ShopStation station)
         {
+            if(!CanPresent)return;
             ClaimControls();
+            _dialogueHud??=PlayerDialogueUI.BeginInteraction();
             _currentStation = station;
 
             PlayerInputs.Instance?.SwitchUIActionMap();
@@ -165,6 +169,7 @@ namespace NightShiftJanitor.UI
             { owner.CloseForCancel(); return; }
             PlayerInputs.Instance?.SwitchPlayerActionMap();
             shopUI.SetActive(false);
+            _dialogueHud?.Dispose();_dialogueHud=null;
             ResetDetailFrame();
         }
         private void ResetDetailFrame()

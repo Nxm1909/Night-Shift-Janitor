@@ -34,19 +34,21 @@ namespace NightShiftJanitor.Gameplay
             if (player == null || itemForSale == null || itemForSale.Length == 0 || Time.timeScale <= 0f ||
                 (_gameplay != null && (!_gameplay.IsGameplayActive || _gameplay.IsGameplayPaused))) return;
 
-            float distanceSquared = (player.transform.position - transform.position).sqrMagnitude;
+            Vector3 offset = player.transform.position - (_tableTransform ? _tableTransform.position : transform.position);
+            float distanceSquared = new Vector2(offset.x, offset.z).sqrMagnitude;
             float rearmDistance = greetingDistance + 1f;
             if (distanceSquared >= rearmDistance * rearmDistance) _hasGreeted = false;
-            if (_hasGreeted || distanceSquared > greetingDistance * greetingDistance) return;
+            if (_hasGreeted || distanceSquared > greetingDistance * greetingDistance || Mathf.Abs(offset.y)>4f ||
+                PlayerDialogueUI.IsInteractionActive || player.GetComponent<PlayerController>()?.HasScriptedControls==true) return;
 
             _hasGreeted = true;
-            PlayerDialogueUI.Show(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop"));
+            PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop"),false));
         }
 
         internal static void ThankForPickup(string runtimeId)
         {
             if (runtimeId != null && runtimeId.StartsWith(PurchaseIdPrefix, StringComparison.Ordinal))
-                PlayerDialogueUI.Show(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase"));
+                PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase"),false));
         }
 
         public void Interact(GameObject interactor)
@@ -55,6 +57,8 @@ namespace NightShiftJanitor.Gameplay
             {                    
                 // Fire event for ui to listen
                 OnShopOpened?.Invoke(this);
+                _hasGreeted=true;
+                PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Chú muốn mua gì? Cứ xem qua nhé.", "What can I get you? Have a look around."),false));
             }
         }
         public void SpawnPurchasedItem(BuyableItemDataSO itemDataSO)
@@ -84,6 +88,9 @@ namespace NightShiftJanitor.Gameplay
             {
                 spawnedItem.transform.position += Vector3.up * (spawnPosition.y - itemCollider.bounds.min.y);
             }
+            PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair(
+                $"Của chú hết ${itemDataSO.Price}. Đồ ở trên bàn, chú nhớ lấy nhé.",
+                $"That's ${itemDataSO.Price}. Your item's on the counter. Don't forget to pick it up."),false));
         }
     }
 }

@@ -16,15 +16,17 @@ using UnityEngine.TestTools;
 public sealed class JanitorGameplayTests
 {
     [UnityTearDown]
-    public IEnumerator Exit() { if (Application.isPlaying) yield return new ExitPlayMode(); }
+    public IEnumerator Exit() { if (Application.isPlaying) yield return new ExitPlayMode(); SessionState.SetBool("NSJ.CampusArrivalTests",false); }
 
     [UnityTest]
     public IEnumerator ShopGreetsOnApproachAndThanksAfterPurchasedItemPickup()
     {
+        SessionState.SetBool("NSJ.CampusArrivalTests",true);
         EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
         yield return new EnterPlayMode();
         yield return null;
         var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+        PlayerDataManager.Instance.Data.run.campusArrivalSeen=true;
         typeof(DayBootstrapper).GetMethod("EnterGameplay",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(bootstrapper, new object[] { false });
@@ -35,8 +37,9 @@ public sealed class JanitorGameplayTests
         var controller = player.GetComponent<CharacterController>();
         var dialogue = Object.FindAnyObjectByType<PlayerDialogueUI>();
         var text = dialogue.GetComponentInChildren<TMPro.TextMeshProUGUI>();
-        Vector3 near = shop.transform.position + shop.transform.forward * 2f;
-        Vector3 far = shop.transform.position + shop.transform.forward * 6f;
+        var counter=(Transform)typeof(ShopStation).GetField("_tableTransform",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(shop);
+        Vector3 near = counter.position + shop.transform.forward * 2f;
+        Vector3 far = counter.position + shop.transform.forward * 6f;
 
         void SetPlayerPosition(Vector3 position)
         {
@@ -53,6 +56,14 @@ public sealed class JanitorGameplayTests
         SetPlayerPosition(near);
         yield return null;
         Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+        Assert.That(PlayerDialogueUI.IsInteractionActive,Is.True);
+        Assert.That(Object.FindFirstObjectByType<HotbarUI>().GetComponent<CanvasGroup>().alpha,Is.Zero);
+        var interaction=player.GetComponent<PlayerInteraction>();
+        interaction.GetType().GetMethod("ShowPrompt",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(interaction,new object[]{"Old pickup prompt"});
+        interaction.ProcessInteraction(false,false);
+        var prompt=(TMPro.TMP_Text)interaction.GetType().GetField("promptText",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(interaction);
+        Assert.That(prompt.gameObject.activeSelf,Is.False);
+        var frame=text.transform.parent.GetComponent<RectTransform>();Assert.That(frame.anchoredPosition.y,Is.EqualTo(64));
         dialogue.Clear();
         yield return null;
         Assert.That(dialogue.IsPlaying, Is.False);
@@ -65,10 +76,15 @@ public sealed class JanitorGameplayTests
         var item = shop.ItemForSale[0];
         EconomySystem.Instance.AddMoney(item.Price);
         dialogue.Clear();
+        shop.Interact(player.gameObject);
+        Assert.That(text.text,Is.EqualTo(GameLocalization.Pair("Chú muốn mua gì? Cứ xem qua nhé.","What can I get you? Have a look around.")));
+        var ui=Object.FindObjectsByType<ShopUIController>(FindObjectsSortMode.None).First(u=>u.IsOpen);
         shop.SpawnPurchasedItem(item);
         var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
             .Single(candidate => candidate.RuntimeSaveId?.StartsWith("shop-purchase-", System.StringComparison.Ordinal) == true);
-        Assert.That(dialogue.IsPlaying, Is.False);
+        Assert.That(dialogue.IsPlaying, Is.True);
+        StringAssert.Contains("$"+item.Price,text.text);
+        ui.CloseForCancel();dialogue.Clear();
         pickup.Interact(player.gameObject);
         Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
         Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase")));

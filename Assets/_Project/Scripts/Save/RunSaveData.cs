@@ -3,6 +3,7 @@ public class RunSaveData
 {
     public int currentDay = 1;
     public bool completed;
+    public bool campusArrivalSeen;
     public bool smillyClassroomVisited;
     public bool smillyClassroomIntroductionSeen;
     public bool smillyChaseCompleted;

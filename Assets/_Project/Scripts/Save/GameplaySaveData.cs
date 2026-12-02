@@ -133,6 +133,7 @@ public sealed class MarceGameSaveData
     public bool theftClueFound;
     public bool theftQuestionAsked;
     public bool theftPlayed;
+    public float theftInvitationRemaining;
     public bool hasSpawned;
     public bool lightsUnlocked;
     public bool started;

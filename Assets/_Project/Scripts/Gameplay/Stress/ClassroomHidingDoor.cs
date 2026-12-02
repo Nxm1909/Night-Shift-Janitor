@@ -226,6 +226,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// <summary>Furniture right behind the door: it cannot be opened far enough to slip in.</summary>
         public bool IsBlockedInside => InsideClearance < MinimumHidingClearance;
         internal bool IsPrimaryLeaf => _primaryLeaf == null;
+        internal bool HasPairedLeaf => _otherLeaf!=null;
         [SerializeField] private ClassroomHidingDoor _primaryLeaf;
         [SerializeField] private ClassroomHidingDoor _otherLeaf;
 
