@@ -335,6 +335,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 run.waterStainSeed = Guid.NewGuid().GetHashCode() | 1;
             int stainCount = legacyShift ? 1 : Mathf.Max(1, day) + 2;
             var random = new System.Random(unchecked(day * 48611 ^ (run?.waterStainSeed ?? 0)));
+            float maximumStainSize = DailyPuddleTaskSetup.MaximumSize(gameObject.scene);
+            var sizeRandom = new System.Random(unchecked(day * 748796257 ^ (run?.waterStainSeed ?? 0)));
             List<Vector3> positions = DailyPuddleTaskSetup.SelectPositions(classroomStainArea, classroomStainFloor,
                 stainCount, random, day == 1 ? classroomStainBleeding : null);
             if (positions.Count < stainCount)
@@ -353,11 +355,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                     }
                 }
                 ClassroomStainArtwork artwork = artworkPool[artworkIndex];
-                Material material = artwork.removeNeutralBackground ? _classroomStainChromaMaterial : null;
+                Material material = _classroomStainChromaMaterial;
                 string id = $"classroom-water-stain:{day}:{index}";
+                float fittingSize = DailyPuddleTaskSetup.FitMaximumSize(positions[index], classroomStainArea,
+                    classroomStainFloor, maximumStainSize, positions);
                 TaskInteractable stain = DailyPuddleTaskSetup.Create(transform, classroomPuddle, _mission,
                     completed => _abnormalDirector?.ArmGeneratedObjectiveEncounter(classroomPuddle, completed),
-                    positions[index], artwork.sprite, material, random.Next(360), id);
+                    positions[index], artwork.sprite, material, random.Next(360), id,
+                    DailyPuddleTaskSetup.RandomSize(sizeRandom, fittingSize), artwork.removeNeutralBackground);
                 _classroomStains.Add(stain);
             }
             _mission?.SetObjectiveTarget(ObjectiveId.CleanPuddle, _classroomStains.Count);

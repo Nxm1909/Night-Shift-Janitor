@@ -12,6 +12,14 @@ public sealed class GuidanceTarget : MonoBehaviour
     private Vector4 _frontSlice;
     private static readonly int FrontSlice = Shader.PropertyToID("_GuidanceFrontSlice");
     private static readonly int FlatAxis = Shader.PropertyToID("_GuidanceFlatAxis");
+    private static readonly int FrontOnly = Shader.PropertyToID("_GuidanceFrontOnly");
+    public bool IsHighlighted { get; private set; }
+    public bool UsesViewFacingHighlight => role == GuidanceRole.Door || role == GuidanceRole.Elevator;
+    public bool IsCleaningTarget => IsCleaningObjective(objective) ||
+        (TryGetComponent<NightShiftJanitor.Gameplay.TaskInteractable>(out var task) && IsCleaningObjective(task.Objective)) ||
+        (TryGetComponent<WorldItemPickup>(out var pickup) && pickup.IsCleaningPickup);
+    private static bool IsCleaningObjective(ObjectiveId id) => id == ObjectiveId.CollectCan ||
+        id == ObjectiveId.CleanPuddle || id == ObjectiveId.SweepTrash || id == ObjectiveId.CleanBlood || id == ObjectiveId.CleanBoard;
     public IReadOnlyList<Renderer> OutlineRenderers => _outlineRenderers;
     public static readonly List<GuidanceTarget> Targets = new();
     public GuidanceRole Role => role;
@@ -55,17 +63,18 @@ public sealed class GuidanceTarget : MonoBehaviour
         var properties = new MaterialPropertyBlock();
         renderer.GetPropertyBlock(properties);
         properties.SetVector(FrontSlice, _frontSlice);
+        properties.SetFloat(FrontOnly, UsesViewFacingHighlight ? 1f : 0f);
         renderer.SetPropertyBlock(properties);
     }
 
     private void BuildOutlines(IEnumerable<MeshFilter> sources)
     {
-        if (outlineMaterial == null || _outlines.Count != 0) return;
+        if (IsCleaningTarget || outlineMaterial == null || _outlines.Count != 0) return;
         foreach (var source in sources)
         {
-            if (source.name == "GuidanceOutline" || source.sharedMesh == null || source.GetComponent<MeshRenderer>() == null) continue;
+            if (source.name.Contains("Outline") || source.sharedMesh == null || source.GetComponent<MeshRenderer>() == null) continue;
             var renderer = CreateOutlineRenderer(source, outlineMaterial, "GuidanceOutline");
-            if (_frontSlice != Vector4.zero) SetFrontSlice(renderer);
+            SetFrontSlice(renderer);
             renderer.gameObject.SetActive(false);
             _outlines.Add(renderer.gameObject);
             _outlineRenderers.Add(renderer);
@@ -74,6 +83,7 @@ public sealed class GuidanceTarget : MonoBehaviour
     internal static MeshRenderer CreateOutlineRenderer(MeshFilter source, Material material, string objectName)
     {
         var outline = new GameObject(objectName, typeof(MeshFilter), typeof(MeshRenderer));
+        outline.layer = source.gameObject.layer;
         outline.transform.SetParent(source.transform, false);
         outline.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
         var renderer = outline.GetComponent<MeshRenderer>();
@@ -98,6 +108,8 @@ public sealed class GuidanceTarget : MonoBehaviour
 
     public void SetHighlighted(bool value)
     {
+        value &= !IsCleaningTarget && isActiveAndEnabled && IsAvailable;
+        IsHighlighted = value;
         if (_objectiveSprite != null)
         {
             Color color = _spriteColor;

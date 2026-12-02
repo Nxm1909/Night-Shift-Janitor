@@ -235,6 +235,7 @@ public sealed class DayGuidance : MonoBehaviour
 
     private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
     {
+        if (target == null || target.IsCleaningTarget) return false;
         if (mission == null || mission.AreAllObjectivesCompleted) return false;
         if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (selected != null) return target == selected;

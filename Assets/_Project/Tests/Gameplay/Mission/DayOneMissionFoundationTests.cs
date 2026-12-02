@@ -361,8 +361,8 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(stains.Select(stain => stain.GetComponentInChildren<SpriteRenderer>().sprite).Distinct().Count(),
                 Is.EqualTo(3));
             Assert.That(trash.GetComponentsInChildren<WorldItemPickup>().All(can =>
-                can.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name == "Classroom Can Outline")),
-                Is.True, "Spawned classroom cans have an outline.");
+                !can.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name.Contains("Outline"))),
+                Is.True, "Cleaning targets must not have a highlight.");
             Assert.That(PuddleTarget(mission), Is.EqualTo(stains.Length));
             MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, PuddleTarget(mission));
 

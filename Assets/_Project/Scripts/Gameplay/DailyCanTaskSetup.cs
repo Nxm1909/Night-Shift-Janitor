@@ -68,7 +68,6 @@ namespace NightShiftJanitor.Gameplay
             {
                 WorldItemPickup pickup = candidates[i];
                 bool selected = i < canCount && !PersistentWorldObject.IsRemoved(pickup.PersistentId);
-                if (selected) pickup.AddClassroomOutline(canOutline);
                 pickup.PersistenceRoot.SetActive(selected);
             }
 
