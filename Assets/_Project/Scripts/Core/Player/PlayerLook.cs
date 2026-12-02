@@ -116,7 +116,13 @@ namespace NightShiftJanitor.Core
                 playerCamera.TryGetComponent(out Camera view))
             {
                 foreach (var renderer in firstPersonBody.GetComponentsInChildren<Renderer>(true))
-                    renderer.gameObject.layer = bodyLayer;
+                {
+                    string partName = renderer.gameObject.name;
+                    bool isHeadPart = partName.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      partName.IndexOf("Hair", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isHeadPart)
+                        renderer.gameObject.layer = bodyLayer;
+                }
                 view.cullingMask &= ~(1 << bodyLayer);
             }
         }
