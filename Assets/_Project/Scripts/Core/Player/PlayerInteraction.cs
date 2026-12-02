@@ -32,6 +32,10 @@ public class PlayerInteraction : MonoBehaviour
     private Ray _debugRay;
     private RectTransform _promptBackdrop;
 
+    public event System.Action<HoldAudioKind> CleaningStarted;
+    public event System.Action CleaningStopped;
+    public event System.Action<IInteractable> InteractionCompleted;
+
     public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
 
     public void SetTemporaryTarget(IInteractable target)
@@ -180,6 +184,7 @@ public class PlayerInteraction : MonoBehaviour
         if (holdDuration <= 0f)
         {
             interactable.Interact(gameObject);
+            InteractionCompleted?.Invoke(interactable);
             NotifyGuidance(interactable);
             _hasInteractedThisHeld = true;
             _isHeldUseAudioPlaying = false;
@@ -191,19 +196,26 @@ public class PlayerInteraction : MonoBehaviour
         {
             if (showingHeldItem)
                 _isHeldUseAudioPlaying = heldItemUseController.BeginUseAudio();
-            if (interactable is IHoldInteractionAudio holdAudio && cleaningAudioSource != null)
+            if (interactable is IHoldInteractionAudio holdAudio)
             {
-                AudioClip clip = holdAudio.CleaningSound switch
+                if (holdAudio.CleaningSound != HoldAudioKind.None)
                 {
-                    HoldAudioKind.Sweep => broomSweepSfx,
-                    HoldAudioKind.Mop => mopCleaningSfx,
-                    _ => null
-                };
-                if (clip != null)
-                {
-                    cleaningAudioSource.clip = clip;
-                    cleaningAudioSource.Play();
                     _activeHoldAudio = holdAudio;
+                    CleaningStarted?.Invoke(holdAudio.CleaningSound);
+                }
+                if (cleaningAudioSource != null)
+                {
+                    AudioClip clip = holdAudio.CleaningSound switch
+                    {
+                        HoldAudioKind.Sweep => broomSweepSfx,
+                        HoldAudioKind.Mop => mopCleaningSfx,
+                        _ => null
+                    };
+                    if (clip != null)
+                    {
+                        cleaningAudioSource.clip = clip;
+                        cleaningAudioSource.Play();
+                    }
                 }
             }
         }
@@ -218,6 +230,7 @@ public class PlayerInteraction : MonoBehaviour
         if (_currentHoldTime >= holdDuration)
         {
             interactable.Interact(gameObject);
+            InteractionCompleted?.Invoke(interactable);
             NotifyGuidance(interactable);
             StopTaskHoldAudio();
             ResetHold(false);
@@ -318,9 +331,12 @@ public class PlayerInteraction : MonoBehaviour
 
     private void StopTaskHoldAudio()
     {
-        if (_activeHoldAudio != null && cleaningAudioSource != null)
-            cleaningAudioSource.Stop();
-        _activeHoldAudio = null;
+        if (_activeHoldAudio != null)
+        {
+            if (cleaningAudioSource != null) cleaningAudioSource.Stop();
+            _activeHoldAudio = null;
+            CleaningStopped?.Invoke();
+        }
     }
 
     private void OnDisable()
