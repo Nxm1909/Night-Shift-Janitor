@@ -286,7 +286,7 @@ namespace NightShiftJanitor.Gameplay
             var door=arrivedWorkElevator.DoorController;
             if(door&&(!door.IsOpen||door.IsAnimating||door.IsRideReserved))return false;
             var cabin=arrivedWorkElevator.GetComponent<Collider>().bounds;cabin.Expand(.3f);
-            return !cabin.Intersects(capsule.bounds);
+            return !cabin.Intersects(capsule.bounds)&&cart&&cart.isActiveAndEnabled&&!cart.IntersectsBody(cabin);
         }
         private IEnumerator FirstWorkFloorLook()
         {

@@ -43,6 +43,13 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         Array.TrueForAll(_toolSlots, slot => slot != null && slot.Occupied);
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
     public Vector3 BodyCenter => _body != null ? _body.position + _body.rotation * _bodyCenterOffset : transform.position;
+    internal bool IntersectsBody(Bounds area)
+    {
+        if(_colliders==null)return true;
+        foreach(var collider in _colliders)
+            if(collider&&collider.enabled&&!collider.isTrigger&&collider.attachedRigidbody==_body&&area.Intersects(collider.bounds))return true;
+        return false;
+    }
     internal Vector3 BodySize { get; private set; }
     public float HoldDuration => 0f;
     public string InteractionPrompt

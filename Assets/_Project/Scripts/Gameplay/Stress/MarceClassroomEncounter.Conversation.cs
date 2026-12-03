@@ -135,11 +135,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 bool access=door&&door.MarceAccess;
                 _departureDoor=door;_departureDoorAccess=access;
-                if(door){door.MarceAccess=true;yield return door.SwingBoth(true,.65f);}
+                if(door)door.MarceAccess=true;
                 var walk=_marce.AddComponent<MarceExitWalk>();walk.Initialize();
                 float floorOffset=_marce.transform.position.y-_marcePosition.y;
-                foreach(var corner in points)
+                for(int pointIndex=0;pointIndex<points.Length;pointIndex++)
                 {
+                    var corner=points[pointIndex];
                     Vector3 target=corner+Vector3.up*floorOffset;
                     while(_marce&&Vector3.Distance(_marce.transform.position,target)>.035f)
                     {
@@ -149,6 +150,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                         Vector3 direction=Vector3.ProjectOnPlane(target-before,Vector3.up);
                         if(direction.sqrMagnitude>.001f)_marce.transform.rotation=Quaternion.RotateTowards(_marce.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*240);
                         walk.Travelled(Vector3.Distance(before,_marce.transform.position));FaceMarce(Time.deltaTime);yield return null;
+                    }
+                    // The final three points are the inside approach, threshold and outside.
+                    // Reach the approach before opening a closed door.
+                    if(door&&pointIndex==points.Length-3)
+                    {
+                        while(door.IsOpening){FaceMarce(Time.deltaTime);yield return null;}
+                        if(!door.IsOpen)yield return door.SwingBoth(true,.65f);
                     }
                 }
                 if(door)door.MarceAccess=access;

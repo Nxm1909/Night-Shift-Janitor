@@ -354,12 +354,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             _controlledPlayer = inventory.GetComponent<PlayerController>();
             _controlledPlayer?.LockScriptedControls(this,true);
-            _dialogue = PlayerDialogueUI.ShowBlackout(PlayBlackoutSeconds, PlayBlackoutFadeSeconds, null,
+            _dialogue = PlayerDialogueUI.ShowBlackout(PlayBlackoutSeconds, PlayBlackoutFadeSeconds, RemoveMarce,
                 GameLocalization.Pair(
                     "Bạn đã dành một ít thời gian với con bé. Bạn cảm thấy tốt hơn và đã sẵn sàng trở lại với công việc.",
                     "You spent a little time with her. You feel better and ready to get back to work."));
             while (_dialogue != null && _dialogue.IsPlaying) yield return null;
-            yield return WalkMarceOut();
             if(completeVisit)ScheduleNextVisit();
             _dialogue = null;
             ReleasePlayer();

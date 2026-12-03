@@ -38,6 +38,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [UnityTest] public IEnumerator RefusalUsesChoicesHidesHotbarWalksOutAndFreezesClock()
         {
             var marce=PrepareInvitation();var player=InventorySystem.Instance.GetComponent<PlayerController>();var shift=Object.FindFirstObjectByType<ShiftTimeManager>();
+            foreach(var door in Object.FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None))
+                if((bool)door.GetType().GetProperty("IsPrimaryLeaf",Private).GetValue(door)&&(bool)door.GetType().GetProperty("HasPairedLeaf",Private).GetValue(door))Call(door,"SetBothOpen",false);
             int before=PlayerDataManager.Instance.Data.run.marceDeclinedVisits;
             marce.Interact(player.gameObject);yield return Choices();
             Assert.That(PlayerDialogueUI.Current.ChoiceCount,Is.EqualTo(2));Assert.That(player.HasScriptedControls,Is.True);
@@ -58,14 +60,26 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             float start=shift.ElapsedShiftSeconds;var actor=(GameObject)Get(marce,"_marce");Assert.That(actor,Is.Not.Null);
             var bear=actor.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="Hmb");Assert.That(bear.gameObject.activeSelf,Is.True);
             float walkDeadline=Time.realtimeSinceStartup+4;while(!actor.GetComponent<MarceExitWalk>()&&Time.realtimeSinceStartup<walkDeadline)yield return null;
-            var walk=actor.GetComponent<MarceExitWalk>();Assert.That(walk,Is.Not.Null,"Exit walk starts after opening the door");Assert.That(walk.HasLegRig,Is.True);
+            var walk=actor.GetComponent<MarceExitWalk>();Assert.That(walk,Is.Not.Null,"Marce starts walking toward the closed door");Assert.That(walk.HasLegRig,Is.True);
+            var exitDoor=(ClassroomHidingDoor)Get(marce,"_departureDoor");Assert.That(exitDoor,Is.Not.Null);
+            Assert.That((bool)exitDoor.GetType().GetProperty("IsOpen",Private).GetValue(exitDoor),Is.False,"A closed door stays shut while Marce is far away.");
             Assert.That(bear.parent.name,Is.EqualTo("YMr Spine1"));
             Vector3 heldPosition=bear.localPosition;
             Vector3 position=actor.transform.position;yield return Seconds(.7f);Assert.That(shift.ElapsedShiftSeconds,Is.EqualTo(start).Within(.001f));
             Assert.That(Vector3.Distance(bear.localPosition,heldPosition),Is.LessThan(.0001f),"Humbie stays fixed in Marce's hug");
             Assert.That(Vector3.Distance(position,actor.transform.position),Is.GreaterThan(.2f));
             yield return CaptureUI("NSJ_Marce_Leaving_v2.png");
-            yield return Finished(marce);
+            bool openedNear=false;float finishDeadline=Time.realtimeSinceStartup+45;
+            while(marce.BlocksSave&&Time.realtimeSinceStartup<finishDeadline)
+            {
+                if(!openedNear&&(bool)exitDoor.GetType().GetProperty("IsOpening",Private).GetValue(exitDoor))
+                {
+                    var threshold=(Vector3)exitDoor.GetType().GetProperty("TransitCenter",Private).GetValue(exitDoor);
+                    Assert.That(Vector3.ProjectOnPlane(actor.transform.position-threshold,Vector3.up).magnitude,Is.LessThanOrEqualTo(1.6f));openedNear=true;
+                }
+                yield return null;
+            }
+            Assert.That(marce.BlocksSave,Is.False);Assert.That(openedNear,Is.True,"Marce opens the door after reaching its inside approach.");
             Assert.That(player.HasScriptedControls,Is.False);Assert.That(shift.IsCinematicPaused,Is.False);Assert.That(hotbar.GetComponent<CanvasGroup>().alpha,Is.EqualTo(1));
         }
         [UnityTest] public IEnumerator AcceptanceIsCommittedOnlyAfterChoosingAndReplying()
@@ -74,7 +88,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             marce.Interact(inventory.gameObject);yield return Choices();Assert.That(run.marceAcceptedVisits,Is.EqualTo(before));
             PlayerDialogueUI.Current.SelectChoice(0);
             float deadline=Time.realtimeSinceStartup+35;while(run.marceAcceptedVisits==before&&Time.realtimeSinceStartup<deadline)yield return null;
-            Assert.That(run.marceAcceptedVisits,Is.EqualTo(before+1));yield return Finished(marce);
+            Assert.That(run.marceAcceptedVisits,Is.EqualTo(before+1));
+            deadline=Time.realtimeSinceStartup+30;
+            while(marce.BlocksSave&&Time.realtimeSinceStartup<deadline)
+            {Assert.That(marce.IsDeparting,Is.False);var actor=(GameObject)Get(marce,"_marce");if(actor)Assert.That(actor.GetComponent<MarceExitWalk>(),Is.Null);yield return null;}
+            Assert.That(marce.BlocksSave,Is.False);Assert.That(Get(marce,"_marce"),Is.Null);
             Assert.That(run.marceDeclinedVisits,Is.Zero);Assert.That(inventory.GetComponent<PlayerController>().HasScriptedControls,Is.False);
         }
         [UnityTest] public IEnumerator SpeakerIsCenteredAboveDialogueAndHiddenForThoughtsAndChoices()

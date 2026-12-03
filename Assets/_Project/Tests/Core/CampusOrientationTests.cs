@@ -84,6 +84,8 @@ public sealed class CampusOrientationTests
         var destination=lift.DestinationElevator;destination.DoorController.OpenDoors();yield return Until(()=>destination.DoorController.IsOpen&&!destination.DoorController.IsAnimating,15);
         var destinationBounds=destination.GetComponent<Collider>().bounds;PlacePlayer(new Vector3(destinationBounds.max.x+1,destination.transform.position.y,destinationBounds.center.z));
         if(Object.FindFirstObjectByType<ShiftTimeManager>().CurrentPhase==ShiftPhase.PREPARING)Object.FindFirstObjectByType<ShiftTimeManager>().TryStartShift();
+        yield return Frames(3);Assert.That(arrival.IsPlaying,Is.False,"The cart is still in the cabin after the player steps out.");
+        PlaceCartCenter(cart,new Vector3(destinationBounds.max.x+3,destination.transform.position.y+.8f,destinationBounds.center.z));
         yield return Until(()=>PlayerDataManager.Instance.Data.run.firstWorkFloorLookSeen,20);
         Assert.That(PlayerDataManager.Instance.Data.run.firstWorkFloorLookSeen,Is.True);
         Assert.That(Object.FindFirstObjectByType<ShiftTimeManager>().IsCinematicPaused,Is.False);
@@ -109,6 +111,12 @@ public sealed class CampusOrientationTests
         PlacePlayer(new Vector3(bounds.max.x+.05f,destination.transform.position.y,bounds.center.z));yield return Frames(3);
         Assert.That(arrival.IsPlaying,Is.False,"A capsule still overlapping the cabin edge has not fully exited.");
         PlacePlayer(new Vector3(bounds.max.x+1,destination.transform.position.y,bounds.center.z));
+        var cart=Object.FindFirstObjectByType<PushableCart>();cart.Release();
+        PlaceCartCenter(cart,new Vector3(bounds.center.x,destination.transform.position.y+.8f,bounds.center.z));yield return Frames(3);
+        Assert.That(arrival.IsPlaying,Is.False,"Player outside but cart inside: wait without locking movement.");Assert.That(player.HasScriptedControls,Is.False);
+        PlaceCartCenter(cart,new Vector3(bounds.max.x+.05f,destination.transform.position.y+.8f,bounds.center.z));yield return Frames(3);
+        Assert.That(arrival.IsPlaying,Is.False,"Cart center outside but its rear still overlapping the cabin: keep waiting.");
+        PlaceCartCenter(cart,new Vector3(bounds.max.x+3,destination.transform.position.y+.8f,bounds.center.z));
         yield return Until(()=>run.firstWorkFloorLookSeen,20);Assert.That(arrival.IsPlaying,Is.False);
     }
     [UnityTest] public IEnumerator ElevatorTriggerDoesNotStartShiftAtCabinEdge()
@@ -179,6 +187,8 @@ public sealed class CampusOrientationTests
     static IEnumerator Until(Func<bool> done,float seconds)
     {float deadline=Time.realtimeSinceStartup+seconds;while(!done()&&Time.realtimeSinceStartup<deadline)yield return null;Assert.That(done(),Is.True,"Timed out waiting for the tutorial stage.");}
     static IEnumerator Frames(int count){for(int i=0;i<count;i++)yield return null;}
+    static void PlaceCartCenter(PushableCart cart,Vector3 point)
+    {var body=cart.GetComponent<Rigidbody>();body.position+=point-cart.BodyCenter;cart.transform.position=body.position;Physics.SyncTransforms();}
     void PlacePlayer(Vector3 floor)
     {var body=player.GetComponent<CharacterController>();body.enabled=false;player.transform.position=floor+Vector3.up*(body.height*.5f-body.center.y+.04f);body.enabled=true;player.GetComponent<PlayerMovement>().RestoreVelocity(Vector3.zero);Physics.SyncTransforms();}
 }

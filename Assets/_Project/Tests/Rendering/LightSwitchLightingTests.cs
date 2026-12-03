@@ -104,7 +104,7 @@ namespace NightShiftJanitor.Rendering.Editor
             lightSwitch.SetLights(false);
             Call(mode, "UpdateIndoorAmbient", 0.2f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
-            Assert.That(RenderSettings.ambientLight.r, Is.InRange(0.04f, 0.13f));
+            Assert.That(RenderSettings.ambientLight.r, Is.InRange(0.031f, 0.039f));
             Call(mode, "UpdateIndoorAmbient", 0.2f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
             Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.03f, 0.03f, 0.04f)));
@@ -112,7 +112,7 @@ namespace NightShiftJanitor.Rendering.Editor
             lightSwitch.SetLights(true);
             Call(mode, "UpdateIndoorAmbient", 0.4f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
-            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.14f, 0.15f, 0.18f)));
+            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.04f, 0.04f, 0.05f)));
         }
     }
 }
