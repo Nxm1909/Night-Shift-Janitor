@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.UI
 {
-    public class MissionHUD : MonoBehaviour
+    public partial class MissionHUD : MonoBehaviour
     {
         [SerializeField] private MissionSystem missionSystem;
         [SerializeField] private GameObject hudPanel;
@@ -207,7 +207,7 @@ namespace NightShiftJanitor.UI
             }
             else if (_missingToolsText != null) _missingToolsText.gameObject.SetActive(false);
 
-            if (_lightCheckPending || _missingToolsPending || _threatStage != ThreatStage.None) hudPanel.SetActive(true);
+            if (_lightCheckPending || _missingToolsPending || _threatStage != ThreatStage.None || !string.IsNullOrEmpty(_powerOutageObjective)) hudPanel.SetActive(true);
             else if (missionSystem == null || !missionSystem.IsAccepted) hudPanel.SetActive(false);
         }
 

@@ -100,6 +100,7 @@ public sealed class AbnormalEventSaveData
 [Serializable]
 public sealed class GameplayWorldSaveData
 {
+    public int snatcherPowerOutageCompletedDay;
     public bool cartCaptured;
     public Vector3 cartPosition;
     public Quaternion cartRotation = Quaternion.identity;

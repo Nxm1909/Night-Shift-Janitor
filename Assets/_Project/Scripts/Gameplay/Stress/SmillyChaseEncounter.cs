@@ -813,6 +813,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryStartNightHunt()
         {
+            if (SnatcherPowerOutage.Active != null) return false;
             var run = Run;
             if (_phase != ChasePhase.Idle || !GameplayRunning || !IsPlayerInHuntArea ||
                 shift.CurrentGameHour < huntStartHour ||
@@ -849,6 +850,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void UpdateNightHunt()
         {
+            if (SnatcherPowerOutage.Active != null) return;
             UpdateNightHeartbeat();
             if (_nightRevealAudio != null)
                 _nightRevealAudio.volume = nightAmbienceVolume *

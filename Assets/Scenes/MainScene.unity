@@ -17792,6 +17792,10 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 3444973372237021449, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 3444973372237021449, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 4294967295
       objectReference: {fileID: 0}
@@ -20632,6 +20636,12 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 499228000}
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3444973372237021449, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 672738541}
+    - targetCorrespondingSourceObject: {fileID: 3444973372237021449, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 672738540}
     - targetCorrespondingSourceObject: {fileID: -4410680969769986248, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
       insertIndex: -1
       addedObject: {fileID: 213791399}
@@ -21645,6 +21655,12 @@ MonoBehaviour:
   warningSeconds: 10
   stunSeconds: 3
   huntHideSeconds: 20
+  scareFramingScale: 1.2
+  jumpscareSfx: {fileID: 8300000, guid: a1135d1d83c52c14bbbba8fedced912f, type: 3}
+  tinnitusSfx: {fileID: 8300000, guid: ccd22af2861c47d689dc86af6eb9be0d, type: 3}
+  tinnitusVolume: 0.3
+  scareLightIntensity: 1.2
+  scareLightColor: {r: 1, g: 0.96, b: 0.9, a: 1}
   rushSeconds: 0.3
   rushStartDistance: 4.8
   grabTurnSeconds: 0.28
@@ -21654,12 +21670,6 @@ MonoBehaviour:
   rushStepsPerSecond: 13
   rushFootstepVolume: 0.85
   introductionSwitchDistance: 1.6
-  scareFramingScale: 1.2
-  jumpscareSfx: {fileID: 8300000, guid: a1135d1d83c52c14bbbba8fedced912f, type: 3}
-  tinnitusSfx: {fileID: 8300000, guid: ccd22af2861c47d689dc86af6eb9be0d, type: 3}
-  tinnitusVolume: 0.3
-  scareLightIntensity: 1.2
-  scareLightColor: {r: 1, g: 0.96, b: 0.9, a: 1}
   encounterId: smilly-classroom-first-entry
   smilly: {fileID: 323815510}
   classroomSwitch: {fileID: 2143136902}
@@ -34799,6 +34809,7 @@ Transform:
   - {fileID: 1778399439}
   - {fileID: 460049839}
   - {fileID: 1653125478}
+  - {fileID: 1183480291}
   m_Father: {fileID: 213791247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &524811686
@@ -41650,6 +41661,48 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 672645174}
   m_CullTransparentMesh: 1
+--- !u!1 &672738538 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3444973372237021449, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+  m_PrefabInstance: {fileID: 213791246}
+  m_PrefabAsset: {fileID: 0}
+--- !u!64 &672738539 stripped
+MeshCollider:
+  m_CorrespondingSourceObject: {fileID: 8505462226182876704, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+  m_PrefabInstance: {fileID: 213791246}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &672738540
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 672738538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0870bc5ab1a763b4eae3d904cb775dd7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::GuidanceTarget
+  role: 5
+  objective: 0
+  outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &672738541
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 672738538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23386af0cdce403089a5692a92aff49d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Gameplay.ElectricalCabinetRepair
+  outage: {fileID: 1183480293}
+  interactionSurface: {fileID: 672738539}
+  repairSeconds: 20
+  maximumRepairDistance: 4
+  maximumYaw: 60
 --- !u!1001 &673277261
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -63470,6 +63523,344 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!1 &1183480290
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1183480291}
+  - component: {fileID: 1183480293}
+  - component: {fileID: 1183480292}
+  m_Layer: 0
+  m_Name: Snatcher Power Outage
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1183480291
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1183480290}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1191968455}
+  m_Father: {fileID: 522343791}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!82 &1183480292
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1183480290}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &1183480293
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1183480290}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7dea2dec846242efbd32fc06ab1c16c6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Gameplay.Stress.SnatcherPowerOutage
+  snatcher: {fileID: 900148940}
+  restroomSpawn: {fileID: 1191968455}
+  cabinet: {fileID: 672738541}
+  player: {fileID: 35779171}
+  playerCamera: {fileID: 330585545}
+  bootstrapper: {fileID: 2116133371}
+  shift: {fileID: 942546432}
+  director: {fileID: 1345436553}
+  stress: {fileID: 1568236650}
+  nightHunt: {fileID: 2077709690}
+  classroomIntroduction: {fileID: 216054813}
+  marceClassroom: {fileID: 531110031}
+  mission: {fileID: 39880699}
+  hud: {fileID: 801989570}
+  powerSwitches:
+  - {fileID: 679190805}
+  - {fileID: 1573225674}
+  - {fileID: 700505850}
+  - {fileID: 472306625}
+  - {fileID: 1199129418}
+  - {fileID: 1790240469}
+  - {fileID: 1724862365}
+  - {fileID: 243473089}
+  - {fileID: 1478640305}
+  - {fileID: 1566212184}
+  - {fileID: 1842829564}
+  - {fileID: 2143136902}
+  - {fileID: 1075005121}
+  - {fileID: 321586044}
+  - {fileID: 1640904679}
+  - {fileID: 1437137153}
+  - {fileID: 697261201}
+  - {fileID: 1479833560}
+  - {fileID: 1710391059}
+  fixtureLights:
+  - {fileID: 564768925}
+  - {fileID: 1323649656}
+  - {fileID: 1537955169}
+  - {fileID: 1459861920}
+  - {fileID: 1835030627}
+  - {fileID: 736610181}
+  - {fileID: 855100021}
+  - {fileID: 183899640}
+  - {fileID: 970974167}
+  - {fileID: 2124214974}
+  - {fileID: 1015060270}
+  - {fileID: 470148069}
+  - {fileID: 1263635122}
+  - {fileID: 406543550}
+  - {fileID: 695286431}
+  - {fileID: 983409612}
+  - {fileID: 18502761}
+  - {fileID: 1283436681}
+  - {fileID: 3121000212}
+  - {fileID: 3121000232}
+  - {fileID: 681731015}
+  - {fileID: 1636144556}
+  - {fileID: 3876267}
+  - {fileID: 1219403830}
+  - {fileID: 252234957}
+  - {fileID: 1616914429}
+  - {fileID: 1888950619}
+  - {fileID: 1862605972}
+  - {fileID: 1191514190}
+  - {fileID: 3121000222}
+  - {fileID: 404813232}
+  - {fileID: 1305259140}
+  - {fileID: 1449679926}
+  - {fileID: 2112279209}
+  - {fileID: 1710627310}
+  - {fileID: 714482992}
+  - {fileID: 616692877}
+  - {fileID: 284237628}
+  - {fileID: 908015128}
+  - {fileID: 1757207723}
+  - {fileID: 3121000102}
+  - {fileID: 326608377}
+  - {fileID: 3121000192}
+  - {fileID: 125052810}
+  - {fileID: 984390180}
+  - {fileID: 1967853210}
+  - {fileID: 189344296}
+  - {fileID: 1595690802}
+  - {fileID: 49916467}
+  - {fileID: 1538566416}
+  - {fileID: 972930972}
+  - {fileID: 2140427669}
+  - {fileID: 3121000202}
+  - {fileID: 1069261315}
+  - {fileID: 280674995}
+  - {fileID: 1444688315}
+  - {fileID: 1468272462}
+  - {fileID: 1737037037}
+  - {fileID: 313170244}
+  - {fileID: 40922410}
+  - {fileID: 1181665918}
+  - {fileID: 719053239}
+  - {fileID: 1665035932}
+  - {fileID: 1223791982}
+  - {fileID: 2049105767}
+  - {fileID: 498977864}
+  - {fileID: 590001797}
+  - {fileID: 148158027}
+  - {fileID: 1227953953}
+  - {fileID: 1989131343}
+  - {fileID: 126284982}
+  - {fileID: 1883548064}
+  - {fileID: 1037115821}
+  - {fileID: 344414639}
+  - {fileID: 707788797}
+  - {fileID: 1086147951}
+  - {fileID: 623520956}
+  - {fileID: 490932382}
+  - {fileID: 1968603215}
+  - {fileID: 1783998876}
+  - {fileID: 816486897}
+  - {fileID: 1026959752}
+  - {fileID: 208877233}
+  - {fileID: 413032356}
+  - {fileID: 133118728}
+  - {fileID: 330645444}
+  - {fileID: 1936678575}
+  - {fileID: 1327778543}
+  - {fileID: 1889236729}
+  - {fileID: 509456897}
+  - {fileID: 464527331}
+  - {fileID: 1663899976}
+  - {fileID: 1567075530}
+  - {fileID: 933413630}
+  - {fileID: 795463039}
+  - {fileID: 1044835772}
+  - {fileID: 1624498102}
+  - {fileID: 366367281}
+  - {fileID: 2027730235}
+  - {fileID: 129429374}
+  - {fileID: 462295771}
+  - {fileID: 1092296591}
+  - {fileID: 1731860117}
+  - {fileID: 986009853}
+  - {fileID: 12512738}
+  - {fileID: 1778375622}
+  - {fileID: 1913485623}
+  - {fileID: 716027043}
+  - {fileID: 36719522}
+  - {fileID: 2137058962}
+  - {fileID: 1446799510}
+  - {fileID: 348508191}
+  - {fileID: 1918257793}
+  - {fileID: 1875891728}
+  - {fileID: 2066273805}
+  - {fileID: 2147332650}
+  - {fileID: 1585391590}
+  - {fileID: 160005181}
+  - {fileID: 134146588}
+  - {fileID: 527413060}
+  - {fileID: 555218002}
+  - {fileID: 1142958287}
+  - {fileID: 449342572}
+  - {fileID: 593911777}
+  - {fileID: 1280553549}
+  - {fileID: 930671453}
+  - {fileID: 928334109}
+  - {fileID: 134505942}
+  - {fileID: 1916163273}
+  - {fileID: 1418084249}
+  - {fileID: 910358493}
+  - {fileID: 2024559948}
+  - {fileID: 1009497691}
+  - {fileID: 945852138}
+  - {fileID: 1490647610}
+  - {fileID: 1432449414}
+  - {fileID: 1354307271}
+  - {fileID: 1897752067}
+  - {fileID: 1816385922}
+  - {fileID: 1347368556}
+  - {fileID: 1115886797}
+  - {fileID: 108514156}
+  - {fileID: 1744047003}
+  - {fileID: 553688691}
+  - {fileID: 2009036623}
+  - {fileID: 435810125}
+  - {fileID: 1309182469}
+  - {fileID: 2082691327}
+  - {fileID: 1690773929}
+  - {fileID: 1231605240}
+  - {fileID: 160562700}
+  - {fileID: 179518493}
+  - {fileID: 6416350}
+  powerRoot: {fileID: 213791247}
+  cabinetGuidance: {fileID: 672738540}
+  automatic: 1
+  startHour: 20
+  appearanceSource: {fileID: 1183480292}
+  appearanceSfx: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
+  breakerImpactSeconds: 1.42
 --- !u!1 &1188370935
 GameObject:
   m_ObjectHideFlags: 0
@@ -63790,6 +64181,37 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000014, type: 2}
   debugTrace: 0
+--- !u!1 &1191968454
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1191968455}
+  m_Layer: 0
+  m_Name: Restroom Snatcher Spawn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1191968455
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1191968454}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -98.22815, y: 0.054989338, z: -86.034515}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1183480291}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1199129416
 GameObject:
   m_ObjectHideFlags: 0

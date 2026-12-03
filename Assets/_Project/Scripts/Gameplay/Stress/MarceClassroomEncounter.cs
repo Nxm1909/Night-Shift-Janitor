@@ -92,7 +92,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             (_rageVisit && (_stage == Stage.RepeatInvitation || _stage == Stage.Farewell));
         private GameObject VisitingMarce => _rageVisit && rageMarce != null ? rageMarce : normalMarce;
         private bool BlackoutStarted => blackoutEncounter != null && blackoutEncounter.HasBlackoutThisShift;
-        private bool IsPlayable => isActiveAndEnabled && Time.timeScale > 0f &&
+        private bool IsPlayable => SnatcherPowerOutage.Active == null && isActiveAndEnabled && Time.timeScale > 0f &&
             shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS && !BlackoutStarted &&
             (bootstrapper == null || bootstrapper.IsGameplayActive) && stress != null &&
             stress.IsReady && stress.CurrentLevel != StressLevel.Fainted;

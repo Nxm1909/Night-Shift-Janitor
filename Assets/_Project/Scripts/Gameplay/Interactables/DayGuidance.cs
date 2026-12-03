@@ -242,6 +242,8 @@ public sealed class DayGuidance : MonoBehaviour
     private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
     {
         if (target == null || target.IsCleaningTarget) return false;
+        if (target.TryGetComponent<ElectricalCabinetRepair>(out var cabinet))
+            return !string.IsNullOrEmpty(cabinet.InteractionPrompt) && PlayerInputs.Instance != null && PlayerInputs.Instance.IsInteractHeld;
         var orientation=PlayerDataManager.Instance?.Data?.run;
         if(orientation?.currentDay==1&&orientation.guardOrientationStep==1)
             return mission!=null&&!mission.IsAccepted&&target.Role==GuidanceRole.Note&&target.IsAvailable;

@@ -35,6 +35,7 @@ public sealed class GuidanceTarget : MonoBehaviour
     private void OnEnable() { if (!Targets.Contains(this)) Targets.Add(this); }
     private void OnDisable() { Targets.Remove(this); SetHighlighted(false); }
     public void NotifyInteraction() { Interacted = true; SetHighlighted(false); }
+    public void ResetInteraction() => Interacted = false;
     private void Start() => BuildOutlines(GetComponentsInChildren<MeshFilter>(true));
 
     internal void Configure(GuidanceRole targetRole, Material material, IEnumerable<MeshFilter> sources)

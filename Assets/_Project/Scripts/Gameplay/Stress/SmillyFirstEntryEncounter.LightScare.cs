@@ -97,6 +97,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 CancelLightScare();
 
             if (!GameplayRunning || Time.deltaTime <= 0f) return;
+            if (SnatcherPowerOutage.Active != null) return;
             if (IsMarceMeetingActive)
             {
                 YieldToMarce(beforeDialogue: false);

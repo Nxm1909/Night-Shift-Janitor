@@ -283,6 +283,7 @@ namespace NightShiftJanitor.Save
 
         public void ResetForNewGame()
         {
+            FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(0);
             _progressRecordingSuppressed = true;
             RunSaveData newGameRun = PlayerDataManager.Instance?.Data?.run;
             if (newGameRun?.dailyMissionProgress != null)
@@ -343,6 +344,7 @@ namespace NightShiftJanitor.Save
 
         private bool CaptureWorld(GameplayWorldSaveData data, out string error)
         {
+            data.snatcherPowerOutageCompletedDay = FindAnyObjectByType<SnatcherPowerOutage>()?.CompletedDay ?? 0;
             var cart = FindFirstObjectByType<PushableCart>();
             data.cartCaptured = cart != null;
             if (cart != null) { data.cartPosition = cart.transform.position; data.cartRotation = cart.transform.rotation; }
@@ -500,6 +502,7 @@ namespace NightShiftJanitor.Save
 
         private bool RestoreWorld(GameplayWorldSaveData data, out string error)
         {
+            FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(data.snatcherPowerOutageCompletedDay);
             var cart = FindFirstObjectByType<PushableCart>();
             if (data.cartCaptured && cart != null)
             {

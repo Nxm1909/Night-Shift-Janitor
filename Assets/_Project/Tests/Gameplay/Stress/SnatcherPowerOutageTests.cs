@@ -1,0 +1,202 @@
+using System.Collections;
+using System.Reflection;
+using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay;
+using NightShiftJanitor.Gameplay.Stress;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.UI;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.TestTools;
+
+public sealed class ElectricalCabinetRepairTests
+{
+    private GameObject _root;
+    private ElectricalCabinetRepair _cabinet;
+    private static readonly Vector3 Origin = Vector3.one * 10000f;
+    [SetUp] public void SetUp()
+    {
+        _root = new GameObject("Repair geometry test"); _root.transform.position = Origin;
+        _cabinet = _root.AddComponent<ElectricalCabinetRepair>();
+    }
+    [TearDown] public void TearDown() => Object.DestroyImmediate(_root);
+
+    [TestCase(59.9f, true)] [TestCase(-59.9f, true)]
+    [TestCase(60.1f, false)] [TestCase(-60.1f, false)]
+    public void RepairStopsBeyondSixtyDegreesOnEitherSide(float yaw, bool allowed)
+    {
+        Assert.That(_cabinet.CanContinue(Origin + Vector3.back,
+            Quaternion.Euler(0f, yaw, 0f) * Vector3.forward), Is.EqualTo(allowed));
+    }
+    [Test] public void FourMetresIsTheContinuationLimit()
+    {
+        Assert.That(_cabinet.CanContinue(Origin + Vector3.back * 4f, Vector3.forward), Is.True);
+        Assert.That(_cabinet.CanContinue(Origin + Vector3.back * 4.01f, Vector3.forward), Is.False);
+    }
+    [Test] public void PausingKeepsProgressAndTwentySecondsCompletesRepair()
+    {
+        Resume(); _cabinet.TickRepair(7f, Origin + Vector3.back, Vector3.forward);
+        _cabinet.PauseRepair(); _cabinet.TickRepair(20f, Origin + Vector3.back, Vector3.forward);
+        Assert.That(_cabinet.RepairProgressSeconds, Is.EqualTo(7f));
+        Resume(); _cabinet.TickRepair(1f, Origin + Vector3.back * 4.01f, Vector3.forward);
+        Assert.That(_cabinet.IsRepairing, Is.False);
+        Assert.That(_cabinet.RepairProgressSeconds, Is.EqualTo(7f));
+        Resume(); _cabinet.TickRepair(12.9f, Origin + Vector3.back, Vector3.forward);
+        Assert.That(_cabinet.IsRepairing, Is.True);
+        _cabinet.TickRepair(.1f, Origin + Vector3.back, Vector3.forward);
+        Assert.That(_cabinet.RepairProgressSeconds, Is.EqualTo(20f).Within(.001f));
+        Assert.That(_cabinet.IsRepairing, Is.False);
+    }
+    [Test] public void AWallPausesWorkWithoutDiscardingIt()
+    {
+        Resume(); _cabinet.TickRepair(3f, Origin + Vector3.back, Vector3.forward);
+        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.transform.position = Origin + Vector3.back * .5f;
+        wall.transform.localScale = new Vector3(1f, 1f, .1f);
+        Physics.SyncTransforms();
+        try
+        {
+            _cabinet.TickRepair(1f, Origin + Vector3.back, Vector3.forward);
+            Assert.That(_cabinet.IsRepairing, Is.False);
+            Assert.That(_cabinet.RepairProgressSeconds, Is.EqualTo(3f));
+        }
+        finally { Object.DestroyImmediate(wall); }
+    }
+    private void Resume() => typeof(ElectricalCabinetRepair).GetProperty("IsRepairing").SetValue(_cabinet, true);
+}
+
+public sealed class SnatcherPowerOutageSceneTests
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private int _snatcherSetting;
+    [SetUp] public void RememberSettings() => _snatcherSetting = PlayerPrefs.GetInt(GameplayOptions.SnatcherKey, 1);
+    [UnityTearDown] public IEnumerator Cleanup()
+    {
+        Time.captureFramerate = 0;
+        if (Application.isPlaying) yield return new ExitPlayMode();
+        PlayerPrefs.SetInt(GameplayOptions.SnatcherKey, _snatcherSetting);
+        EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+    }
+
+    [Test] public void MainSceneHasTheExistingCabinetAndASeparateRestroomSpawn()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        var outage = Object.FindFirstObjectByType<SnatcherPowerOutage>();
+        Assert.That(outage, Is.Not.Null);
+        var cabinet = Get<ElectricalCabinetRepair>(outage, "cabinet");
+        Assert.That(cabinet.name, Is.EqualTo("DECOR_Electrical_Cabinet"));
+        Assert.That(cabinet.RepairDuration, Is.EqualTo(20f));
+        Assert.That(Get<Transform>(outage, "restroomSpawn").position.z, Is.LessThan(-246f));
+        Assert.That(Get<LightSwitchInteract[]>(outage, "powerSwitches").Length, Is.EqualTo(19));
+        Assert.That(outage.EffectiveImpactTime, Is.EqualTo(1.42f).Within(.01f));
+        Assert.That(Get<bool>(outage, "automatic"), Is.True);
+        Assert.That(Get<float>(outage, "startHour"), Is.LessThan(23f));
+    }
+
+    [UnityTest] public IEnumerator BlackoutChecksRepairAndCompletionRunInOrder()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        yield return new EnterPlayMode(); yield return null;
+        PlayerPrefs.SetInt(GameplayOptions.SnatcherKey, 1);
+        var outage = Object.FindFirstObjectByType<SnatcherPowerOutage>();
+        Set(outage, "automatic", false);
+        var bootstrapper = Object.FindFirstObjectByType<DayBootstrapper>();
+        bootstrapper.GetType().GetMethod("EnterGameplay", Private).Invoke(bootstrapper, new object[] { false });
+        Object.FindFirstObjectByType<CampusArrivalCutscene>()?.Abort();
+        Object.FindFirstObjectByType<MarceClassroomEncounter>().enabled = false;
+        var shift = Object.FindFirstObjectByType<ShiftTimeManager>();
+        Time.timeScale = 1f; Time.captureFramerate = 30;
+        Set(shift, "_phase", ShiftPhase.PREPARING); shift.TryStartShift(); shift.DevSeekToHour(20.1f);
+        var director = Object.FindFirstObjectByType<AbnormalEventDirector>(); director.SetGameplayPaused(true);
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        var stress = Object.FindFirstObjectByType<StressSystem>(); stress.ForceStress(0, outage);
+        outage.RestoreCompletedDay(0);
+        var cabinet = Get<ElectricalCabinetRepair>(outage, "cabinet");
+        var snatcher = Get<WeepingAngelEncounter>(outage, "snatcher");
+        var brain = Get<WeepingAngelController>(snatcher, "brain");
+        PlaceAtPanel(outage, cabinet);
+        var introduction = Object.FindFirstObjectByType<SmillyFirstEntryEncounter>();
+        Set(introduction, "_hasEntered", true);
+        Set(introduction, "_visible", false);
+        Set(outage, "automatic", true);
+        shift.DevSeekToHour(19.8f);
+        yield return null; yield return null;
+        Assert.That(outage.IsRunning, Is.False, "The scheduled outage waits for 20:00.");
+        shift.DevSeekToHour(20.1f);
+        for (int i = 0; i < 10 && !outage.IsRunning; i++) yield return null;
+        Assert.That(outage.IsRunning, Is.True, $"The standalone outage should start automatically: hour={shift.CurrentGameHour}, controls={outage.Player.HasScriptedControls}, mission={Get<MissionSystem>(outage, "mission").IsAccepted}, position={outage.Player.transform.position}, retry={Get<float>(outage, "_retryAt")}, time={Time.time}.");
+        yield return new WaitForSeconds(.3f);
+        Assert.That(snatcher.IsActive, Is.False, "The Snatcher and blackout wait for the breaker impact.");
+        // Audio sample time follows the audio clock, while captureFramerate advances simulated
+        // game time. Wait for the actual cue rather than assuming those clocks run together.
+        float impactDeadline = Time.realtimeSinceStartup + 5f;
+        while (!snatcher.IsActive && outage.IsRunning && Time.realtimeSinceStartup < impactDeadline) yield return null;
+        Assert.That(snatcher.IsActive, Is.True, $"Outage stage={Get<object>(outage, "_stage")}, audio={Get<AudioSource>(outage, "appearanceSource").time}, running={outage.IsRunning}");
+        Assert.That(brain.IsHunting, Is.False, "It waits in the restroom until the first repair press.");
+        Assert.That(snatcher.Body.position.z, Is.LessThan(-246f));
+        foreach (var lightSwitch in Get<LightSwitchInteract[]>(outage, "powerSwitches"))
+        { Assert.That(lightSwitch.SwitchOn, Is.False); Assert.That(lightSwitch.LightsOn, Is.False); }
+        Get<PlayerDialogueUI>(outage, "_dialogue")?.Clear();
+        var roomSwitch = System.Array.Find(Get<LightSwitchInteract[]>(outage, "powerSwitches"), item => item.name == "North_B Switch");
+        Assert.That(roomSwitch, Is.Not.Null);
+        var switchSurface = roomSwitch.GetComponentInChildren<Collider>();
+        outage.Player.transform.rotation = Quaternion.LookRotation(-roomSwitch.transform.forward);
+        Vector3 nearSwitch = roomSwitch.transform.position + roomSwitch.transform.forward * .8f; nearSwitch.y = 4.5f;
+        Place(outage.Player, nearSwitch);
+        outage.PlayerCamera.transform.LookAt(switchSurface.bounds.center);
+        Assert.That(outage.Player.GetComponent<PlayerInteraction>().CanReachSwitch(roomSwitch), Is.True,
+            $"camera={outage.PlayerCamera.transform.position}, switch={switchSurface.bounds.center}");
+        roomSwitch.Interact(outage.Player.gameObject);
+        yield return null;
+        Get<PlayerDialogueUI>(outage, "_dialogue")?.Clear();
+        yield return null; yield return null;
+        Assert.That(outage.CanRepair, Is.True);
+        Assert.That(roomSwitch.LightsOn, Is.False, "Checking a dead switch cannot restore power.");
+        PlaceAtPanel(outage, cabinet);
+        Assert.That(cabinet.CanContinue(outage.PlayerCamera.transform.position, outage.PlayerCamera.transform.forward), Is.True);
+        cabinet.Interact(outage.Player.gameObject);
+        Assert.That(cabinet.IsRepairing, Is.True, "One press latches repair without holding E.");
+        Assert.That(outage.HasStartedHunting, Is.True);
+        yield return new WaitForSeconds(.25f);
+        Assert.That(brain.IsHunting, Is.True);
+        brain.enabled = false; brain.GetComponent<NavMeshAgent>().isStopped = true;
+        Assert.That(cabinet.RepairProgressSeconds, Is.GreaterThan(0f));
+        yield return new WaitForSeconds(1f);
+        ScreenCapture.CaptureScreenshot("Library/SnatcherPanelRepair.png");
+        yield return null;
+        float retained = cabinet.RepairProgressSeconds;
+        outage.PlayerCamera.transform.rotation = Quaternion.LookRotation(-outage.PlayerCamera.transform.forward);
+        yield return null; yield return null;
+        Assert.That(cabinet.IsRepairing, Is.False);
+        Assert.That(cabinet.RepairProgressSeconds, Is.EqualTo(retained).Within(.05f));
+        Assert.That(outage.HasStartedHunting, Is.True, "Pausing repair must not put the monster back to sleep.");
+        PlaceAtPanel(outage, cabinet); cabinet.Interact(outage.Player.gameObject);
+        float deadline = Time.time + 25f;
+        while (outage.IsRunning && Time.time < deadline) yield return null;
+        Assert.That(outage.IsRunning, Is.False, $"Repair did not finish: {cabinet.RepairProgressSeconds}, position={outage.PlayerCamera.transform.position}, target={cabinet.RepairPoint}");
+        Assert.That(snatcher.IsActive, Is.False);
+        Assert.That(cabinet.RepairProgressSeconds, Is.EqualTo(20f));
+        foreach (var lightSwitch in Get<LightSwitchInteract[]>(outage, "powerSwitches")) Assert.That(lightSwitch.LightsOn, Is.True);
+        Assert.That(outage.CompletedDay, Is.EqualTo(PlayerDataManager.Instance.Data.run.currentDay));
+        Assert.That(outage.TryBegin(out _), Is.False, "Only one completed outage per shift.");
+        yield return new ExitPlayMode();
+    }
+
+    private static void PlaceAtPanel(SnatcherPowerOutage outage, ElectricalCabinetRepair cabinet)
+    {
+        Vector3 feet = cabinet.RepairPoint + Vector3.left * 1.15f; feet.y = 4.5f;
+        outage.Player.transform.rotation = Quaternion.LookRotation(Vector3.right);
+        Place(outage.Player, feet); outage.PlayerCamera.transform.LookAt(cabinet.RepairPoint);
+    }
+    private static void Place(PlayerController player, Vector3 feet)
+    {
+        var body = player.GetComponent<CharacterController>(); body.enabled = false;
+        player.transform.position = feet + Vector3.up * (body.height * .5f - body.center.y + .04f);
+        body.enabled = true; player.GetComponent<PlayerMovement>().RestoreVelocity(Vector3.zero); Physics.SyncTransforms();
+    }
+    private static T Get<T>(object target, string field) => (T)target.GetType().GetField(field, Private).GetValue(target);
+    private static void Set(object target, string field, object value) => target.GetType().GetField(field, Private).SetValue(target, value);
+}
