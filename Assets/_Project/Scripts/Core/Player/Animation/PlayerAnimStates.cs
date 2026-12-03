@@ -55,8 +55,9 @@ namespace NightShiftJanitor.Core.Animation
     public sealed class TimedActionAnimState : PlayerAnimStateBase
     {
         private readonly int _triggerHash;
-        private readonly float _duration;
+        private float _duration;
         private float _remaining;
+        private bool _completedNaturally;
 
         public TimedActionAnimState(PlayerAnimationPresenter presenter, int triggerHash, float duration) : base(presenter)
         {
@@ -64,8 +65,14 @@ namespace NightShiftJanitor.Core.Animation
             _duration = Mathf.Max(0.05f, duration);
         }
 
+        public void SetDuration(float duration)
+        {
+            _duration = Mathf.Max(0.05f, duration);
+        }
+
         public override void Enter()
         {
+            _completedNaturally = false;
             _remaining = _duration;
             Presenter.SetTrigger(_triggerHash);
         }
@@ -75,7 +82,17 @@ namespace NightShiftJanitor.Core.Animation
             _remaining -= Time.deltaTime;
             if (_remaining <= 0f)
             {
+                _completedNaturally = true;
                 Presenter.ReturnToDefaultHandState();
+            }
+        }
+
+        public override void Exit()
+        {
+            Presenter.ResetTrigger(_triggerHash);
+            if (!_completedNaturally)
+            {
+                Presenter.CrossFadeDefaultLayers();
             }
         }
     }

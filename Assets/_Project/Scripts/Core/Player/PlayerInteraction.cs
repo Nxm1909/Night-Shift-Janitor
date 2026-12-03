@@ -34,7 +34,10 @@ public class PlayerInteraction : MonoBehaviour
 
     public event System.Action<HoldAudioKind> CleaningStarted;
     public event System.Action CleaningStopped;
+    public event System.Action<IInteractable, float> HoldInteractionStarted;
+    public event System.Action HoldInteractionCancelled;
     public event System.Action<IInteractable> InteractionCompleted;
+    public System.Func<IInteractable, float?> HoldDurationOverride;
 
     public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
 
@@ -178,9 +181,10 @@ public class PlayerInteraction : MonoBehaviour
             return;
         }
 
+        float baseDuration = HoldDurationOverride?.Invoke(interactable) ?? interactable.HoldDuration;
         float holdDuration = heldItemUseController != null
-            ? heldItemUseController.GetEffectiveHoldDuration(interactable.HoldDuration)
-            : Mathf.Max(0f, interactable.HoldDuration);
+            ? heldItemUseController.GetEffectiveHoldDuration(baseDuration)
+            : Mathf.Max(0f, baseDuration);
         if (holdDuration <= 0f)
         {
             interactable.Interact(gameObject);
@@ -194,6 +198,7 @@ public class PlayerInteraction : MonoBehaviour
 
         if (_currentHoldTime <= 0f)
         {
+            HoldInteractionStarted?.Invoke(interactable, holdDuration);
             if (showingHeldItem)
                 _isHeldUseAudioPlaying = heldItemUseController.BeginUseAudio();
             if (interactable is IHoldInteractionAudio holdAudio)
@@ -276,6 +281,15 @@ public class PlayerInteraction : MonoBehaviour
             return _temporaryTarget;
 
         _temporaryTarget = null;
+
+        // Keep the active hold target locked while holding E so head/camera animation doesn't break the raycast.
+        if (_currentHoldTime > 0f && _currentHoldTarget is Component holdComp && holdComp != null &&
+            holdComp.gameObject.activeInHierarchy &&
+            Vector3.Distance(playerCamera.position, holdComp.transform.position) <= interactionDistance + 1.5f)
+        {
+            return _currentHoldTarget;
+        }
+
         if (Physics.Raycast(ray, out RaycastHit hit, interactionDistance, interactableLayer, QueryTriggerInteraction.Collide) &&
             hit.collider.GetComponentInParent<IInteractable>() is IInteractable worldInteractable)
         {
@@ -309,6 +323,7 @@ public class PlayerInteraction : MonoBehaviour
 
     private void ResetHold(bool resetVisual = true)
     {
+        bool wasHolding = _currentHoldTime > 0f;
         if (resetVisual && _holdProgressTarget is Component component && component != null)
             _holdProgressTarget.SetHoldProgress(0f);
         _currentHoldTime = 0f;
@@ -317,6 +332,10 @@ public class PlayerInteraction : MonoBehaviour
         if (holdProgressImage != null)
         {
             holdProgressImage.fillAmount = 0f;
+        }
+        if (wasHolding && resetVisual)
+        {
+            HoldInteractionCancelled?.Invoke();
         }
     }
 

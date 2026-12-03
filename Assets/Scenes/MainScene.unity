@@ -2212,6 +2212,8 @@ MonoBehaviour:
   maxYawAngle: 60
   lockCursorOnStart: 1
   locomotionMotion: 1
+  followHeadBone: 1
+  headEyeOffset: {x: 0, y: 0.08, z: 0.08}
 --- !u!114 &35779173
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2304,6 +2306,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.GamePlay.Inventory.InventorySystem
   playerCamera: {fileID: 330585546}
   handPivot: {fileID: 881395301}
+  attachToCharacterHand: 1
   _maxSlots: 5
 --- !u!114 &35779178
 MonoBehaviour:
@@ -18118,7 +18121,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 881395301}
   - {fileID: 1397089127}
   - {fileID: 1740049151}
   m_Father: {fileID: 838449567}
@@ -41138,13 +41140,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 881395300}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.67, y: -0.38, z: 0.82}
+  m_LocalRotation: {x: -0.6849301, y: -0.72325903, z: -0.04132471, w: -0.07784285}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 330585546}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_Father: {fileID: 1916573484}
+  m_LocalEulerAnglesHint: {x: -90, y: 0, z: 0}
 --- !u!1 &882013164
 GameObject:
   m_ObjectHideFlags: 0
@@ -53236,7 +53238,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 751784501909037021, guid: 59440057474d7164ab0690e4481bfacb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 881395301}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 59440057474d7164ab0690e4481bfacb, type: 3}
 --- !u!4 &1198323866 stripped
@@ -67708,7 +67713,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TaskInteractable
   _interactionPrompt: "[E] Lau v\u1EBFt m\xE1u"
-  _holdDuration: 1
+  _holdDuration: 5
   _progressAmount: 1
   requiredItem: {fileID: 11400000, guid: ce881373d1ae5af4382a0d32152d5a5f, type: 2}
   objectiveId: 6
@@ -71609,7 +71614,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TaskInteractable
   _interactionPrompt: "[E] Lau b\xE3i n\u01B0\u1EDBc"
-  _holdDuration: 1
+  _holdDuration: 5
   _progressAmount: 1
   requiredItem: {fileID: 11400000, guid: ce881373d1ae5af4382a0d32152d5a5f, type: 2}
   objectiveId: 2
@@ -87859,6 +87864,11 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!4 &1916573484 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 751784501909037021, guid: 59440057474d7164ab0690e4481bfacb, type: 3}
+  m_PrefabInstance: {fileID: 1198323865}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1916773921
 GameObject:
   m_ObjectHideFlags: 0
@@ -99607,6 +99617,7 @@ MonoBehaviour:
   equipBroomDuration: 0.6
   pickUpDuration: 0.65
   pushDoorDuration: 0.6
+  maxFloorPickupHeight: 0.45
 --- !u!82 &3100000800
 AudioSource:
   m_ObjectHideFlags: 0

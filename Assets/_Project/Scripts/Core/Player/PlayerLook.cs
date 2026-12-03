@@ -40,7 +40,13 @@ namespace NightShiftJanitor.Core
         [Header("Camera Motion")]
         [SerializeField, Range(0f, 1f)] private float locomotionMotion = 1f;
 
+        [Header("Head Tracking")]
+        [SerializeField] private bool followHeadBone = true;
+        [SerializeField] private Vector3 headEyeOffset = new Vector3(0f, 0.08f, 0.08f);
+
         private float _cameraPitch = 0f;
+        private Transform _cameraHolder;
+        private Transform _headBone;
         private float _authoredSensitivityX;
         private float _authoredSensitivityY;
         private float _sensitivityMultiplier = 1f;
@@ -124,6 +130,14 @@ namespace NightShiftJanitor.Core
                         renderer.gameObject.layer = bodyLayer;
                 }
                 view.cullingMask &= ~(1 << bodyLayer);
+            }
+
+            _cameraHolder = playerCamera != null && playerCamera.parent != transform ? playerCamera.parent : null;
+            if (firstPersonBody != null)
+            {
+                Animator bodyAnimator = firstPersonBody.GetComponentInChildren<Animator>(true);
+                if (bodyAnimator != null && bodyAnimator.isHuman)
+                    _headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
             }
         }
 
@@ -241,6 +255,11 @@ namespace NightShiftJanitor.Core
 
         private void LateUpdate()
         {
+            if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !IsFocusing)
+            {
+                _cameraHolder.position = _headBone.position + transform.TransformVector(headEyeOffset);
+            }
+
             ClearCameraMotion();
             if (playerCamera == null || _movement == null) return;
 

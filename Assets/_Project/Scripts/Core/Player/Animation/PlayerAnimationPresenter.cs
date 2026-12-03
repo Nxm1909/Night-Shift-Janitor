@@ -23,10 +23,15 @@ namespace NightShiftJanitor.Core.Animation
         [SerializeField, Min(0.1f)] private float maxLocomotionSpeed = 7f;
         [SerializeField, Min(0f)] private float speedDampTime = 0.1f;
 
-        [Header("Action Durations")]
+        [Header("Fallback Action Durations")]
         [SerializeField, Min(0.1f)] private float equipBroomDuration = 0.6f;
-        [SerializeField, Min(0.1f)] private float pickUpDuration = 0.65f;
-        [SerializeField, Min(0.1f)] private float pushDoorDuration = 0.6f;
+        [SerializeField, Min(0.1f)] private float pickUpDuration = 1.47f;
+        [SerializeField, Min(0.1f)] private float pushDoorDuration = 1.07f;
+
+        [Header("Floor Pickup Detection")]
+        [SerializeField, Min(0.05f)] private float maxFloorPickupHeight = 0.45f;
+
+        private CharacterController _characterController;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int IsHoldingToolHash = Animator.StringToHash("IsHoldingTool");
@@ -47,12 +52,19 @@ namespace NightShiftJanitor.Core.Animation
         private TimedActionAnimState _pushDoor1HandLState;
         private TimedActionAnimState _pushDoor2HandState;
 
+        private float _pickUpClipLength;
+        private float _pushDoor1HandClipLength;
+        private float _pushDoor2HandClipLength;
+
         private void Awake()
         {
             animator ??= GetComponentInChildren<Animator>(true);
             movement ??= GetComponent<PlayerMovement>();
             interaction ??= GetComponent<PlayerInteraction>();
             inventory ??= GetComponent<InventorySystem>();
+            _characterController = GetComponent<CharacterController>();
+
+            ResolveClipLengths();
 
             _stateMachine = new PlayerAnimStateMachine();
             _emptyHandState = new EmptyHandAnimState(this);
@@ -60,9 +72,9 @@ namespace NightShiftJanitor.Core.Animation
             _sweepState = new CleaningAnimState(this, SweepHash);
             _mopState = new CleaningAnimState(this, MopHash);
             _equipBroomState = new TimedActionAnimState(this, EquipBroomHash, equipBroomDuration);
-            _pickUpState = new TimedActionAnimState(this, PickUpHash, pickUpDuration);
-            _pushDoor1HandLState = new TimedActionAnimState(this, PushDoor1HandLHash, pushDoorDuration);
-            _pushDoor2HandState = new TimedActionAnimState(this, PushDoor2HandHash, pushDoorDuration);
+            _pickUpState = new TimedActionAnimState(this, PickUpHash, _pickUpClipLength);
+            _pushDoor1HandLState = new TimedActionAnimState(this, PushDoor1HandLHash, _pushDoor1HandClipLength);
+            _pushDoor2HandState = new TimedActionAnimState(this, PushDoor2HandHash, _pushDoor2HandClipLength);
 
             _stateMachine.Initialize(HasEquippedItem() ? _holdToolState : _emptyHandState);
         }
@@ -74,9 +86,11 @@ namespace NightShiftJanitor.Core.Animation
 
             if (interaction != null)
             {
+                interaction.HoldDurationOverride = GetHoldDurationOverride;
                 interaction.CleaningStarted += HandleCleaningStarted;
                 interaction.CleaningStopped += HandleCleaningStopped;
-                interaction.InteractionCompleted += HandleInteractionCompleted;
+                interaction.HoldInteractionStarted += HandleHoldInteractionStarted;
+                interaction.HoldInteractionCancelled += HandleHoldInteractionCancelled;
             }
         }
 
@@ -87,9 +101,12 @@ namespace NightShiftJanitor.Core.Animation
 
             if (interaction != null)
             {
+                if (interaction.HoldDurationOverride == GetHoldDurationOverride)
+                    interaction.HoldDurationOverride = null;
                 interaction.CleaningStarted -= HandleCleaningStarted;
                 interaction.CleaningStopped -= HandleCleaningStopped;
-                interaction.InteractionCompleted -= HandleInteractionCompleted;
+                interaction.HoldInteractionStarted -= HandleHoldInteractionStarted;
+                interaction.HoldInteractionCancelled -= HandleHoldInteractionCancelled;
             }
         }
 
@@ -114,15 +131,75 @@ namespace NightShiftJanitor.Core.Animation
             if (animator != null) animator.SetTrigger(paramHash);
         }
 
+        public void ResetTrigger(int paramHash)
+        {
+            if (animator != null) animator.ResetTrigger(paramHash);
+        }
+
+        public void CrossFadeDefaultLayers()
+        {
+            if (animator == null) return;
+            animator.CrossFade("Locomotion", 0.1f, 0);
+            if (animator.layerCount > 1)
+            {
+                string upperTarget = HasEquippedItem() ? "HoldTool" : "Empty";
+                animator.CrossFade(upperTarget, 0.1f, 1);
+            }
+        }
+
         public void ReturnToDefaultHandState()
         {
             _stateMachine.ChangeState(HasEquippedItem() ? _holdToolState : _emptyHandState);
         }
 
-        public void PlayPickUp() => _stateMachine.ChangeState(_pickUpState);
+        private void ResolveClipLengths()
+        {
+            _pickUpClipLength = pickUpDuration;
+            _pushDoor1HandClipLength = pushDoorDuration;
+            _pushDoor2HandClipLength = pushDoorDuration;
 
-        public void PlayPushDoor(bool twoHands = false) =>
-            _stateMachine.ChangeState(twoHands ? _pushDoor2HandState : _pushDoor1HandLState);
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+
+            foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
+            {
+                if (clip == null) continue;
+                if (clip.name.IndexOf("PickUp", StringComparison.OrdinalIgnoreCase) >= 0)
+                    _pickUpClipLength = clip.length;
+                else if (clip.name.IndexOf("PushDoor_1HandL", StringComparison.OrdinalIgnoreCase) >= 0)
+                    _pushDoor1HandClipLength = clip.length;
+                else if (clip.name.IndexOf("PushDoor_2Hand", StringComparison.OrdinalIgnoreCase) >= 0)
+                    _pushDoor2HandClipLength = clip.length;
+                else if (clip.name.IndexOf("EquipBroom", StringComparison.OrdinalIgnoreCase) >= 0)
+                    equipBroomDuration = clip.length;
+            }
+        }
+
+        private float? GetHoldDurationOverride(IInteractable interactable)
+        {
+            if (interactable is WorldItemPickup pickup && ShouldUseFloorPickupAnim(pickup))
+                return _pickUpClipLength;
+
+            if (interactable is DoorHandleInteractable && interactable.HoldDuration > 0f)
+                return HasEquippedItem() ? _pushDoor1HandClipLength : _pushDoor2HandClipLength;
+
+            return null;
+        }
+
+        private bool ShouldUseFloorPickupAnim(WorldItemPickup pickup)
+        {
+            if (pickup == null) return false;
+            if (pickup.GetComponentInParent<CartToolSlot>() != null ||
+                pickup.GetComponentInParent<PushableCart>() != null)
+            {
+                return false;
+            }
+
+            float feetY = _characterController != null
+                ? transform.position.y + _characterController.center.y - _characterController.height * 0.5f
+                : transform.position.y - 1f;
+
+            return pickup.transform.position.y <= feetY + maxFloorPickupHeight;
+        }
 
         private void UpdateLocomotion()
         {
@@ -148,6 +225,7 @@ namespace NightShiftJanitor.Core.Animation
             if (string.Equals(activeItem.ItemId, "broom", StringComparison.OrdinalIgnoreCase))
             {
                 SetHoldingTool(true);
+                _equipBroomState.SetDuration(equipBroomDuration);
                 _stateMachine.ChangeState(_equipBroomState);
                 return;
             }
@@ -177,15 +255,28 @@ namespace NightShiftJanitor.Core.Animation
             }
         }
 
-        private void HandleInteractionCompleted(IInteractable interactable)
+        private void HandleHoldInteractionStarted(IInteractable interactable, float duration)
         {
-            if (interactable is WorldItemPickup)
+            if (interactable is WorldItemPickup pickup && ShouldUseFloorPickupAnim(pickup))
             {
-                PlayPickUp();
+                _pickUpState.SetDuration(duration);
+                _stateMachine.ChangeState(_pickUpState);
             }
             else if (interactable is DoorHandleInteractable)
             {
-                PlayPushDoor(twoHands: false);
+                TimedActionAnimState doorState = HasEquippedItem() ? _pushDoor1HandLState : _pushDoor2HandState;
+                doorState.SetDuration(duration);
+                _stateMachine.ChangeState(doorState);
+            }
+        }
+
+        private void HandleHoldInteractionCancelled()
+        {
+            if (ReferenceEquals(_stateMachine.CurrentState, _pickUpState) ||
+                ReferenceEquals(_stateMachine.CurrentState, _pushDoor1HandLState) ||
+                ReferenceEquals(_stateMachine.CurrentState, _pushDoor2HandState))
+            {
+                ReturnToDefaultHandState();
             }
         }
     }
