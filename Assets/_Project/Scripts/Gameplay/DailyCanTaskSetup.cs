@@ -9,6 +9,7 @@ namespace NightShiftJanitor.Gameplay
     {
         private const int MinimumCans = 3;
         private const string TrashItemsRootName = "TrashItems";
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Transform, CanSurfaceLayout> SurfaceLayouts = new();
 
         public enum CanSchedule { Progressive, PreviousExpanded, Legacy }
 
@@ -19,6 +20,10 @@ namespace NightShiftJanitor.Gameplay
 
             Transform trashRoot = FindTrashRoot(mission);
             if (trashRoot == null) return;
+            var surfaceLayout = SurfaceLayouts.GetValue(trashRoot, root => new CanSurfaceLayout(root));
+            // Restore first so the authored positions, seed and persistent IDs still select
+            // exactly the same cans on repeated configuration and when loading a save.
+            surfaceLayout.Restore();
 
             var candidates = new List<WorldItemPickup>();
             foreach (WorldItemPickup pickup in trashRoot.GetComponentsInChildren<WorldItemPickup>(true))
@@ -70,9 +75,140 @@ namespace NightShiftJanitor.Gameplay
                 bool selected = i < canCount && !PersistentWorldObject.IsRemoved(pickup.PersistentId);
                 pickup.PersistenceRoot.SetActive(selected);
             }
+            if (schedule == CanSchedule.Progressive)
+                surfaceLayout.PlaceOnDesks(candidates, canCount, unchecked(seed ^ 0x2f6b9a17));
 
             mission.SetObjectiveTarget(ObjectiveId.CollectCan, canCount);
             Debug.Log($"[Daily Can Task] Day {day}: selected {canCount} soda cans from {candidates.Count} positions.");
+        }
+
+        private sealed class CanSurfaceLayout
+        {
+            private readonly Transform _root;
+            private readonly List<(Transform Root, Vector3 Position, Quaternion Rotation)> _authored = new();
+            public CanSurfaceLayout(Transform root)
+            {
+                _root = root;
+                foreach (var pickup in root.GetComponentsInChildren<WorldItemPickup>(true))
+                    if (pickup.IsSodaCan && string.IsNullOrEmpty(pickup.RuntimeSaveId))
+                    {
+                        Transform item = pickup.PersistenceRoot.transform;
+                        _authored.Add((item, item.localPosition, item.localRotation));
+                    }
+            }
+            public void Restore()
+            {
+                foreach (var pose in _authored)
+                    if (pose.Root != null) pose.Root.SetLocalPositionAndRotation(pose.Position, pose.Rotation);
+            }
+            public void PlaceOnDesks(List<WorldItemPickup> cans, int count, int seed)
+            {
+                var desks = new List<Collider>();
+                foreach (var sceneRoot in _root.gameObject.scene.GetRootGameObjects())
+                    foreach (var mesh in sceneRoot.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        string name = mesh.name;
+                        if (!mesh.gameObject.activeInHierarchy || !mesh.enabled ||
+                            (!name.Contains("desk", System.StringComparison.OrdinalIgnoreCase) &&
+                             !name.Contains("table", System.StringComparison.OrdinalIgnoreCase)) ||
+                            name.Contains("chair", System.StringComparison.OrdinalIgnoreCase) ||
+                            name.Contains("outline", System.StringComparison.OrdinalIgnoreCase)) continue;
+                        if (mesh.TryGetComponent<Collider>(out var collider) && collider.enabled && !collider.isTrigger)
+                            desks.Add(collider);
+                    }
+                desks.Sort((a, b) =>
+                {
+                    int x = a.bounds.center.x.CompareTo(b.bounds.center.x);
+                    if (x != 0) return x;
+                    int z = a.bounds.center.z.CompareTo(b.bounds.center.z);
+                    return z != 0 ? z : string.CompareOrdinal(a.name, b.name);
+                });
+                if (desks.Count == 0) return;
+                var random = new System.Random(seed);
+                var occupied = new List<Vector3>();
+                var tabletopHeights = new Dictionary<Collider, float>();
+                Physics.SyncTransforms();
+                for (int i = 0; i < Mathf.Min(count, cans.Count); i++)
+                {
+                    var pickup = cans[i];
+                    if (!pickup.PersistenceRoot.activeSelf || random.NextDouble() >= .35) continue;
+                    Transform can = pickup.PersistenceRoot.transform;
+                    Vector3 original = can.position;
+                    Quaternion originalRotation = can.rotation;
+                    var nearby = desks.FindAll(desk =>
+                        Mathf.Abs(desk.bounds.min.y - original.y) < .6f &&
+                        Vector3.ProjectOnPlane(desk.bounds.center - original, Vector3.up).sqrMagnitude <= 8f * 8f);
+                    for (int attempt = 0; attempt < 32 && nearby.Count > 0; attempt++)
+                    {
+                        var desk = nearby[random.Next(nearby.Count)];
+                        Bounds deskBounds = desk.bounds;
+                        if (!tabletopHeights.TryGetValue(desk, out float tabletop))
+                        {
+                            tabletop = FindTabletop(desk);
+                            tabletopHeights.Add(desk, tabletop);
+                        }
+                        if (float.IsNegativeInfinity(tabletop)) continue;
+                        Vector3 probe = new(
+                            Mathf.Lerp(deskBounds.min.x + .2f, deskBounds.max.x - .2f, (float)random.NextDouble()),
+                            deskBounds.max.y + .3f,
+                            Mathf.Lerp(deskBounds.min.z + .2f, deskBounds.max.z - .2f, (float)random.NextDouble()));
+                        if (!desk.Raycast(new Ray(probe, Vector3.down), out var surface, deskBounds.size.y + .5f) ||
+                            surface.normal.y < .97f || Mathf.Abs(surface.point.y - tabletop) > .025f ||
+                            occupied.Exists(point => (point - surface.point).sqrMagnitude < .4f * .4f)) continue;
+                        can.rotation = Quaternion.AngleAxis((float)random.NextDouble() * 360f, Vector3.up) * originalRotation;
+                        Bounds canBounds = VisibleBounds(can);
+                        can.position += new Vector3(surface.point.x - canBounds.center.x,
+                            surface.point.y + .008f - canBounds.min.y, surface.point.z - canBounds.center.z);
+                        canBounds = VisibleBounds(can);
+                        bool supported = true;
+                        foreach (Vector3 offset in new[] { new Vector3(-canBounds.extents.x, 0f, -canBounds.extents.z),
+                                     new Vector3(canBounds.extents.x, 0f, -canBounds.extents.z),
+                                     new Vector3(-canBounds.extents.x, 0f, canBounds.extents.z),
+                                     new Vector3(canBounds.extents.x, 0f, canBounds.extents.z) })
+                            if (!desk.Raycast(new Ray(surface.point + offset + Vector3.up * .15f, Vector3.down), out var support, .3f) ||
+                                Mathf.Abs(support.point.y - surface.point.y) > .025f) { supported = false; break; }
+                        if (supported)
+                        {
+                            occupied.Add(surface.point);
+                            break;
+                        }
+                        can.SetPositionAndRotation(original, originalRotation);
+                    }
+                }
+                Physics.SyncTransforms();
+            }
+            private static float FindTabletop(Collider desk)
+            {
+                Bounds bounds = desk.bounds;
+                float highest = float.NegativeInfinity;
+                // A school desk's collider can include its bench and chair back. Find the
+                // highest broad horizontal surface, rather than mistaking the seat for the top.
+                for (int x = 0; x < 5; x++)
+                    for (int z = 0; z < 5; z++)
+                    {
+                        Vector3 probe = new(Mathf.Lerp(bounds.min.x + .16f, bounds.max.x - .16f, x / 4f),
+                            bounds.max.y + .25f, Mathf.Lerp(bounds.min.z + .16f, bounds.max.z - .16f, z / 4f));
+                        if (!desk.Raycast(new Ray(probe, Vector3.down), out var hit, bounds.size.y + .4f) ||
+                            hit.normal.y < .97f || hit.point.y < bounds.min.y + .45f) continue;
+                        bool broad = true;
+                        foreach (var offset in new[] { new Vector3(-.1f, 0, -.1f), new Vector3(.1f, 0, -.1f),
+                                     new Vector3(-.1f, 0, .1f), new Vector3(.1f, 0, .1f) })
+                            if (!desk.Raycast(new Ray(hit.point + offset + Vector3.up * .08f, Vector3.down), out var support, .16f) ||
+                                Mathf.Abs(support.point.y - hit.point.y) > .02f) { broad = false; break; }
+                        if (broad) highest = Mathf.Max(highest, hit.point.y);
+                    }
+                return highest;
+            }
+            private static Bounds VisibleBounds(Transform root)
+            {
+                Bounds result = default; bool found = false;
+                foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (renderer.name.Contains("Outline") || !renderer.enabled) continue;
+                    if (!found) { result = renderer.bounds; found = true; } else result.Encapsulate(renderer.bounds);
+                }
+                return found ? result : new Bounds(root.position, Vector3.one * .1f);
+            }
         }
 
         private static int ChooseProgressiveCanCount(int day, int capacity, System.Random random)

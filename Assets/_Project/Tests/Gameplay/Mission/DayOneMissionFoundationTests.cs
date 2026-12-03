@@ -524,6 +524,42 @@ namespace NightShiftJanitor.Gameplay.Editor
             }
         }
 
+        [Test]
+        public void DailyCanDeskPositionsAreSupportedAndRepeatForTheSameDayAndSeed()
+        {
+            Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            MissionSystem system = CreateMissionSystem();
+            var trash = FindObject(scene, "TrashItems");
+            var cans = trash.GetComponentsInChildren<WorldItemPickup>(true).Where(item => item.IsSodaCan).ToArray();
+            var original = cans.ToDictionary(item => item.PersistentId, item => item.PersistenceRoot.transform.position);
+            DailyCanTaskSetup.Configure(40, system, runSeed: 12345);
+            var placed = cans.ToDictionary(item => item.PersistentId, item => item.PersistenceRoot.transform.position);
+            var elevated = cans.Where(item => placed[item.PersistentId].y > original[item.PersistentId].y + .5f).ToArray();
+            Assert.That(elevated.Length, Is.GreaterThan(0), "Some selected cans should use the desks.");
+            Assert.That(elevated.Length, Is.LessThan(cans.Length), "Keep floor litter as well as desk litter.");
+            foreach (var pickup in elevated)
+            {
+                Bounds bounds = pickup.GetComponentInChildren<Renderer>().bounds;
+                Vector3 bottom = new(bounds.center.x, bounds.min.y, bounds.center.z);
+                var supports = Physics.RaycastAll(bottom + Vector3.up * .03f, Vector3.down, .09f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    .Where(hit => hit.collider.name.Contains("Desk", System.StringComparison.OrdinalIgnoreCase) ||
+                                  hit.collider.name.Contains("Table", System.StringComparison.OrdinalIgnoreCase)).ToArray();
+                Assert.That(supports.Length, Is.GreaterThan(0), pickup.name + " must rest directly on furniture.");
+                Assert.That(supports.Any(hit => hit.point.y >= hit.collider.bounds.max.y - .2f), Is.True,
+                    pickup.name + " must be on the desktop, not the lower bench underneath it.");
+            }
+            DailyCanTaskSetup.Configure(1, system, runSeed: 98765);
+            DailyCanTaskSetup.Configure(40, system, runSeed: 12345);
+            foreach (var pickup in cans)
+                Assert.That(Vector3.Distance(pickup.PersistenceRoot.transform.position, placed[pickup.PersistentId]), Is.LessThan(.001f),
+                    "Reconfiguring or resuming must reproduce both the can selection and its surface position.");
+            DailyCanTaskSetup.Configure(1, system, DailyCanTaskSetup.CanSchedule.Legacy);
+            foreach (var pickup in cans)
+                Assert.That(Vector3.Distance(pickup.PersistenceRoot.transform.position, original[pickup.PersistentId]), Is.LessThan(.001f),
+                    "Legacy layouts keep their authored floor positions.");
+        }
+
         private MissionSystem CreateMissionSystem()
         {
             MissionDefinitionSO definition = ScriptableObject.CreateInstance<MissionDefinitionSO>();
