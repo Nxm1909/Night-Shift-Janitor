@@ -100,8 +100,7 @@ namespace NightShiftJanitor.Core.Animation
                 interaction.HoldDurationOverride = GetHoldDurationOverride;
                 interaction.CleaningStarted += HandleCleaningStarted;
                 interaction.CleaningStopped += HandleCleaningStopped;
-                interaction.HoldInteractionStarted += HandleHoldInteractionStarted;
-                interaction.HoldInteractionCancelled += HandleHoldInteractionCancelled;
+                interaction.InteractionCompleted += HandleInteractionCompleted;
             }
         }
 
@@ -116,8 +115,7 @@ namespace NightShiftJanitor.Core.Animation
                     interaction.HoldDurationOverride = null;
                 interaction.CleaningStarted -= HandleCleaningStarted;
                 interaction.CleaningStopped -= HandleCleaningStopped;
-                interaction.HoldInteractionStarted -= HandleHoldInteractionStarted;
-                interaction.HoldInteractionCancelled -= HandleHoldInteractionCancelled;
+                interaction.InteractionCompleted -= HandleInteractionCompleted;
             }
         }
 
@@ -224,11 +222,8 @@ namespace NightShiftJanitor.Core.Animation
 
         private float? GetHoldDurationOverride(IInteractable interactable)
         {
-            if (interactable is WorldItemPickup pickup && ShouldUseFloorPickupAnim(pickup))
-                return _pickUpClipLength;
-
-            if (interactable is DoorHandleInteractable && interactable.HoldDuration > 0f)
-                return HasEquippedItem() ? _pushDoor1HandClipLength : _pushDoor2HandClipLength;
+            if (interactable is WorldItemPickup || interactable is DoorHandleInteractable)
+                return 0f;
 
             return null;
         }
@@ -303,28 +298,19 @@ namespace NightShiftJanitor.Core.Animation
             }
         }
 
-        private void HandleHoldInteractionStarted(IInteractable interactable, float duration)
+        private void HandleInteractionCompleted(IInteractable interactable)
         {
             if (interactable is WorldItemPickup pickup && ShouldUseFloorPickupAnim(pickup))
             {
-                _pickUpState.SetDuration(duration);
+                _pickUpState.SetDuration(_pickUpClipLength);
                 _stateMachine.ChangeState(_pickUpState);
             }
             else if (interactable is DoorHandleInteractable)
             {
-                TimedActionAnimState doorState = HasEquippedItem() ? _pushDoor1HandLState : _pushDoor2HandState;
-                doorState.SetDuration(duration);
+                bool hasItem = HasEquippedItem();
+                TimedActionAnimState doorState = hasItem ? _pushDoor1HandLState : _pushDoor2HandState;
+                doorState.SetDuration(hasItem ? _pushDoor1HandClipLength : _pushDoor2HandClipLength);
                 _stateMachine.ChangeState(doorState);
-            }
-        }
-
-        private void HandleHoldInteractionCancelled()
-        {
-            if (ReferenceEquals(_stateMachine.CurrentState, _pickUpState) ||
-                ReferenceEquals(_stateMachine.CurrentState, _pushDoor1HandLState) ||
-                ReferenceEquals(_stateMachine.CurrentState, _pushDoor2HandState))
-            {
-                ReturnToDefaultHandState();
             }
         }
     }
