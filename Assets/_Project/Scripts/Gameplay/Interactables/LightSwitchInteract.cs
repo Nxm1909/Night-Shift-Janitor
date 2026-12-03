@@ -137,6 +137,8 @@ namespace NightShiftJanitor.Gameplay
 
         public void Interact(GameObject interactor)
         {
+            if (interactor != null && interactor.TryGetComponent(out PlayerInteraction interaction) &&
+                !interaction.CanReachSwitch(this)) return;
             if (_powerCut && _canCheckPower)
             {
                 PowerChecked?.Invoke(interactor);

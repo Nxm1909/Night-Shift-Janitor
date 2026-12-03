@@ -10,6 +10,48 @@ using NightShiftJanitor.Gameplay.Stress;
 
 public static class ClassroomIntroductionDiagnostics
 {
+    public static void CaptureScare()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        var encounter = Object.FindFirstObjectByType<SmillyFirstEntryEncounter>();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var type = encounter.GetType();
+        type.GetMethod("CacheClassroom", flags).Invoke(encounter, null);
+        var model = (GameObject)type.GetField("smilly", flags).GetValue(encounter);
+        var camera = (Camera)type.GetField("classroomCamera", flags).GetValue(encounter);
+        var room = encounter.GetComponent<BoxCollider>().bounds;
+        camera.transform.position = new Vector3(room.center.x, room.min.y + 1.7f, room.center.z);
+        camera.transform.rotation = Quaternion.identity;
+        camera.fieldOfView = 48f;
+        foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) light.enabled = false;
+        model.SetActive(true);
+        var animator = model.GetComponentInChildren<Animator>();
+        if (animator != null) animator.enabled = false;
+        var armType = type.GetNestedType("ScareArm", BindingFlags.NonPublic);
+        foreach (string side in new[] { "Left", "Right" })
+        {
+            var arm = System.Activator.CreateInstance(armType, new object[] { model.transform, side == "Left" ? ".L" : ".R" });
+            type.GetField(side == "Left" ? "_leftScareArm" : "_rightScareArm", flags).SetValue(encounter, arm);
+        }
+        type.GetMethod("BeginScareLighting", flags).Invoke(encounter, null);
+        foreach (bool ceiling in new[] { false, true })
+        foreach (float distance in new[] { 1.05f, 1.35f, 1.65f })
+        {
+            type.GetField("_ceilingScare", flags).SetValue(encounter, ceiling);
+            type.GetField("_scareDistance", flags).SetValue(encounter, distance);
+            type.GetMethod("FrameScareFace", flags).Invoke(encounter, null);
+            type.GetMethod("PoseScareHands", flags).Invoke(encounter, new object[] { 1f });
+            var rt = new RenderTexture(1280, 720, 24); rt.Create();
+            RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = rt });
+            var previous = RenderTexture.active; RenderTexture.active = rt;
+            var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); image.Apply();
+            File.WriteAllBytes("Library/SmillyRevision" + (ceiling ? "Ceiling" : "Front") + distance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ".png", image.EncodeToPNG());
+            RenderTexture.active = previous; Object.DestroyImmediate(image); rt.Release(); Object.DestroyImmediate(rt);
+        }
+        // Preview-only posing; never save this scene.
+    }
+
     public static void Capture()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");

@@ -148,6 +148,9 @@ public class PlayerInteraction : MonoBehaviour
         _debugRay = ray;
 
         IInteractable interactable = onlyInteraction ?? ResolveInteractable(ray);
+        // Cinematic overrides still need to be within reach and in view.
+        if (interactable is NightShiftJanitor.Gameplay.LightSwitchInteract lightSwitch && !CanReachSwitch(lightSwitch))
+            interactable = null;
         if (interactable == null)
         {
             ShowPrompt(null);
@@ -290,6 +293,25 @@ public class PlayerInteraction : MonoBehaviour
         return heldItemUseController != null && heldItemUseController.CanInteract
             ? heldItemUseController
             : null;
+    }
+
+    public bool CanReachSwitch(NightShiftJanitor.Gameplay.LightSwitchInteract target)
+    {
+        if (playerCamera == null || target == null) return false;
+        Collider surface = target.GetComponentInChildren<Collider>();
+        Vector3 point = surface != null ? surface.bounds.center : target.transform.position;
+        Vector3 delta = point - playerCamera.position;
+        if (delta.magnitude > Mathf.Min(interactionDistance, 1.6f)) return false;
+        if (delta.sqrMagnitude < 0.001f) return true;
+        if (Vector3.Dot(playerCamera.forward, delta.normalized) < 0.92f) return false;
+        // Ignore room triggers and the player's own held tools, but never reach through a wall.
+        foreach (RaycastHit obstruction in Physics.RaycastAll(playerCamera.position, delta.normalized,
+                     delta.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (obstruction.transform.IsChildOf(transform) || obstruction.transform.IsChildOf(target.transform)) continue;
+            return false;
+        }
+        return true;
     }
 
     private static void NotifyGuidance(IInteractable interactable)

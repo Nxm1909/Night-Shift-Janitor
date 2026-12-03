@@ -21645,6 +21645,15 @@ MonoBehaviour:
   warningSeconds: 10
   stunSeconds: 3
   huntHideSeconds: 20
+  rushSeconds: 0.3
+  rushStartDistance: 4.8
+  grabTurnSeconds: 0.28
+  scareFieldOfView: 48
+  rushFootstepSfx: {fileID: 8300000, guid: 109f18eeaf344dc792d041eab13a87b1, type: 3}
+  rushFootstepPitch: 1.65
+  rushStepsPerSecond: 13
+  rushFootstepVolume: 0.85
+  introductionSwitchDistance: 1.6
   scareFramingScale: 1.2
   jumpscareSfx: {fileID: 8300000, guid: a1135d1d83c52c14bbbba8fedced912f, type: 3}
   tinnitusSfx: {fileID: 8300000, guid: ccd22af2861c47d689dc86af6eb9be0d, type: 3}
@@ -21655,7 +21664,7 @@ MonoBehaviour:
   smilly: {fileID: 323815510}
   classroomSwitch: {fileID: 2143136902}
   sfxSource: {fileID: 216054814}
-  entrySfx: {fileID: 8300000, guid: 1178514f856ea294bb88779f89120e42, type: 3}
+  entrySfx: {fileID: 8300000, guid: 6a155d9f1f1b4c5eb1b6ffaa35b41d5b, type: 3}
   shift: {fileID: 942546432}
   bootstrapper: {fileID: 2116133371}
   playEntryDialogue: 1

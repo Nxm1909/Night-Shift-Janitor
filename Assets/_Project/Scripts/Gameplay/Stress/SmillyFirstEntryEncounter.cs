@@ -13,6 +13,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     public sealed partial class SmillyFirstEntryEncounter : MonoBehaviour
     {
         private const float SwitchLookDot = 0.92f;
+        [SerializeField, Min(0.2f)] private float introductionSwitchDistance = 1.6f;
         [SerializeField] private string encounterId = "smilly-classroom-first-entry";
         [SerializeField] private GameObject smilly;
         [SerializeField] private LightSwitchInteract classroomSwitch;
@@ -99,7 +100,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 (bootstrapper != null && (!bootstrapper.IsGameplayActive || bootstrapper.IsGameplayPaused)) ||
                 // The player must be in the classroom and looking at the switch after the arrival cutscene.
                 (classroomPlayer != null && (!_arrivalPlayed || _introRoutine != null || !PlayerInsideClassroom() ||
-                    (!switchWasPressed && !PlayerHasReachedSwitch()))))) return false;
+                    !PlayerWithinSwitchReach() || (!switchWasPressed && !PlayerHasReachedSwitch()))))) return false;
             // Run state survives day checkpoints, which reset scene-local world data.
             RunSaveData run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
             if (run?.smillyClassroomIntroductionSeen == true)
@@ -117,7 +118,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _visible = true;
             smilly.SetActive(true);
             if (classroomCamera != null) FaceSmillyTowards(classroomCamera.transform.position);
-            if (entrySfx != null) sfxSource.PlayOneShot(entrySfx);
+            PlayEntryNoise();
             if (Application.isPlaying && playEntryDialogue)
             {
                 StopIntroduction();
@@ -128,7 +129,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool PlayerHasReachedSwitch()
         {
-            if (!PlayerInsideClassroom() || classroomCamera == null) return false;
+            if (!PlayerInsideClassroom() || !PlayerWithinSwitchReach() || classroomCamera == null) return false;
             Vector3 direction = SwitchFocusPoint - classroomCamera.transform.position;
             if (direction.sqrMagnitude < 0.001f) return true;
             if (Vector3.Dot(classroomCamera.transform.forward, direction.normalized) < SwitchLookDot) return false;
@@ -137,10 +138,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             return hit.collider.GetComponentInParent<LightSwitchInteract>() == classroomSwitch;
         }
 
+        private bool PlayerWithinSwitchReach() => classroomCamera != null &&
+            Vector3.Distance(classroomCamera.transform.position, SwitchFocusPoint) <= introductionSwitchDistance;
+
         private bool TryInterceptIntroductionSwitch(GameObject interactor)
         {
             if (!Application.isPlaying || !IsIntroductionPending || IsMarceMeetingActive || !GameplayRunning ||
                 interactor != classroomPlayer.gameObject || !PlayerInsideClassroom()) return false;
+            if (!PlayerWithinSwitchReach()) return true;
             if (_introRoutine != null) return true;
             if (!_arrivalPlayed) TryPlayDarkArrival();
             // An actual press already came through PlayerInteraction's raycast. Do not reject it
@@ -224,6 +229,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void StopSmillySound()
         {
+            if (_entryAudio != null) _entryAudio.Stop();
             if (_sfxFade != null) { StopCoroutine(_sfxFade); _sfxFade = null; }
             sfxSource.Stop();
             sfxSource.volume = _sfxVolume;

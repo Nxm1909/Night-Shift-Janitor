@@ -216,7 +216,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void LateUpdate()
         {
-            if (_showingScare) FrameScareFace();
+            if (_showingScare)
+            {
+                FrameScareFace();
+                PoseScareHands(1f);
+            }
         }
 
         private void FrameScareFace()
@@ -224,15 +228,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             Transform view = classroomCamera.transform;
             Transform model = smilly.transform;
             // Place the face above center so the lower part of the frame holds the shoulders.
-            Vector3 faceDirection = (view.forward + view.up * 0.07f).normalized;
-            float distance = ScareFaceDistance;
+            Vector3 faceDirection = (view.forward + view.up * 0.025f).normalized;
+            float distance = _scareDistance;
             // Keep the close-up readable when the player is looking at nearby scenery.
             if (Physics.Raycast(view.position, faceDirection, out RaycastHit hit, distance,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 distance = Mathf.Max(classroomCamera.nearClipPlane + 0.12f, hit.distance - 0.1f);
-            model.localScale = _smillyHomeScale * (scareFramingScale * distance / ScareFaceDistance);
-            model.rotation = Quaternion.LookRotation(-view.forward, view.up);
+            model.localScale = _smillyHomeScale * (scareFramingScale * distance / _scareDistance);
+            model.rotation = Quaternion.LookRotation(-view.forward, _ceilingScare ? -view.up : view.up);
             model.position += view.position + faceDirection * distance - SmillyFacePosition;
+            if (_rushAudio != null) _rushAudio.transform.position = SmillyFacePosition;
             UpdateScareLighting();
         }
 
@@ -242,11 +247,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
             _playerItems?.SetCinematicFlashlightSuppressed(true);
             _playerLook?.CancelFocus();
-            _showingScare = true;
-            smilly.SetActive(true);
-            FrameScareFace();
-            BeginScareLighting();
             StopSmillySound();
+            yield return PlayScareApproach();
             if (jumpscareSfx != null) sfxSource.PlayOneShot(jumpscareSfx);
 
             // The minimum also covers scenes without a jumpscare clip. Let the actual playback
@@ -255,6 +257,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying) yield return null;
 
             _showingScare = false;
+            RestoreScarePose();
             EndScareLighting();
             _playerItems?.SetCinematicFlashlightSuppressed(false);
             smilly.SetActive(false);
@@ -280,6 +283,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void FinishLightScare()
         {
+            RestoreScarePose();
             EndScareLighting();
             _lightScare = null;
             _warning = false;
