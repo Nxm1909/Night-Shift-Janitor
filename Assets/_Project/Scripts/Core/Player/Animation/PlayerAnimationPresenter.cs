@@ -31,7 +31,15 @@ namespace NightShiftJanitor.Core.Animation
         [Header("Floor Pickup Detection")]
         [SerializeField, Min(0.05f)] private float maxFloorPickupHeight = 0.45f;
 
+        [Header("Right Arm Sway (When Holding Item)")]
+        [SerializeField, Range(0f, 2f)] private float armSwayAmount = 1f;
+        [SerializeField, Min(0.01f)] private float armAimFollowTime = 0.11f;
+
         private CharacterController _characterController;
+        private PlayerLook _playerLook;
+        private Transform _rightUpperArm;
+        private Quaternion _followViewRotation;
+        private bool _hasFollowViewRotation;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int IsHoldingToolHash = Animator.StringToHash("IsHoldingTool");
@@ -63,6 +71,9 @@ namespace NightShiftJanitor.Core.Animation
             interaction ??= GetComponent<PlayerInteraction>();
             inventory ??= GetComponent<InventorySystem>();
             _characterController = GetComponent<CharacterController>();
+            _playerLook = GetComponent<PlayerLook>();
+            if (animator != null && animator.isHuman)
+                _rightUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
 
             ResolveClipLengths();
 
@@ -114,6 +125,43 @@ namespace NightShiftJanitor.Core.Animation
         {
             UpdateLocomotion();
             _stateMachine.Tick();
+        }
+
+        private void LateUpdate()
+        {
+            ApplyRightArmSway();
+        }
+
+        private void ApplyRightArmSway()
+        {
+            if (_rightUpperArm == null || armSwayAmount <= 0f) return;
+
+            Transform view = _playerLook != null ? _playerLook.PlayerCamera : null;
+            if (view == null) return;
+
+            if (!HasEquippedItem())
+            {
+                _hasFollowViewRotation = false;
+                return;
+            }
+
+            if (!_hasFollowViewRotation)
+            {
+                _followViewRotation = view.rotation;
+                _hasFollowViewRotation = true;
+            }
+
+            _followViewRotation = Quaternion.Slerp(
+                _followViewRotation,
+                view.rotation,
+                1f - Mathf.Exp(-Time.deltaTime / armAimFollowTime));
+
+            Vector3 lag = (Quaternion.Inverse(view.rotation) * _followViewRotation).eulerAngles;
+            float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, lag.x), -5f, 5f) * armSwayAmount;
+            float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, lag.y), -6f, 6f) * armSwayAmount;
+
+            Quaternion sway = Quaternion.AngleAxis(yaw, view.up) * Quaternion.AngleAxis(pitch, view.right);
+            _rightUpperArm.rotation = sway * _rightUpperArm.rotation;
         }
 
         public void SetHoldingTool(bool holding)

@@ -19,7 +19,7 @@ MonoBehaviour:
   maxStack: 1
   isDropable: 1
   worldPrefab: {fileID: 2374147746569516562, guid: b878462e96ad8e24cab289c0e20f052a, type: 3}
-  heldPrefab: {fileID: 4445494710070698986, guid: 2499c977b848b7240bf1c429c2ece67a, type: 3}
+  heldPrefab: {fileID: 5455439359604152576, guid: 2499c977b848b7240bf1c429c2ece67a, type: 3}
   legacyUseSettings:
     kind: 0
     prompt: "[E] S\u1EED d\u1EE5ng {itemName}"
