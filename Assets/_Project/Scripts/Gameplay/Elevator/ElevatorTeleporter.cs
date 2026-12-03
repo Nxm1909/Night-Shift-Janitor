@@ -142,6 +142,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                         "I need to step fully inside the elevator."));
                 return false;
             }
+            var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
+            if(orientation&&!orientation.TryAuthorizeElevator(this,passenger))return false;
             if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
             if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart()) return false;
             return chaseGate.TryAllowElevatorTravel();
@@ -207,6 +209,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
             Transform playerPassenger = passengers.Find(passenger => passenger != null &&
                 passenger.GetComponent<PlayerController>() != null);
+            if(playerPassenger!=null)
+            {
+                var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
+                if(orientation&&!orientation.TryAuthorizeElevator(this,playerPassenger))return false;
+            }
             if (chaseGate != null && chaseGate.UsesNightHunter)
             {
                 if (playerPassenger == null && chaseGate.HasBlackoutThisShift) return false;

@@ -10849,9 +10849,9 @@ MonoBehaviour:
   mission: {fileID: 39880699}
   flashlight: {fileID: 887384918}
   cart: {fileID: 4207838768419316332}
-  elevator: {fileID: 1816250549}
-  callButton: {fileID: 571485087}
-  rideButton: {fileID: 571485089}
+  elevator: {fileID: 1083048676}
+  callButton: {fileID: 885607040}
+  rideButton: {fileID: 885607041}
   shift: {fileID: 942546432}
   door: {fileID: 0}
   classroomDoors: {fileID: 2077709690}
@@ -35352,6 +35352,8 @@ MonoBehaviour:
     marcePosition: {x: -561.092, y: 4.425, z: -229.99}
     equipmentPosition: {x: -561.092, y: 4.445, z: -233.99}
     equipmentYaw: -90
+  searchCallSfx: {fileID: 0}
+  searchCallInterval: 8
   deskBear: {fileID: 890612556}
   humbie: {fileID: 11400000, guid: 3ad410069dd9a6e4d98b760899af5dee, type: 2}
   normalMarce: {fileID: 1446750488804683595, guid: 46c18f2ef33ef554e9505496022fb3dd, type: 3}
@@ -51161,6 +51163,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Flash Light_World
       objectReference: {fileID: 0}
+    - target: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -53541,6 +53547,10 @@ PrefabInstance:
     - target: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
       propertyPath: m_Name
       value: Python A-Z
+      objectReference: {fileID: 0}
+    - target: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5901234567890123458, guid: 794bca637b0e4fb4585603388863c810, type: 3}
       propertyPath: useSettings.holdDuration
@@ -68695,6 +68705,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Teddy_World
       objectReference: {fileID: 0}
+    - target: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 6661439624655706003, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
       propertyPath: m_LocalPosition.x
       value: 6.45
@@ -74148,6 +74162,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 3a73dcf587d6b5447a8d02b995f3350f, type: 3}
       propertyPath: m_Name
       value: guard
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 3a73dcf587d6b5447a8d02b995f3350f, type: 3}
+      propertyPath: m_Layer
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 7261563487628254347, guid: 3a73dcf587d6b5447a8d02b995f3350f, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -93591,6 +93609,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9fba3ee91bc4f854c99b257e16dac709, type: 3}
   m_Name: 
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Gameplay.CampusArrivalCutscene
+  cart: {fileID: 4207838768419316332}
+  flashlight: {fileID: 11400000, guid: e02e305d18a91ed45b42c3fccfb56533, type: 2}
+  looseFlashlight: {fileID: 0}
+  groundElevators:
+  - {fileID: 1816250549}
+  - {fileID: 1083048676}
+  elevatorPath:
+  - {x: 55.99999, y: -0.06400359, z: 26.999998}
+  - {x: 54.999992, y: -0.06401825, z: -54.999992}
+  - {x: 37, y: -0.06403211, z: -132.5}
+  - {x: 32.999996, y: -0.064033, z: -137.5}
+  - {x: 1.000001, y: 0.000004917383, z: -158.5}
+  - {x: 0.5000005, y: 0.31992567, z: -159}
+  - {x: -0.0000009536743, y: 0.31992555, z: -159.5}
+  - {x: -0.50000095, y: 0.6398473, z: -160}
+  - {x: -1, y: 0.96015966, z: -160.5}
+  - {x: -1.5000014, y: 1.2800814, z: -161}
+  - {x: -2.0000007, y: 1.2800813, z: -161.5}
+  - {x: -2.5000005, y: 1.6000031, z: -162}
+  - {x: -2.9999995, y: 1.9199249, z: -162.5}
+  - {x: -3.5000002, y: 2.2398467, z: -163}
+  - {x: -4, y: 2.560159, z: -163.5}
+  - {x: -32.5, y: 2.5601554, z: -191.49998}
+  evictionPath:
+  - {x: 76, y: -0.06400287, z: 31.000002}
+  - {x: 76.000015, y: 0, z: 50}
   player: {fileID: 35779171}
   guard: {fileID: 1395100288}
   notebook: {fileID: 2105448365}
@@ -103901,6 +103945,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: ColaCan_World
       objectReference: {fileID: 0}
+    - target: {fileID: 439191182258823757, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 960254774596679927, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
       propertyPath: m_LocalPosition.x
       value: 5.4258304
@@ -113871,7 +113919,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 8.24
+      value: 9.94
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalPosition.y
@@ -113879,7 +113927,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 8.05
+      value: 11.96
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalRotation.w

@@ -12,6 +12,19 @@ using NightShiftJanitor.Scripts.UI;
 
 public static class CampusArrivalSetup
 {
+    public static void InspectOrientation()
+    {
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        foreach(var elevator in UnityEngine.Object.FindObjectsByType<NightShiftJanitor.Gameplay.TimeShift.ElevatorTeleporter>(FindObjectsSortMode.None))
+            Debug.Log($"ORIENT_ELEVATOR {Path(elevator.transform)} pos={elevator.transform.position:F3} bounds={elevator.GetComponent<Collider>().bounds} forward={elevator.transform.forward:F3} destination={elevator.DestinationElevator?.transform.position}");
+        foreach(var cart in UnityEngine.Object.FindObjectsByType<PushableCart>(FindObjectsSortMode.None))Debug.Log($"ORIENT_CART {Path(cart.transform)} pos={cart.transform.position:F3} bounds={cart.GetComponentInChildren<Collider>().bounds}");
+        foreach(var guid in AssetDatabase.FindAssets("t:ItemDataSO"))
+        {
+            var path=AssetDatabase.GUIDToAssetPath(guid);if(path.ToLowerInvariant().Contains("flash"))Debug.Log("ORIENT_FLASHLIGHT "+path);
+        }
+        foreach(var p in UnityEngine.Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None))
+            if(p.ItemData&&p.ItemData.name.ToLowerInvariant().Contains("flash"))Debug.Log($"ORIENT_PICKUP {Path(p.transform)} pos={p.transform.position:F3}");
+    }
     const string Scene="Assets/Scenes/MainScene.unity";
     public static void Inspect()
     {

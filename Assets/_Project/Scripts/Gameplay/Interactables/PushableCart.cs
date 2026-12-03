@@ -35,6 +35,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public static PushableCart Active { get; private set; }
     public static event Action<bool> PushingStateChanged;
     public bool IsPushing => _player != null;
+    internal bool FollowPlayerBodyHeading { get; set; }
     internal bool PrioritizePushing { get; set; }
     public bool IsRolling => IsPushing && Time.timeScale > 0f && Time.unscaledTime < _rollingUntil;
     public bool IsPushedBy(Transform player) => player != null && _player == player;
@@ -144,7 +145,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         if (travel.sqrMagnitude < 1f && (travel.sqrMagnitude > 0.000001f || turn > 0.04f))
             _rollingUntil = Time.unscaledTime + 0.2f;
 
-        Vector3 forward = Vector3.ProjectOnPlane(_view.forward, Vector3.up).normalized;
+        Vector3 forward = Vector3.ProjectOnPlane(FollowPlayerBodyHeading?_player.forward:_view.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .001f) forward = _player.forward;
         Quaternion facing = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0, facingOffset, 0);
         // The authored pivot is the holding anchor. Center is only used by elevator guidance;

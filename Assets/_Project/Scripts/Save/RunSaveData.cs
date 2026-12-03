@@ -4,6 +4,10 @@ public class RunSaveData
     public int currentDay = 1;
     public bool completed;
     public bool campusArrivalSeen;
+    public int campusArrivalDay;
+    public int guardOrientationStep;
+    public bool guardFlashlightGiven;
+    public bool firstWorkFloorLookSeen;
     public bool smillyClassroomVisited;
     public bool smillyClassroomIntroductionSeen;
     public bool smillyChaseCompleted;

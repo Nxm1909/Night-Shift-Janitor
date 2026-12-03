@@ -156,6 +156,12 @@ public sealed class DayGuidance : MonoBehaviour
 
     private GuidanceTarget SelectTarget()
     {
+        var orientation=PlayerDataManager.Instance?.Data?.run;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep>0&&orientation.guardOrientationStep<3)return null;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&_stage==CartStage)_stage=ElevatorStage;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&elevator!=null&&PlayerInputs.Instance!=null&&
+            PlayerInputs.Instance.TryGetComponent<CharacterController>(out var tutorialBody)&&elevator.IsInsideCabin(tutorialBody.bounds.center))
+            return elevator.DoorController?.IsRideReserved==true?null:_rideTarget;
         if (_stage == CartStage)
         {
             if (flashlight != null && flashlight.isActiveAndEnabled) return _flashlightTarget;
@@ -236,6 +242,11 @@ public sealed class DayGuidance : MonoBehaviour
     private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
     {
         if (target == null || target.IsCleaningTarget) return false;
+        var orientation=PlayerDataManager.Instance?.Data?.run;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==1)
+            return mission!=null&&!mission.IsAccepted&&target.Role==GuidanceRole.Note&&target.IsAvailable;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==2)
+            return target.Role==GuidanceRole.Cart&&target.IsAvailable;
         if (mission == null || mission.AreAllObjectivesCompleted) return false;
         if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (selected != null) return target == selected;

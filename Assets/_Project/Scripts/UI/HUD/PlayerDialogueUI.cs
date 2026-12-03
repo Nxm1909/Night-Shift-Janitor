@@ -28,6 +28,7 @@ namespace NightShiftJanitor.UI
         private TextMeshProUGUI _text;
         private TextMeshProUGUI _speakerText;
         private string _currentSpeaker;
+        private bool _currentIsThought;
         private Sprite _frameSprite;
         private AudioSource _thoughtAudio;
         private int[] _beatSamples;
@@ -75,6 +76,7 @@ namespace NightShiftJanitor.UI
             }
             _speakerText.text = string.IsNullOrEmpty(speaker) ? string.Empty : GameLocalization.Text(speaker);
             _speakerText.gameObject.SetActive(!string.IsNullOrEmpty(speaker));
+            if(_currentIsThought&&!localized.StartsWith("(",System.StringComparison.Ordinal))localized="("+localized+")";
             if (_text.text == localized) return;
             _text.text = localized;
             ResizeFrame(force: true);
@@ -296,6 +298,7 @@ namespace NightShiftJanitor.UI
                 _currentLine = lines[i] ?? string.Empty;
                 _currentSpeaker = playerLines != null && playerLines[i]
                     ? GameLocalization.Pair("Bạn", "You") : speaker;
+                _currentIsThought = playerLines==null&&playTypingSound;
                 _playTypingSound = playerLines == null ? playTypingSound : playerLines[i];
                 _text.maxVisibleCharacters = 0;
                 UpdateLocalizedLine();
@@ -469,6 +472,7 @@ namespace NightShiftJanitor.UI
 
         private void SetBlackout(bool visible)
         {
+            if(!_group||!_text)return;
             if (_blackout == null && visible)
             {
                 var background = new GameObject("Dialogue Blackout", typeof(RectTransform), typeof(Image));

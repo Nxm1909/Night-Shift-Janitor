@@ -115,6 +115,7 @@ namespace NightShiftJanitor.UI
             if(keyboard?.upArrowKey.wasPressedThisFrame==true||pad?.dpad.up.wasPressedThisFrame==true)FocusChoice(_focusedChoice-1);
             if(keyboard?.digit1Key.wasPressedThisFrame==true){SelectChoice(0);return;}
             if(keyboard?.digit2Key.wasPressedThisFrame==true&&_choiceButtons.Length>1){SelectChoice(1);return;}
+            if(keyboard?.digit3Key.wasPressedThisFrame==true&&_choiceButtons.Length>2){SelectChoice(2);return;}
             if(keyboard?.enterKey.wasPressedThisFrame==true||keyboard?.eKey.wasPressedThisFrame==true||pad?.buttonSouth.wasPressedThisFrame==true)SelectChoice(_focusedChoice);
         }
         public static void ShowWarning(string message,float seconds=6)

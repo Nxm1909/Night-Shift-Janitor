@@ -30,7 +30,8 @@ public sealed class CampusArrivalTests
         var data=new PlayerSaveData();Assert.That(CampusArrivalCutscene.ShouldPlay(data),Is.True);
         data.gameplay.hasResumeState=true;Assert.That(CampusArrivalCutscene.ShouldPlay(data),Is.False);
         data.gameplay.hasResumeState=false;data.run.campusArrivalSeen=true;Assert.That(CampusArrivalCutscene.ShouldPlay(data),Is.False);
-        data.run.campusArrivalSeen=false;data.run.currentDay=2;Assert.That(CampusArrivalCutscene.ShouldPlay(data),Is.False);
+        data.run.campusArrivalSeen=false;data.run.currentDay=2;Assert.That(CampusArrivalCutscene.ShouldPlay(data),Is.True);
+        data.run.campusArrivalDay=2;Assert.That(CampusArrivalCutscene.ShouldPlay(data),Is.False);
         Assert.That(CampusArrivalCutscene.ShouldPlay(null),Is.False);
     }
     [Test] public void SceneHasNonEmissiveBenchesShopAndGuardAnimations()
@@ -62,6 +63,7 @@ public sealed class CampusArrivalTests
             var seen=new HashSet<string>();string last="";float deadline=Time.realtimeSinceStartup+130,stageStart=0;bool paused=false,tapped=false,question=false,pointing=false,walked=false;
             while(arrival.IsPlaying&&Time.realtimeSinceStartup<deadline)
             {
+                if(arrival.Stage=="ChooseIdentity"&&PlayerDialogueUI.Current.IsChoosing)PlayerDialogueUI.Current.SelectChoice(0);
                 if(arrival.Stage!=last){last=arrival.Stage;stageStart=Time.time;seen.Add(last);Debug.Log("ARRIVAL_STAGE "+last+" player="+player.transform.position);}
                 if(last=="LookAround"&&!paused)
                 {

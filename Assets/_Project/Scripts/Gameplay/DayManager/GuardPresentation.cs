@@ -3,7 +3,7 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay
 {
     [DefaultExecutionOrder(150)]
-    public sealed class GuardPresentation : MonoBehaviour
+    public sealed class GuardPresentation : MonoBehaviour, NightShiftJanitor.Core.Interfaces.IInteractable
     {
         public enum Gesture { None, ShoulderTap, Point }
         [SerializeField] private Animator animator;
@@ -16,6 +16,10 @@ namespace NightShiftJanitor.Gameplay
         public Animator Animator => animator;
         public Vector3 FacePosition => head ? head.position : transform.position+Vector3.up*2.7f;
         public Vector3 HandPosition => hand ? hand.position : transform.position;
+        public Transform Hand => hand;
+        public float HoldDuration => 0f;
+        public string InteractionPrompt => FindFirstObjectByType<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
+        public void Interact(GameObject interactor) => FindFirstObjectByType<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
         public Vector3 FingerDirection => hand ? hand.TransformDirection(fingerAxis).normalized : transform.forward;
         public void SetWalking(float speed) { if(animator)animator.SetFloat("Speed",speed); }
         public void SetGesture(Gesture value, Vector3 point)
