@@ -38,7 +38,9 @@ namespace NightShiftJanitor.UI
         private GameObject _root;
         private RawImage _card, _video, _ghost;
         private AspectRatioFitter _videoFitter;
-        private GlowPolylineGraphic _skeleton, _ink;
+        private SoftLineLayer _skeleton, _ink;
+        private bool _inkRedraw = true;
+        private int _inkDrawn;
         private RectTransform _videoRect, _sparkleLayer;
         private Image _holdRing;
         private TMP_Text _holdLabel, _status, _feedback, _hint;
@@ -106,6 +108,12 @@ namespace NightShiftJanitor.UI
             if (bootstrapper != null) bootstrapper.ResumeGameplay();
         }
 
+        private void OnDestroy()
+        {
+            _skeleton?.Dispose();
+            _ink?.Dispose();
+        }
+
         private void OnDisable()
         {
             if (!IsOpen) return;
@@ -128,7 +136,9 @@ namespace NightShiftJanitor.UI
             }
 
             UpdateVideo();
+            PrepareLayers();
             UpdateHand(now);
+            _skeleton.Flush();
             if (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame))
                 Submit();
             DrawInk();
@@ -163,8 +173,11 @@ namespace NightShiftJanitor.UI
             }
             bool tracked = tracker != null && tracker.HandFound;
 
-            // Pen: pinch draws (the state machine already holds a pinch through short flicker and brief losses).
-            bool pinch = gesture == GestureClass.Pinch && !_mousePen;
+            // Pen: thumb and index tips together draw. Either the classifier says pinch (the state machine holds it through
+            // short flicker and brief losses) or the landmarks show the tips touching (with hysteresis, so it does not
+            // flicker on the threshold). A fist never draws: it is the submit gesture.
+            bool pinch = !_mousePen && gesture != GestureClass.Fist &&
+                         (gesture == GestureClass.Pinch || (tracked && FingersTouch(_handPen ? 0.55f : 0.4f)));
             if (pinch && tracked)
             {
                 if (!_handPen) BeginStroke(tracker.PenPoint);
@@ -182,7 +195,8 @@ namespace NightShiftJanitor.UI
             _fistHeld = gesture == GestureClass.Fist && !_fistSpent ? _fistHeld + Time.unscaledDeltaTime : 0f;
             if (gesture != GestureClass.Fist) _fistSpent = false;
             bool canClear = _strokes.Count > 0 || _stroke != null;
-            _openHeld = gesture == GestureClass.Open && canClear && !_openSpent ? _openHeld + Time.unscaledDeltaTime : 0f;
+            // Never clear while the pen is down (a pinch with the other fingers spread can read as an open hand).
+            _openHeld = gesture == GestureClass.Open && canClear && !_openSpent && !_handPen ? _openHeld + Time.unscaledDeltaTime : 0f;
             if (gesture != GestureClass.Open) _openSpent = false;
 
             if (_fistHeld >= submitHoldSeconds) { _fistSpent = true; _fistHeld = 0f; Submit(); }
@@ -196,27 +210,48 @@ namespace NightShiftJanitor.UI
                 : fist >= open ? GameLocalization.Pair("NỘP", "SUBMIT") : GameLocalization.Pair("XÓA", "CLEAR");
         }
 
+        private readonly Vector2[] _square = new Vector2[21];
+
+        /// <summary>Thumb and index tips touching, measured on the landmarks with the frame's aspect restored.</summary>
+        private bool FingersTouch(float ratio)
+        {
+            float aspect = Mathf.Max(0.1f, _videoFitter.aspectRatio);
+            var points = tracker.ViewLandmarks;
+            for (int i = 0; i < _square.Length && i < points.Length; i++) _square[i] = new Vector2(points[i].x * aspect, points[i].y);
+            return GestureStateMachine.LooksPinched(_square, ratio);
+        }
+
+        static readonly int[] Palm = { 0, 5, 9, 13, 17, 0 };
+
+        /// <summary>Keeps both line textures matched to the camera frame's aspect and the panel's size.</summary>
+        private void PrepareLayers()
+        {
+            float aspect = Mathf.Max(0.1f, _videoFitter.aspectRatio);
+            float width = _videoRect.rect.width;
+            _skeleton.Prepare(aspect, width);
+            if (_ink.Prepare(aspect, width)) _inkRedraw = true;
+        }
+
         private void DrawSkeleton()
         {
             var points = tracker.ViewLandmarks;
             foreach (var bone in Bones)
-            {
-                var line = _skeleton.AddLine();
-                foreach (int i in bone) line.Add(points[i]);
-            }
-            var palm = _skeleton.AddLine();
-            foreach (int i in new[] { 0, 5, 9, 13, 17, 0 }) palm.Add(points[i]);
-            _skeleton.AddDot(points[8], 16f);   // index tip: the cursor
+                for (int k = 1; k < bone.Length; k++) _skeleton.Segment(points[bone[k - 1]], points[bone[k]]);
+            for (int k = 1; k < Palm.Length; k++) _skeleton.Segment(points[Palm[k - 1]], points[Palm[k]]);
+            for (int i = 0; i < points.Length; i++) _skeleton.Dot(points[i], 1.3f);   // joints
+            _skeleton.Dot(points[8], 2.4f);   // index tip: the cursor
         }
 
         private void DrawPenRing(Vector2 centre)
         {
-            var ring = _skeleton.AddLine();
             float aspect = Mathf.Max(0.1f, _videoFitter.aspectRatio);
-            for (int i = 0; i <= 20; i++)
+            Vector2 previous = default;
+            for (int i = 0; i <= 24; i++)
             {
-                float a = i / 20f * Mathf.PI * 2f;
-                ring.Add(centre + new Vector2(Mathf.Cos(a) * 0.028f / aspect, Mathf.Sin(a) * 0.028f));
+                float a = i / 24f * Mathf.PI * 2f;
+                var point = centre + new Vector2(Mathf.Cos(a) * 0.028f / aspect, Mathf.Sin(a) * 0.028f);
+                if (i > 0) _skeleton.Segment(previous, point);
+                previous = point;
             }
         }
 
@@ -225,6 +260,7 @@ namespace NightShiftJanitor.UI
         private void BeginStroke(Vector2 point)
         {
             _stroke = new List<Vector2> { point };
+            _inkDrawn = 0;
             Emit(point, 3);
         }
 
@@ -239,32 +275,60 @@ namespace NightShiftJanitor.UI
         private void EndStroke()
         {
             if (_stroke != null && _stroke.Count > 1) _strokes.Add(_stroke);
+            else if (_stroke != null) _inkRedraw = true;   // a single dot is not kept: erase it
             _stroke = null;
+        }
+
+        /// <summary>Drops every stroke (the ink texture is redrawn empty).</summary>
+        private void EraseStrokes()
+        {
+            _strokes.Clear();
+            _stroke = null;
+            _inkRedraw = true;
         }
 
         private void ClearInk()
         {
-            _strokes.Clear();
-            _stroke = null;
+            EraseStrokes();
             ShowFeedback(GameLocalization.Pair("Đã xóa", "Cleared"), Color.white, 0.8f);
         }
 
         private void ResetDrawing()
         {
-            _strokes.Clear();
-            _stroke = null;
+            EraseStrokes();
             _handPen = _mousePen = false;
             _fistHeld = _openHeld = 0f;
             _fistSpent = _openSpent = false;
-            if (_ink != null) _ink.Clear();
-            if (_skeleton != null) _skeleton.Clear();
+            _skeleton?.Clear();
         }
 
+        /// <summary>
+        /// The ink stays on its texture: only the new segments of the stroke being drawn are added each frame; the whole
+        /// texture is redrawn only after strokes were removed (clear, wrong sigil) or the texture was resized.
+        /// </summary>
         private void DrawInk()
         {
-            _ink.Clear();
-            foreach (var stroke in _strokes) _ink.AddLine().AddRange(stroke);
-            if (_stroke != null) _ink.AddLine().AddRange(_stroke);
+            if (_inkRedraw)
+            {
+                _ink.Clear();
+                foreach (var stroke in _strokes) DrawInkFrom(stroke, 0);
+                if (_stroke != null) DrawInkFrom(_stroke, 0);
+                _inkDrawn = _stroke?.Count ?? 0;
+                _inkRedraw = false;
+            }
+            else if (_stroke != null && _inkDrawn < _stroke.Count)
+            {
+                DrawInkFrom(_stroke, _inkDrawn);
+                _inkDrawn = _stroke.Count;
+            }
+            _ink.Flush();
+        }
+
+        /// <summary>Draws a stroke from point <paramref name="first"/> on (joined to the point before it).</summary>
+        private void DrawInkFrom(List<Vector2> stroke, int first)
+        {
+            if (stroke.Count == 1) { _ink.Segment(stroke[0], stroke[0]); return; }
+            for (int i = Mathf.Max(1, first); i < stroke.Count; i++) _ink.Segment(stroke[i - 1], stroke[i]);
         }
 
         private void Submit()
@@ -282,7 +346,7 @@ namespace NightShiftJanitor.UI
             Debug.Log($"[Hand sigil] drew {match.Shape} ({match.Distance:0.00}) for {target}: {(ok ? "match" : "no match")}", this);
             if (!ok)
             {
-                _strokes.Clear();
+                EraseStrokes();
                 ShowFeedback(GameLocalization.Pair("Sai ký hiệu… thử lại", "Wrong sigil… try again"), HudStyle.BloodLine, 1.6f);
                 return;
             }
@@ -302,18 +366,18 @@ namespace NightShiftJanitor.UI
         }
 
         // Mouse drawing on the webcam frame (fallback, and handy without a camera).
-        private void OnMouseDown(PointerEventData data)
+        private void OnPenDown(PointerEventData data)
         {
             if (_closeAt >= 0f || _handPen) return;
             if (TryNormalised(data, out Vector2 point)) { _mousePen = true; BeginStroke(point); }
         }
 
-        private void OnMouseDrag(PointerEventData data)
+        private void OnPenDrag(PointerEventData data)
         {
             if (_mousePen && TryNormalised(data, out Vector2 point)) AddPoint(point, Time.unscaledTime);
         }
 
-        private void OnMouseUp(PointerEventData data)
+        private void OnPenUp(PointerEventData data)
         {
             if (!_mousePen) return;
             _mousePen = false;
@@ -443,9 +507,9 @@ namespace NightShiftJanitor.UI
             _holdLabel.color = Color.black;
 
             var events = _video.gameObject.AddComponent<EventTrigger>();
-            AddTrigger(events, EventTriggerType.PointerDown, OnMouseDown);
-            AddTrigger(events, EventTriggerType.Drag, OnMouseDrag);
-            AddTrigger(events, EventTriggerType.PointerUp, OnMouseUp);
+            AddTrigger(events, EventTriggerType.PointerDown, OnPenDown);
+            AddTrigger(events, EventTriggerType.Drag, OnPenDrag);
+            AddTrigger(events, EventTriggerType.PointerUp, OnPenUp);
             _video.raycastTarget = true;
 
             // Bottom: how to play, buttons.
@@ -457,7 +521,7 @@ namespace NightShiftJanitor.UI
             Button("Submit", root, new Vector2(0.06f, 0.06f), new Vector2(0.2f, 0.13f), font,
                 GameLocalization.Pair("NỘP  [ENTER]", "SUBMIT  [ENTER]"), Submit);
             Button("Clear", root, new Vector2(0.21f, 0.06f), new Vector2(0.33f, 0.13f), font,
-                GameLocalization.Pair("XÓA", "CLEAR"), () => { _strokes.Clear(); _stroke = null; });
+                GameLocalization.Pair("XÓA", "CLEAR"), EraseStrokes);
             Button("Leave", root, new Vector2(0.34f, 0.06f), new Vector2(0.46f, 0.13f), font,
                 GameLocalization.Pair("THOÁT  [ESC]", "LEAVE  [ESC]"), Close);
         }
@@ -494,17 +558,8 @@ namespace NightShiftJanitor.UI
             return image;
         }
 
-        private static GlowPolylineGraphic Polyline(string name, RectTransform parent, float outer, float inner, Color glow, Color core)
-        {
-            var rect = Panel(name, parent, Vector2.zero, Vector2.one, Color.clear);
-            var graphic = rect.gameObject.AddComponent<GlowPolylineGraphic>();
-            graphic.OuterWidth = outer;
-            graphic.InnerWidth = inner;
-            graphic.OuterColor = glow;
-            graphic.InnerColor = core;
-            graphic.raycastTarget = false;
-            return graphic;
-        }
+        private static SoftLineLayer Polyline(string name, RectTransform parent, float outer, float inner, Color glow, Color core) =>
+            new SoftLineLayer(RawImageIn(name, parent, Vector2.zero, Vector2.one), outer, inner, glow, core);
 
         private static TMP_Text Label(string name, RectTransform parent, Vector2 min, Vector2 max, TMP_FontAsset font, float size,
             string text, TextAlignmentOptions alignment)

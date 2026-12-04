@@ -25,7 +25,10 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         [SerializeField] private ModelAsset gestureClassifier;
         [Tooltip("HandImageSample.compute: lets the hand models read the frame on the GPU.")]
         [SerializeField] private ComputeShader imageSampler;
-        [SerializeField] private bool preferGpu = true;
+        [Tooltip("Off: the CPU path the AR phone app uses (proven). On: GPU sampling + GPU inference (falls back to CPU on error).")]
+        [SerializeField] private bool useGpu = false;
+        [Tooltip("Logs the hand status every few seconds while the panel is open.")]
+        [SerializeField] private bool logStatus = true;
         [Tooltip("The bridge needs a few seconds to start MediaPipe and open the camera.")]
         [SerializeField, Min(1f)] private float startTimeoutSeconds = 12f;
         [Header("Smoothing (1€ filter)")]
@@ -52,8 +55,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         Texture2D _frame, _analysis;
         byte[] _rgb, _rgba;
         long _lastSeq = -1;
-        float _startedAt;
-        bool _startedBridge;
+        float _startedAt, _nextLog;
+        bool _startedBridge, _gpuFailed;
+        int _frames, _analysed;
         readonly OneEuroFilter[] _filters = new OneEuroFilter[GestureFeatures.LandmarkCount];
         readonly OneEuroFilter _penFilter = new OneEuroFilter();
 
@@ -64,7 +68,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             Failed = false;
             HasFrame = false;
             _lastSeq = -1;
+            _frames = _analysed = 0;
             _startedAt = Time.unscaledTime;
+            _nextLog = _startedAt + 2f;
             Status = "starting camera";
             try
             {
@@ -101,7 +107,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
 
         HandGesturePipeline CreatePipeline()
         {
-            bool gpu = preferGpu && imageSampler != null && SystemInfo.supportsComputeShaders;
+            bool gpu = useGpu && !_gpuFailed && imageSampler != null && SystemInfo.supportsComputeShaders;
             var pipeline = new HandGesturePipeline(handDetector, handLandmarker, handAnchors, gestureClassifier,
                 gpu ? BackendType.GPUCompute : BackendType.CPU, gpu ? imageSampler : null);
             Debug.Log($"[Hand sigil] hand models on {pipeline.Backend}{(gpu ? " (GPU frame sampling)" : "")}.", this);
@@ -115,6 +121,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             if (TryReadFrame())
             {
                 HasFrame = true;
+                _frames++;
                 if (!_pipeline.Busy) Analyse();
             }
             else if (!HasFrame && Time.unscaledTime - _startedAt > startTimeoutSeconds)
@@ -123,6 +130,18 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 return;
             }
             UpdateView();
+            LogStatus();
+        }
+
+        void LogStatus()
+        {
+            if (!logStatus || Time.unscaledTime < _nextLog) return;
+            _nextLog = Time.unscaledTime + 3f;
+            var detector = _pipeline?.Detector;
+            Debug.Log($"[Hand sigil] camera {(HasFrame ? $"{_frame.width}x{_frame.height}" : "waiting")}, {_frames} frames, " +
+                      $"{_analysed} analysed on {_pipeline?.Backend} | hand {(HandFound ? "FOUND" : "none")} | " +
+                      $"palm {detector?.LastPalmScore:0.00} presence {detector?.LastPresence:0.00} | " +
+                      $"gesture {_pipeline?.State.Stable} ({_pipeline?.Status}) | {_pipeline?.InferenceMilliseconds:0} ms", this);
         }
 
         /// <summary>Tells the bridge a viewer is present (it streams while this is under a second old).</summary>
@@ -158,6 +177,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
 
         async void Analyse()
         {
+            _analysed++;
             if (_pipeline.Detector.SupportsTextureInput)
             {
                 // The palm and landmark passes must see the same frame, while new frames keep arriving for display.
@@ -169,6 +189,15 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 }
                 Graphics.CopyTexture(_frame, _analysis);
                 await _pipeline.Run(_analysis, Time.unscaledTime);
+                if (_pipeline != null && _pipeline.Status.StartsWith("error"))
+                {
+                    // The GPU path failed: rebuild on the CPU path the AR phone app uses.
+                    Debug.LogWarning("[Hand sigil] GPU hand path failed, switching to CPU.", this);
+                    _gpuFailed = true;
+                    _pipeline.Dispose();
+                    _pipeline = CreatePipeline();
+                    ResetFilters();
+                }
                 return;
             }
             int pixels = _frame.width * _frame.height;

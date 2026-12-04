@@ -16,8 +16,8 @@ namespace NightShiftJanitor.Gameplay.HandSigil
     public enum SigilReward { CompleteCleanupObjective, StressRelief, SpecialCola, Money }
 
     /// <summary>
-    /// One hand-drawn sigil per shift, stuck on one of the AR QR spots that no QR code uses this shift. Near it, [P] (or E)
-    /// opens <see cref="HandSigilPanel"/>; drawing the same symbol with the hand pays its reward once per day.
+    /// One hand-drawn sigil per shift, stuck on one of the AR QR spots that no QR code uses this shift. Looking at it, [E]
+    /// opens <see cref="HandSigilPanel"/> any time (like the AR QR code); drawing the same symbol with the hand pays its reward once per day.
     /// The symbol is fixed per run and day (seeded), so reloading a save cannot reroll it.
     /// </summary>
     public sealed class HandSigilWall : MonoBehaviour, IInteractable
@@ -37,9 +37,6 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         [SerializeField] private ShiftTimeManager shift;
         [SerializeField] private Renderer decal;
         [SerializeField, Range(0.15f, 0.6f)] private float size = 0.3f;
-        [SerializeField, Min(0.5f)] private float openDistance = 2.5f;
-        [Tooltip("How directly the camera must face the sigil for [P] (dot of view and direction).")]
-        [SerializeField, Range(0f, 1f)] private float facingDot = 0.6f;
         [SerializeField] private SigilEntry[] entries = Array.Empty<SigilEntry>();
         [Header("Rewards")]
         [SerializeField, Min(0)] private int moneyReward = 1000000;
@@ -50,10 +47,6 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         [SerializeField] private MissionSystem mission;
         [SerializeField] private StressSystem stress;
         [SerializeField] private DayBootstrapper bootstrapper;
-        [SerializeField] private WeepingAngelEncounter snatcher;
-        [SerializeField] private SmillyChaseEncounter smilly;
-        [SerializeField] private MarceClassroomEncounter marce;
-        [SerializeField] private ShopUIController shop;
 
         static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         static readonly int MainTex = Shader.PropertyToID("_MainTex");
@@ -68,30 +61,22 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         public ArQrSpot CurrentSpot => _spot;
         public bool IsShown => _current != null && decal != null && decal.enabled;
 
-        public string InteractionPrompt => IsShown ? GameLocalization.Pair("[P] Vẽ ký hiệu", "[P] Draw the sigil") : string.Empty;
+        public string InteractionPrompt => IsShown ? GameLocalization.Pair("[E] Vẽ ký hiệu", "[E] Draw the sigil") : string.Empty;
         public float HoldDuration => 0f;
-        public void Interact(GameObject interactor) => TryOpen();   // E works too
+        public void Interact(GameObject interactor) => TryOpen();
 
         private void OnEnable()
         {
             if (shiftEvents != null) shiftEvents.OnPhaseChanged += OnPhaseChanged;
-            if (PlayerInputs.Instance != null) PlayerInputs.Instance.OnHandSigilPressed += OnHandSigilPressed;
         }
 
         private void OnDisable()
         {
             if (shiftEvents != null) shiftEvents.OnPhaseChanged -= OnPhaseChanged;
-            if (PlayerInputs.Instance != null) PlayerInputs.Instance.OnHandSigilPressed -= OnHandSigilPressed;
         }
 
         private IEnumerator Start()
         {
-            // PlayerInputs may wake after this component.
-            if (PlayerInputs.Instance != null)
-            {
-                PlayerInputs.Instance.OnHandSigilPressed -= OnHandSigilPressed;
-                PlayerInputs.Instance.OnHandSigilPressed += OnHandSigilPressed;
-            }
             yield return null;   // let the AR QR boards relocate first (they do it in Start)
             Relocate();
         }
@@ -167,51 +152,41 @@ namespace NightShiftJanitor.Gameplay.HandSigil
 
         // ── opening ───────────────────────────────────────────────────────────
 
-        private void OnHandSigilPressed()
-        {
-            if (!IsShown || !PlayerFacesSigil()) return;
-            TryOpen();
-        }
-
-        private bool PlayerFacesSigil()
-        {
-            Transform view = PlayerLook.Instance != null ? PlayerLook.Instance.PlayerCamera : Camera.main?.transform;
-            if (view == null) return false;
-            Vector3 toSigil = transform.position - view.position;
-            return toSigil.sqrMagnitude <= openDistance * openDistance &&
-                   Vector3.Dot(view.forward, toSigil.normalized) >= facingDot;
-        }
-
-        /// <summary>Opens the drawing panel if nothing else is going on and the reward is useful now.</summary>
+        /// <summary>Opens the drawing panel, like the AR QR code: any time the sigil is on the wall. The reward is checked on success.</summary>
         public bool TryOpen()
         {
-            if (!IsShown || panel == null || panel.IsOpen) return false;
-            if (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) return false;
-            if (bootstrapper != null && !bootstrapper.CanPauseGameplay) return false;
-            if ((snatcher != null && snatcher.IsActive) || (smilly != null && smilly.IsThreatActive) ||
-                (marce != null && marce.IsActive) || (shop != null && shop.IsOpen))
-                return false;
-            if (!RewardUseful())
-            {
-                PlayerDialogueUI.ShowForSeconds(2.5f, GameLocalization.Pair("Giờ chưa cần đến nó.", "I don't need this right now."));
-                return false;
-            }
-            return panel.Open(this);
+            if (!IsShown || panel == null || panel.IsOpen)
+                return Refuse(panel == null ? "no HandSigilPanel assigned" : !IsShown ? "sigil hidden" : "panel already open");
+            // The panel pauses the game, so it waits for the same moments the pause menu does (day transition, fainting).
+            if (bootstrapper != null && !bootstrapper.CanPauseGameplay) return Refuse("gameplay cannot pause right now");
+            return panel.Open(this) || Refuse("panel refused to open");
+        }
+
+        private bool Refuse(string reason)
+        {
+            Debug.Log($"[Hand sigil] Not opening: {reason}.", this);
+            return false;
         }
 
         // ── rewards ───────────────────────────────────────────────────────────
 
+        /// <summary>Whether the sigil's own reward does something right now.</summary>
         public bool RewardUseful()
         {
             if (_current == null) return false;
             switch (_current.reward)
             {
                 case SigilReward.CompleteCleanupObjective: return CleanupTarget(mission) != null;
-                case SigilReward.StressRelief: return stress != null && stress.IsReady && stress.CurrentStress > 0 && reliefEvent != null;
+                case SigilReward.StressRelief: return stress != null && stress.IsReady && reliefEvent != null;
                 case SigilReward.SpecialCola: return specialColaPrefab != null;
                 default: return EconomySystem.Instance != null;
             }
         }
+
+        /// <summary>The reward paid on success: the sigil's own, or money when that one has nothing to act on yet
+        /// (e.g. the circle before the shift note is accepted), so a correct drawing always pays.</summary>
+        public SigilReward EffectiveReward() =>
+            _current == null || RewardUseful() ? _current?.reward ?? SigilReward.Money : SigilReward.Money;
 
         /// <summary>The visible, unfinished, non-optional cleanup objective with the most work left (lights excluded).</summary>
         public static MissionObjectiveState CleanupTarget(MissionSystem mission)
@@ -234,7 +209,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         public void Solve()
         {
             if (_current == null) return;
-            switch (_current.reward)
+            switch (EffectiveReward())
             {
                 case SigilReward.CompleteCleanupObjective:
                     var target = CleanupTarget(mission);
@@ -255,11 +230,11 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             Hide();
         }
 
-        /// <summary>Short reward line shown by the panel after a success.</summary>
+        /// <summary>Short reward line shown by the panel after a success (call before <see cref="Solve"/>).</summary>
         public string RewardText()
         {
             if (_current == null) return string.Empty;
-            switch (_current.reward)
+            switch (EffectiveReward())
             {
                 case SigilReward.CompleteCleanupObjective: return GameLocalization.Pair("Một việc đã tự xong.", "A task is done for you.");
                 case SigilReward.StressRelief: return GameLocalization.Pair("Đầu óc nhẹ hẳn đi.", "Your head feels lighter.");
