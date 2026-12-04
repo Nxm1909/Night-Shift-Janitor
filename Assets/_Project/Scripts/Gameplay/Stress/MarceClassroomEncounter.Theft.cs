@@ -51,6 +51,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _theftPlayed;
         private float _theftPromptAfter;
         private ClassroomHidingDoor _theftEntryDoor;
+        [Header("Marce search call (optional voice clip)")]
+        [SerializeField] private AudioClip searchCallSfx;
+        [SerializeField,Min(1)] private float searchCallInterval=8;
+        private float _nextSearchCall,_theftIgnoreRemaining;
 
         public bool IsTheftBlackoutActive => _theftBlackout != null;
         private bool HasTheftLayout => theftFloor != null && theftCart != null && theftRooms.Length != 0;
@@ -149,6 +153,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             Physics.SyncTransforms();
             _theftRoomIndex = roomIndex;
+            _theftIgnoreRemaining=invitationTimeoutSeconds;_nextSearchCall=Time.time+2;
             _stage = Stage.Theft;
             classroomSmilly?.YieldToMarce();
             _theftBlackout = StartCoroutine(FlashTheftLights());
@@ -196,13 +201,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             RestoreTheftLights();
             _theftBlackout = null;
             if (!BlackoutStarted)
-                _dialogue = PlayerDialogueUI.ShowForSeconds(4f, GameLocalization.Pair(
+                _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair(
                     "Vừa rồi là gì vậy? Đèn tắt mất một lúc.",
                     "What was that? The lights went out for a moment."));
         }
 
         private void LateUpdate()
         {
+            UpdateConversationLook();
             foreach (var light in _uncontrolledTheftLights.Keys)
                 if (light != null) light.enabled = false;
         }
@@ -263,6 +269,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             var inventory = InventorySystem.Instance;
             if (inventory == null) return;
             EnsureTheftPresentation();
+            if(!_theftPlayed&&_marce&&searchCallSfx&&Time.time>=_nextSearchCall&&_conversation==null)
+            {
+                if(spawnAudio==null||!spawnAudio.isPlaying){PlayMarceSound(searchCallSfx);_nextSearchCall=Time.time+searchCallInterval;}
+            }
             if (!CartStolen && _theftClue != null)
             {
                 _theftCluePosition = ClueOnCart();
@@ -295,9 +305,14 @@ namespace NightShiftJanitor.Gameplay.Stress
                     (_dialogue == null || !_dialogue.IsPlaying))
                 {
                     _theftQuestionAsked = true;
-                    _theftPromptAfter = Time.time + TheftQuestionSeconds;
-                    _dialogue = PlayerDialogueUI.ShowForSeconds(TheftQuestionSeconds, GameLocalization.Pair(
-                        "Chú thật sự không muốn chơi với cháu à?", "You really don't want to play with me?"));
+                    _theftPromptAfter = Time.time;
+                    _theftIgnoreRemaining=invitationTimeoutSeconds;
+                }
+                if(_theftQuestionAsked&&!_theftPlayed)
+                {
+                    _theftIgnoreRemaining-=Time.deltaTime;
+                    if(_theftIgnoreRemaining<=0)
+                    {_theftPlayed=true;RecordRejection(true);_conversation=StartCoroutine(DismissIgnoredTheft());}
                 }
             }
 
@@ -324,7 +339,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     !isActiveAndEnabled || shift.CurrentPhase != ShiftPhase.IN_PROGRESS ||
                     (bootstrapper != null && !bootstrapper.IsGameplayActive)) return string.Empty;
                 if (CanPlayAtTheft(inventory))
-                    return GameLocalization.Pair("[E] Chơi với Marce", "[E] Play with Marce");
+                    return GameLocalization.Pair("Giữ [E] để nói chuyện với Marce", "Hold [E] to talk to Marce");
                 return _theftClue != null && Near(inventory.transform, _theftCluePosition, 4f)
                     ? GameLocalization.Pair("[E] Nhặt Humbie", "[E] Pick up Humbie") : string.Empty;
             }
@@ -344,24 +359,14 @@ namespace NightShiftJanitor.Gameplay.Stress
                 !interactor.TryGetComponent<InventorySystem>(out var inventory)) return;
             if (CanPlayAtTheft(inventory))
             {
-                _theftPlayed = true;
-                if (Run is RunSaveData run && run.marceReconciliations < MaxReconciliations)
-                {
-                    run.marceReconciliations++;
-                    run.marceDeclinedVisits = 0;
-                    run.marceMissedVisits = 0;
-                    run.marceRefusalsThatDay = 0;
-                    run.marceRageUnlocked = false;
-                    run.marceTheftTriggered = false;
-                }
-                PlayWithMarce(inventory, completeVisit: false);
+                _conversation=StartCoroutine(InvitationDialogue(inventory,true));
                 return;
             }
 
             _theftClueFound = true;
             RemoveTheftClue();
             SetMissingToolsObjective(true);
-            _dialogue = PlayerDialogueUI.ShowForSeconds(3f,
+            _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Đây là Humbie của Marce à? Sao nó lại ở đây?",
                     "Is this Marce's teddy bear? Why is it here?"),
                 MissingEquipmentLine());
@@ -373,6 +378,19 @@ namespace NightShiftJanitor.Gameplay.Stress
             return _stolenItemId.IndexOf("mop", StringComparison.OrdinalIgnoreCase) >= 0
                 ? GameLocalization.Pair("Cây lau nhà của mình đâu rồi?", "Where's my mop?")
                 : GameLocalization.Pair("Cây chổi của mình đâu rồi?", "Where's my broom?");
+        }
+        private void AcceptTheftInvitation()
+        {
+            _theftPlayed=true;
+            if(Run is RunSaveData run&&run.marceReconciliations<MaxReconciliations)
+            {
+                run.marceReconciliations++;run.marceDeclinedVisits=0;run.marceMissedVisits=0;run.marceRefusalsThatDay=0;run.marceRageUnlocked=false;run.marceTheftTriggered=false;
+            }
+        }
+        private IEnumerator DismissIgnoredTheft()
+        {
+            if(_marce)NightShiftJanitor.Utilities.ModelFadeOut.Hide(_marce,.6f);
+            yield return new WaitForSeconds(.65f);RemoveMarce();_conversation=null;
         }
 
         private void FinishTheft(Transform player)
@@ -431,6 +449,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _theftClueFound = false;
             _theftQuestionAsked = false;
             _theftPlayed = false;
+            _theftIgnoreRemaining=invitationTimeoutSeconds;_nextSearchCall=0;
             _theftPromptAfter = 0f;
             _theftEntryDoor = null;
         }
@@ -454,6 +473,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _theftClueFound = data.theftClueFound;
             _theftQuestionAsked = data.theftQuestionAsked;
             _theftPlayed = data.theftPlayed;
+            _theftIgnoreRemaining=data.theftInvitationRemaining>0?data.theftInvitationRemaining:invitationTimeoutSeconds;_nextSearchCall=Time.time+2;
         }
     }
 }

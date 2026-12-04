@@ -6,7 +6,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 {
     /// <summary>
     /// Records the player's first visit to the classroom and then runs Smilly's recurring light scare there.
-    /// Smilly does not appear on that first visit; DayGuidance shows the dark-room line and the switch.
+    /// Smilly does not appear on that first visit; DayGuidance shows the dark-room thought until the lights are on.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BoxCollider), typeof(AudioSource))]
@@ -21,16 +21,30 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private MarceClassroomEncounter marceClassroom;
 
         private bool _hasEntered;
+        private float _sfxVolume;
 
         public string EncounterId => encounterId;
         public bool HasEntered => _hasEntered;
         internal bool IsMarceMeetingActive => marceClassroom?.BlocksSmilly == true;
+
+        /// <summary>Day one, before the first visit to the dark classroom (other events wait for it).</summary>
+        internal bool IsIntroductionPending => isActiveAndEnabled && !_hasEntered && classroomSwitch != null &&
+            IntroductionAllowedForRun();
+
+        private bool IntroductionAllowedForRun()
+        {
+            if (!Application.isPlaying) return true;
+            RunSaveData run = PlayerDataManager.Instance?.Data?.run;
+            return run?.smillyClassroomIntroductionSeen != true &&
+                (run?.currentDay ?? bootstrapper?.CurrentDay ?? 1) == 1;
+        }
 
         private void Awake()
         {
             if (sfxSource == null) sfxSource = GetComponent<AudioSource>();
             sfxSource.playOnAwake = false;
             sfxSource.loop = false;
+            _sfxVolume = sfxSource.volume;
             CacheClassroom();
             ResetEncounter();
         }
@@ -43,6 +57,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            EndScareLighting();
             CancelLightScare();
             ResetHuntRoom();
             Hide();
@@ -100,7 +115,13 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void Hide()
         {
             if (smilly != null) smilly.SetActive(false);
-            if (sfxSource != null) sfxSource.Stop();
+            if (sfxSource != null) StopSmillySound();
+        }
+
+        private void StopSmillySound()
+        {
+            sfxSource.Stop();
+            sfxSource.volume = _sfxVolume;
         }
 
         public void ResetEncounter()

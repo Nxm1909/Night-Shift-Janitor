@@ -13,7 +13,17 @@ namespace NightShiftJanitor.Gameplay
         public event Action MissionAccepted;
         public event Action StateRestored;
         public bool IsAccepted { get; private set; }
-        public bool AreAllObjectivesCompleted => completeReported;
+        public bool AreAllObjectivesCompleted => completeReported && !PowerObjectivesSuspended;
+        public bool PowerObjectivesSuspended { get; private set; }
+        public void SetPowerOutageActive(bool active)
+        {
+            if (PowerObjectivesSuspended == active) return;
+            bool wasComplete = AreAllObjectivesCompleted;
+            PowerObjectivesSuspended = active;
+            RefreshObjectives();
+            StateRestored?.Invoke();
+            if (!wasComplete && AreAllObjectivesCompleted) AllObjectivesCompleted?.Invoke();
+        }
         public MissionDefinitionSO CurrentMission => missionOnDayOne;
         public IReadOnlyList<MissionObjectiveState> ObjectiveStates => objectiveStates;
         public float NormalizedProgress
@@ -40,6 +50,8 @@ namespace NightShiftJanitor.Gameplay
         public bool IsObjectiveVisible(MissionObjectiveState state)
         {
             if (state == null || !state.IsActive) return false;
+            if (PowerObjectivesSuspended && (state.Defintion.ObjectiveId == ObjectiveId.TurnOffLights ||
+                state.Defintion.ObjectiveId == ObjectiveId.TurnOffCommonAreaLights || state.Defintion.ObjectiveId == ObjectiveId.CleanBlood)) return false;
             ObjectiveId[] prerequisites = state.Defintion.ShowAfterObjectivesCompleted;
             if (prerequisites == null) return true;
             foreach (ObjectiveId id in prerequisites)
@@ -199,12 +211,12 @@ namespace NightShiftJanitor.Gameplay
         {
             if (lightObjective == null || classroomCount == 0 || commonAreaCount == 0) return;
             lightObjective.Defintion.TargetAmount = classroomCount;
-            lightObjective.Defintion.displayMode = ObjectiveDisplayMode.Remaining;
+            lightObjective.Defintion.displayMode = ObjectiveDisplayMode.Count;
             commonAreaLightObjective = new MissionObjectiveState(new MissionObjectiveDefinition
             {
                 ObjectiveId = ObjectiveId.TurnOffCommonAreaLights,
                 TargetAmount = commonAreaCount,
-                displayMode = ObjectiveDisplayMode.Remaining,
+                displayMode = ObjectiveDisplayMode.Count,
                 ShowAfterObjectivesCompleted = new[] { ObjectiveId.TurnOffLights }
             });
             objectiveStates.Add(commonAreaLightObjective);
@@ -213,7 +225,7 @@ namespace NightShiftJanitor.Gameplay
 
         internal void SyncLightsOffProgress(int classroomOff, int commonAreaOff = 0)
         {
-            if (!IsAccepted) return;
+            if (!IsAccepted || PowerObjectivesSuspended) return;
             bool changed = SetLightProgress(lightObjective, classroomOff);
             changed |= SetLightProgress(commonAreaLightObjective, commonAreaOff);
             if (!changed) return;
@@ -258,10 +270,10 @@ namespace NightShiftJanitor.Gameplay
 
         private void RefreshCompletion()
         {
-            bool wasComplete = completeReported;
+            bool wasComplete = AreAllObjectivesCompleted;
             completeReported = objectiveStates.Exists(objective => !objective.IsOptional) &&
                 objectiveStates.TrueForAll(objective => objective.IsOptional || objective.IsCompleted);
-            if (completeReported && !wasComplete) AllObjectivesCompleted?.Invoke();
+            if (AreAllObjectivesCompleted && !wasComplete) AllObjectivesCompleted?.Invoke();
         }
 
         private void OnObjectiveActivationRequested(ObjectiveId objectiveId)

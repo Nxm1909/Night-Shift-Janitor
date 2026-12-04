@@ -40,6 +40,7 @@ namespace NightShiftJanitor.UI
         private readonly List<ShopSlotUI> _slots = new();
         private TMP_Text _hint;
         private static Sprite _leftScrim;
+        private System.IDisposable _dialogueHud;
         private static readonly Dictionary<GameObject, ShopUIController> Owners = new();
         private bool CanPresent => shopUI != null && (!Owners.TryGetValue(shopUI, out var owner) || owner == null || owner == this);
         private bool OwnsUI => shopUI != null && Owners.TryGetValue(shopUI, out var owner) && owner == this;
@@ -74,6 +75,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDisable()
         {
+            _dialogueHud?.Dispose();_dialogueHud=null;
             ReleaseControls();
             HorrorScreens.RestoreGameplayHud(this);
             GameLocalization.Changed -= RefreshLanguage;
@@ -153,7 +155,9 @@ namespace NightShiftJanitor.UI
         }
         private void HandleOpenUI(ShopStation station)
         {
+            if(!CanPresent)return;
             ClaimControls();
+            _dialogueHud??=PlayerDialogueUI.BeginInteraction();
             _currentStation = station;
 
             PlayerInputs.Instance?.SwitchUIActionMap();
@@ -208,8 +212,11 @@ namespace NightShiftJanitor.UI
             if (shopUI != null && Owners.TryGetValue(shopUI, out var owner) && owner != null && owner != this)
             { owner.CloseForCancel(); return; }
             PlayerInputs.Instance?.SwitchPlayerActionMap();
-            shopUI.SetActive(false);
+            ReleaseControls();
+            if (shopUI != null) shopUI.SetActive(false);
             HorrorScreens.RestoreGameplayHud(this);
+            _dialogueHud?.Dispose();_dialogueHud=null;
+            _currentStation = null;
             ResetDetailFrame();
         }
         private void ResetDetailFrame()

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.UI
 {
-    public class MissionHUD : MonoBehaviour
+    public partial class MissionHUD : MonoBehaviour
     {
         [SerializeField] private MissionSystem missionSystem;
         [SerializeField] private GameObject hudPanel;
@@ -176,7 +176,7 @@ namespace NightShiftJanitor.UI
         private void RefreshLightCheckObjective()
         {
             if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
-            if (_lightCheckPending)
+            if (_lightCheckPending && string.IsNullOrEmpty(_powerOutageObjective))
             {
                 if (_lightCheckText == null)
                     _lightCheckText = Instantiate(objectiveTextTemplate, objectivesHolder);
@@ -211,7 +211,7 @@ namespace NightShiftJanitor.UI
             }
             else if (_missingToolsText != null) _missingToolsText.gameObject.SetActive(false);
 
-            if (_lightCheckPending || _missingToolsPending || _threatStage != ThreatStage.None) hudPanel.SetActive(true);
+            if (_lightCheckPending || _missingToolsPending || _threatStage != ThreatStage.None || !string.IsNullOrEmpty(_powerOutageObjective)) hudPanel.SetActive(true);
             else if (missionSystem == null || !missionSystem.IsAccepted) hudPanel.SetActive(false);
         }
 
@@ -366,6 +366,7 @@ namespace NightShiftJanitor.UI
                 return;
             }
             Show();
+            if (closeShiftHintText != null && !missionSystem.AreAllObjectivesCompleted) closeShiftHintText.gameObject.SetActive(false);
             if (missionSystem.AreAllObjectivesCompleted) HandleAllObjectivesCompleted();
         }
 
@@ -384,7 +385,7 @@ namespace NightShiftJanitor.UI
             foreach (MissionObjectiveState state in missionSystem.ObjectiveStates.OrderBy(
                 item => item.Defintion.ShowAfterObjectivesCompleted?.Length > 0))
             {
-                if (missionSystem.IsObjectiveVisible(state))
+                if (ShouldShowObjective(state))
                 {
                     CreateObjectiveText(state);
                     UpdateObjective(state);
@@ -414,7 +415,7 @@ namespace NightShiftJanitor.UI
         {
             if (closeShiftHintText != null && !missionSystem.AreAllObjectivesCompleted)
                 closeShiftHintText.gameObject.SetActive(false);
-            bool visible = missionSystem.IsObjectiveVisible(state);
+            bool visible = ShouldShowObjective(state);
             if (visible && !objectiveTexts.ContainsKey(state))
             {
                 CreateObjectiveText(state);
@@ -436,8 +437,7 @@ namespace NightShiftJanitor.UI
                     progress = $" {state.CurrentProgress / Mathf.Max(1, definition.TargetAmount) * 100f:0}%";
                     break;
                 case ObjectiveDisplayMode.Remaining:
-                    float remaining = Mathf.Max(0, definition.TargetAmount - state.CurrentProgress);
-                    progress = NightShiftJanitor.Localization.GameLocalization.Pair($" (còn {remaining:0})", $" ({remaining:0} left)");
+                    progress = $" {state.CurrentProgress:0}/{definition.TargetAmount}";
                     break;
             }
 
@@ -449,6 +449,9 @@ namespace NightShiftJanitor.UI
             StyleObjectiveRow(objectiveText, true, state.IsCompleted);
             ApplyThreatStyle(objectiveText);
         }
+
+        private bool ShouldShowObjective(MissionObjectiveState state) => missionSystem.IsObjectiveVisible(state) &&
+            (!state.IsCompleted || state.Defintion.IsListedAtAcceptance);
 
         private void CreateObjectiveText(MissionObjectiveState state)
         {

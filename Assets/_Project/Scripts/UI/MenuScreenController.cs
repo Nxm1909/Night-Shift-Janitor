@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.TimeShift;
 using UnityEngine;
 using UnityEngine.UI;
@@ -1406,6 +1407,7 @@ namespace NightShiftJanitor.UI
 
         private void HandleCancel()
         {
+            if (FindAnyObjectByType<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
             if (_dialog != null && _dialog.activeSelf)
             {
                 Button cancel = _dialog.GetComponent<DialogCancel>().button;

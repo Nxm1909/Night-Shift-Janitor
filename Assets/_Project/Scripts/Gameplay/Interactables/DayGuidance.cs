@@ -29,7 +29,6 @@ public sealed class DayGuidance : MonoBehaviour
     private const int ClassroomStage = 4;
     private const int ObjectiveStage = 5;
     internal const int LightSwitchStage = 6;
-    private const float SwitchLookSeconds = 0.6f;
 
     private ClassroomHidingDoor _classroomDoor;
     private GuidanceTarget _flashlightTarget;
@@ -152,11 +151,18 @@ public sealed class DayGuidance : MonoBehaviour
             selected = SelectTarget();
 
         foreach (var target in GuidanceTarget.Targets)
-            target.SetHighlighted(ShouldHighlight(target, selected));
+            target.SetHighlighted(ShouldHighlight(target, selected), allowUnlitSwitch:
+                target == _switchTarget && _stage == LightSwitchStage);
     }
 
     private GuidanceTarget SelectTarget()
     {
+        var orientation=PlayerDataManager.Instance?.Data?.run;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep>0&&orientation.guardOrientationStep<3)return null;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&_stage==CartStage)_stage=ElevatorStage;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&elevator!=null&&PlayerInputs.Instance!=null&&
+            PlayerInputs.Instance.TryGetComponent<CharacterController>(out var tutorialBody)&&elevator.IsInsideCabin(tutorialBody.bounds.center))
+            return elevator.DoorController?.IsRideReserved==true?null:_rideTarget;
         if (_stage == CartStage)
         {
             if (flashlight != null && flashlight.isActiveAndEnabled) return _flashlightTarget;
@@ -199,9 +205,11 @@ public sealed class DayGuidance : MonoBehaviour
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    _classroomDialogue = PlayerDialogueUI.Show(
-                        GameLocalization.Pair("Phòng tối quá, mở đèn lên cái.", "It's too dark in here. Lights on."));
-                    LookTowardSwitch();
+                    // The thought stays up until the lights come on; the switch is highlighted meanwhile.
+                    _classroomDialogue = PlayerDialogueUI.ShowThoughtUntil(
+                        () => _stage != LightSwitchStage || classroomLightSwitch == null || classroomLightSwitch.LightsOn,
+                        GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
+                        GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
                 }
                 else _stage = ObjectiveStage;
             }
@@ -213,21 +221,11 @@ public sealed class DayGuidance : MonoBehaviour
         {
             if (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout)
                 _stage = ObjectiveStage;
-            else if (_classroomDialogue?.IsPlaying != true)
+            else
                 return _switchTarget;
         }
 
         return null;
-    }
-
-    /// <summary>A gentle turn toward the classroom switch; moving the mouse takes the view back at once.</summary>
-    private void LookTowardSwitch()
-    {
-        var player = PlayerInputs.Instance;
-        if (player == null || !player.TryGetComponent(out PlayerLook look)) return;
-        Vector3 point = classroomLightSwitch.TryGetComponent(out Collider switchCollider)
-            ? switchCollider.bounds.center : classroomLightSwitch.transform.position;
-        look.FocusOn(point, SwitchLookSeconds, interruptible: true);
     }
 
     private bool PlayerIsInsideClassroom()
@@ -241,6 +239,16 @@ public sealed class DayGuidance : MonoBehaviour
 
     private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
     {
+        if (target == null || target.IsCleaningTarget) return false;
+        if (SnatcherPowerOutage.Active?.HasPowerCut == true)
+            return SnatcherPowerOutage.Active.ShouldHighlight(target);
+        if (target.TryGetComponent<ElectricalCabinetRepair>(out var cabinet))
+            return !string.IsNullOrEmpty(cabinet.InteractionPrompt) && PlayerInputs.Instance != null && PlayerInputs.Instance.IsInteractHeld;
+        var orientation=PlayerDataManager.Instance?.Data?.run;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==1)
+            return mission!=null&&!mission.IsAccepted&&target.Role==GuidanceRole.Note&&target.IsAvailable;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==2)
+            return target.Role==GuidanceRole.Cart&&target.IsAvailable;
         if (mission == null || mission.AreAllObjectivesCompleted) return false;
         if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (selected != null) return target == selected;

@@ -774,6 +774,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.PlayerLook
   playerCamera: {fileID: 330585546}
+  firstPersonBody: {fileID: 0}
   mouseSensitivityX: 0.1
   mouseSensitivityY: 0.1
   invertY: 0
@@ -783,6 +784,7 @@ MonoBehaviour:
   minYawAngle: -60
   maxYawAngle: 60
   lockCursorOnStart: 1
+  locomotionMotion: 1
 --- !u!114 &35779173
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -860,6 +862,8 @@ MonoBehaviour:
   broomSweepSfx: {fileID: 8300000, guid: ab2fd534fada13e4b881852b3a712584, type: 3}
   mopCleaningSfx: {fileID: 8300000, guid: 75a30cfba3d1e7040b51fafc209c0b0b, type: 3}
   cleaningAudioSource: {fileID: 3100000702}
+  trashPickupSfx: {fileID: 0}
+  trashPickupVolume: 0.75
   feedbackDuration: 2.5
 --- !u!114 &35779177
 MonoBehaviour:
@@ -932,6 +936,20 @@ MonoBehaviour:
   effects: {fileID: 35779181}
   stressSystem: {fileID: 1568236650}
   itemUseAudioSource: {fileID: 35779182}
+  nearVisibilityLight: {fileID: 0}
+  nearVisibilityBounceLight: {fileID: 0}
+  flashlightOnVisibilityRange: 2.7
+  flashlightOffVisibilityRange: 1
+  flashlightOnVisibilityIntensity: 2.9
+  flashlightOffVisibilityIntensity: 0.65
+  flashlightOnVisibilitySpotAngle: 75
+  flashlightOffVisibilitySpotAngle: 70
+  flashlightOnVisibilityInnerSpotAngle: 25
+  flashlightOffVisibilityInnerSpotAngle: 55
+  flashlightOnBounceRange: 1.5
+  flashlightOffBounceRange: 1
+  flashlightOnBounceIntensity: 0.35
+  flashlightOffBounceIntensity: 0.12
 --- !u!114 &35779181
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3959,6 +3977,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a312ce87af58f8c4691cebe9c2fbadbd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.SmillyChaseEncounter
+  snatcherEncounter: {fileID: 0}
+  snatcherSpawnHour: 25
+  rageHour: 26.5
+  snatcherSpeedBoost: 1.15
+  thingRageSpeedMultiplier: 2.5
+  snatcherRageSpeedMultiplier: 2.5
+  rageHearingRadius: 16
+  rageDoorCheckInterval: {x: 9, y: 16}
+  rageRoarVolume: 1
+  warningNoteAnchor: {fileID: 0}
+  lingerTriggerDistance: 14
+  lingerSeconds: {x: 3.5, y: 6.5}
+  lateHideDistance: 5
+  nightRevealAmbient: {fileID: 0}
+  nightAmbienceVolume: 1
+  screamVolume: 1
+  breakerVolume: 1
+  chaseMusicVolume: 1
+  chaseMusicFadeSeconds: 2
+  captureVolume: 1
+  nightRevealHeartbeat: {fileID: 0}
+  nightRevealHeartbeatVolume: 0.95
+  nightRevealPeekAfterPassDistance: 2
   chaser: {fileID: 422671583}
   agent: {fileID: 422671585}
   player: {fileID: 35779171}
@@ -3972,6 +4013,8 @@ MonoBehaviour:
   - {fileID: 1065759271}
   - {fileID: 1037659728}
   - {fileID: 1396299922}
+  classroomSweepSwitches: []
+  commonAreaSweepSwitches: []
   shift: {fileID: 942546432}
   bootstrapper: {fileID: 2116133371}
   stress: {fileID: 1568236650}
@@ -3984,6 +4027,34 @@ MonoBehaviour:
   chaseSpeed: 4.2
   catchDistance: 1.05
   flashSeconds: 0.18
+  nightHunterPrefab: {fileID: 0}
+  huntMap: {fileID: 0}
+  blackoutDoorOutlineShader: {fileID: 0}
+  huntArea:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0, y: 0, z: 0}
+  huntElevator: {fileID: 0}
+  huntStartHour: 23
+  patrolSpeed: 2.6
+  sightDistance: 40
+  closeAwarenessRadius: 5
+  noiseSearchSeconds: 1.4
+  sightScreamSeconds: 0.85
+  breakerSfx: {fileID: 0}
+  captureSfx: {fileID: 0}
+  regularDoorSfx: {fileID: 0}
+  regularDoorVolume: 0.7
+  hideDoorOpenSfx: {fileID: 0}
+  hideDoorCloseSfx: {fileID: 0}
+  hideDoorVolume: 0.75
+  lockedDoorSfx: {fileID: 0}
+  lockedDoorVolume: 0.7
+  doorBreakSfx: {fileID: 0}
+  doorBreakVolume: 0.8
+  hunterFootsteps: {fileID: 0}
+  hunterFootstepVolume: 0.8
+  hunterFootstepMinDistance: 2
+  hunterFootstepMaxDistance: 20
 --- !u!82 &161729182
 AudioSource:
   m_ObjectHideFlags: 0
@@ -4659,9 +4730,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DayGuidance
   mission: {fileID: 39880699}
+  flashlight: {fileID: 0}
   cart: {fileID: 4207838768419316332}
   elevator: {fileID: 0}
+  callButton: {fileID: 0}
+  rideButton: {fileID: 0}
+  shift: {fileID: 0}
   door: {fileID: 0}
+  classroomDoors: {fileID: 0}
+  classroomLightSwitch: {fileID: 0}
+  classroomSmilly: {fileID: 0}
+  outlineMaterial: {fileID: 0}
+  callButtonGuideDistance: 3
 --- !u!4 &183648059
 Transform:
   m_ObjectHideFlags: 0
@@ -5574,10 +5654,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ElevatorTeleporter
   destinationElevator: {fileID: 367574603}
   cabinAnchor: {fileID: 421229160}
+  fitArrivalToCabin: 0
+  doorController: {fileID: 0}
   playerTag: Player
   includeRigidbodies: 1
   travelCooldown: 0.5
   chaseGate: {fileID: 0}
+  nightEscapeCart: {fileID: 0}
 --- !u!4 &238320758
 Transform:
   m_ObjectHideFlags: 0
@@ -5892,6 +5975,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FallingClockAnimation
   visualTarget: {fileID: 15314672}
   landingSurface: {fileID: 2051985785}
+  landingOffset: {x: 0, y: 0, z: 0}
   duration: 0.35
   slideDistance: 0.35
   slideDuration: 0.2
@@ -5905,6 +5989,8 @@ MonoBehaviour:
   localRotationOffset: {x: -90, y: 0, z: 0}
   ease: 5
   slideEase: 6
+  landingSfx: {fileID: 0}
+  landingSfxVolume: 0.85
   useControlledLandingVariation: 1
   controlledDelayMinimum: 0
   controlledDelayMaximum: 0.3
@@ -12085,10 +12171,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ElevatorTeleporter
   destinationElevator: {fileID: 238320757}
   cabinAnchor: {fileID: 1887495290}
+  fitArrivalToCabin: 0
+  doorController: {fileID: 0}
   playerTag: Player
   includeRigidbodies: 1
   travelCooldown: 0.5
   chaseGate: {fileID: 0}
+  nightEscapeCart: {fileID: 0}
 --- !u!1 &368078396
 GameObject:
   m_ObjectHideFlags: 0
@@ -12321,6 +12410,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.MarceLittleGame
   encounterId: marce-classroom-game
+  classroomEncounter: {fileID: 0}
   characters:
   - {fileID: 725136510}
   - {fileID: 922535325}
@@ -17576,9 +17666,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ElevatorButtonInteract
   elevator: {fileID: 367574603}
+  doorController: {fileID: 0}
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
+  rideSeconds: 10
+  transferFadeSeconds: 0.15
   buttonPressSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   buttonPressVolume: 1
+  rideMusic: {fileID: 0}
+  rideMusicVolume: 0.45
+  arrivalSfx: {fileID: 0}
+  arrivalVolume: 1
 --- !u!1001 &443691235
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -19816,6 +19913,9 @@ MonoBehaviour:
   - {fileID: 1259081814}
   additionalLights: []
   visualsEnabledWhileOn: []
+  emissivePanels: []
+  emissivePanelLights: []
+  buttonGlowMaterial: {fileID: 0}
   startWithLightsOn: 1
   objectiveId: 0
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
@@ -26163,88 +26263,6 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!1001 &731310135
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 1775123446}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -1.51
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: -0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -7400166450249133561, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -7400166450249133561, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -7400166450249133561, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -7400166450249133561, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: m_Name
-      value: BillyRig
-      objectReference: {fileID: 0}
-    - target: {fileID: 5923313135079325403, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 8e155e3f8b3a2914fbb2196d4e52af38, type: 2}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
---- !u!4 &731310136 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 3fee574a14fbcb942a22e567c508e00e, type: 3}
-  m_PrefabInstance: {fileID: 731310135}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &731489301 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8067862078453743846, guid: 8c557b7072762de4e88fd992cd478b3f, type: 3}
@@ -27358,15 +27376,30 @@ MonoBehaviour:
   - {fileID: 3100000305}
   smillyChase: {fileID: 161729181}
   marceGame: {fileID: 369272692}
+  weepingAngel: {fileID: 0}
+  weepingAngelTriggerFeedKey: iot-cloud-night-shift-janitor.weeping-angel-trigger
   missionSystem: {fileID: 39880699}
   smillyTriggerFeedKey: iot-cloud-night-shift-janitor.smilly-chase-trigger
   marceTriggerFeedKey: iot-cloud-night-shift-janitor.marce-trigger
   dayProgressFeedKey: iot-cloud-night-shift-janitor.day-progress
   campaignProgressFeedKey: iot-cloud-night-shift-janitor.campaign-progress
   progressPublishIntervalSeconds: 1
+  publishBlinkMetrics: 1
+  blinkRateFeedKey: iot-cloud-night-shift-janitor.blink-rate
+  perclosFeedKey: iot-cloud-night-shift-janitor.perclos
+  blinkCountFeedKey: iot-cloud-night-shift-janitor.blink-count
+  longClosuresFeedKey: iot-cloud-night-shift-janitor.long-closures
+  blinkCameraStatusFeedKey: iot-cloud-night-shift-janitor.blink-cam-status
+  eyesClosedFeedKey: iot-cloud-night-shift-janitor.eyes-closed
+  eyeClosuresPerMinute: 15
+  heldClosureSeconds: 0.4
+  blinkPublishSpacingSeconds: 0.25
+  blinkStatisticMinIntervalSeconds: 4
+  reservedGamePublishesPerMinute: 10
   connectTimeoutMilliseconds: 10000
   reconnectInitialSeconds: 5
   reconnectMaxSeconds: 60
+  accountDataPointsPerMinute: 60
   publishSpacingSeconds: 0.6
   maxStatePublishesPerMinute: 30
   debugTrace: 1
@@ -34034,72 +34067,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 48b5f1097de83c04e87b44953ad03f0e, type: 3}
   m_PrefabInstance: {fileID: 940360659}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &941315041 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-  m_PrefabInstance: {fileID: 1946256151}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &941315042
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 941315041}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ff88166884a6b404ca761fb1245ff464, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.UI.ShopUIController
-  shopUI: {fileID: 368827687}
-  slotsHolder: {fileID: 2006733735}
-  slotUITemplate: {fileID: 7247945832958104830, guid: 82423259cae81b44396b1ab52c3efd7f, type: 3}
-  btn_close: {fileID: 2081873975}
-  img_itemIconDetailFrame: {fileID: 843526026}
-  txt_itemName: {fileID: 463250814}
-  txt_itemDescription: {fileID: 127564037}
-  txt_itemPrice: {fileID: 1248846077}
-  btn_buyButton: {fileID: 2031845336}
---- !u!114 &941315043
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 941315041}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e52e4b5da8cfb924989d53eb23a47ec3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.ShopStation
-  itemForSale:
-  - {fileID: 11400000, guid: b0bc9fb64050b0742aa1612027407e38, type: 2}
-  - {fileID: 11400000, guid: 9281611e63e619f49b1630c63136b254, type: 2}
-  - {fileID: 11400000, guid: 88d9605c0a51213438b7a7869867e31e, type: 2}
-  _tableTransform: {fileID: 1835814989}
-  holdDuration: 0
-  promptInteractShop: "Nh\u1EA5n [E] \u0111\u1EC3 m\u1EDF c\u1EEDa h\xE0ng"
---- !u!65 &941315044
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 941315041}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 2.605312, z: 0.83198124}
-  m_Center: {x: 0, y: 1.2734108, z: -0.08400943}
 --- !u!1 &942198501
 GameObject:
   m_ObjectHideFlags: 0
@@ -34366,6 +34333,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager
   shiftConfig: {fileID: 11400000, guid: 4267ea66afbf12f489e83b4fbaec33b6, type: 2}
+  continueAfterEnd: 0
   eventChannel: {fileID: 11400000, guid: aff140947d813484c8016861707b3aab, type: 2}
 --- !u!4 &942546433
 Transform:
@@ -35978,6 +35946,9 @@ MonoBehaviour:
   - {fileID: 1012079348}
   additionalLights: []
   visualsEnabledWhileOn: []
+  emissivePanels: []
+  emissivePanelLights: []
+  buttonGlowMaterial: {fileID: 0}
   startWithLightsOn: 1
   objectiveId: 0
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
@@ -37140,6 +37111,9 @@ MonoBehaviour:
   - {fileID: 1383982977}
   additionalLights: []
   visualsEnabledWhileOn: []
+  emissivePanels: []
+  emissivePanelLights: []
+  buttonGlowMaterial: {fileID: 0}
   startWithLightsOn: 1
   objectiveId: 0
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
@@ -38168,6 +38142,7 @@ MonoBehaviour:
   banner: {fileID: 422504857}
   warning: {fileID: 1133867479}
   blackFlash: {fileID: 1492779993}
+  classroomEncounter: {fileID: 0}
 --- !u!1001 &1110807241
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -38683,9 +38658,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ElevatorButtonInteract
   elevator: {fileID: 238320757}
+  doorController: {fileID: 0}
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
+  rideSeconds: 10
+  transferFadeSeconds: 0.15
   buttonPressSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   buttonPressVolume: 1
+  rideMusic: {fileID: 0}
+  rideMusicVolume: 0.45
+  arrivalSfx: {fileID: 0}
+  arrivalVolume: 1
 --- !u!1 &1133867477
 GameObject:
   m_ObjectHideFlags: 0
@@ -42221,6 +42203,9 @@ MonoBehaviour:
   - {fileID: 968985015}
   additionalLights: []
   visualsEnabledWhileOn: []
+  emissivePanels: []
+  emissivePanelLights: []
+  buttonGlowMaterial: {fileID: 0}
   startWithLightsOn: 1
   objectiveId: 0
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
@@ -50390,6 +50375,9 @@ MonoBehaviour:
   - {fileID: 2021882074}
   additionalLights: []
   visualsEnabledWhileOn: []
+  emissivePanels: []
+  emissivePanelLights: []
+  buttonGlowMaterial: {fileID: 0}
   startWithLightsOn: 1
   objectiveId: 0
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
@@ -50866,6 +50854,9 @@ MonoBehaviour:
   - {fileID: 1417906530}
   additionalLights: []
   visualsEnabledWhileOn: []
+  emissivePanels: []
+  emissivePanelLights: []
+  buttonGlowMaterial: {fileID: 0}
   startWithLightsOn: 1
   objectiveId: 0
   turnOffPrompt: "B\u1EA5m E \u0111\u1EC3 t\u1EAFt \u0111\xE8n"
@@ -51548,6 +51539,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SkyRenderer
   skyboxMaterial: {fileID: 2100000, guid: 6be8d16e1e5a4eb43819b5356414ca3f, type: 2}
   sunLight: {fileID: 410087040}
+  driveEnvironmentLighting: 1
+  environmentUpdateInterval: 1
+  outdoorReflectionIntensity: 1
   presetMap:
   - preset: 0
     data: {fileID: 11400000, guid: 45d056f0236804747bec75cd1923cb6a, type: 2}
@@ -53494,6 +53488,9 @@ MonoBehaviour:
   acceptButton: {fileID: 650743799}
   declineButton: {fileID: 1734077896}
   endShiftButton: {fileID: 1512780475}
+  cartReturnZone: {fileID: 0}
+  shiftWage: 150000
+  shiftStressRelief: 0.3
 --- !u!1 &1519613787
 GameObject:
   m_ObjectHideFlags: 0
@@ -55250,6 +55247,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9281611e63e619f49b1630c63136b254, type: 2}
   - {fileID: 11400000, guid: 88d9605c0a51213438b7a7869867e31e, type: 2}
   _tableTransform: {fileID: 1835814989}
+  greetingDistance: 3
   holdDuration: 0
   promptInteractShop: "Nh\u1EA5n [E] \u0111\u1EC3 m\u1EDF c\u1EEDa h\xE0ng"
 --- !u!114 &1619496834
@@ -55273,6 +55271,8 @@ MonoBehaviour:
   txt_itemDescription: {fileID: 127564037}
   txt_itemPrice: {fileID: 1248846077}
   btn_buyButton: {fileID: 2031845336}
+  balanceText: {fileID: 0}
+  shopTitleText: {fileID: 0}
 --- !u!1001 &1627172611
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -62296,7 +62296,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 731310136}
   - {fileID: 3100000502}
   - {fileID: 3100000504}
   m_Father: {fileID: 35779170}
@@ -64281,6 +64280,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e682f4caa47d9894398a888847d6025f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.SmillyFirstEntryEncounter
+  classroomPlayer: {fileID: 0}
+  classroomCamera: {fileID: 0}
+  classroomStress: {fileID: 0}
+  stressEffects: {fileID: 0}
+  scareBlur: {fileID: 0}
+  hunt: {fileID: 0}
+  scareInterval: {x: 30, y: 65}
+  warningSeconds: 8
+  stunSeconds: 3
+  huntHideSeconds: 20
+  scareFramingScale: 1.2
+  jumpscareSfx: {fileID: 0}
+  tinnitusSfx: {fileID: 0}
+  tinnitusVolume: 0.3
+  scareLightIntensity: 1.2
+  scareLightColor: {r: 1, g: 0.96, b: 0.9, a: 1}
+  rushSeconds: 0.3
+  rushStartDistance: 4.8
+  grabTurnSeconds: 0.28
+  scareFieldOfView: 48
+  rushFootstepSfx: {fileID: 0}
+  rushFootstepPitch: 1.65
+  rushStepsPerSecond: 13
+  rushFootstepVolume: 0.85
+  introductionSwitchDistance: 1.6
   encounterId: smilly-classroom-first-entry
   smilly: {fileID: 1110807242}
   classroomSwitch: {fileID: 555151149}
@@ -64288,6 +64312,8 @@ MonoBehaviour:
   entrySfx: {fileID: 8300000, guid: 1178514f856ea294bb88779f89120e42, type: 3}
   shift: {fileID: 942546432}
   bootstrapper: {fileID: 2116133371}
+  playEntryDialogue: 1
+  marceClassroom: {fileID: 0}
 --- !u!82 &1868588358
 AudioSource:
   m_ObjectHideFlags: 0
@@ -65812,108 +65838,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 48b5f1097de83c04e87b44953ad03f0e, type: 3}
   m_PrefabInstance: {fileID: 1945417508}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &1946256151
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.8
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.8
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.8
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 22.52
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.00000023117974
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 34.05
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 180
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_ConstrainProportionsScale
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -498041857435580, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_Layer
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_Name
-      value: lowpoly_char
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_Layer
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 3614286986729376437, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_Layer
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 3631097272191390097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_Layer
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 4901563795114159663, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      propertyPath: m_Layer
-      value: 6
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 941315044}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 941315043}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 941315042}
-  m_SourcePrefab: {fileID: 100100000, guid: ec3a5bdcb19047e47875bbfba15e6b9a, type: 3}
 --- !u!1 &1946519008
 GameObject:
   m_ObjectHideFlags: 0
@@ -70436,12 +70360,24 @@ MonoBehaviour:
   shiftTimeManager: {fileID: 942546432}
   daySplashUI: {fileID: 2007102918}
   screenFader: {fileID: 1427433585}
+  classroomShiftEvents: {fileID: 0}
+  classroomTrashRoot: {fileID: 0}
+  classroomPuddle: {fileID: 0}
+  classroomStainArea: {fileID: 0}
+  classroomStainFloor: {fileID: 0}
+  classroomStainBleeding: {fileID: 0}
+  classroomStainArtwork: []
+  classroomStainChromaShader: {fileID: 0}
+  classroomCanOutlineShader: {fileID: 0}
   menuViewPrefab: {fileID: 5996757917761632209, guid: 9824d278cc514c848b04d3ff4c278934, type: 3}
   menuAmbientClip: {fileID: 8300000, guid: d2561c9bb042e9e4cbeb1c6f1377f466, type: 3}
   menuButtonHoverClip: {fileID: 8300000, guid: 06937f561eeeac446aadf608b2d652f0, type: 3}
   menuButtonClickClip: {fileID: 8300000, guid: fc9466c84f396444fbbd12b559d82245, type: 3}
   menuMusicSource: {fileID: 3100000800}
   menuButtonSource: {fileID: 3100000801}
+  menuHorrorBedClip: {fileID: 0}
+  menuElevatorSpeaker: {fileID: 0}
+  menuElevatorSpeakerVolume: 0.6
   menuCamera: {fileID: 0}
   gameplayCamera: {fileID: 330585545}
   _threatPauseMotionScale: 0.12
@@ -71198,6 +71134,8 @@ MonoBehaviour:
   fallingBlood: {fileID: 2201000008}
   floorStain: {fileID: 2201000012}
   screenOverlay: {fileID: 2201000018}
+  overlayEdgeLayer: {fileID: 0}
+  overlayInnerLayer: {fileID: 0}
   surfaceRegions:
   - stableId: X10.07-Bleeding-Surface
     area: {fileID: 572450075}
@@ -71472,6 +71410,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.BleedingFloorStain
   stainRenderer: {fileID: 2201000011}
+  bloodPoolRenderer: {fileID: 0}
   interactionCollider: {fileID: 7100000001}
 --- !u!212 &2201000013
 SpriteRenderer:
@@ -72185,6 +72124,7 @@ MonoBehaviour:
   breathingVolume: 0.12
   heartbeatVolume: 1
   heartbeatShift: {fileID: 942546432}
+  nightHunt: {fileID: 0}
   breathingFadeSeconds: 0.6
   heartbeatFadeSeconds: 0.4
   highStressFieldOfView: 40
@@ -73595,6 +73535,7 @@ MonoBehaviour:
   player: {fileID: 35779171}
   darknessEvent: {fileID: 3100000305}
   baselineStressPercentPerShift: 40
+  automaticStressEndHour: 23.5
   highStressThreshold: 70
   highStressRateMultiplier: 0.75
   darknessGraceSeconds: 3
@@ -74719,7 +74660,6 @@ SceneRoots:
   - {fileID: 2105448369}
   - {fileID: 948684454}
   - {fileID: 3100000201}
-  - {fileID: 1946256151}
   - {fileID: 4207838768419316331}
   - {fileID: 183648059}
   - {fileID: 1948381245}

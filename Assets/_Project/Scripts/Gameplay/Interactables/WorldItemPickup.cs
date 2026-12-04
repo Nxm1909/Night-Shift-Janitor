@@ -38,7 +38,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     private void Start()
     {
-        if (worldOutlineMaterial == null) return;
+        if (IsCleaningPickup || worldOutlineMaterial == null) return;
         var properties = new MaterialPropertyBlock();
         properties.SetColor("_Color", new Color(1f, 0.78f, 0.4f, 0.32f));
         properties.SetFloat("_Width", 0.008f);
@@ -47,7 +47,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     public void AddClassroomOutline(Material material)
     {
-        if (material == null || _hasClassroomOutline) return;
+        if (IsCleaningPickup || material == null || _hasClassroomOutline) return;
         _hasClassroomOutline = true;
         CreateOutline(material, "Classroom Can Outline");
     }
@@ -56,7 +56,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     {
         foreach (var mesh in PersistenceRoot.GetComponentsInChildren<MeshFilter>(true))
         {
-            if (mesh.sharedMesh == null || !mesh.TryGetComponent<MeshRenderer>(out _)) continue;
+            if (mesh.name.Contains("Outline") || mesh.sharedMesh == null || !mesh.TryGetComponent<MeshRenderer>(out _)) continue;
             var outline = GuidanceTarget.CreateOutlineRenderer(mesh, material, outlineName);
             if (properties != null) outline.SetPropertyBlock(properties);
         }
@@ -64,6 +64,9 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     public ItemDataSO ItemData => itemData;
     public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash && itemData.ItemId == "lonnuocsoda1";
+    public bool IsCleaningPickup => IsSodaCan || (itemData != null &&
+        (string.Equals(itemData.ItemId, "broom", System.StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(itemData.ItemId, "mop", System.StringComparison.OrdinalIgnoreCase)));
     public bool IsExpandedCanPoolPosition => expandedCanPoolPosition;
     public string RuntimeSaveId => runtimeSaveId;
     public GameObject PersistenceRoot => pickupRoot != null ? pickupRoot : gameObject;
@@ -104,11 +107,14 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
             if (isAdded == true)
             {
                 if (wasLit) inventory.KeepFlashlightLit(itemData);
+                if (itemData.ItemType == ItemType.Trash && interactor.TryGetComponent<PlayerInteraction>(out var interaction))
+                    interaction.PlayTrashPickupSound(PersistenceRoot.transform.position);
                 if(objectiveId != ObjectiveId.None && itemData.ItemType != ItemType.Trash)
                 {
                     MissionEvents.ReportProgress(objectiveId, 1);
                 }
-                PersistentWorldObject.MarkRemoved(PersistenceRoot);
+                if (PersistentWorldObject.MarkRemoved(PersistenceRoot))
+                    ShopStation.ThankForPickup(runtimeSaveId);
                 Destroy(pickupRoot != null ? pickupRoot : gameObject);
             }
             else

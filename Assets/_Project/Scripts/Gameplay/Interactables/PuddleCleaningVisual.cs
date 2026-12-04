@@ -11,6 +11,8 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private Transform visual;
         private Vector3 _initialScale;
 
+        internal void SetVisual(Transform target) => visual = target;
+
         private void Awake()
         {
             if (visual == null)
@@ -26,7 +28,7 @@ namespace NightShiftJanitor.Gameplay
         {
             if (!enabled || visual == null) return;
             float remaining = 1f - Mathf.Clamp01(normalizedProgress);
-            // Imported puddle lies in local XY (its root is rotated -90 degrees around X).
+            // The artwork lies in its own local XY plane.
             visual.localScale = new Vector3(_initialScale.x * remaining, _initialScale.y * remaining, _initialScale.z);
         }
     }

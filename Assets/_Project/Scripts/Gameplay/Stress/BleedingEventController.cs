@@ -886,6 +886,19 @@ namespace NightShiftJanitor.Gameplay.Stress
                     && region.AllowedBounds.Contains(context.PlacementAnchor);
         }
 
+        internal bool HasTaskSurface(AbnormalArea area, Collider floor, Vector3 position)
+        {
+            if (surfaceRegions == null) return false;
+            foreach (SurfaceRegion region in surfaceRegions)
+            {
+                if (region == null || !region.HasReferences || region.Area != area || region.FloorCollider != floor) continue;
+                if (TryRaycastDropFloor(floor, position, out RaycastHit hit) &&
+                    region.AllowedBounds.Contains(hit.point) && area.Contains(hit.point) && !area.IsProtected(hit.point) &&
+                    TryRaycastDropCeiling(region.CeilingCollider, hit.point, out _)) return true;
+            }
+            return false;
+        }
+
         private bool TryResolveTaskPlacement(
             PlayerController player,
             SurfaceRegion region,
@@ -1005,11 +1018,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
-            const float rayHalfLength = 100f;
-            if (!floorCollider.Raycast(
-                    new Ray(sample + Vector3.up * rayHalfLength, Vector3.down),
-                    out RaycastHit floorHit,
-                    rayHalfLength * 2f))
+            if (!TryRaycastDropFloor(floorCollider, sample, out RaycastHit floorHit))
             {
                 if (logErrors)
                 {
@@ -1057,26 +1066,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
             }
 
-            Vector3 ceilingRayOrigin = floorHit.point + Vector3.up * 0.01f;
-            bool foundCeiling = ceilingCollider.Raycast(
-                new Ray(ceilingRayOrigin, Vector3.up),
-                out RaycastHit ceilingHit,
-                rayHalfLength * 2f)
-                && ceilingHit.point.y > floorHit.point.y;
-
-            // Some authored roof MeshColliders face down into the room. A ray from below
-            // then hits their back face when Physics.queriesHitBackfaces is disabled.
-            // Retry from above so the same prepared surface works with normal physics settings.
-            if (!foundCeiling)
-            {
-                foundCeiling = ceilingCollider.Raycast(
-                    new Ray(floorHit.point + Vector3.up * rayHalfLength, Vector3.down),
-                    out ceilingHit,
-                    rayHalfLength * 2f)
-                    && ceilingHit.point.y > floorHit.point.y;
-            }
-
-            if (!foundCeiling)
+            if (!TryRaycastDropCeiling(ceilingCollider, floorHit.point, out RaycastHit ceilingHit))
             {
                 if (logErrors)
                 {
@@ -1098,6 +1088,21 @@ namespace NightShiftJanitor.Gameplay.Stress
                 floorRotation,
                 fallingRotation);
             return true;
+        }
+
+        private const float DropRayHalfLength = 100f;
+
+        private static bool TryRaycastDropFloor(Collider floor, Vector3 sample, out RaycastHit hit) =>
+            floor.Raycast(new Ray(sample + Vector3.up * DropRayHalfLength, Vector3.down), out hit, DropRayHalfLength * 2f);
+
+        private static bool TryRaycastDropCeiling(Collider ceiling, Vector3 floor, out RaycastHit hit)
+        {
+            if (ceiling.Raycast(new Ray(floor + Vector3.up * 0.01f, Vector3.up), out hit, DropRayHalfLength * 2f) &&
+                hit.point.y > floor.y) return true;
+
+            // Support either winding on the authored ceiling collider.
+            return ceiling.Raycast(new Ray(floor + Vector3.up * DropRayHalfLength, Vector3.down), out hit,
+                DropRayHalfLength * 2f) && hit.point.y > floor.y;
         }
 
         private void ShowCeilingAndFalling(DropPose pose)

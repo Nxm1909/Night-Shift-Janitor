@@ -29,7 +29,7 @@ namespace NightShiftJanitor.Gameplay
         }
 
         public bool IsCartParked => cart != null && cart.isActiveAndEnabled && _zone != null &&
-            new Bounds(_zone.center, _zone.size).Contains(transform.InverseTransformPoint(cart.BodyCenter));
+            cart.IsBodyInside(_zone);
 
         private void Awake() => _zone = GetComponent<BoxCollider>();
 

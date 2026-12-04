@@ -16,6 +16,41 @@ public sealed class SaveManagerTests
 {
     private FakeSaveService saveService;
 
+    [Test]
+    public void SerializedWorldIdentitySurvivesHierarchyChanges()
+    {
+        var original=new GameObject("Original entity");var parent=new GameObject("Events group");var restored=new GameObject("Reloaded entity");
+        try
+        {
+            var identity=NightShiftJanitor.Save.PersistentWorldObject.EnsureIdentity(original);
+            string id=identity.StableId;string json=JsonUtility.ToJson(identity);
+            original.transform.SetParent(parent.transform,true);
+            var loaded=restored.AddComponent<NightShiftJanitor.Save.PersistentWorldObject>();
+            JsonUtility.FromJsonOverwrite(json,loaded);
+            Assert.That(NightShiftJanitor.Save.PersistentWorldObject.EnsureIdentity(restored).StableId,Is.EqualTo(id));
+            Assert.That(NightShiftJanitor.Save.PersistentWorldObject.EnsureIdentity(original).StableId,Is.EqualTo(id));
+        }
+        finally{UnityEngine.Object.DestroyImmediate(original);UnityEngine.Object.DestroyImmediate(parent);UnityEngine.Object.DestroyImmediate(restored);}
+    }
+
+    [Test]
+    public void EntityControllersAreGroupedUnderEvents()
+    {
+        var scene=EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        var components=scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<MonoBehaviour>(true)).Where(item=>item).ToArray();
+        var expected=new Dictionary<string,string>{{"SmillyChaseEncounter","The Thing"},{"SmillyFirstEntryEncounter","Smilly"},{"MarceLittleGame","Marce"},{"MarceClassroomEncounter","Marce"},{"WeepingAngelEncounter","Snatcher"},{"SnatcherPowerOutage","Snatcher"}};
+        foreach(var pair in expected)
+        {
+            var controller=components.Single(item=>item.GetType().Name==pair.Key);
+            Assert.That(controller.transform.parent.name,Is.EqualTo(pair.Value),pair.Key);
+            Assert.That(controller.transform.parent.parent.name,Is.EqualTo("Entities"));
+            Assert.That(controller.transform.parent.parent.parent.name.Trim(),Is.EqualTo("Events"));
+        }
+        var identities=components.OfType<NightShiftJanitor.Save.PersistentWorldObject>().ToArray();
+        Assert.That(identities.All(item=>!string.IsNullOrEmpty(item.StableId)),Is.True);
+        Assert.That(identities.Select(item=>item.StableId).Distinct().Count(),Is.EqualTo(identities.Length));
+    }
+
     [SetUp]
     public void SetUp()
     {

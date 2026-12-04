@@ -3,6 +3,11 @@ public class RunSaveData
 {
     public int currentDay = 1;
     public bool completed;
+    public bool campusArrivalSeen;
+    public int campusArrivalDay;
+    public int guardOrientationStep;
+    public bool guardFlashlightGiven;
+    public bool firstWorkFloorLookSeen;
     public bool smillyClassroomVisited;
     public bool smillyClassroomIntroductionSeen;
     public bool smillyChaseCompleted;
@@ -27,6 +32,7 @@ public class RunSaveData
     public bool usesExpandedCanPool;
     public bool usesProgressiveCanSchedule;
     public int canScheduleSeed;
+    public int waterStainSeed;
     public float[] dailyMissionProgress = new float[5];
     public int arRewardDay; // day the AR minigame reward was last paid (0 = never); one reward per day
     public int handSigilSolvedDay; // day the wall hand sigil was last solved (0 = never); one sigil per day

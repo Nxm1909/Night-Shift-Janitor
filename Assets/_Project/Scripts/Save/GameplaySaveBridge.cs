@@ -141,6 +141,8 @@ namespace NightShiftJanitor.Save
             reason = null;
             if (_bootstrapper == null || !_bootstrapper.IsGameplayActive)
                 reason = "Saving is only available during gameplay.";
+            else if (FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.IsPlaying == true)
+                reason = "Wait for the arrival cutscene to finish before saving.";
             else if (_clock == null || (_clock.CurrentPhase != ShiftPhase.PREPARING && _clock.CurrentPhase != ShiftPhase.IN_PROGRESS))
                 reason = "Saving is unavailable during this shift transition.";
             else if (FindAnyObjectByType<DayTransitionController>()?.IsTransitioning == true)
@@ -157,6 +159,8 @@ namespace NightShiftJanitor.Save
                 reason = "Saving is unavailable during a chase.";
             else if (FindAnyObjectByType<MarceClassroomEncounter>()?.IsTheftBlackoutActive == true)
                 reason = "Wait for the lights to return before saving.";
+            else if (FindAnyObjectByType<MarceClassroomEncounter>()?.BlocksSave == true)
+                reason = "Finish Marce's conversation or departure before saving.";
             else if (_abnormalDirector != null && !_abnormalDirector.IsStableForSaveForDay(
                 PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data.run.currentDay : 1))
                 reason = "Saving is unavailable while an abnormal event is active or resetting.";
@@ -279,6 +283,7 @@ namespace NightShiftJanitor.Save
 
         public void ResetForNewGame()
         {
+            FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(0);
             _progressRecordingSuppressed = true;
             RunSaveData newGameRun = PlayerDataManager.Instance?.Data?.run;
             if (newGameRun?.dailyMissionProgress != null)
@@ -339,6 +344,7 @@ namespace NightShiftJanitor.Save
 
         private bool CaptureWorld(GameplayWorldSaveData data, out string error)
         {
+            data.snatcherPowerOutageCompletedDay = FindAnyObjectByType<SnatcherPowerOutage>()?.CompletedDay ?? 0;
             var cart = FindFirstObjectByType<PushableCart>();
             data.cartCaptured = cart != null;
             if (cart != null) { data.cartPosition = cart.transform.position; data.cartRotation = cart.transform.rotation; }
@@ -496,6 +502,7 @@ namespace NightShiftJanitor.Save
 
         private bool RestoreWorld(GameplayWorldSaveData data, out string error)
         {
+            FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(data.snatcherPowerOutageCompletedDay);
             var cart = FindFirstObjectByType<PushableCart>();
             if (data.cartCaptured && cart != null)
             {
