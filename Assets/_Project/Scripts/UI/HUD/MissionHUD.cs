@@ -77,6 +77,7 @@ namespace NightShiftJanitor.UI
             ApplyThreatStyle(_lightCheckText);
 
             if (_escapeText == null) _escapeText = Instantiate(objectiveTextTemplate, objectivesHolder);
+            StyleObjectiveRow(_escapeText, false, false);
             _escapeText.text = escaped
                 ? NightShiftJanitor.Localization.GameLocalization.Pair(
                     "Đã thoát ra ngoài - hãy trả ca ở sổ giao ca", "You got out - hand in the shift at the notebook")
@@ -96,6 +97,7 @@ namespace NightShiftJanitor.UI
             if (snatcher)
             {
                 if (_luckText == null) _luckText = Instantiate(objectiveTextTemplate, objectivesHolder);
+                StyleObjectiveRow(_luckText, false, false);
                 _luckText.text = NightShiftJanitor.Localization.GameLocalization.Pair("Chúc may mắn...", "Good luck...");
                 _luckText.color = new Color(0.9f, 0.12f, 0.1f, 1f);
                 _luckText.fontStyle = FontStyles.Bold | FontStyles.Italic;
@@ -180,8 +182,9 @@ namespace NightShiftJanitor.UI
                     _lightCheckText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 _lightCheckText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
                     "Kiểm tra đèn (tùy chọn)", "Check the light (optional)");
-                _lightCheckText.color = Color.white;
+                _lightCheckText.color = HudStyle.Text;
                 _lightCheckText.fontStyle = FontStyles.Normal;
+                StyleObjectiveRow(_lightCheckText, true, false);
                 _lightCheckText.transform.SetAsLastSibling();
                 _lightCheckText.gameObject.SetActive(true);
                 ApplyThreatStyle(_lightCheckText);
@@ -198,8 +201,9 @@ namespace NightShiftJanitor.UI
                 if (_missingToolsText == null) _missingToolsText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 _missingToolsText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
                     "Tìm dụng cụ bị mất (kiểm tra các lớp khác)", "Find the missing tools (check the other classrooms)");
-                _missingToolsText.color = Color.white;
+                _missingToolsText.color = HudStyle.Text;
                 _missingToolsText.fontStyle = FontStyles.Normal;
+                StyleObjectiveRow(_missingToolsText, true, false);
                 _missingToolsText.transform.SetAsLastSibling();
                 _missingToolsText.gameObject.SetActive(true);
                 if (_escapeText != null) _escapeText.transform.SetAsLastSibling();
@@ -221,7 +225,110 @@ namespace NightShiftJanitor.UI
                 objectiveTextTemplate.gameObject.SetActive(false);
 
             _titleText = FindTitleText();
+            StylePanel();
             if (_titleText != null) _titleStyle = _titleText.fontStyle;
+        }
+
+        /// <summary>Editor bake entry: applies the task-list layout to the scene objects.</summary>
+        public void ApplyHorrorLayout()
+        {
+            if (_titleText == null) _titleText = FindTitleText();
+            StylePanel();
+        }
+
+        private const float ObjectiveFontSize = 26f;
+        private const float CheckboxSize = 17f;
+        private const float CheckboxIndent = 30f;
+
+        /// <summary>Top-left task list: plain outlined white text, no backing, "NHIỆM VỤ:" header.</summary>
+        private void StylePanel()
+        {
+            if (hudPanel != null && hudPanel.transform is RectTransform panel)
+            {
+                panel.anchorMin = panel.anchorMax = new Vector2(0f, 1f);
+                panel.pivot = new Vector2(0f, 1f);
+                panel.anchoredPosition = new Vector2(45f, -36f);
+                panel.sizeDelta = new Vector2(760f, 420f);
+                if (hudPanel.TryGetComponent(out UnityEngine.UI.Image backing)) backing.enabled = false;
+            }
+
+            if (_titleText != null)
+            {
+                // The header text comes from code (GameLocalization), not the scene's localized string.
+                var localize = _titleText.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>();
+                if (localize != null) localize.enabled = false;
+                RectTransform title = _titleText.rectTransform;
+                title.anchorMin = title.anchorMax = new Vector2(0f, 1f);
+                title.pivot = new Vector2(0f, 1f);
+                title.anchoredPosition = Vector2.zero;
+                title.sizeDelta = new Vector2(700f, 34f);
+                _titleText.alignment = TextAlignmentOptions.TopLeft;
+                _titleText.enableAutoSizing = false;
+                _titleText.fontSize = 21f;
+                _titleText.characterSpacing = 12f;
+                _titleText.fontStyle = FontStyles.Normal;
+                _titleText.color = HudStyle.TextDim;
+                HudStyle.Outline(_titleText);
+                RefreshTitle();
+            }
+
+            if (objectivesHolder is RectTransform holder)
+            {
+                holder.anchorMin = holder.anchorMax = new Vector2(0f, 1f);
+                holder.pivot = new Vector2(0f, 1f);
+                holder.anchoredPosition = new Vector2(0f, -40f);
+                holder.sizeDelta = new Vector2(740f, 360f);
+                if (holder.TryGetComponent(out UnityEngine.UI.VerticalLayoutGroup layout))
+                {
+                    layout.childAlignment = TextAnchor.UpperLeft;
+                    layout.spacing = 4f;
+                }
+            }
+        }
+
+        private void RefreshTitle()
+        {
+            if (_titleText != null)
+                _titleText.text = NightShiftJanitor.Localization.GameLocalization.Pair("NHIỆM VỤ:", "TASKS:");
+        }
+
+        /// <summary>One objective row: checkbox, soft white text, and a continuous red strike once done.</summary>
+        private static void StyleObjectiveRow(TMP_Text text, bool hasCheckbox, bool done)
+        {
+            if (text == null) return;
+            text.enableAutoSizing = false;
+            text.fontSize = ObjectiveFontSize;
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.margin = new Vector4(hasCheckbox ? CheckboxIndent : 0f, 0f, 0f, 0f);
+            HudStyle.Outline(text);
+
+            Transform existing = text.transform.Find("Checkbox");
+            if (!hasCheckbox)
+            {
+                if (existing != null) existing.gameObject.SetActive(false);
+                return;
+            }
+
+            UnityEngine.UI.Image box;
+            if (existing == null)
+            {
+                var go = new GameObject("Checkbox", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                go.transform.SetParent(text.transform, false);
+                box = go.GetComponent<UnityEngine.UI.Image>();
+                box.raycastTarget = false;
+                RectTransform rect = box.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.anchoredPosition = new Vector2(0f, 1f);
+                rect.sizeDelta = new Vector2(CheckboxSize, CheckboxSize);
+            }
+            else
+            {
+                box = existing.GetComponent<UnityEngine.UI.Image>();
+                existing.gameObject.SetActive(true);
+            }
+            box.sprite = HudStyle.Sprite(done ? "check_done" : "check_empty");
         }
 
         private void OnEnable()
@@ -250,6 +357,7 @@ namespace NightShiftJanitor.UI
 
         private void RefreshFromState()
         {
+            RefreshTitle();
             if (missionSystem == null || hudPanel == null) return;
             if (!missionSystem.IsAccepted)
             {
@@ -296,6 +404,8 @@ namespace NightShiftJanitor.UI
                     "Đỗ xe vào ô sáng, rồi trả ca tại sổ giao ca.",
                     "Park the cart in the highlighted bay, then hand in the shift at the notebook.");
                 closeShiftHintText.transform.SetAsLastSibling();
+                StyleObjectiveRow(closeShiftHintText, false, false);
+                closeShiftHintText.color = HudStyle.Text;
                 closeShiftHintText.gameObject.SetActive(_threatStage != ThreatStage.Escaped);
             }
         }
@@ -331,9 +441,12 @@ namespace NightShiftJanitor.UI
                     break;
             }
 
-            objectiveText.text = definition.LocalizedDescription + progress;
-            objectiveText.color = Color.white;
-            objectiveText.fontStyle = state.IsCompleted ? FontStyles.Strikethrough : FontStyles.Normal;
+            string line = definition.LocalizedDescription + progress;
+            objectiveText.text = state.IsCompleted ? $"<s color={HudStyle.StrikeColorHex}>{line}</s>" : line;
+            objectiveText.color = state.IsCompleted
+                ? new Color(HudStyle.Text.r, HudStyle.Text.g, HudStyle.Text.b, 0.7f) : HudStyle.Text;
+            objectiveText.fontStyle = FontStyles.Normal;
+            StyleObjectiveRow(objectiveText, true, state.IsCompleted);
             ApplyThreatStyle(objectiveText);
         }
 

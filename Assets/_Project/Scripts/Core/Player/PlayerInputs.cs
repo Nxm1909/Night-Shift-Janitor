@@ -82,10 +82,16 @@ namespace NightShiftJanitor.Core
 
         private void LateUpdate()
         {
+            Keyboard keyboard = Keyboard.current;
+            // Escape during gameplay that did not open a menu (pause refused during a transition, cutscene, etc.)
+            // would otherwise leave the Editor's freed cursor visible while the player keeps moving and looking.
+            if (!_uiModeRequested && _inputActions != null && _inputActions.Player.enabled &&
+                keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+                _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
+
             if (_relockCursorUntilFrame < 0) return;
             if (_uiModeRequested) { _relockCursorUntilFrame = -1; return; }
 
-            Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.isPressed)
                 _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
 

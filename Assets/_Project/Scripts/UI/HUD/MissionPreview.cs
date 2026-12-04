@@ -26,6 +26,7 @@ namespace NightShiftJanitor.UI
         [Header("Shift Pay")]
         [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
         [SerializeField, Min(0)] private int shiftWage = 150000;
+        public int ShiftWage => shiftWage;
         [Tooltip("Share of the maximum stress removed when a shift is handed in.")]
         [SerializeField, Range(0f, 1f)] private float shiftStressRelief = 0.3f;
 

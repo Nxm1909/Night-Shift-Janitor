@@ -19,6 +19,8 @@ namespace NightShiftJanitor.Gameplay.Items
 
         public bool IsOn { get; private set; }
         public Light BeamLight => flashlight;
+        /// <summary>Beam intensity before close-range dimming.</summary>
+        public float FullBeamIntensity => _fullBeamIntensity;
 
         private Camera _aimCamera;
         private float _fullBeamIntensity;

@@ -94,11 +94,16 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
         if(interactor.TryGetComponent<InventorySystem>(out var inventory))
         {
+            // A flashlight dropped while on comes back lit.
+            DroppedFlashlightLight droppedBeam = GetComponentInParent<DroppedFlashlightLight>();
+            bool wasLit = droppedBeam != null && droppedBeam.IsLit;
+
             //Add vao trong inventory
             bool isAdded = inventory.TryAddItem(itemData, 1);
             
             if (isAdded == true)
             {
+                if (wasLit) inventory.KeepFlashlightLit(itemData);
                 if(objectiveId != ObjectiveId.None && itemData.ItemType != ItemType.Trash)
                 {
                     MissionEvents.ReportProgress(objectiveId, 1);

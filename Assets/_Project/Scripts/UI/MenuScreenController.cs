@@ -36,6 +36,7 @@ namespace NightShiftJanitor.UI
         private GameObject _settingsPanel;
         private GameObject _pausePanel;
         private GameObject _pauseCard;
+        private HorrorPauseView _horrorPause;
         private GameObject _gameOverPanel;
         private string _gameOverHint;
         private GameObject _dialog;
@@ -282,6 +283,10 @@ namespace NightShiftJanitor.UI
             LayoutSettings();
             LayoutMainMenuButtons();
             RefreshLocalizedTexts();
+            _horrorPause = new HorrorPauseView(_pausePanel, _pauseCard, _availability,
+                _pauseResumeButton, FindButton("PauseSettings"), _saveButton, FindButton("PauseReturn"));
+            _horrorPause.Apply();
+            StyleHorrorLoadPanel();
             foreach (var button in _mainPanel.GetComponentsInChildren<Button>(true))
                 MenuButtonMotion.Attach(button, true);
             SelectSettingsPage(_settingsPage);
@@ -351,7 +356,7 @@ namespace NightShiftJanitor.UI
             SetButtonLabel("MainQuit", L("Thoát trò chơi", "Quit Game"));
             MatchMainMenuLabelSizes();
             SetText("LoadGamePanel/Header", L("TẢI TRÒ CHƠI", "LOAD GAME"));
-            SetButtonLabel("LoadSelected", L("Tải bản đã chọn", "Load Selected"));
+            SetButtonLabel("LoadSelected", L("Phát băng đã chọn", "Play Selected Tape"));
             SetButtonLabel("LoadBack", L("Quay lại", "Back"));
             SetText("SettingsPanel/Header", L("CÀI ĐẶT", "SETTINGS"));
             SetButtonLabel("SettingsTabControls", L("Điều khiển", "Controls"));
@@ -782,12 +787,14 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < shown; i++)
             {
                 SaveSlotInfo slot = slots[i];
-                string title = string.Format(L("NGÀY {0}", "DAY {0}"), slot.Day);
-                string detail = string.Format(L("Giờ {0}   •   Lưu lúc {1:dd/MM/yyyy HH:mm}   •   Căng thẳng {2}   •   Tiền {3}", "Shift {0}   •   Saved {1:yyyy-MM-dd HH:mm}   •   Stress {2}   •   Money {3}"), slot.GameTime, slot.SavedAtLocal, slot.Stress, slot.Money);
-                string stateBadge = slot.HasResumeState ? L("GIỮA CA", "MID-SHIFT") : L("ĐẦU NGÀY", "CHECKPOINT");
+                // Cassette label: "NGÀY 03 · 00:13" for a mid-shift save, "NGÀY 01 · ĐẦU CA" for a day checkpoint.
+                string title = string.Format(L("NGÀY {0:00} · {1}", "DAY {0:00} · {1}"), slot.Day,
+                    slot.HasResumeState ? slot.GameTime : L("ĐẦU CA", "SHIFT START"));
+                string detail = string.Format(L("Lưu lúc {0:dd/MM/yyyy HH:mm}", "Saved {0:yyyy-MM-dd HH:mm}"), slot.SavedAtLocal);
+                string stats = string.Format(L("Căng thẳng {0}%", "Stress {0}%"), slot.Stress) + "\n" + HudStyle.Money(slot.Money);
                 string badge = slot.Completed ? L("ĐÃ HOÀN THÀNH", "COMPLETED") :
-                    slot.SourceVersion < PlayerSaveData.CurrentSaveVersion ? L("BẢN LƯU CŨ", "OLDER SAVE") + "  •  " + stateBadge :
-                    (i == 0 ? L("MỚI NHẤT", "LATEST") + "  •  " : string.Empty) + stateBadge;
+                    slot.SourceVersion < PlayerSaveData.CurrentSaveVersion ? L("BẢN LƯU CŨ", "OLDER SAVE") :
+                    i == 0 ? L("MỚI NHẤT", "LATEST") : string.Empty;
                 if (_view == null || _view.SaveSlotTemplate == null)
                 {
                     Debug.LogError("[MenuScreenController] MenuScreenView is missing its SaveSlotCard prefab.");
@@ -803,6 +810,7 @@ namespace NightShiftJanitor.UI
                 cardRect.pivot = new Vector2(.5f, 1);
                 cardRect.anchoredPosition = new Vector2(0, -i * 216f);
                 cardRect.sizeDelta = new Vector2(0, 190);
+                cardView.ApplyTapeStyle(i, stats);
                 cardView.Set(title, badge, detail, !slot.Completed, slot.SaveId == _selectedSaveId);
                 Button card = cardView.Button;
                 BindButton(card, () =>
@@ -1300,7 +1308,57 @@ namespace NightShiftJanitor.UI
         private void Resume()
         {
             SetPanels(null);
+            _horrorPause?.RestoreGameplayHud();
             _bootstrapper?.ResumeGameplay();
+        }
+
+        /// <summary>Load screen: title top-left, cassette shelf, "QUAY LẠI" bottom-left, "PHÁT BĂNG ĐÃ CHỌN" bottom-right.</summary>
+        private void StyleHorrorLoadPanel()
+        {
+            if (_loadPanel == null) return;
+            Transform panel = _loadPanel.transform;
+            Text header = panel.Find("Header")?.GetComponent<Text>();
+            if (header != null)
+            {
+                HorrorScreens.Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(96f, -60f), new Vector2(1200f, 90f));
+                header.alignment = TextAnchor.MiddleLeft;
+                header.fontSize = 64;
+                header.color = HudStyle.Text;
+            }
+            if (panel.Find("SlotsContainer") is RectTransform shelf)
+            {
+                shelf.anchorMin = new Vector2(0.07f, 0.2f);
+                shelf.anchorMax = new Vector2(0.95f, 0.83f);
+                shelf.offsetMin = shelf.offsetMax = Vector2.zero;
+            }
+            StyleLoadButton(_loadBackButton, new Vector2(0.05f, 0.05f), new Vector2(0.30f, 0.12f), TextAnchor.MiddleLeft, false);
+            StyleLoadButton(_loadButton, new Vector2(0.62f, 0.05f), new Vector2(0.95f, 0.12f), TextAnchor.MiddleRight, true);
+        }
+
+        private static void StyleLoadButton(Button button, Vector2 min, Vector2 max, TextAnchor anchor, bool underline)
+        {
+            if (button == null) return;
+            var rect = (RectTransform)button.transform;
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            Text label = button.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+                label.alignment = anchor;
+                label.fontSize = 34;
+            }
+            HorrorMenuCursor.Attach(button, 26f, anchor == TextAnchor.MiddleRight);
+            if (!underline) return;
+            Image rule = HorrorScreens.Sprite(button.transform, "RedUnderline", "check_done");
+            rule.sprite = null;
+            rule.preserveAspect = false;
+            rule.color = HudStyle.Blood;
+            float width = label != null ? label.preferredWidth : 460f;
+            HorrorScreens.Place(rule.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 4f), new Vector2(width, 3f));
         }
 
         private void ShowPause()
@@ -1308,6 +1366,7 @@ namespace NightShiftJanitor.UI
             SelectSettingsPage(SettingsPage.None);
             if (_titleBackground != null) _titleBackground.SetActive(false);
             SetPanels(_pausePanel);
+            _horrorPause?.Refresh();
             string reason = string.Empty;
             bool canSave = _bootstrapper != null && _bootstrapper.CanSaveCurrent(out reason);
             if (_saveButton != null) _saveButton.interactable = canSave;

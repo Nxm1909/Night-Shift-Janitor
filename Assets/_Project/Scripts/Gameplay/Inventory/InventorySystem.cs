@@ -184,6 +184,23 @@ namespace NightShiftJanitor.Gameplay.Inventory
         public bool TryAddItem(ItemDataSO itemData, int amount = 1) =>
             TryAddItem(itemData, amount, out _);
 
+        private ItemDataSO _litWhenNextHeld;
+
+        /// <summary>The next time this item is taken in hand, its flashlight starts switched on.</summary>
+        public void KeepFlashlightLit(ItemDataSO item)
+        {
+            _litWhenNextHeld = item;
+            if (item != null && ActiveItemOnHand == item) RelightHeldFlashlight();
+        }
+
+        private void RelightHeldFlashlight()
+        {
+            if (_litWhenNextHeld == null || ActiveItemOnHand != _litWhenNextHeld || activeItemOnHand == null) return;
+            FlashlightHeldVisual held = activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true);
+            if (held != null) held.SetLit(true);
+            _litWhenNextHeld = null;
+        }
+
         public bool TryAddItemToHand(ItemDataSO itemData)
         {
             if (!TryAddItem(itemData, 1, out int slotIndex)) return false;
@@ -271,6 +288,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 foreach (Renderer renderer in activeItemOnHand.GetComponentsInChildren<Renderer>(true))
                     renderer.renderingLayerMask |= 1u << 2;
                 ActiveItemOnHand = slots[activeSlotIndex].itemData;
+                RelightHeldFlashlight();
             }
 
             return;
@@ -335,6 +353,10 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Kiểm tra item có drop được hay không
             if (slot.itemData.IsDropable == false) return false;
 
+            // A lit flashlight in hand keeps shining after it is dropped.
+            FlashlightHeldVisual heldBeam = slotIndex == activeSlotIndex && activeItemOnHand != null
+                ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
+
             //Instantiate model truoc mat player
             if (slot.itemData.WorldPrefab != null)
             {
@@ -343,6 +365,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 WorldItemPickup pickup = spawned.GetComponentInChildren<WorldItemPickup>(true);
                 if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
                 else Debug.LogWarning($"Dropped item prefab '{spawned.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawned);
+                DroppedFlashlightLight.Attach(spawned, heldBeam);
             }
 
             return RemoveItem(slotIndex, amount);
