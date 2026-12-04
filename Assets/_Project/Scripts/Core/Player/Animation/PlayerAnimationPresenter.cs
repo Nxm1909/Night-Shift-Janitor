@@ -1,6 +1,5 @@
 using System;
 using NightShiftJanitor.Core.Interfaces;
-using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Inventory;
 using UnityEngine;
 
@@ -25,8 +24,6 @@ namespace NightShiftJanitor.Core.Animation
 
         [Header("Fallback Action Durations")]
         [SerializeField, Min(0.1f)] private float equipBroomDuration = 0.6f;
-        [SerializeField, Min(0.1f)] private float pickUpDuration = 1.47f;
-        [SerializeField, Min(0.1f)] private float pushDoorDuration = 1.07f;
 
         [Header("Floor Pickup Detection")]
         [SerializeField, Min(0.05f)] private float maxFloorPickupHeight = 0.45f;
@@ -35,20 +32,25 @@ namespace NightShiftJanitor.Core.Animation
         [SerializeField, Range(0f, 2f)] private float armSwayAmount = 1f;
         [SerializeField, Min(0.01f)] private float armAimFollowTime = 0.11f;
 
-        private CharacterController _characterController;
-        private PlayerLook _playerLook;
-        private Transform _rightUpperArm;
-        private Quaternion _followViewRotation;
-        private bool _hasFollowViewRotation;
+        [Header("Cleaning Tool Hand Alignment")]
+        [SerializeField] private bool alignCleaningToolBetweenHands = true;
+        [SerializeField] private Vector3 sweepToolEulerOffset = new Vector3(0f, 90f, 0f);
+        [SerializeField] private Vector3 mopToolEulerOffset = Vector3.zero;
 
         private static readonly int SpeedHash = Animator.StringToHash("Speed");
         private static readonly int IsHoldingToolHash = Animator.StringToHash("IsHoldingTool");
         private static readonly int SweepHash = Animator.StringToHash("Sweep");
         private static readonly int MopHash = Animator.StringToHash("Mop");
         private static readonly int EquipBroomHash = Animator.StringToHash("EquipBroom");
-        private static readonly int PickUpHash = Animator.StringToHash("PickUp");
-        private static readonly int PushDoor1HandLHash = Animator.StringToHash("PushDoor1HandL");
-        private static readonly int PushDoor2HandHash = Animator.StringToHash("PushDoor2Hand");
+
+        private CharacterController _characterController;
+        private PlayerLook _playerLook;
+        private Transform _rightUpperArm;
+        private Transform _leftHandSocket;
+        private Transform _rightHandSocket;
+        private Quaternion _followViewRotation;
+        private bool _hasFollowViewRotation;
+        private bool _wasAligningCleaningTool;
 
         private PlayerAnimStateMachine _stateMachine;
         private EmptyHandAnimState _emptyHandState;
@@ -56,13 +58,6 @@ namespace NightShiftJanitor.Core.Animation
         private CleaningAnimState _sweepState;
         private CleaningAnimState _mopState;
         private TimedActionAnimState _equipBroomState;
-        private TimedActionAnimState _pickUpState;
-        private TimedActionAnimState _pushDoor1HandLState;
-        private TimedActionAnimState _pushDoor2HandState;
-
-        private float _pickUpClipLength;
-        private float _pushDoor1HandClipLength;
-        private float _pushDoor2HandClipLength;
 
         private void Awake()
         {
@@ -72,20 +67,24 @@ namespace NightShiftJanitor.Core.Animation
             inventory ??= GetComponent<InventorySystem>();
             _characterController = GetComponent<CharacterController>();
             _playerLook = GetComponent<PlayerLook>();
+
             if (animator != null && animator.isHuman)
+            {
                 _rightUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                _leftHandSocket = FindChildByName(animator.transform, "Socket_Hand_L")
+                                  ?? animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                _rightHandSocket = FindChildByName(animator.transform, "Socket_Hand_R")
+                                   ?? animator.GetBoneTransform(HumanBodyBones.RightHand);
+            }
 
             ResolveClipLengths();
 
             _stateMachine = new PlayerAnimStateMachine();
             _emptyHandState = new EmptyHandAnimState(this);
             _holdToolState = new HoldToolAnimState(this);
-            _sweepState = new CleaningAnimState(this, SweepHash);
-            _mopState = new CleaningAnimState(this, MopHash);
+            _sweepState = new CleaningAnimState(this, SweepHash, "Sweep");
+            _mopState = new CleaningAnimState(this, MopHash, "Mop");
             _equipBroomState = new TimedActionAnimState(this, EquipBroomHash, equipBroomDuration);
-            _pickUpState = new TimedActionAnimState(this, PickUpHash, _pickUpClipLength);
-            _pushDoor1HandLState = new TimedActionAnimState(this, PushDoor1HandLHash, _pushDoor1HandClipLength);
-            _pushDoor2HandState = new TimedActionAnimState(this, PushDoor2HandHash, _pushDoor2HandClipLength);
 
             _stateMachine.Initialize(HasEquippedItem() ? _holdToolState : _emptyHandState);
         }
@@ -128,6 +127,7 @@ namespace NightShiftJanitor.Core.Animation
         private void LateUpdate()
         {
             ApplyRightArmSway();
+            AlignCleaningToolInHands();
         }
 
         private void ApplyRightArmSway()
@@ -162,6 +162,42 @@ namespace NightShiftJanitor.Core.Animation
             _rightUpperArm.rotation = sway * _rightUpperArm.rotation;
         }
 
+        private void AlignCleaningToolInHands()
+        {
+            GameObject heldVisual = inventory != null ? inventory.ActiveHeldVisual : null;
+            bool isSweeping = ReferenceEquals(_stateMachine.CurrentState, _sweepState);
+            bool isMopping = ReferenceEquals(_stateMachine.CurrentState, _mopState);
+            bool isCleaning = alignCleaningToolBetweenHands && (isSweeping || isMopping);
+
+            if (!isCleaning || heldVisual == null || _leftHandSocket == null || _rightHandSocket == null)
+            {
+                if (_wasAligningCleaningTool && heldVisual != null)
+                {
+                    heldVisual.transform.localPosition = Vector3.zero;
+                    heldVisual.transform.localRotation = Quaternion.identity;
+                }
+                _wasAligningCleaningTool = false;
+                return;
+            }
+
+            Vector3 leftPos = _leftHandSocket.position;
+            Vector3 rightPos = _rightHandSocket.position;
+            Vector3 gripDir = leftPos.y >= rightPos.y ? (leftPos - rightPos) : (rightPos - leftPos);
+            if (gripDir.sqrMagnitude < 0.0001f) return;
+
+            Vector3 handleUp = gripDir.normalized;
+            Vector3 forward = Vector3.ProjectOnPlane(transform.forward, handleUp);
+            if (forward.sqrMagnitude < 0.0001f)
+                forward = Vector3.ProjectOnPlane(transform.right, handleUp);
+
+            Quaternion baseRot = Quaternion.LookRotation(forward.normalized, handleUp);
+            Vector3 eulerOffset = isSweeping ? sweepToolEulerOffset : mopToolEulerOffset;
+
+            heldVisual.transform.position = Vector3.Lerp(rightPos, leftPos, 0.5f);
+            heldVisual.transform.rotation = baseRot * Quaternion.Euler(eulerOffset);
+            _wasAligningCleaningTool = true;
+        }
+
         public void SetHoldingTool(bool holding)
         {
             if (animator != null) animator.SetBool(IsHoldingToolHash, holding);
@@ -182,15 +218,21 @@ namespace NightShiftJanitor.Core.Animation
             if (animator != null) animator.ResetTrigger(paramHash);
         }
 
+        public void CrossFadeBaseToLocomotion()
+        {
+            if (animator != null) animator.CrossFade("Locomotion", 0.1f, 0);
+        }
+
+        public void CrossFadeUpperBody(string stateName, float duration = 0.1f)
+        {
+            if (animator != null && animator.layerCount > 1)
+                animator.CrossFade(stateName, duration, 1);
+        }
+
         public void CrossFadeDefaultLayers()
         {
-            if (animator == null) return;
-            animator.CrossFade("Locomotion", 0.1f, 0);
-            if (animator.layerCount > 1)
-            {
-                string upperTarget = HasEquippedItem() ? "HoldTool" : "Empty";
-                animator.CrossFade(upperTarget, 0.1f, 1);
-            }
+            CrossFadeBaseToLocomotion();
+            CrossFadeUpperBody(HasEquippedItem() ? "HoldTool" : "Empty", 0.1f);
         }
 
         public void ReturnToDefaultHandState()
@@ -200,29 +242,19 @@ namespace NightShiftJanitor.Core.Animation
 
         private void ResolveClipLengths()
         {
-            _pickUpClipLength = pickUpDuration;
-            _pushDoor1HandClipLength = pushDoorDuration;
-            _pushDoor2HandClipLength = pushDoorDuration;
-
             if (animator == null || animator.runtimeAnimatorController == null) return;
 
             foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
             {
                 if (clip == null) continue;
-                if (clip.name.IndexOf("PickUp", StringComparison.OrdinalIgnoreCase) >= 0)
-                    _pickUpClipLength = clip.length;
-                else if (clip.name.IndexOf("PushDoor_1HandL", StringComparison.OrdinalIgnoreCase) >= 0)
-                    _pushDoor1HandClipLength = clip.length;
-                else if (clip.name.IndexOf("PushDoor_2Hand", StringComparison.OrdinalIgnoreCase) >= 0)
-                    _pushDoor2HandClipLength = clip.length;
-                else if (clip.name.IndexOf("EquipBroom", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (clip.name.IndexOf("EquipBroom", StringComparison.OrdinalIgnoreCase) >= 0)
                     equipBroomDuration = clip.length;
             }
         }
 
         private float? GetHoldDurationOverride(IInteractable interactable)
         {
-            if (interactable is WorldItemPickup || interactable is DoorHandleInteractable)
+            if (interactable is WorldItemPickup)
                 return 0f;
 
             return null;
@@ -270,6 +302,7 @@ namespace NightShiftJanitor.Core.Animation
                 SetHoldingTool(true);
                 _equipBroomState.SetDuration(equipBroomDuration);
                 _stateMachine.ChangeState(_equipBroomState);
+                CrossFadeUpperBody("EquipBroom", 0.08f);
                 return;
             }
 
@@ -302,16 +335,18 @@ namespace NightShiftJanitor.Core.Animation
         {
             if (interactable is WorldItemPickup pickup && ShouldUseFloorPickupAnim(pickup))
             {
-                _pickUpState.SetDuration(_pickUpClipLength);
-                _stateMachine.ChangeState(_pickUpState);
+                // Play PickUp directly on Base Layer without a sticky trigger and without cancelling UpperBody EquipBroom.
+                if (animator != null) animator.CrossFade("PickUp", 0.08f, 0);
             }
-            else if (interactable is DoorHandleInteractable)
+        }
+
+        private static Transform FindChildByName(Transform root, string targetName)
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
             {
-                bool hasItem = HasEquippedItem();
-                TimedActionAnimState doorState = hasItem ? _pushDoor1HandLState : _pushDoor2HandState;
-                doorState.SetDuration(hasItem ? _pushDoor1HandClipLength : _pushDoor2HandClipLength);
-                _stateMachine.ChangeState(doorState);
+                if (child.name == targetName) return child;
             }
+            return null;
         }
     }
 }

@@ -39,13 +39,21 @@ namespace NightShiftJanitor.Core.Animation
     public sealed class CleaningAnimState : PlayerAnimStateBase
     {
         private readonly int _boolHash;
+        private readonly string _stateName;
 
-        public CleaningAnimState(PlayerAnimationPresenter presenter, int boolHash) : base(presenter)
+        public CleaningAnimState(PlayerAnimationPresenter presenter, int boolHash, string stateName) : base(presenter)
         {
             _boolHash = boolHash;
+            _stateName = stateName;
         }
 
-        public override void Enter() => Presenter.SetBool(_boolHash, true);
+        public override void Enter()
+        {
+            Presenter.SetBool(_boolHash, true);
+            Presenter.CrossFadeBaseToLocomotion();
+            Presenter.CrossFadeUpperBody(_stateName, 0.1f);
+        }
+
         public override void Exit() => Presenter.SetBool(_boolHash, false);
     }
 
