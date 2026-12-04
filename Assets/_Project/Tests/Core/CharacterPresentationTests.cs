@@ -64,13 +64,17 @@ namespace NightShiftJanitor.Tests
                 if(ui.IsOpen)ui.CloseForCancel();
             NightShiftJanitor.UI.PlayerDialogueUI.Current?.Clear();
         }
-        [TestCase("3fee574a14fbcb942a22e567c508e00e", "Assets/_Project/Prefabs/Characters/billy-rig/source/BillyRig.fbx")]
-        [TestCase("8e155e3f8b3a2914fbb2196d4e52af38", "Assets/_Project/Prefabs/Characters/billy-rig/source/Billy.mat")]
-        [TestCase("ec3a5bdcb19047e47875bbfba15e6b9a", "Assets/_Project/Prefabs/Characters/lowpoly-character/source/lowpoly_char.fbx")]
-        public void LegacyPrototypeGuidStillResolvesToTheOriginalAsset(string guid,string path)
+        [Test] public void RetiredCharactersAreNotDependenciesOfCurrentOrPrototypeScenes()
         {
-            Assert.That(UnityEditor.AssetDatabase.GUIDToAssetPath(guid),Is.EqualTo(path));
-            Assert.That(UnityEditor.AssetDatabase.LoadMainAssetAtPath(path),Is.Not.Null);
+            string[] retired={"Assets/_Project/Prefabs/Characters/billy-rig","Assets/_Project/Prefabs/Characters/lowpoly-character"};
+            foreach(string folder in retired)Assert.That(UnityEditor.AssetDatabase.IsValidFolder(folder),Is.False,folder);
+            foreach(string scene in new[]{"Assets/Scenes/MainScene.unity","Assets/Scenes/Prototypes/SampleScene.unity"})
+                foreach(string dependency in UnityEditor.AssetDatabase.GetDependencies(scene,true))
+                    foreach(string folder in retired)
+                        Assert.That(dependency.StartsWith(folder+"/",System.StringComparison.Ordinal),Is.False,dependency);
+            string prototype=System.IO.File.ReadAllText("Assets/Scenes/Prototypes/SampleScene.unity");
+            foreach(string guid in new[]{"3fee574a14fbcb942a22e567c508e00e","8e155e3f8b3a2914fbb2196d4e52af38","ec3a5bdcb19047e47875bbfba15e6b9a"})
+                StringAssert.DoesNotContain(guid,prototype);
         }
         [Test] public void PrototypeSceneHasNoMissingPrefabAssets()
         {
