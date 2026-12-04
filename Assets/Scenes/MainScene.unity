@@ -6241,6 +6241,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 89866315}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 89866316}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &89866313 stripped
 Transform:
@@ -6267,6 +6270,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &89866316
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 89866314}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/16:Can_1_Crushed
+    (9)
 --- !u!1001 &90360883
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7977,6 +7994,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 118672319}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 118672320}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &118672317 stripped
 Transform:
@@ -8003,6 +8023,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &118672320
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 118672318}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/18:Can_1_Crushed
+    (11)
 --- !u!114 &119984951
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8749,6 +8783,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4325918284740734379, guid: d73497f6e9ace4c4cb180b45991f1b54, type: 3}
       insertIndex: -1
       addedObject: {fileID: 129085724}
+    - targetCorrespondingSourceObject: {fileID: 4325918284740734379, guid: d73497f6e9ace4c4cb180b45991f1b54, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 129085725}
   m_SourcePrefab: {fileID: 100100000, guid: d73497f6e9ace4c4cb180b45991f1b54, type: 3}
 --- !u!4 &129085722 stripped
 Transform:
@@ -8775,6 +8812,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &129085725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 129085723}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/1:Can_2_Crushed
+    (1)
 --- !u!1 &129429372
 GameObject:
   m_ObjectHideFlags: 0
@@ -9742,6 +9793,7 @@ GameObject:
   - component: {fileID: 157187537}
   - component: {fileID: 157187534}
   - component: {fileID: 157187536}
+  - component: {fileID: 157187539}
   m_Layer: 0
   m_Name: ClockFalling-Event
   m_TagString: Untagged
@@ -9969,6 +10021,19 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000012, type: 2}
   debugTrace: 0
+--- !u!114 &157187539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 157187533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /1:ClockFalling-Event
 --- !u!1 &160005179
 GameObject:
   m_ObjectHideFlags: 0
@@ -10462,6 +10527,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 170117708}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 170117709}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &170117706 stripped
 Transform:
@@ -10488,6 +10556,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &170117709
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 170117707}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/13:Can_1_Crushed
+    (4)
 --- !u!1 &173671529
 GameObject:
   m_ObjectHideFlags: 0
@@ -21651,8 +21733,8 @@ MonoBehaviour:
   stressEffects: {fileID: 3100000104}
   scareBlur: {fileID: 35779179}
   hunt: {fileID: 2077709690}
-  scareInterval: {x: 30, y: 65}
-  warningSeconds: 10
+  scareInterval: {x: 20, y: 30}
+  warningSeconds: 8
   stunSeconds: 3
   huntHideSeconds: 20
   scareFramingScale: 1.2
@@ -21811,13 +21893,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 216054811}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 69.69351, y: 1.0780066, z: 46.289425}
+  m_LocalScale: {x: 0.6666662, y: 0.6666667, z: 0.6666662}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 323815511}
-  m_Father: {fileID: 1434709385}
+  m_Father: {fileID: 1516688369}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &220758425
 MonoBehaviour:
@@ -22165,6 +22247,7 @@ GameObject:
   m_Component:
   - component: {fileID: 243473088}
   - component: {fileID: 243473089}
+  - component: {fileID: 243473090}
   m_Layer: 6
   m_Name: Middle_A Switch
   m_TagString: Untagged
@@ -22230,6 +22313,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &243473090
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 243473087}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/7:Middle_A/1:Middle_A Switch
 --- !u!1 &248184123
 GameObject:
   m_ObjectHideFlags: 0
@@ -25113,6 +25210,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 317973796}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 317973797}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &317973794 stripped
 Transform:
@@ -25139,6 +25239,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &317973797
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 317973795}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/11:Can_1_Crushed
+    (2)
 --- !u!1001 &321586041
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -25234,6 +25348,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
       insertIndex: -1
       addedObject: {fileID: 321586044}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 321586045}
   m_SourcePrefab: {fileID: 100100000, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
 --- !u!4 &321586042 stripped
 Transform:
@@ -25290,6 +25407,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &321586045
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 321586043}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/13:Lower_Cross Switch
 --- !u!1 &321873247
 GameObject:
   m_ObjectHideFlags: 0
@@ -33123,6 +33254,7 @@ GameObject:
   m_Component:
   - component: {fileID: 472306624}
   - component: {fileID: 472306625}
+  - component: {fileID: 472306626}
   m_Layer: 6
   m_Name: Bottom_A Switch
   m_TagString: Untagged
@@ -33188,6 +33320,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &472306626
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 472306623}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/3:Bottom_A/1:Bottom_A Switch
 --- !u!1 &475361866
 GameObject:
   m_ObjectHideFlags: 0
@@ -34753,13 +34899,35 @@ PrefabInstance:
     - {fileID: 6501337995581389509, guid: 794bca637b0e4fb4585603388863c810, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 522162069}
   m_SourcePrefab: {fileID: 100100000, guid: 794bca637b0e4fb4585603388863c810, type: 3}
 --- !u!4 &522162067 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2375283572918049013, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   m_PrefabInstance: {fileID: 522162066}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &522162068 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  m_PrefabInstance: {fileID: 522162066}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &522162069
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 522162068}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/0:Shop/0:shopping_stall/11:display_items/0:Python
+    A-Z (4)
 --- !u!1 &522343790
 GameObject:
   m_ObjectHideFlags: 0
@@ -34809,7 +34977,6 @@ Transform:
   - {fileID: 1778399439}
   - {fileID: 460049839}
   - {fileID: 1653125478}
-  - {fileID: 1183480291}
   m_Father: {fileID: 213791247}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &524811686
@@ -35272,15 +35439,15 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 531110027}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -57.99817, y: -0.00001001358, z: -86.56952}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 127.4065, y: 1.078, z: 7.6239896}
+  m_LocalScale: {x: 0.6666662, y: 0.6666667, z: 0.6666662}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1682894943}
   - {fileID: 1416007621}
   - {fileID: 890612557}
-  m_Father: {fileID: 1434709385}
+  m_Father: {fileID: 774391128}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &531110029
 MonoBehaviour:
@@ -36238,6 +36405,7 @@ GameObject:
   - component: {fileID: 543639822}
   - component: {fileID: 543639820}
   - component: {fileID: 543639821}
+  - component: {fileID: 543639824}
   m_Layer: 0
   m_Name: LightFlicker-Event
   m_TagString: Untagged
@@ -36447,6 +36615,19 @@ Transform:
   - {fileID: 622369794}
   m_Father: {fileID: 1345436554}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &543639824
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 543639819}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /0:LightFlicker-Event
 --- !u!1 &545665585
 GameObject:
   m_ObjectHideFlags: 0
@@ -39007,6 +39188,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1158811975192305643, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
       insertIndex: -1
       addedObject: {fileID: 599773785}
+    - targetCorrespondingSourceObject: {fileID: 1158811975192305643, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 599773786}
   m_SourcePrefab: {fileID: 100100000, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
 --- !u!4 &599773783 stripped
 Transform:
@@ -39033,6 +39217,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &599773786
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 599773784}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/9:Can_3
+    (3)
 --- !u!114 &602705893
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -40741,6 +40939,7 @@ GameObject:
   - component: {fileID: 649741472}
   - component: {fileID: 649741469}
   - component: {fileID: 649741471}
+  - component: {fileID: 649741474}
   m_Layer: 0
   m_Name: FleetingEntity-Event
   m_TagString: Untagged
@@ -40980,6 +41179,19 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000015, type: 2}
   debugTrace: 0
+--- !u!114 &649741474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 649741468}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /6:FleetingEntity-Event
 --- !u!1 &650743797
 GameObject:
   m_ObjectHideFlags: 0
@@ -41681,7 +41893,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0870bc5ab1a763b4eae3d904cb775dd7, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::GuidanceTarget
   role: 5
   objective: 0
@@ -41696,13 +41908,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 23386af0cdce403089a5692a92aff49d, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Gameplay.ElectricalCabinetRepair
   outage: {fileID: 1183480293}
   interactionSurface: {fileID: 672738539}
-  repairSeconds: 20
-  maximumRepairDistance: 4
+  repairSeconds: 15
+  maximumRepairDistance: 6
   maximumYaw: 60
+  standingDistance: 2
 --- !u!1001 &673277261
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -41948,6 +42161,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
       insertIndex: -1
       addedObject: {fileID: 679190805}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 679190806}
   m_SourcePrefab: {fileID: 100100000, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
 --- !u!4 &679190803 stripped
 Transform:
@@ -41996,6 +42212,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &679190806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 679190804}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/0:East_Lower/1:East_Lower Switch
 --- !u!1 &680222079
 GameObject:
   m_ObjectHideFlags: 0
@@ -42340,6 +42570,7 @@ GameObject:
   - component: {fileID: 682979255}
   - component: {fileID: 682979257}
   - component: {fileID: 682979256}
+  - component: {fileID: 682979258}
   m_Layer: 0
   m_Name: Start_Shift_component
   m_TagString: shiftStarter
@@ -42396,6 +42627,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.725, y: 0.11277771, z: 2.4451435}
   m_Center: {x: 0.12184334, y: -0.20937347, z: 0.72257143}
+--- !u!114 &682979258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 682979254}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/24:Elevator (1)/5:Start_Shift_component
 --- !u!114 &683822351
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -42799,6 +43043,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
       insertIndex: -1
       addedObject: {fileID: 697261201}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 697261202}
   m_SourcePrefab: {fileID: 100100000, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
 --- !u!4 &697261199 stripped
 Transform:
@@ -42859,6 +43106,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &697261202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 697261200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/16:West_High Switch
 --- !u!1 &697477571
 GameObject:
   m_ObjectHideFlags: 0
@@ -42949,6 +43210,7 @@ GameObject:
   m_Component:
   - component: {fileID: 700505849}
   - component: {fileID: 700505850}
+  - component: {fileID: 700505851}
   m_Layer: 6
   m_Name: East_Upper Switch
   m_TagString: Untagged
@@ -43006,6 +43268,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &700505851
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 700505848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/2:East_Upper/1:East_Upper Switch
 --- !u!1 &702857071
 GameObject:
   m_ObjectHideFlags: 0
@@ -46016,6 +46292,38 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 773961216}
   m_Mesh: {fileID: 8201012963441618298, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+--- !u!1 &774391127
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 774391128}
+  m_Layer: 0
+  m_Name: Marce
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &774391128
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 774391127}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 531110028}
+  m_Father: {fileID: 1924710602}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &774928927
 GameObject:
   m_ObjectHideFlags: 0
@@ -48935,6 +49243,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3239541262275369910, guid: 6b3ebe7fdcd3ba34082720cdf1ea1ffa, type: 3}
       insertIndex: -1
       addedObject: {fileID: 832674764}
+    - targetCorrespondingSourceObject: {fileID: 3239541262275369910, guid: 6b3ebe7fdcd3ba34082720cdf1ea1ffa, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 832674765}
   m_SourcePrefab: {fileID: 100100000, guid: 6b3ebe7fdcd3ba34082720cdf1ea1ffa, type: 3}
 --- !u!4 &832674762 stripped
 Transform:
@@ -48961,6 +49272,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &832674765
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 832674763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/6:Can_4_Crushed
+    (1)
 --- !u!1 &833718610
 GameObject:
   m_ObjectHideFlags: 0
@@ -49134,6 +49459,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 836351375}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 836351376}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &836351373 stripped
 Transform:
@@ -49160,6 +49488,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &836351376
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 836351374}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/17:Can_1_Crushed
+    (10)
 --- !u!1 &836355862
 GameObject:
   m_ObjectHideFlags: 0
@@ -51326,7 +51668,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 887384920}
   m_SourcePrefab: {fileID: 100100000, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
 --- !u!4 &887384917 stripped
 Transform:
@@ -51344,6 +51689,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WorldItemPickup
+--- !u!1 &887384919 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
+  m_PrefabInstance: {fileID: 887384916}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &887384920
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 887384919}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/14:TestObjects/1:Flash Light_World
 --- !u!1 &890612556
 GameObject:
   m_ObjectHideFlags: 0
@@ -51496,7 +51859,7 @@ GameObject:
   - component: {fileID: 900148941}
   - component: {fileID: 900148940}
   m_Layer: 0
-  m_Name: WeepingAngelTest
+  m_Name: Controller
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -51549,14 +51912,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 900148939}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -41.616817, y: -1.8720002, z: 394.6439}
+  m_LocalScale: {x: 0.6666662, y: 0.6666667, z: 0.6666662}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1220373689}
   - {fileID: 842567929}
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1508943775}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &900649357
 GameObject:
@@ -53206,6 +53569,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 937047913}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 937047914}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &937047911 stripped
 Transform:
@@ -53232,6 +53598,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &937047914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 937047912}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/10:Can_1_Crushed
+    (1)
 --- !u!1 &942546431
 GameObject:
   m_ObjectHideFlags: 0
@@ -53715,13 +54095,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 948684457}
   m_SourcePrefab: {fileID: 100100000, guid: 794bca637b0e4fb4585603388863c810, type: 3}
 --- !u!4 &948684455 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2375283572918049013, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   m_PrefabInstance: {fileID: 948684454}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &948684456 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  m_PrefabInstance: {fileID: 948684454}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &948684457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 948684456}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/14:TestObjects/4:Python A-Z
 --- !u!1 &948993306
 GameObject:
   m_ObjectHideFlags: 0
@@ -53835,6 +54236,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8611496347863078333, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
       insertIndex: -1
       addedObject: {fileID: 950717369}
+    - targetCorrespondingSourceObject: {fileID: 8611496347863078333, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 950717370}
   m_SourcePrefab: {fileID: 100100000, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
 --- !u!4 &950717367 stripped
 Transform:
@@ -53861,6 +54265,20 @@ MonoBehaviour:
   role: 5
   objective: 4
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &950717370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 950717368}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/4:Litter_1
+    (2)
 --- !u!1 &951466624
 GameObject:
   m_ObjectHideFlags: 0
@@ -55685,6 +56103,7 @@ GameObject:
   - component: {fileID: 996656048}
   - component: {fileID: 996656046}
   - component: {fileID: 996656047}
+  - component: {fileID: 996656051}
   m_Layer: 0
   m_Name: MovingTable-Event
   m_TagString: Untagged
@@ -56008,6 +56427,19 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000013, type: 2}
   debugTrace: 0
+--- !u!114 &996656051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 996656045}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /2:MovingTable-Event
 --- !u!1 &998754424
 GameObject:
   m_ObjectHideFlags: 0
@@ -58182,13 +58614,35 @@ PrefabInstance:
     - {fileID: 6501337995581389509, guid: 794bca637b0e4fb4585603388863c810, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1037188535}
   m_SourcePrefab: {fileID: 100100000, guid: 794bca637b0e4fb4585603388863c810, type: 3}
 --- !u!4 &1037188533 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2375283572918049013, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   m_PrefabInstance: {fileID: 1037188532}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1037188534 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  m_PrefabInstance: {fileID: 1037188532}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1037188535
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1037188534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/0:Shop/0:shopping_stall/11:display_items/3:Python
+    A-Z (3)
 --- !u!1 &1037527309
 GameObject:
   m_ObjectHideFlags: 0
@@ -59748,6 +60202,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1075005121}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1075005122}
   m_SourcePrefab: {fileID: 100100000, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
 --- !u!4 &1075005119 stripped
 Transform:
@@ -59824,6 +60281,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1075005122
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1075005120}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/12:Gallery Switch
 --- !u!1 &1075854709
 GameObject:
   m_ObjectHideFlags: 0
@@ -59963,6 +60434,7 @@ GameObject:
   - component: {fileID: 1083048675}
   - component: {fileID: 1083048677}
   - component: {fileID: 1083048676}
+  - component: {fileID: 1083048678}
   m_Layer: 0
   m_Name: Elevator_teleporter3
   m_TagString: Untagged
@@ -60027,6 +60499,20 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 4.04, y: 3.82, z: 3.94}
   m_Center: {x: 0, y: -0.055, z: 1.955}
+--- !u!114 &1083048678
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1083048674}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/16:Elevator
+    (7)/5:Elevator_teleporter3
 --- !u!1 &1086147949
 GameObject:
   m_ObjectHideFlags: 0
@@ -61501,6 +61987,7 @@ GameObject:
   - component: {fileID: 1122860197}
   - component: {fileID: 1122860198}
   - component: {fileID: 1122860196}
+  - component: {fileID: 1122860199}
   m_Layer: 0
   m_Name: elevator_teleporter2
   m_TagString: Untagged
@@ -61565,6 +62052,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.7096777, y: 3.718156, z: 3.8166661}
   m_Center: {x: -1.2678783, y: 0.010013223, z: 1.9323334}
+--- !u!114 &1122860199
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1122860195}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/24:Elevator (1)/6:elevator_teleporter2
 --- !u!1 &1126702139
 GameObject:
   m_ObjectHideFlags: 0
@@ -61970,13 +62470,35 @@ PrefabInstance:
     - {fileID: 6501337995581389509, guid: 794bca637b0e4fb4585603388863c810, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1138859971}
   m_SourcePrefab: {fileID: 100100000, guid: 794bca637b0e4fb4585603388863c810, type: 3}
 --- !u!4 &1138859969 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2375283572918049013, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   m_PrefabInstance: {fileID: 1138859968}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1138859970 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  m_PrefabInstance: {fileID: 1138859968}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1138859971
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1138859970}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/0:Shop/0:shopping_stall/11:display_items/1:Python
+    A-Z (1)
 --- !u!1 &1139106800
 GameObject:
   m_ObjectHideFlags: 0
@@ -63535,7 +64057,7 @@ GameObject:
   - component: {fileID: 1183480293}
   - component: {fileID: 1183480292}
   m_Layer: 0
-  m_Name: Snatcher Power Outage
+  m_Name: Power Outage - Speed Settings
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -63549,13 +64071,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1183480290}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalRotation: {x: -0, y: -0.7071068, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 69.69351, y: 1.0780066, z: 46.289425}
+  m_LocalScale: {x: 0.6666662, y: 0.6666667, z: 0.6666662}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1191968455}
-  m_Father: {fileID: 522343791}
+  m_Father: {fileID: 1508943775}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!82 &1183480292
 AudioSource:
@@ -63664,7 +64186,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7dea2dec846242efbd32fc06ab1c16c6, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Gameplay.Stress.SnatcherPowerOutage
   snatcher: {fileID: 900148940}
   restroomSpawn: {fileID: 1191968455}
@@ -63858,6 +64380,7 @@ MonoBehaviour:
   cabinetGuidance: {fileID: 672738540}
   automatic: 1
   startHour: 20
+  repairHuntSpeedMultiplier: 0.55
   appearanceSource: {fileID: 1183480292}
   appearanceSfx: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
   breakerImpactSeconds: 1.42
@@ -64222,6 +64745,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1199129417}
   - component: {fileID: 1199129418}
+  - component: {fileID: 1199129419}
   m_Layer: 6
   m_Name: Bottom_B Switch
   m_TagString: Untagged
@@ -64283,6 +64807,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1199129419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1199129416}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/4:Bottom_B/1:Bottom_B Switch
 --- !u!1 &1199741640
 GameObject:
   m_ObjectHideFlags: 0
@@ -65665,6 +66203,7 @@ GameObject:
   - component: {fileID: 1226223073}
   - component: {fileID: 1226223071}
   - component: {fileID: 1226223072}
+  - component: {fileID: 1226223076}
   m_Layer: 0
   m_Name: Stalking-Event
   m_TagString: Untagged
@@ -65876,6 +66415,19 @@ MonoBehaviour:
   stressSystem: {fileID: 1568236650}
   definition: {fileID: 11400000, guid: 10000000000000000000000000000019, type: 2}
   debugTrace: 0
+--- !u!114 &1226223076
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1226223070}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /14:Stalking-Event
 --- !u!1 &1226251667
 GameObject:
   m_ObjectHideFlags: 0
@@ -69378,8 +69930,29 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6661439624655706003, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
       insertIndex: -1
       addedObject: {fileID: 704065667}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1269003199}
   m_SourcePrefab: {fileID: 100100000, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+--- !u!1 &1269003198 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
+  m_PrefabInstance: {fileID: 1269003197}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1269003199
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1269003198}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/14:TestObjects/0:Teddy_World
 --- !u!1 &1273276807
 GameObject:
   m_ObjectHideFlags: 0
@@ -71295,6 +71868,7 @@ GameObject:
   - component: {fileID: 1318000727}
   - component: {fileID: 1318000725}
   - component: {fileID: 1318000726}
+  - component: {fileID: 1318000728}
   m_Layer: 0
   m_Name: InsideDarkness-Event
   m_TagString: Untagged
@@ -71461,6 +72035,19 @@ Transform:
   - {fileID: 1139701190}
   m_Father: {fileID: 1345436554}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1318000728
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1318000724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /3:InsideDarkness-Event
 --- !u!1001 &1321982404
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -72445,8 +73032,8 @@ Transform:
   - {fileID: 466829547}
   - {fileID: 1349773967}
   - {fileID: 632704774}
-  - {fileID: 2077709687}
   - {fileID: 1226223074}
+  - {fileID: 1924710602}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 90, z: 0}
 --- !u!1 &1345675942
@@ -72750,6 +73337,7 @@ GameObject:
   - component: {fileID: 1352001073}
   - component: {fileID: 1352001074}
   - component: {fileID: 1352001072}
+  - component: {fileID: 1352001075}
   m_Layer: 0
   m_Name: elevator_teleporter
   m_TagString: Untagged
@@ -72814,6 +73402,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.7096777, y: 3.718156, z: 3.8166661}
   m_Center: {x: 0.000121593475, y: 0.010002494, z: 1.9323336}
+--- !u!114 &1352001075
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1352001071}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/22:Elevator/6:elevator_teleporter
 --- !u!64 &1352168864 stripped
 MeshCollider:
   m_CorrespondingSourceObject: {fileID: -3532109991622859372, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
@@ -74579,13 +75180,35 @@ PrefabInstance:
     - {fileID: 6501337995581389509, guid: 794bca637b0e4fb4585603388863c810, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1394252735}
   m_SourcePrefab: {fileID: 100100000, guid: 794bca637b0e4fb4585603388863c810, type: 3}
 --- !u!4 &1394252733 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2375283572918049013, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   m_PrefabInstance: {fileID: 1394252732}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1394252734 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  m_PrefabInstance: {fileID: 1394252732}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1394252735
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1394252734}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/0:Shop/0:shopping_stall/11:display_items/2:Python
+    A-Z (2)
 --- !u!1 &1394548360
 GameObject:
   m_ObjectHideFlags: 0
@@ -76332,6 +76955,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1428525640}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1428525641}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &1428525638 stripped
 Transform:
@@ -76358,6 +76984,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1428525641
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1428525639}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/12:Can_1_Crushed
+    (3)
 --- !u!1 &1430010069
 GameObject:
   m_ObjectHideFlags: 0
@@ -76596,8 +77236,6 @@ Transform:
   m_Children:
   - {fileID: 1552090724}
   - {fileID: 2143136901}
-  - {fileID: 531110028}
-  - {fileID: 216054816}
   m_Father: {fileID: 522343791}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1437137150
@@ -76695,6 +77333,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1437137153}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1437137154}
   m_SourcePrefab: {fileID: 100100000, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
 --- !u!4 &1437137151 stripped
 Transform:
@@ -76751,6 +77392,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1437137154
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1437137152}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/15:Upper_Cross Switch
 --- !u!1 &1437348725
 GameObject:
   m_ObjectHideFlags: 0
@@ -78007,6 +78662,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1158811975192305643, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1470555999}
+    - targetCorrespondingSourceObject: {fileID: 1158811975192305643, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1470556000}
   m_SourcePrefab: {fileID: 100100000, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
 --- !u!4 &1470555997 stripped
 Transform:
@@ -78033,6 +78691,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1470556000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1470555998}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/7:Can_3
+    (1)
 --- !u!1 &1471810059
 GameObject:
   m_ObjectHideFlags: 0
@@ -78297,6 +78969,7 @@ GameObject:
   - component: {fileID: 1477451649}
   - component: {fileID: 1477451651}
   - component: {fileID: 1477451650}
+  - component: {fileID: 1477451652}
   m_Layer: 0
   m_Name: Start_Shift_component
   m_TagString: shiftStarter
@@ -78353,6 +79026,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3.725, y: 0.11277771, z: 2.4451435}
   m_Center: {x: 0.12184334, y: -0.20937347, z: 0.72257143}
+--- !u!114 &1477451652
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1477451648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/22:Elevator/5:Start_Shift_component
 --- !u!1 &1478640303
 GameObject:
   m_ObjectHideFlags: 0
@@ -78363,6 +79049,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1478640304}
   - component: {fileID: 1478640305}
+  - component: {fileID: 1478640306}
   m_Layer: 6
   m_Name: Computer Switch
   m_TagString: Untagged
@@ -78420,6 +79107,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1478640306
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1478640303}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/8:Computer/1:Computer Switch
 --- !u!1 &1479833558
 GameObject:
   m_ObjectHideFlags: 0
@@ -78430,6 +79131,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1479833559}
   - component: {fileID: 1479833560}
+  - component: {fileID: 1479833561}
   m_Layer: 6
   m_Name: Restroom Switch
   m_TagString: Untagged
@@ -78491,6 +79193,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1479833561
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1479833558}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/19:Restroom Lighting/1:Restroom Switch
 --- !u!1 &1481176836
 GameObject:
   m_ObjectHideFlags: 0
@@ -79094,6 +79810,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8611496347863078333, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1490438139}
+    - targetCorrespondingSourceObject: {fileID: 8611496347863078333, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1490438140}
   m_SourcePrefab: {fileID: 100100000, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
 --- !u!4 &1490438137 stripped
 Transform:
@@ -79120,6 +79839,20 @@ MonoBehaviour:
   role: 5
   objective: 4
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1490438140
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1490438138}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/3:Litter_1
+    (1)
 --- !u!1 &1490647608
 GameObject:
   m_ObjectHideFlags: 0
@@ -79678,6 +80411,7 @@ GameObject:
   - component: {fileID: 1502882123}
   - component: {fileID: 1502882122}
   - component: {fileID: 1502882121}
+  - component: {fileID: 1502882126}
   m_Layer: 6
   m_Name: FloorBloodStain
   m_TagString: Untagged
@@ -79845,6 +80579,19 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!114 &1502882126
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1502882119}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /4:Bleeding-Event/2:FloorBloodStain
 --- !u!1 &1503245351
 GameObject:
   m_ObjectHideFlags: 0
@@ -80399,6 +81146,39 @@ Transform:
   m_Children: []
   m_Father: {fileID: 571485082}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1508943774
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1508943775}
+  m_Layer: 0
+  m_Name: Snatcher
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1508943775
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1508943774}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 900148941}
+  - {fileID: 1183480291}
+  m_Father: {fileID: 1924710602}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1512780474
 GameObject:
   m_ObjectHideFlags: 0
@@ -80657,6 +81437,38 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1514963590}
   m_Mesh: {fileID: 8201012963441618298, guid: c84f26ecd443e184496f10afe9ab1c31, type: 3}
+--- !u!1 &1516688368
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1516688369}
+  m_Layer: 0
+  m_Name: Smilly
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1516688369
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1516688368}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 216054816}
+  m_Father: {fileID: 1924710602}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1516945792
 GameObject:
   m_ObjectHideFlags: 0
@@ -80847,6 +81659,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1158811975192305643, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1517407201}
+    - targetCorrespondingSourceObject: {fileID: 1158811975192305643, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1517407202}
   m_SourcePrefab: {fileID: 100100000, guid: 2b9198708a68c184eb694809b85c60f9, type: 3}
 --- !u!4 &1517407199 stripped
 Transform:
@@ -80873,6 +81688,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1517407202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1517407200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/8:Can_3
+    (2)
 --- !u!1 &1519057008
 GameObject:
   m_ObjectHideFlags: 0
@@ -81921,6 +82750,38 @@ MonoBehaviour:
     materialIndex: 0
     protectedLight: 0
     selectionWeight: 1
+--- !u!1 &1553933227
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1553933228}
+  m_Layer: 0
+  m_Name: The Thing
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1553933228
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1553933227}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 2077709687}
+  m_Father: {fileID: 1924710602}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1555052840
 GameObject:
   m_ObjectHideFlags: 0
@@ -82083,6 +82944,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1566212183}
   - component: {fileID: 1566212184}
+  - component: {fileID: 1566212185}
   m_Layer: 6
   m_Name: Laboratory Switch
   m_TagString: Untagged
@@ -82140,6 +83002,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1566212185
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1566212182}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/9:Laboratory/1:Laboratory Switch
 --- !u!1 &1567075528
 GameObject:
   m_ObjectHideFlags: 0
@@ -82552,6 +83428,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1573225673}
   - component: {fileID: 1573225674}
+  - component: {fileID: 1573225675}
   m_Layer: 6
   m_Name: East_Middle Switch
   m_TagString: Untagged
@@ -82613,6 +83490,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1573225675
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1573225672}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/1:East_Middle/1:East_Middle Switch
 --- !u!1 &1574812855
 GameObject:
   m_ObjectHideFlags: 0
@@ -83738,6 +84629,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2708977513702211914, guid: ecdac24341362514b832b34d710633e2, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1596699472}
+    - targetCorrespondingSourceObject: {fileID: 2708977513702211914, guid: ecdac24341362514b832b34d710633e2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1596699475}
   m_SourcePrefab: {fileID: 100100000, guid: ecdac24341362514b832b34d710633e2, type: 3}
 --- !u!1 &1596699469 stripped
 GameObject:
@@ -83833,6 +84727,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.02301914, y: 0.022882361, z: 0.023197798}
   m_Center: {x: -0.00045069444, y: 0.0006955731, z: -4.6566126e-10}
+--- !u!114 &1596699475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1596699469}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /4:Bleeding-Event/3:PuddleColor
 --- !u!1 &1601638212
 GameObject:
   m_ObjectHideFlags: 0
@@ -84930,6 +85837,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1640904679}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1640904680}
   m_SourcePrefab: {fileID: 100100000, guid: c4540bcb78f268042b72d846bfaa8751, type: 3}
 --- !u!4 &1640904677 stripped
 Transform:
@@ -84992,6 +85902,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1640904680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1640904678}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/14:Main Switch
 --- !u!1 &1641297173
 GameObject:
   m_ObjectHideFlags: 0
@@ -90938,6 +91862,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4808292061105970439, guid: 6a5766d6f3388b6438d2a6788fee5d47, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1695867131}
+    - targetCorrespondingSourceObject: {fileID: 4808292061105970439, guid: 6a5766d6f3388b6438d2a6788fee5d47, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1695867132}
   m_SourcePrefab: {fileID: 100100000, guid: 6a5766d6f3388b6438d2a6788fee5d47, type: 3}
 --- !u!4 &1695867129 stripped
 Transform:
@@ -90964,6 +91891,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1695867132
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1695867130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/2:Can_4
+    (1)
 --- !u!1 &1699337537
 GameObject:
   m_ObjectHideFlags: 0
@@ -91338,6 +92279,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1710391058}
   - component: {fileID: 1710391059}
+  - component: {fileID: 1710391060}
   m_Layer: 6
   m_Name: Restroom Hall Switch
   m_TagString: Untagged
@@ -91391,6 +92333,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1710391060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1710391057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/19:Restroom Lighting/3:Restroom Hall Switch
 --- !u!1 &1710501042
 GameObject:
   m_ObjectHideFlags: 0
@@ -91715,6 +92671,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1724862364}
   - component: {fileID: 1724862365}
+  - component: {fileID: 1724862366}
   m_Layer: 6
   m_Name: South_B Switch
   m_TagString: Untagged
@@ -91780,6 +92737,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1724862366
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1724862363}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/6:South_B/1:South_B Switch
 --- !u!1 &1728054977
 GameObject:
   m_ObjectHideFlags: 0
@@ -92326,6 +93297,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1735658671}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1735658672}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &1735658669 stripped
 Transform:
@@ -92352,6 +93326,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1735658672
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1735658670}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/15:Can_1_Crushed
+    (8)
 --- !u!114 &1736965343
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -94260,7 +95248,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Gameplay.CampusArrivalCutscene
   cart: {fileID: 4207838768419316332}
   flashlight: {fileID: 11400000, guid: e02e305d18a91ed45b42c3fccfb56533, type: 2}
-  looseFlashlight: {fileID: 0}
+  looseFlashlight: {fileID: 887384918}
   groundElevators:
   - {fileID: 1816250549}
   - {fileID: 1083048676}
@@ -94284,6 +95272,8 @@ MonoBehaviour:
   evictionPath:
   - {x: 76, y: -0.06400287, z: 31.000002}
   - {x: 76.000015, y: 0, z: 50}
+  hallwayThoughtDistance: 4
+  skipHoldSeconds: 3
   player: {fileID: 35779171}
   guard: {fileID: 1395100288}
   notebook: {fileID: 2105448365}
@@ -94880,6 +95870,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1772629285}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1772629286}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &1772629283 stripped
 Transform:
@@ -94906,6 +95899,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1772629286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1772629284}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/0:Can_1_Crushed
+    (1)
 --- !u!1 &1774876794
 GameObject:
   m_ObjectHideFlags: 0
@@ -95568,6 +96575,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1790240468}
   - component: {fileID: 1790240469}
+  - component: {fileID: 1790240470}
   m_Layer: 6
   m_Name: South_A Switch
   m_TagString: Untagged
@@ -95633,6 +96641,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1790240470
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1790240467}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/5:South_A/1:South_A Switch
 --- !u!1 &1803079177 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -95979,6 +97001,7 @@ GameObject:
   - component: {fileID: 1816250550}
   - component: {fileID: 1816250548}
   - component: {fileID: 1816250549}
+  - component: {fileID: 1816250551}
   m_Layer: 0
   m_Name: Elevator_teleporter1
   m_TagString: Untagged
@@ -96043,6 +97066,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 571485082}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1816250551
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1816250547}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/17:Elevator
+    (9)/5:Elevator_teleporter1
 --- !u!1 &1816385920
 GameObject:
   m_ObjectHideFlags: 0
@@ -96247,13 +97284,35 @@ PrefabInstance:
     - {fileID: 6501337995581389509, guid: 794bca637b0e4fb4585603388863c810, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1819679383}
   m_SourcePrefab: {fileID: 100100000, guid: 794bca637b0e4fb4585603388863c810, type: 3}
 --- !u!4 &1819679381 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2375283572918049013, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   m_PrefabInstance: {fileID: 1819679380}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1819679382 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
+  m_PrefabInstance: {fileID: 1819679380}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1819679383
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1819679382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/20:IUH_Campus_Ground_PSX_v2_Dark/0:Shop/0:shopping_stall/11:display_items/4:Python
+    A-Z (5)
 --- !u!1001 &1822098858
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -96313,6 +97372,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1822098861}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1822098862}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &1822098859 stripped
 Transform:
@@ -96339,6 +97401,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1822098862
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1822098860}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/20:Can_1_Crushed
+    (7)
 --- !u!1 &1822163246
 GameObject:
   m_ObjectHideFlags: 0
@@ -96658,6 +97734,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8611496347863078333, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1825686220}
+    - targetCorrespondingSourceObject: {fileID: 8611496347863078333, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1825686221}
   m_SourcePrefab: {fileID: 100100000, guid: 9fb90fc4ec76576409436dc6886e1494, type: 3}
 --- !u!4 &1825686218 stripped
 Transform:
@@ -96684,6 +97763,20 @@ MonoBehaviour:
   role: 5
   objective: 4
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1825686221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825686219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/5:Litter_1
+    (3)
 --- !u!1 &1825777953
 GameObject:
   m_ObjectHideFlags: 0
@@ -97218,6 +98311,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1842829563}
   - component: {fileID: 1842829564}
+  - component: {fileID: 1842829565}
   m_Layer: 6
   m_Name: North_A Switch
   m_TagString: Untagged
@@ -97283,6 +98377,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &1842829565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1842829562}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/10:North_A/1:North_A Switch
 --- !u!1 &1843659634
 GameObject:
   m_ObjectHideFlags: 0
@@ -101010,6 +102118,41 @@ Transform:
   - {fileID: 623520955}
   m_Father: {fileID: 1048943449}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1924710601
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1924710602}
+  m_Layer: 0
+  m_Name: Entities
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1924710602
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1924710601}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1553933228}
+  - {fileID: 1516688369}
+  - {fileID: 774391128}
+  - {fileID: 1508943775}
+  m_Father: {fileID: 1345436554}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1924797685
 GameObject:
   m_ObjectHideFlags: 0
@@ -102694,6 +103837,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1982489816}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1982489817}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &1982489814 stripped
 Transform:
@@ -102720,6 +103866,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &1982489817
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1982489815}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/14:Can_1_Crushed
+    (5)
 --- !u!1 &1982890287
 GameObject:
   m_ObjectHideFlags: 0
@@ -104666,13 +105826,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 439191182258823757, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2038155777}
   m_SourcePrefab: {fileID: 100100000, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
 --- !u!4 &2038155775 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 960254774596679927, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
   m_PrefabInstance: {fileID: 2038155774}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2038155776 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 439191182258823757, guid: 4afb0ef1674918e4b9cc04a25d777dea, type: 3}
+  m_PrefabInstance: {fileID: 2038155774}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2038155777
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2038155776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/14:TestObjects/2:ColaCan_World
 --- !u!1 &2038198892
 GameObject:
   m_ObjectHideFlags: 0
@@ -104811,6 +105992,7 @@ GameObject:
   - component: {fileID: 2040738176}
   - component: {fileID: 2040738177}
   - component: {fileID: 2040738178}
+  - component: {fileID: 2040738179}
   m_Layer: 0
   m_Name: Bleeding-Event
   m_TagString: Untagged
@@ -104935,6 +106117,19 @@ MonoBehaviour:
   preferredObjectiveId: 0
   preferredObjectiveMultiplier: 1.25
   repetitionFamily: Bleeding
+--- !u!114 &2040738179
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040738175}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/3:Events /4:Bleeding-Event
 --- !u!1 &2042486121
 GameObject:
   m_ObjectHideFlags: 0
@@ -105047,6 +106242,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2042847713}
+    - targetCorrespondingSourceObject: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2042847714}
   m_SourcePrefab: {fileID: 100100000, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
 --- !u!4 &2042847711 stripped
 Transform:
@@ -105073,6 +106271,20 @@ MonoBehaviour:
   role: 5
   objective: 1
   outlineMaterial: {fileID: 2100000, guid: 9c08c545b48b9dd4e81136eb959b148a, type: 2}
+--- !u!114 &2042847714
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2042847712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/4:--------ENVIRONMENTS-----/1:TrashItems/19:Can_1_Crushed
+    (6)
 --- !u!1 &2043150012
 GameObject:
   m_ObjectHideFlags: 0
@@ -106771,14 +107983,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2077709686}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0, y: 4.06, z: 2.698}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: -0.0000003178913, y: 4.0600004, z: 2.6979973}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 449718971}
   - {fileID: 16450752}
-  m_Father: {fileID: 1345436554}
+  m_Father: {fileID: 1553933228}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!82 &2077709688
 AudioSource:
@@ -111060,6 +112272,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2143136901}
   - component: {fileID: 2143136902}
+  - component: {fileID: 2143136903}
   m_Layer: 6
   m_Name: North_B Switch
   m_TagString: Untagged
@@ -111129,6 +112342,20 @@ MonoBehaviour:
   turnOnPrompt: "B\u1EA5m E \u0111\u1EC3 b\u1EADt \u0111\xE8n"
   switchSfx: {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
   switchVolume: 0.8
+--- !u!114 &2143136903
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2143136900}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/25:tenth_floor_psx_textured_v5/1209:Classroom
+    Gameplay/11:North_B/1:North_B Switch
 --- !u!1 &2146239198
 GameObject:
   m_ObjectHideFlags: 0
@@ -114734,7 +115961,13 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5100259464390188177, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4207838768419316337}
+    - targetCorrespondingSourceObject: {fileID: 2998970882977200540, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4207838768419316336}
   m_SourcePrefab: {fileID: 100100000, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
 --- !u!114 &4207838768419316332 stripped
 MonoBehaviour:
@@ -114752,6 +115985,44 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
   m_PrefabInstance: {fileID: 4207838768419316331}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &4207838768419316334 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2998970882977200540, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
+  m_PrefabInstance: {fileID: 4207838768419316331}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &4207838768419316335 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5100259464390188177, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
+  m_PrefabInstance: {fileID: 4207838768419316331}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4207838768419316336
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4207838768419316334}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/14:TestObjects/5:JanitorCart/3:Mop_World
+    (1)Socket/0:Mop_World (1)
+--- !u!114 &4207838768419316337
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4207838768419316335}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e732d1db9bd4fb6b420bb7c23fe29d1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
+  _stableId: s:Assets/Scenes/MainScene.unity/14:TestObjects/5:JanitorCart/2:broom
+    World (1)Socket/0:broom World (1)
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -114769,7 +116040,6 @@ SceneRoots:
   - {fileID: 3100000201}
   - {fileID: 1948381245}
   - {fileID: 775300845}
-  - {fileID: 900148941}
   - {fileID: 948993307}
   - {fileID: 275665818}
   - {fileID: 3100000901}

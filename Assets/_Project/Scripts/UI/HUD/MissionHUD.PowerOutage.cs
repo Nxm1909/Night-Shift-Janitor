@@ -11,6 +11,7 @@ namespace NightShiftJanitor.UI
         public void SetPowerOutageObjective(string text)
         {
             _powerOutageObjective = text;
+            RefreshLightCheckObjective();
             if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
             if (string.IsNullOrEmpty(text))
             {

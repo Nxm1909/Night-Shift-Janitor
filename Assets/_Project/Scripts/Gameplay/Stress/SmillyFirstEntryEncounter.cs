@@ -98,9 +98,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (Application.isPlaying && (Time.timeScale <= 0f ||
                 (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
                 (bootstrapper != null && (!bootstrapper.IsGameplayActive || bootstrapper.IsGameplayPaused)) ||
-                // The player must be in the classroom and looking at the switch after the arrival cutscene.
+                // The board/noise reveal follows entry automatically; later manual presses
+                // still obey the normal switch reach and gaze checks.
                 (classroomPlayer != null && (!_arrivalPlayed || _introRoutine != null || !PlayerInsideClassroom() ||
-                    !PlayerWithinSwitchReach() || (!switchWasPressed && !PlayerHasReachedSwitch()))))) return false;
+                    (!_arrivalRevealReady && (!PlayerWithinSwitchReach() || (!switchWasPressed && !PlayerHasReachedSwitch()))))))) return false;
             // Run state survives day checkpoints, which reset scene-local world data.
             RunSaveData run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
             if (run?.smillyClassroomIntroductionSeen == true)
@@ -257,6 +258,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             ResetHuntRoom();
             _hasEntered = false;
             _arrivalPlayed = false;
+            _arrivalRevealReady = false;
             Hide();
         }
 

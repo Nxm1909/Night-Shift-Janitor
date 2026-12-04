@@ -28,7 +28,7 @@ public sealed class GuidanceTarget : MonoBehaviour
     private NightShiftJanitor.Gameplay.LightSwitchInteract _lightSwitch;
     private SpriteRenderer _objectiveSprite;
     private Color _spriteColor;
-    public bool IsAvailable => !Interacted && (_lightSwitch == null || _lightSwitch.LightsOn);
+    public bool IsAvailable => !Interacted && (_lightSwitch == null || _lightSwitch.LightsOn || _lightSwitch.CanCheckPower);
     private void Awake() => _lightSwitch = GetComponent<NightShiftJanitor.Gameplay.LightSwitchInteract>();
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Targets.Clear();
@@ -86,14 +86,19 @@ public sealed class GuidanceTarget : MonoBehaviour
         var outline = new GameObject(objectName, typeof(MeshFilter), typeof(MeshRenderer));
         outline.layer = source.gameObject.layer;
         outline.transform.SetParent(source.transform, false);
-        outline.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+        // Static batching can replace a MeshFilter with the combined floor mesh. The
+        // collider retains the cabinet's own mesh and local coordinate system.
+        Mesh mesh = source.sharedMesh;
+        if (source.TryGetComponent(out MeshCollider collider) && collider.sharedMesh != null &&
+            source.GetComponent<MeshRenderer>().isPartOfStaticBatch) mesh = collider.sharedMesh;
+        outline.GetComponent<MeshFilter>().sharedMesh = mesh;
         var renderer = outline.GetComponent<MeshRenderer>();
-        var materials = new Material[source.sharedMesh.subMeshCount];
+        var materials = new Material[mesh.subMeshCount];
         System.Array.Fill(materials, material);
         renderer.sharedMaterials = materials;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
-        Vector3 size = source.sharedMesh.bounds.size;
+        Vector3 size = mesh.bounds.size;
         float largest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
         if (Mathf.Min(size.x, Mathf.Min(size.y, size.z)) < largest * 0.12f)
         {
@@ -107,9 +112,12 @@ public sealed class GuidanceTarget : MonoBehaviour
         return renderer;
     }
 
-    public void SetHighlighted(bool value)
+    public void SetHighlighted(bool value, bool allowUnlitSwitch = false)
     {
-        value &= !IsCleaningTarget && isActiveAndEnabled && IsAvailable;
+        if (!this) return;
+        value &= !IsCleaningTarget && isActiveAndEnabled &&
+            (IsAvailable || allowUnlitSwitch && !Interacted && _lightSwitch != null && !_lightSwitch.IsPowerInterrupted);
+        if (value && _outlines.Count == 0) BuildOutlines(GetComponentsInChildren<MeshFilter>(true));
         IsHighlighted = value;
         if (_objectiveSprite != null)
         {

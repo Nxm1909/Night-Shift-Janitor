@@ -33,6 +33,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [Header("Once Per Shift")]
         [SerializeField] private bool automatic = true;
         [SerializeField, Range(18f, 30f)] private float startHour = 20f;
+        [Header("Repair Hunt")]
+        [SerializeField, Range(.1f, 1f), Tooltip("Snatcher speed during this outage only; normal/night hunts keep their own speed.")]
+        private float repairHuntSpeedMultiplier = .55f;
         [Header("Appearance Cue")]
         [SerializeField] private AudioSource appearanceSource;
         [SerializeField] private AudioClip appearanceSfx;
@@ -41,6 +44,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public static SnatcherPowerOutage Active { get; private set; }
         public bool IsRunning => _stage != Stage.Idle;
+        public bool HasPowerCut => _powerWasCut;
+        public ElectricalCabinetRepair Cabinet => cabinet;
         public bool CanRepair => _stage == Stage.Repair && IsRunning;
         public bool HasStartedHunting { get; private set; }
         public int CompletedDay { get; private set; }
@@ -157,8 +162,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!HasRestroomPath(out var spawn) || !snatcher.TrySpawnForPowerOutage(spawn, this, out _))
             { Cancel(); return; }
+            snatcher.SetSpeedMultiplier(repairHuntSpeedMultiplier);
             // Include runtime ceiling/bounce lights too, before any switch disables its fixtures.
             if (powerRoot != null) fixtureLights = powerRoot.GetComponentsInChildren<Light>(true);
+            mission?.SetPowerOutageActive(true);
             _fixtureStates = new bool[fixtureLights.Length];
             for (int i = 0; i < fixtureLights.Length; i++)
                 if (fixtureLights[i] != null) _fixtureStates[i] = fixtureLights[i].enabled;
@@ -171,6 +178,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 lightSwitch.SetLights(false);
                 lightSwitch.SetPowerCut(true);
                 lightSwitch.SetPowerCheckAvailable(true);
+                if (lightSwitch.TryGetComponent(out GuidanceTarget target)) target.ResetInteraction();
                 lightSwitch.PowerChecked += OnPowerChecked;
             }
             for (int i = 0; i < fixtureLights.Length; i++)
@@ -187,6 +195,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_stage != Stage.CheckLights || interactor != player.gameObject) return;
             _stage = Stage.CheckingDialogue;
+            foreach (var lightSwitch in powerSwitches)
+                if (lightSwitch != null) lightSwitch.SetPowerCheckAvailable(false);
+            RefreshGuidance();
             _checkedDialogue = StartCoroutine(ExplainCabinet());
         }
 
@@ -213,7 +224,23 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!_powerWasCut || !IsRunning) return;
             foreach (var light in fixtureLights) if (light != null) light.enabled = false;
-            cabinetGuidance?.SetHighlighted(CanRepair && PlayerInputs.Instance != null && PlayerInputs.Instance.IsInteractHeld);
+            RefreshGuidance();
+        }
+
+        public bool ShouldHighlight(GuidanceTarget target)
+        {
+            if (!_powerWasCut || target == null) return false;
+            if (target == cabinetGuidance) return _stage == Stage.CheckingDialogue || CanRepair;
+            return _stage == Stage.CheckLights && target.TryGetComponent(out LightSwitchInteract lightSwitch) &&
+                System.Array.IndexOf(powerSwitches, lightSwitch) >= 0;
+        }
+
+        private void RefreshGuidance()
+        {
+            cabinetGuidance?.SetHighlighted(_stage == Stage.CheckingDialogue || CanRepair);
+            foreach (var lightSwitch in powerSwitches)
+                if (lightSwitch != null && lightSwitch.TryGetComponent(out GuidanceTarget target))
+                    target.SetHighlighted(_stage == Stage.CheckLights);
         }
 
         private void RefreshObjective()
@@ -221,10 +248,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             string text = _stage == Stage.CheckLights || _stage == Stage.CheckingDialogue
                 ? GameLocalization.Pair("Kiểm tra đèn", "Check the lights")
                 : _stage == Stage.Repair
-                    ? !HasStartedHunting ? GameLocalization.Pair("Kiểm tra tủ điện tổng (giữ E để tìm)", "Check the main electrical panel (hold E to locate)")
-                    : string.Format(GameLocalization.Pair("Sửa tủ điện tổng: {0:0}% ({1})", "Repair the main electrical panel: {0:0}% ({1})"),
-                        Mathf.Floor(cabinet.NormalizedProgress * 100f), cabinet.IsRepairing
-                            ? GameLocalization.Pair("đang sửa", "repairing") : GameLocalization.Pair("tạm dừng", "paused"))
+                    ? GameLocalization.Pair("Sửa tủ điện tổng", "Repair the main electrical panel")
                     : null;
             if (_lastObjective == text) return;
             _lastObjective = text;
@@ -235,13 +259,13 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!CanRepair || snatcher.IsKilling) return;
             CompletedDay = _activeDay;
-            End(restoreAllSwitchesOn: true);
+            End();
             PlayerDialogueUI.ShowThought(GameLocalization.Pair("Có điện lại rồi...", "The power's back..."));
         }
 
-        public void Cancel() => End(restoreAllSwitchesOn: false);
+        public void Cancel() => End();
 
-        private void End(bool restoreAllSwitchesOn)
+        private void End()
         {
             if (_ending) return;
             _ending = true;
@@ -250,24 +274,26 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (IsRunning) _dialogue?.Clear();
             _dialogue = null;
             cabinet?.PauseRepair();
-            cabinetGuidance?.SetHighlighted(false);
+            if (cabinetGuidance != null) cabinetGuidance.SetHighlighted(false);
             if (appearanceSource != null) appearanceSource.Stop();
             snatcher?.EndPowerOutage(this);
             if (_powerWasCut)
             {
-                for (int i = 0; i < fixtureLights.Length; i++)
-                    if (fixtureLights[i] != null) fixtureLights[i].enabled = _fixtureStates[i];
                 for (int i = 0; i < powerSwitches.Length; i++)
                 {
                     var lightSwitch = powerSwitches[i];
                     if (lightSwitch == null) continue;
                     lightSwitch.PowerChecked -= OnPowerChecked;
+                    if (lightSwitch.TryGetComponent(out GuidanceTarget target)) target.SetHighlighted(false);
                     lightSwitch.SetPowerCheckAvailable(false);
                     lightSwitch.SetPowerCut(false);
-                    lightSwitch.SetLights(restoreAllSwitchesOn || _switchStates[i]);
+                    lightSwitch.SetLights(_switchStates[i]);
                 }
+                for (int i = 0; i < fixtureLights.Length; i++)
+                    if (fixtureLights[i] != null) fixtureLights[i].enabled = _fixtureStates[i];
             }
             _powerWasCut = false;
+            mission?.SetPowerOutageActive(false);
             _stage = Stage.Idle;
             if (Active == this) Active = null;
             director?.ReleaseExternalEncounter(this);

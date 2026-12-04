@@ -31,6 +31,92 @@ public sealed class CampusOrientationTests
     }
     [UnityTearDown] public IEnumerator Stop()
     {Time.timeScale=1;if(Application.isPlaying)yield return new ExitPlayMode();SessionState.SetBool("NSJ.CampusArrivalTests",false);}
+    [UnityTest] public IEnumerator OnlyCartEscortAllowsFreeLookWithoutRouteSteeringTheView()
+    {
+        Assert.That(arrival.Stage, Is.EqualTo("EnterGate"));
+        Assert.That(player.IsScriptedLookLocked, Is.True, "The opening arrival camera remains scripted.");
+        arrival.Abort();
+        PlayerDataManager.Instance.Data.run.guardOrientationStep = 2;
+        var cart = Object.FindFirstObjectByType<PushableCart>();
+        var forward = Vector3.ProjectOnPlane(arrival.ElevatorPath[1] - arrival.ElevatorPath[0], Vector3.up).normalized;
+        PlacePlayer(cart.transform.position - forward * 1.5f + Vector3.down * .08f);
+        player.transform.rotation = Quaternion.LookRotation(forward);
+        cart.Interact(player.gameObject);
+        yield return Frames(3);
+        Assert.That(arrival.Stage, Is.EqualTo("ElevatorEscort"));
+        Assert.That(player.IsScriptedLookLocked, Is.False);
+        Assert.That(player.IsScriptedMovementLocked, Is.True);
+        var look = player.GetComponent<PlayerLook>();
+        look.SetSensitivityMultiplier(1f);
+        look.ProcessLook(new Vector2(200f, -50f));
+        yield return null;
+        Quaternion view = look.PlayerCamera.rotation;
+        player.transform.Rotate(Vector3.up * 70f);
+        yield return Frames(6);
+        Assert.That(Quaternion.Angle(view, look.PlayerCamera.rotation), Is.LessThan(.2f),
+            "Body/path steering must not rotate the player's freely controlled camera.");
+        look.ProcessLook(new Vector2(-100f, 20f)); yield return null;
+        Assert.That(Quaternion.Angle(view, look.PlayerCamera.rotation), Is.GreaterThan(1f));
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NSJ_Guard_Skip_Hint.png"));
+        yield return Frames(2);
+        arrival.Abort();
+        Assert.That(player.HasScriptedControls, Is.False);
+    }
+
+    [UnityTest] public IEnumerator HoldingEscapeSkipsWalkingToElevatorDialogueAndKeepsTutorialUsable()
+    {
+        Assert.That(arrival.CanSkipWalk, Is.False, "Only pushing the cart can be skipped.");
+        arrival.TickSkipHold(true, 3.1f);
+        Assert.That(arrival.Stage, Is.EqualTo("EnterGate"));
+        arrival.TickSkipHold(false, 0f);
+        arrival.Abort();
+        PlayerDataManager.Instance.Data.run.guardOrientationStep = 2;
+        var escortCart = Object.FindFirstObjectByType<PushableCart>();
+        var direction = Vector3.ProjectOnPlane(arrival.ElevatorPath[1]-arrival.ElevatorPath[0], Vector3.up).normalized;
+        PlacePlayer(escortCart.transform.position-direction*1.5f+Vector3.down*.08f);
+        player.transform.rotation=Quaternion.LookRotation(direction);
+        escortCart.Interact(player.gameObject);
+        yield return Frames(3);
+        Assert.That(arrival.CanSkipWalk, Is.True);
+        var menu = Object.FindFirstObjectByType<MenuScreenController>();
+        menu.GetType().GetMethod("HandleCancel", Private).Invoke(menu, null);
+        Assert.That(Object.FindFirstObjectByType<DayBootstrapper>().IsGameplayPaused, Is.False,
+            "Esc belongs to hold-to-skip while walking, rather than opening Pause.");
+        arrival.TickSkipHold(true, 1.5f);
+        Assert.That(arrival.SkipHoldProgress, Is.EqualTo(.5f).Within(.001f));
+        Assert.That(arrival.Stage, Is.EqualTo("ElevatorEscort"));
+        arrival.TickSkipHold(false, 0f);
+        Assert.That(arrival.SkipHoldProgress, Is.Zero, "Releasing Esc resets an unfinished hold.");
+        arrival.TickSkipHold(true, 2.9f);
+        Assert.That(arrival.CanSkipWalk, Is.True);
+        arrival.TickSkipHold(true, .11f);
+        Assert.That(arrival.Stage, Is.EqualTo("ElevatorBriefing"));
+        Assert.That(arrival.CanSkipWalk, Is.False);
+        Assert.That(arrival.ConsumesSkipEscape, Is.True, "Keep the held skip key out of the pause menu until release.");
+        Assert.That(Object.FindFirstObjectByType<DayBootstrapper>().IsGameplayPaused, Is.False);
+        Assert.That(Object.FindFirstObjectByType<MissionSystem>().IsAccepted, Is.True);
+        Assert.That(arrival.OrientationStep, Is.EqualTo(2));
+        Assert.That(Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up).magnitude, Is.LessThan(1.8f));
+        Assert.That(player.IsScriptedLookLocked, Is.True, "The briefing camera is scripted again.");
+        var cart = Object.FindFirstObjectByType<PushableCart>();
+        Assert.That(Vector3.Distance(cart.BodyCenter, player.transform.position), Is.LessThan(4f));
+        Assert.That(cart.IsPushing, Is.False);
+        var facing = Quaternion.LookRotation(Vector3.ProjectOnPlane(arrival.ElevatorPath.Last()-arrival.ElevatorPath[arrival.ElevatorPath.Length-2],Vector3.up));
+        facing *= Quaternion.Euler(0f,(float)Get(cart,"facingOffset"),0f);
+        Assert.That(Quaternion.Angle(cart.GetComponent<Rigidbody>().rotation,facing), Is.LessThan(.1f), "Skipping uses the same cart facing as normal pushing.");
+        arrival.TickSkipHold(false, 0f);
+        yield return Frames(30);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"NSJ_Guard_Skipped_Briefing.png"));
+        yield return Frames(2);
+        Assert.That(arrival.ConsumesSkipEscape, Is.False);
+        yield return Until(() => arrival.OrientationStep == 3 && !arrival.IsPlaying, 30);
+        Assert.That(PlayerDataManager.Instance.Data.run.guardFlashlightGiven, Is.True);
+        Assert.That(InventorySystem.Instance.ContainsItem((ItemDataSO)Get(arrival, "flashlight")), Is.True);
+        Assert.That(player.HasScriptedControls, Is.False);
+        Assert.That(arrival.SkipWalkToElevator(), Is.False, "Never skip dialogue or repeat the handoff.");
+        Assert.That(arrival.Completed, Is.True);
+    }
+
     [UnityTest] public IEnumerator PoliteRouteRequiresNotebookAndCartThenGivesFlashlightAndAllowsElevator()
     {
         yield return Choose("ChooseIdentity",0);yield return Until(()=>!arrival.IsPlaying,70);
@@ -86,6 +172,9 @@ public sealed class CampusOrientationTests
         if(Object.FindFirstObjectByType<ShiftTimeManager>().CurrentPhase==ShiftPhase.PREPARING)Object.FindFirstObjectByType<ShiftTimeManager>().TryStartShift();
         yield return Frames(3);Assert.That(arrival.IsPlaying,Is.False,"The cart is still in the cabin after the player steps out.");
         PlaceCartCenter(cart,new Vector3(destinationBounds.max.x+3,destination.transform.position.y+.8f,destinationBounds.center.z));
+        PlacePlayer(new Vector3(destinationBounds.max.x+6,destination.transform.position.y,destinationBounds.center.z));
+        player.GetComponent<CharacterController>().Move(Vector3.right*.1f);
+        arrival.GetType().GetMethod("Update",Private).Invoke(arrival,null);
         yield return Until(()=>PlayerDataManager.Instance.Data.run.firstWorkFloorLookSeen,20);
         Assert.That(PlayerDataManager.Instance.Data.run.firstWorkFloorLookSeen,Is.True);
         Assert.That(Object.FindFirstObjectByType<ShiftTimeManager>().IsCinematicPaused,Is.False);
@@ -98,7 +187,7 @@ public sealed class CampusOrientationTests
         Assert.That(PlayerDialogueUI.Current.ChoiceCount,Is.EqualTo(2));
         Assert.That(PlayerDialogueUI.Current.GetComponentsInChildren<TMPro.TMP_Text>().Any(t=>t.text.Contains("Hống hách")),Is.False);
     }
-    [UnityTest] public IEnumerator FloorLookWaitsForOpenDoorsAndEntirePlayerOutside()
+    [UnityTest] public IEnumerator HallwayThoughtWaitsForWalkingAwayAndNeverLocksControls()
     {
         arrival.Abort();var run=PlayerDataManager.Instance.Data.run;run.campusArrivalSeen=true;run.guardOrientationStep=4;arrival.TryBegin();
         var destination=((ElevatorTeleporter[])Get(arrival,"groundElevators"))[0].DestinationElevator;
@@ -106,18 +195,23 @@ public sealed class CampusOrientationTests
         var bounds=destination.GetComponent<Collider>().bounds;
         PlacePlayer(new Vector3(bounds.center.x,destination.transform.position.y,bounds.center.z));
         Object.FindFirstObjectByType<ShiftTimeManager>().TryStartShift();yield return Frames(3);
-        Assert.That(arrival.IsPlaying,Is.False,"Starting the shift while inside must not start the camera cutscene.");
-        destination.DoorController.OpenDoors();yield return Until(()=>destination.DoorController.IsOpen&&!destination.DoorController.IsAnimating,15);
-        PlacePlayer(new Vector3(bounds.max.x+.05f,destination.transform.position.y,bounds.center.z));yield return Frames(3);
-        Assert.That(arrival.IsPlaying,Is.False,"A capsule still overlapping the cabin edge has not fully exited.");
+        Assert.That(run.firstWorkFloorLookSeen,Is.False);
         PlacePlayer(new Vector3(bounds.max.x+1,destination.transform.position.y,bounds.center.z));
-        var cart=Object.FindFirstObjectByType<PushableCart>();cart.Release();
-        PlaceCartCenter(cart,new Vector3(bounds.center.x,destination.transform.position.y+.8f,bounds.center.z));yield return Frames(3);
-        Assert.That(arrival.IsPlaying,Is.False,"Player outside but cart inside: wait without locking movement.");Assert.That(player.HasScriptedControls,Is.False);
-        PlaceCartCenter(cart,new Vector3(bounds.max.x+.05f,destination.transform.position.y+.8f,bounds.center.z));yield return Frames(3);
-        Assert.That(arrival.IsPlaying,Is.False,"Cart center outside but its rear still overlapping the cabin: keep waiting.");
-        PlaceCartCenter(cart,new Vector3(bounds.max.x+3,destination.transform.position.y+.8f,bounds.center.z));
-        yield return Until(()=>run.firstWorkFloorLookSeen,20);Assert.That(arrival.IsPlaying,Is.False);
+        player.GetComponent<CharacterController>().Move(Vector3.right*.1f);
+        arrival.GetType().GetMethod("Update",Private).Invoke(arrival,null);
+        Assert.That(run.firstWorkFloorLookSeen,Is.False,"Wait until the player has walked into the hallway.");
+        PlacePlayer(new Vector3(bounds.max.x+6,destination.transform.position.y,bounds.center.z));
+        player.GetComponent<CharacterController>().Move(Vector3.zero);
+        arrival.GetType().GetMethod("Update",Private).Invoke(arrival,null);
+        Assert.That(run.firstWorkFloorLookSeen,Is.False,"Standing still does not start the thought.");
+        player.GetComponent<CharacterController>().Move(Vector3.right*.1f);
+        var look=player.GetComponent<PlayerLook>();var rotation=look.PlayerCamera.rotation;
+        arrival.GetType().GetMethod("Update",Private).Invoke(arrival,null);
+        Assert.That(run.firstWorkFloorLookSeen,Is.True);
+        Assert.That(arrival.IsPlaying,Is.False);Assert.That(player.HasScriptedControls,Is.False);
+        Assert.That(PlayerDialogueUI.IsInteractionActive,Is.False);
+        Assert.That(Quaternion.Angle(rotation,look.PlayerCamera.rotation),Is.LessThan(.01f));
+        Assert.That(Object.FindFirstObjectByType<ShiftTimeManager>().IsCinematicPaused,Is.False);
     }
     [UnityTest] public IEnumerator ElevatorTriggerDoesNotStartShiftAtCabinEdge()
     {

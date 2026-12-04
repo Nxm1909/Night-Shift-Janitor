@@ -34,8 +34,24 @@ public class PlayerInteraction : MonoBehaviour
     private float _feedbackRemaining;
     private Ray _debugRay;
     private RectTransform _promptBackdrop;
+    private Component _automaticWorkOwner;
+    private float _automaticWorkProgress;
 
-    public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
+    public void SetAutomaticWorkProgress(Component owner, float progress)
+    { _automaticWorkOwner = owner; _automaticWorkProgress = Mathf.Clamp01(progress); }
+    public void ClearAutomaticWorkProgress(Component owner)
+    {
+        if (_automaticWorkOwner != owner) return;
+        _automaticWorkOwner = null;
+        if (holdProgressImage != null) holdProgressImage.fillAmount = 0f;
+    }
+    private void LateUpdate()
+    {
+        if (_automaticWorkOwner != null && holdProgressImage != null)
+            holdProgressImage.fillAmount = _automaticWorkProgress;
+    }
+
+    public bool IsInteractionInProgress => _automaticWorkOwner != null || _currentHoldTime > 0f || _isHeldUseAudioPlaying;
 
     internal void PlayTrashPickupSound(Vector3 position)
     {

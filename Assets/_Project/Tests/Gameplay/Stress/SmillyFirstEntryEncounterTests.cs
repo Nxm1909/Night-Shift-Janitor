@@ -447,8 +447,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             float focusDeadline = Time.realtimeSinceStartup + 6f;
             while (player.IsScriptedLookLocked && Time.realtimeSinceStartup < focusDeadline) yield return null;
             Assert.That(player.IsScriptedLookLocked, Is.False);
-            Assert.That(player.IsScriptedMovementLocked, Is.True);
-            Assert.That(Get<bool>(playerItems, "_flashlightSuppressed"), Is.True);
+            Assert.That(player.IsScriptedMovementLocked, Is.False);
+            Assert.That(Get<bool>(playerItems, "_flashlightSuppressed"), Is.False);
+            playerView.transform.LookAt(introSwitchCollider.bounds.center);
             roomSwitch.Interact(player.gameObject);
             Assert.That(encounter.IsVisible, Is.False);
             Assert.That(Get<bool>(playerItems, "_flashlightSuppressed"), Is.False);
@@ -596,7 +597,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
-        public IEnumerator DarkArrivalLooksAroundBeforeSmillyRevealAtTheSwitch()
+        public IEnumerator BoardNoiseSmillyRevealReturnsControlWithoutTurningBackToSwitch()
         {
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
@@ -652,7 +653,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             }
             Assert.That(widestTurn, Is.GreaterThan(40f), "The player looks around the room.");
             for (int i = 0; i < 10 && !encounter.IsVisible; i++) yield return null;
-            Assert.That(encounter.IsVisible, Is.True, "Smilly appears once the player is inside and facing the switch.");
+            Assert.That(encounter.IsVisible, Is.True, "Smilly appears automatically after the board/noise beat.");
             Assert.That(player.IsScriptedLookLocked, Is.True);
             Transform head = Get<Transform>(encounter, "_smillyHead");
             float facedSmilly = -1f;
@@ -665,10 +666,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(facedSmilly, Is.GreaterThan(0.97f), "The player turns around to look at Smilly.");
             Collider switchCollider = roomSwitch.GetComponent<Collider>();
             Vector3 switchPoint = switchCollider != null ? switchCollider.bounds.center : roomSwitch.transform.position;
-            Assert.That(Vector3.Dot(view.forward, (switchPoint - view.position).normalized), Is.GreaterThan(0.97f),
-                "The player turns back to the switch.");
-            Assert.That(player.IsScriptedMovementLocked, Is.True);
-
+            Assert.That(Vector3.Dot(view.forward, (head.position - view.position).normalized), Is.GreaterThan(0.97f),
+                "Keep the view on Smilly instead of forcing another turn to the switch.");
+            Assert.That(player.HasScriptedControls, Is.False);
+            yield return null;
+            var target=roomSwitch.GetComponent<GuidanceTarget>();
+            Assert.That(target.IsHighlighted, Is.True);
+            view.LookAt(switchPoint);
             roomSwitch.Interact(player.gameObject);
             Assert.That(encounter.IsVisible, Is.False);
             deadline = Time.realtimeSinceStartup + 6f;

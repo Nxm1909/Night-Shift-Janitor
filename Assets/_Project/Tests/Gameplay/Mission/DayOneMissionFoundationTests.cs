@@ -65,6 +65,34 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [Test]
+        public void PowerOutageTemporarilyReplacesLightAndBloodObjectivesWithoutChangingProgress()
+        {
+            var system = CreateMissionSystem();
+            system.AcceptMission();
+            typeof(MissionSystem).GetMethod("ConfigureLightSweep", BindingFlags.Instance|BindingFlags.NonPublic).Invoke(system,new object[]{7,5});
+            MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
+            MissionEvents.ReportProgress(ObjectiveId.CollectCan, 3f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+            typeof(MissionSystem).GetMethod("SyncLightsOffProgress", BindingFlags.Instance|BindingFlags.NonPublic).Invoke(system,new object[]{2,1});
+            var lights = system.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
+            var blood = system.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.CleanBlood);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True);
+            Assert.That(system.IsObjectiveVisible(blood), Is.True);
+            system.SetPowerOutageActive(true);
+            typeof(MissionSystem).GetMethod("SyncLightsOffProgress", BindingFlags.Instance|BindingFlags.NonPublic).Invoke(system,new object[]{7,5});
+            Assert.That(system.IsObjectiveVisible(lights), Is.False);
+            Assert.That(system.IsObjectiveVisible(blood), Is.False);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(2f), "A blackout must not count as switching lights off.");
+            Assert.That(system.AreAllObjectivesCompleted, Is.False);
+            system.SetPowerOutageActive(false);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True);
+            Assert.That(system.IsObjectiveVisible(blood), Is.True);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(2f));
+            Assert.That(lights.Defintion.displayMode, Is.EqualTo(ObjectiveDisplayMode.Count));
+        }
+
+        [Test]
         public void SwitchObjectiveCanBeReducedBeforeMissionCompletesAndClampsAtZero()
         {
             MissionSystem system = CreateMissionSystem();

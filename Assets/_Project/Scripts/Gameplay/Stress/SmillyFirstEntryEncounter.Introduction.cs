@@ -7,8 +7,8 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay.Stress
 {
     /// <summary>
-    /// Day-one classroom introduction: the player first looks around the dark room, then hears
-    /// something behind them at the light switch, turns to see Smilly and hurries back to the switch.
+    /// Day-one classroom introduction: look toward the board, hear a noise, see Smilly,
+    /// then return control so the player can find and turn on the highlighted switch.
     /// </summary>
     public sealed partial class SmillyFirstEntryEncounter
     {
@@ -17,11 +17,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const float RevealNoticeDelay = 0.55f;
         private const float RevealTurnSeconds = 0.9f;
         private const float RevealStareSeconds = 1.1f;
-        private const float RevealTurnBackSeconds = 0.35f;
-        private const float RevealSwitchHoldSeconds = 1f;
 
         private Coroutine _introRoutine;
         private bool _arrivalPlayed;
+        private bool _arrivalRevealReady;
         private bool _switchTargetForced;
         private bool _revealAwaitingSwitch;
 
@@ -56,25 +55,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             _introductionControlsActive = true;
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
 
-            Transform view = classroomCamera != null ? classroomCamera.transform : _playerLook.PlayerCamera;
-            // Room-space anchors do not depend on the player's diagonal entry heading.
-            Vector3 left = ArrivalLookPoint(-1f);
-            Vector3 right = ArrivalLookPoint(1f);
-            Vector3 center = ArrivalLookPoint(0f);
-
-            yield return new WaitForSeconds(0.25f);
-            yield return Focus(left, 0.85f);
-            yield return new WaitForSeconds(0.35f);
-            yield return Focus(right, 1.2f);
-            yield return new WaitForSeconds(0.35f);
-            yield return Focus(center, 0.7f);
-
-            // Controls come back from the dialogue's own completion so they are free the moment it ends.
-            Vector3 lookPoint = center;
-            _dialogue = PlayerDialogueUI.ShowThoughtWithCameraTargets(lookPoint, SwitchFocusPoint, null, null,
-                FinishIntroductionStep,
-                GameLocalization.Pair("Sao tối vậy ta...", "Why is it so dark in here..."),
-                GameLocalization.Pair("Phải bật công tắc đèn lên mới được.", "I need to flip the light switch."));
+            // One look at the board, followed by the sound/reveal in the same entry beat.
+            yield return Focus(ArrivalLookPoint(1f), .85f);
+            _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair("Sao tối vậy ta...", "Why is it so dark in here..."));
+            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
+            _arrivalRevealReady = true;
+            FinishIntroductionStep();
         }
 
         private IEnumerator PlaySmillyReveal()
@@ -92,19 +78,10 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Mình phải mở đèn nhanh mới được!", "I have to turn the lights on, quick!"));
-            ForceSwitchTarget();
-            yield return Focus(SwitchFocusPoint, RevealTurnBackSeconds);
-            FinishSwitchFocus();
-
-            // Facing the switch: the player may look and press it, but stays put until the line ends.
-            // Turning the lights on (OnLightsChanged) hands the controls back straight away.
-            _revealAwaitingSwitch = true;
-            float hold = RevealSwitchHoldSeconds;
-            while (hold > 0f || (_dialogue != null && _dialogue.IsPlaying))
-            {
-                hold -= Time.deltaTime;
-                yield return null;
-            }
+            // Keep the player's gaze on Smilly. The switch is guidance, never another forced turn.
+            var switchGuide = classroomSwitch.GetComponent<GuidanceTarget>();
+            switchGuide?.ResetInteraction();
+            switchGuide?.SetHighlighted(true, allowUnlitSwitch: true);
             FinishIntroductionStep();
         }
 

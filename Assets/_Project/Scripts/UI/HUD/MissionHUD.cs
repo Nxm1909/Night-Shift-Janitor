@@ -174,12 +174,12 @@ namespace NightShiftJanitor.UI
         private void RefreshLightCheckObjective()
         {
             if (hudPanel == null || objectivesHolder == null || objectiveTextTemplate == null) return;
-            if (_lightCheckPending)
+            if (_lightCheckPending && string.IsNullOrEmpty(_powerOutageObjective))
             {
                 if (_lightCheckText == null)
                     _lightCheckText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 _lightCheckText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Kiểm tra đèn (tùy chọn)", "Check the light (optional)");
+                    "Kiểm tra đèn - tùy chọn", "Check the light - optional");
                 _lightCheckText.color = Color.white;
                 _lightCheckText.fontStyle = FontStyles.Normal;
                 _lightCheckText.transform.SetAsLastSibling();
@@ -197,7 +197,7 @@ namespace NightShiftJanitor.UI
             {
                 if (_missingToolsText == null) _missingToolsText = Instantiate(objectiveTextTemplate, objectivesHolder);
                 _missingToolsText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Tìm dụng cụ bị mất (kiểm tra các lớp khác)", "Find the missing tools (check the other classrooms)");
+                    "Tìm dụng cụ bị mất - kiểm tra các lớp khác", "Find the missing tools - check the other classrooms");
                 _missingToolsText.color = Color.white;
                 _missingToolsText.fontStyle = FontStyles.Normal;
                 _missingToolsText.transform.SetAsLastSibling();
@@ -258,6 +258,7 @@ namespace NightShiftJanitor.UI
                 return;
             }
             Show();
+            if (closeShiftHintText != null && !missionSystem.AreAllObjectivesCompleted) closeShiftHintText.gameObject.SetActive(false);
             if (missionSystem.AreAllObjectivesCompleted) HandleAllObjectivesCompleted();
         }
 
@@ -326,8 +327,7 @@ namespace NightShiftJanitor.UI
                     progress = $" {state.CurrentProgress / Mathf.Max(1, definition.TargetAmount) * 100f:0}%";
                     break;
                 case ObjectiveDisplayMode.Remaining:
-                    float remaining = Mathf.Max(0, definition.TargetAmount - state.CurrentProgress);
-                    progress = NightShiftJanitor.Localization.GameLocalization.Pair($" (còn {remaining:0})", $" ({remaining:0} left)");
+                    progress = $" {state.CurrentProgress:0}/{definition.TargetAmount}";
                     break;
             }
 

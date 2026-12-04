@@ -45,7 +45,7 @@ namespace NightShiftJanitor.Gameplay
             InitializeOrientation();
             look=player.GetComponent<PlayerLook>();movement=player.GetComponent<PlayerMovement>();
             capsule=player.GetComponent<CharacterController>();guardCapsule=guard.GetComponent<CharacterController>();
-            Completed=false;player.LockScriptedControls(this,true);dialogueHud=PlayerDialogueUI.BeginInteraction();sequence=StartCoroutine(Play());
+            Completed=false;LockArrivalControls();dialogueHud=PlayerDialogueUI.BeginInteraction();sequence=StartCoroutine(Play());
         }
         private IEnumerator Play()
         {
@@ -53,7 +53,7 @@ namespace NightShiftJanitor.Gameplay
             float bottom=capsule.center.y-capsule.height*.5f;
             capsule.enabled=false;player.transform.position=entrancePath[0]-Vector3.up*bottom;capsule.enabled=true;
             Vector3 forward=Vector3.ProjectOnPlane(entrancePath[1]-entrancePath[0],Vector3.up).normalized;
-            player.transform.rotation=Quaternion.LookRotation(forward);look.RestoreCameraPitch(0);
+            player.transform.rotation=Quaternion.LookRotation(forward);
             LightingModeController.NotifyTeleported(player.transform);
             for(int i=1;i<entrancePath.Length;i++){yield return WalkPlayer(entrancePath[i]);if(!IsPlaying)yield break;}
             Stage="LookAround";
@@ -98,6 +98,13 @@ namespace NightShiftJanitor.Gameplay
             guard.SetWalking(0);
             Vector3 bookDirection=Vector3.ProjectOnPlane(notebook.transform.position-guard.transform.position,Vector3.up);
             if(bookDirection.sqrMagnitude>.01f)guard.transform.rotation=Quaternion.LookRotation(bookDirection);
+            // Finish within notebook interaction range regardless of the chosen view direction.
+            Vector3 fromBook=Vector3.ProjectOnPlane(player.transform.position-notebook.transform.position,Vector3.up);
+            if(fromBook.magnitude>2.2f)
+            {
+                yield return WalkPlayer(notebook.transform.position+fromBook.normalized*2.2f);
+                if(!IsPlaying)yield break;
+            }
             guard.SetGesture(GuardPresentation.Gesture.Point,notebook.transform.position);
             yield return Focus(notebook.transform.position,.7f);
             dialogue=PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Bảo vệ","Guard"),(GameLocalization.Pair(
@@ -145,7 +152,6 @@ namespace NightShiftJanitor.Gameplay
                 else movement.ProcessMovement(Vector2.zero,false,false);
                 Vector3 view=Vector3.ProjectOnPlane(EscortingCart?(followPlayer?follow:player.transform.forward):guard.transform.position-player.transform.position,Vector3.up);
                 if(view.sqrMagnitude>.01f)player.transform.rotation=Quaternion.Slerp(player.transform.rotation,Quaternion.LookRotation(view),Time.deltaTime*4);
-                if(EscortingCart)ApplyCuriousLook();
                 stalled=Vector3.Distance(previous,guard.transform.position)<.001f&&speed>0?stalled+Time.deltaTime:0;previous=guard.transform.position;
                 if(stalled>3){Debug.LogError("Guard escort route is blocked; controls returned to the player.",this);Abort();yield break;}
                 elapsed+=Time.deltaTime;if(elapsed>timeout){Debug.LogError("Guard escort timed out; controls returned to the player.",this);Abort();yield break;}
@@ -178,9 +184,9 @@ namespace NightShiftJanitor.Gameplay
             guard.transform.SetPositionAndRotation(position,rotation);guardCapsule.enabled=enabledBefore;
         }
         public void Abort()
-        {if(Stage=="ElevatorEscort"&&cart)cart.Release();if(sequence!=null)StopCoroutine(sequence);sequence=null;dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
+        {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(Stage=="ElevatorEscort"&&cart)cart.Release();if(sequence!=null)StopCoroutine(sequence);sequence=null;dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
         private void Release()
-        {dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(cart)cart.FollowPlayerBodyHeading=false;if(player){player.UnlockScriptedControls(this);if(look)look.RestoreCameraPitch(look.CameraPitch);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
-        private void OnDisable(){if(IsPlaying)Abort();UnsubscribeOrientation();}
+        {HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(cart)cart.FollowPlayerBodyHeading=false;if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
+        private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();UnsubscribeOrientation();}
     }
 }

@@ -42,6 +42,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public bool HasAllTools => _toolSlots != null && _toolSlots.Length > 0 &&
         Array.TrueForAll(_toolSlots, slot => slot != null && slot.Occupied);
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
+    internal Quaternion FacingRotation(Vector3 direction) => Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(0f, facingOffset, 0f);
     public Vector3 BodyCenter => _body != null ? _body.position + _body.rotation * _bodyCenterOffset : transform.position;
     internal bool IntersectsBody(Bounds area)
     {
@@ -154,7 +155,7 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
 
         Vector3 forward = Vector3.ProjectOnPlane(FollowPlayerBodyHeading?_player.forward:_view.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .001f) forward = _player.forward;
-        Quaternion facing = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0, facingOffset, 0);
+        Quaternion facing = FacingRotation(forward);
         // The authored pivot is the holding anchor. Center is only used by elevator guidance;
         // subtracting it here brings the handle back into the player's capsule.
         Vector3 target = _player.position + forward * pushDistance;

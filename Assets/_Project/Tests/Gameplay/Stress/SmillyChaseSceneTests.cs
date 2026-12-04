@@ -73,7 +73,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             int alreadyOff = classrooms.Count(item => !item.SwitchOn);
             Assert.That(lights.CurrentProgress, Is.EqualTo(alreadyOff));
             Assert.That(lights.Defintion.TargetAmount, Is.EqualTo(classrooms.Length));
-            Assert.That(lights.Defintion.displayMode, Is.EqualTo(ObjectiveDisplayMode.Remaining));
+            Assert.That(lights.Defintion.displayMode, Is.EqualTo(ObjectiveDisplayMode.Count));
             var oldSave = new GameplayMissionSaveData();
             mission.CaptureSaveData(oldSave);
             oldSave.objectives.RemoveAll(item => item.objectiveId == (int)ObjectiveId.TurnOffCommonAreaLights);
@@ -227,6 +227,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Set(shift, "_phase", ShiftPhase.PREPARING);
             shift.TryStartShift();
             Object.FindAnyObjectByType<AbnormalEventDirector>()?.SetGameplayPaused(true);
+            Object.FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.Abort();
             PrepareRunForHunt();
 
             var hud = Object.FindAnyObjectByType<MissionHUD>(FindObjectsInactive.Include);

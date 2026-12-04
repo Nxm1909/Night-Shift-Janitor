@@ -67,6 +67,7 @@ namespace NightShiftJanitor.Gameplay
         public float HoldDuration => 0f;
         public bool LightsOn => _lightsOn && !IsPowerInterrupted && !_smillyBlackout;
         public bool SwitchOn => _lightsOn;
+        internal bool CanCheckPower => _powerCut && _canCheckPower;
         internal bool IsPowerInterrupted => _powerCut || _temporaryPowerCut;
         internal bool IsSmillyBlackout => _smillyBlackout;
         public int ControlledGroupCount => controlledLightGroups.Length;
@@ -139,9 +140,9 @@ namespace NightShiftJanitor.Gameplay
         {
             if (interactor != null && interactor.TryGetComponent(out PlayerInteraction interaction) &&
                 !interaction.CanReachSwitch(this)) return;
-            if (_powerCut && _canCheckPower)
+            if (_powerCut)
             {
-                PowerChecked?.Invoke(interactor);
+                if (_canCheckPower) PowerChecked?.Invoke(interactor);
                 return;
             }
             if (_controlledLights.Count == 0)

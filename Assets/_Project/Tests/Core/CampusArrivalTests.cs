@@ -93,7 +93,7 @@ public sealed class CampusArrivalTests
             Assert.That(tapped&&walked&&pointing,Is.True,"Tap, walk and point must all animate");
             var book=UnityEngine.Object.FindFirstObjectByType<ShiftNotebook>();Assert.That(Vector3.Distance(player.GetComponent<PlayerLook>().PlayerCamera.position,book.transform.position),Is.LessThan(3.8f));
             Assert.That(arrival.TryBegin(),Is.False);
-            var screen=view.WorldToViewportPoint(book.GetComponentInChildren<Renderer>().bounds.center);Assert.That(screen.x,Is.InRange(.35f,.65f));Assert.That(screen.y,Is.InRange(.35f,.65f));
+            Assert.That(player.IsScriptedLookLocked,Is.False,"The notebook stage must return the player's freely chosen view, rather than centering the notebook automatically.");
             Assert.That(Physics.Raycast(view.transform.position,(book.transform.position-view.transform.position).normalized,out var bookHit,3.8f,1<<LayerMask.NameToLayer("Interactable")),Is.True);
             Assert.That(bookHit.collider.GetComponentInParent<ShiftNotebook>(),Is.EqualTo(book));
             Capture(view,"NSJ_CampusArrival_Notebook_Final.png");

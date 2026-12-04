@@ -41,7 +41,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var bear = (GameObject)Get(marce, "deskBear");
             Assert.That(bear.activeInHierarchy, Is.True);
-            Assert.That(marce.transform.parent.name, Is.EqualTo("North_B"));
+            Assert.That(marce.transform.parent.name, Is.EqualTo("Marce"));
             var zone = (BoxCollider)Get(marce, "classroomZone");
             Assert.That(zone.bounds.Contains(bear.transform.position), Is.True);
             var desk = GameObject.Find("T10_Source_North_B_Desk__4__18").GetComponent<Renderer>().bounds;
