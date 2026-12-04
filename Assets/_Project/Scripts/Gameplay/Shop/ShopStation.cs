@@ -17,6 +17,11 @@ namespace NightShiftJanitor.Gameplay
         public float HoldDuration => holdDuration;
         public string InteractionPrompt => NightShiftJanitor.Localization.GameLocalization.Text(promptInteractShop == "" ? "Open shop" : promptInteractShop);
 
+        /// <summary>The shopkeeper's upper body (this object's own collider); the shop view frames it on the right.</summary>
+        public Vector3 KeeperFocusPoint => TryGetComponent(out Collider keeper)
+            ? keeper.bounds.center + Vector3.up * (keeper.bounds.extents.y * 0.45f)
+            : transform.position + Vector3.up * 1.6f;
+
         public static event Action<ShopStation> OnShopOpened;
         public void Interact(GameObject interactor)
         {

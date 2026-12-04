@@ -288,7 +288,7 @@ namespace NightShiftJanitor.UI
             _horrorPause.Apply();
             StyleHorrorLoadPanel();
             foreach (var button in _mainPanel.GetComponentsInChildren<Button>(true))
-                MenuButtonMotion.Attach(button, true);
+                HorrorMenuCursor.Attach(button, 40f);
             SelectSettingsPage(_settingsPage);
             _view.BackgroundPresenter?.SetMenuVisible(false);
         }
@@ -503,7 +503,7 @@ namespace NightShiftJanitor.UI
 
         private void LayoutMainMenuButtons()
         {
-            // Fixed size (no best fit) so every row matches and the hover underline can measure the glyph run.
+            // Fixed size (no best fit) so every row matches and the ▶ cursor can sit right beside the glyph run.
             const int labelSize = 56;
             const float rowHeight = 72f;
             const float rowPitch = 82f;
@@ -1331,11 +1331,11 @@ namespace NightShiftJanitor.UI
                 shelf.anchorMax = new Vector2(0.95f, 0.83f);
                 shelf.offsetMin = shelf.offsetMax = Vector2.zero;
             }
-            StyleLoadButton(_loadBackButton, new Vector2(0.05f, 0.05f), new Vector2(0.30f, 0.12f), TextAnchor.MiddleLeft, false);
-            StyleLoadButton(_loadButton, new Vector2(0.62f, 0.05f), new Vector2(0.95f, 0.12f), TextAnchor.MiddleRight, true);
+            StyleLoadButton(_loadBackButton, new Vector2(0.05f, 0.05f), new Vector2(0.30f, 0.12f), TextAnchor.MiddleLeft);
+            StyleLoadButton(_loadButton, new Vector2(0.62f, 0.05f), new Vector2(0.95f, 0.12f), TextAnchor.MiddleRight);
         }
 
-        private static void StyleLoadButton(Button button, Vector2 min, Vector2 max, TextAnchor anchor, bool underline)
+        private static void StyleLoadButton(Button button, Vector2 min, Vector2 max, TextAnchor anchor)
         {
             if (button == null) return;
             var rect = (RectTransform)button.transform;
@@ -1351,14 +1351,7 @@ namespace NightShiftJanitor.UI
                 label.alignment = anchor;
                 label.fontSize = 34;
             }
-            HorrorMenuCursor.Attach(button, 26f, anchor == TextAnchor.MiddleRight);
-            if (!underline) return;
-            Image rule = HorrorScreens.Sprite(button.transform, "RedUnderline", "check_done");
-            rule.sprite = null;
-            rule.preserveAspect = false;
-            rule.color = HudStyle.Blood;
-            float width = label != null ? label.preferredWidth : 460f;
-            HorrorScreens.Place(rule.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 4f), new Vector2(width, 3f));
+            HorrorMenuCursor.Attach(button, 26f);
         }
 
         private void ShowPause()

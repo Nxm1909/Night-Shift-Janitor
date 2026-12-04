@@ -8,7 +8,9 @@ namespace NightShiftJanitor.UI
     public sealed partial class MenuScreenController
     {
         private static readonly Color SettingsAccent = new Color32(237, 155, 111, 255);
-        private static readonly Color SettingsRowColor = new Color32(28, 30, 34, 255);
+        // Same see-through scrim as the pause screen; rows are only separated by a faint rule.
+        private static readonly Color SettingsScrim = new Color32(0, 0, 0, 205);
+        private static readonly Color SettingsRowRule = new Color32(242, 242, 238, 30);
         private const int SettingsHeadingSize = 56;
         private const int SettingsActionSize = 40;
         private const int SettingsValueSize = 32;
@@ -33,7 +35,7 @@ namespace NightShiftJanitor.UI
             Transform panel = _settingsPanel.transform;
             var background = _settingsPanel.GetComponent<Image>();
             background.sprite = null;
-            background.color = new Color32(14, 15, 18, 255);
+            background.color = SettingsScrim;
             foreach (string name in new[] { "SettingsTopRule", "SettingsContentRule", "SettingsBottomFrame", "SettingsLeftFrame", "SettingsRightFrame" })
                 HideSetting(panel, name);
 
@@ -66,7 +68,7 @@ namespace NightShiftJanitor.UI
                 label.alignment = TextAnchor.MiddleLeft;
                 label.rectTransform.offsetMin = new Vector2(60f, 0f);
                 label.rectTransform.offsetMax = new Vector2(-12f, 0f);
-                MenuButtonMotion.Attach(tab, true);
+                HorrorMenuCursor.Attach(tab, 30f);
                 Place(_settingsPages[index].transform, .351f, .18f, .929f, .762f);
             }
 
@@ -184,7 +186,7 @@ namespace NightShiftJanitor.UI
                 Button tab = _settingsTabs[i];
                 var label = tab.GetComponentInChildren<Text>(true);
                 label.text = CategoryName((SettingsPage)i);
-                tab.GetComponent<MenuButtonMotion>().SetSelectedCategory(i == (int)active);
+                tab.GetComponent<HorrorMenuCursor>()?.SetSelected(i == (int)active);
                 if (_settingsTabIndicators[i] != null) _settingsTabIndicators[i].enabled = false;
             }
         }
@@ -226,7 +228,7 @@ namespace NightShiftJanitor.UI
         private static GameObject AddSettingsSurface(Transform parent, string name, float left, float bottom, float right, float top)
         {
             GameObject surface = Rect(name, parent, new Vector2(left, bottom), new Vector2(right, top),
-                Vector2.zero, Vector2.zero, new Color32(21, 22, 26, 255));
+                Vector2.zero, Vector2.zero, Color.clear);
             surface.GetComponent<Image>().raycastTarget = false;
             surface.transform.SetAsFirstSibling();
             return surface;
@@ -239,8 +241,8 @@ namespace NightShiftJanitor.UI
                 && (control == null || !control.gameObject.activeSelf)) return;
 
             float top = .975f - row * pitch;
-            GameObject surface = Rect(labelName + "Row", page, new Vector2(0f, top - .155f), new Vector2(1f, top),
-                Vector2.zero, Vector2.zero, SettingsRowColor);
+            GameObject surface = Rect(labelName + "Row", page, new Vector2(0f, top - .157f), new Vector2(1f, top - .155f),
+                Vector2.zero, Vector2.zero, SettingsRowRule);
             surface.GetComponent<Image>().raycastTarget = false;
             surface.transform.SetAsFirstSibling();
 
@@ -269,7 +271,7 @@ namespace NightShiftJanitor.UI
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.rectTransform.offsetMin = new Vector2(14f, 0f);
             label.rectTransform.offsetMax = new Vector2(-14f, 0f);
-            MenuButtonMotion.Attach(button, false);
+            HorrorMenuCursor.Attach(button, 30f);
         }
 
         private static void ConfigureSettingsDropdown(Dropdown dropdown)

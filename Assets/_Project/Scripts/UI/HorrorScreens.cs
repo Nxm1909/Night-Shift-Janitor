@@ -212,46 +212,78 @@ namespace NightShiftJanitor.UI
         }
     }
 
-    /// <summary>Menu button look: no filled bar, a red ▶ on the focused item, dim text otherwise.</summary>
+    /// <summary>
+    /// The one menu button look (pause, main menu, settings, load, shop): no filled bar or underline, a red ▶ just
+    /// left of the text on the focused or selected item, bright text when focused and dim text otherwise.
+    /// </summary>
     [DisallowMultipleComponent]
     public sealed class HorrorMenuCursor : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         private Selectable _selectable;
-        private Text _label;
+        private Graphic _label;
         private Image _arrow;
         private bool _hovered;
+        private bool _selected;
         private Color _onColor = HudStyle.Text, _offColor = HorrorScreens.MenuDim;
 
-        public static HorrorMenuCursor Attach(Button button, float arrowSize = 30f, bool arrowOnRight = false)
+        public static HorrorMenuCursor Attach(Button button, float arrowSize = 30f)
         {
             if (button == null) return null;
             if (!button.TryGetComponent(out HorrorMenuCursor cursor)) cursor = button.gameObject.AddComponent<HorrorMenuCursor>();
             cursor._selectable = button;
             cursor._label = button.GetComponentInChildren<Text>(true);
+            if (cursor._label == null) cursor._label = button.GetComponentInChildren<TMP_Text>(true);
             // No tinted bar behind the label: the arrow and the text brightness show focus.
+            button.transition = Selectable.Transition.None;
+            if (button.TryGetComponent(out Image hitArea))
+            {
+                hitArea.enabled = true;
+                hitArea.color = Color.clear;
+                hitArea.raycastTarget = true;
+            }
             Image surface = button.transform.Find("Surface")?.GetComponent<Image>();
             if (surface != null) surface.enabled = false;
-            button.transition = Selectable.Transition.None;
-            cursor._arrow = HorrorScreens.Sprite(button.transform, "HorrorCursor", "cursor_arrow");
-            RectTransform rect = cursor._arrow.rectTransform;
-            float x = arrowOnRight ? 1f : 0f;
-            // Mirrored (◀) arrows sit right of the label; with scale.x = -1 the pivot side flips too.
-            HorrorScreens.Place(rect, new Vector2(x, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(arrowOnRight ? 10f : -10f, 0f), new Vector2(arrowSize, arrowSize));
-            if (arrowOnRight) rect.localScale = new Vector3(-1f, 1f, 1f);
+            if (button.targetGraphic is Image tint && tint != hitArea) tint.enabled = false;
+            if (cursor._label == null) return cursor;
+
+            Transform stale = button.transform.Find("HorrorCursor");
+            if (stale != null) Destroy(stale.gameObject);
+            cursor._arrow = HorrorScreens.Sprite(cursor._label.transform, "HorrorCursor", "cursor_arrow");
+            HorrorScreens.Place(cursor._arrow.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-10f, 0f), new Vector2(arrowSize, arrowSize));
             return cursor;
         }
 
         public void SetColors(Color on, Color off) { _onColor = on; _offColor = off; }
 
+        /// <summary>Keeps the item marked (e.g. the open settings category) even without hover or focus.</summary>
+        public void SetSelected(bool selected) => _selected = selected;
+
         private void LateUpdate()
         {
-            if (_selectable == null) return;
+            if (_selectable == null || _label == null) return;
             bool interactable = _selectable.IsInteractable();
-            bool focused = interactable && (_hovered ||
+            bool focused = interactable && (_selected || _hovered ||
                 (EventSystem.current != null && EventSystem.current.currentSelectedGameObject == gameObject));
-            if (_arrow != null) _arrow.enabled = focused;
-            if (_label != null) _label.color = !interactable ? HorrorScreens.MenuOff : focused ? _onColor : _offColor;
+            _label.color = !interactable ? HorrorScreens.MenuOff : focused ? _onColor : _offColor;
+            if (_arrow == null) return;
+            _arrow.enabled = focused;
+            if (focused) _arrow.rectTransform.anchoredPosition = new Vector2(TextLeft() - 10f, 0f);
+        }
+
+        /// <summary>Left edge of the rendered text inside the label rect, for any horizontal alignment.</summary>
+        private float TextLeft()
+        {
+            float width = _label.rectTransform.rect.width;
+            float text = Mathf.Min(((ILayoutElement)_label).preferredWidth, width);
+            float align = _label switch
+            {
+                Text legacy => (int)legacy.alignment % 3 * 0.5f,
+                TMP_Text tmp => tmp.horizontalAlignment == HorizontalAlignmentOptions.Right ? 1f
+                    : tmp.horizontalAlignment == HorizontalAlignmentOptions.Center ? 0.5f : 0f,
+                _ => 0f
+            };
+            return (width - text) * align;
         }
 
         private void OnDisable() => _hovered = false;
