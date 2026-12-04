@@ -277,7 +277,7 @@ namespace NightShiftJanitor.UI
             foreach (MissionObjectiveState state in missionSystem.ObjectiveStates.OrderBy(
                 item => item.Defintion.ShowAfterObjectivesCompleted?.Length > 0))
             {
-                if (missionSystem.IsObjectiveVisible(state))
+                if (missionSystem.IsObjectiveVisible(state) && !state.IsCompleted)
                 {
                     CreateObjectiveText(state);
                     UpdateObjective(state);
@@ -305,7 +305,7 @@ namespace NightShiftJanitor.UI
         {
             if (closeShiftHintText != null && !missionSystem.AreAllObjectivesCompleted)
                 closeShiftHintText.gameObject.SetActive(false);
-            bool visible = missionSystem.IsObjectiveVisible(state);
+            bool visible = missionSystem.IsObjectiveVisible(state) && !state.IsCompleted;
             if (visible && !objectiveTexts.ContainsKey(state))
             {
                 CreateObjectiveText(state);

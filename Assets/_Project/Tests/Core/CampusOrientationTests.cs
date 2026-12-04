@@ -30,7 +30,29 @@ public sealed class CampusOrientationTests
         if(!arrival.IsPlaying)arrival.Begin();Time.timeScale=5;
     }
     [UnityTearDown] public IEnumerator Stop()
-    {Time.timeScale=1;if(Application.isPlaying)yield return new ExitPlayMode();SessionState.SetBool("NSJ.CampusArrivalTests",false);}
+    {Time.captureFramerate=0;Time.timeScale=1;if(Application.isPlaying)yield return new ExitPlayMode();SessionState.SetBool("NSJ.CampusArrivalTests",false);}
+    [UnityTest] public IEnumerator GuardHeadFollowsNearbyPlayerAndReturnsToRestBeyondTenMetres()
+    {
+        arrival.Abort();var run=PlayerDataManager.Instance.Data.run;run.currentDay=2;run.campusArrivalDay=2;arrival.TryBegin();
+        Time.timeScale=1;Time.captureFramerate=30;
+        guard.Animator.enabled=false;
+        var head=(Transform)Get(guard,"head");
+        var far=guard.transform.position+guard.transform.forward*12f;far.y=arrival.EntrancePath[0].y;PlacePlayer(far);
+        yield return Frames(35);
+        Quaternion rest=head.localRotation;Vector3 forwardInHead=head.InverseTransformDirection(guard.transform.forward);
+        var near=guard.transform.position+guard.transform.forward*4f+guard.transform.right*4f;near.y=arrival.EntrancePath[0].y;PlacePlayer(near);
+        yield return Frames(35);
+        Assert.That(Quaternion.Angle(rest,head.localRotation),Is.GreaterThan(20f));
+        Vector3 towardPlayer=player.GetComponent<PlayerLook>().PlayerCamera.position-head.position;
+        Assert.That(Vector3.Dot(head.TransformDirection(forwardInHead),towardPlayer.normalized),Is.GreaterThan(.97f));
+        Quaternion tracking=head.localRotation;
+        yield return Frames(35);
+        Assert.That(Quaternion.Angle(tracking,head.localRotation),Is.LessThan(1f),"An unkeyed head must not accumulate extra rotation.");
+        PlacePlayer(far);yield return Frames(35);
+        Assert.That(Quaternion.Angle(rest,head.localRotation),Is.LessThan(.1f),"Outside ten metres, return to the original idle pose.");
+        guard.Animator.enabled=true;
+    }
+
     [UnityTest] public IEnumerator OnlyCartEscortAllowsFreeLookWithoutRouteSteeringTheView()
     {
         Assert.That(arrival.Stage, Is.EqualTo("EnterGate"));
@@ -241,7 +263,7 @@ public sealed class CampusOrientationTests
         Assert.That(arrival.Stage,Is.EqualTo("GameOver"));
         var end=arrival.EvictionPath.Last();Assert.That(Vector3.ProjectOnPlane(player.transform.position-end,Vector3.up).magnitude,Is.LessThan(.4f));
     }
-    [UnityTest] public IEnumerator LaterDaysOnlyPlayEntryAndBracketedThoughts()
+    [UnityTest] public IEnumerator LaterDaysPostGuardAtSecurityAndGreetOneLineAtATime()
     {
         arrival.Abort();var run=PlayerDataManager.Instance.Data.run;run.currentDay=2;run.campusArrivalDay=1;
         Assert.That(arrival.TryBegin(),Is.True);bool thought=false;
@@ -254,7 +276,41 @@ public sealed class CampusOrientationTests
             yield return null;
         }
         Assert.That(arrival.IsPlaying,Is.False);Assert.That(thought,Is.True);Assert.That(run.campusArrivalDay,Is.EqualTo(2));
-        Assert.That(guard.gameObject.activeSelf,Is.False);Assert.That(arrival.TryBegin(),Is.False);Assert.That(player.HasScriptedControls,Is.False);
+        Assert.That(guard.gameObject.activeSelf,Is.True);Assert.That(arrival.TryBegin(),Is.False);Assert.That(player.HasScriptedControls,Is.False);
+        var security=(Transform)Get(arrival,"securityPost");Assert.That(security,Is.Not.Null);
+        var securityBounds=security.GetComponentsInChildren<Renderer>(true).Select(r=>r.bounds).Aggregate((a,b)=>{a.Encapsulate(b);return a;});
+        Assert.That(Vector3.ProjectOnPlane(guard.transform.position-securityBounds.ClosestPoint(guard.transform.position),Vector3.up).magnitude,Is.LessThan(2f));
+        var near=guard.transform.position+guard.transform.forward*1.6f;near.y=arrival.EntrancePath[0].y;PlacePlayer(near);
+        guard.Interact(player.gameObject);
+        var seenLines=new System.Collections.Generic.List<string>();
+        float greetingDeadline=Time.realtimeSinceStartup+15f;
+        while(arrival.IsPlaying&&Time.realtimeSinceStartup<greetingDeadline)
+        {
+            string line=(string)Get(PlayerDialogueUI.Current,"_currentLine");
+            if(line.Length>0&&!seenLines.Contains(line))seenLines.Add(line);
+            yield return null;
+        }
+        Assert.That(arrival.IsPlaying,Is.False);
+        Assert.That(seenLines,Is.EqualTo(new[]{NightShiftJanitor.Localization.GameLocalization.Pair("Ồ, tới rồi à","Oh, you're here."),NightShiftJanitor.Localization.GameLocalization.Pair("Hôm nay cũng làm việc chăm chỉ nhá","Work hard today, too.")}));
+        Assert.That(player.HasScriptedControls,Is.False);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"NSJ_DayTwoGuardSecurity.png"));yield return Frames(2);
+        var lift=((ElevatorTeleporter[])Get(arrival,"groundElevators"))[0].DestinationElevator;
+        var cabin=lift.GetComponent<Collider>().bounds;PlacePlayer(new Vector3(cabin.center.x,cabin.min.y,cabin.center.z));
+        typeof(CampusArrivalCutscene).GetMethod("LeftCampus",Private).Invoke(arrival,null);yield return Frames(2);
+        Assert.That(guard.gameObject.activeSelf,Is.False,"The guard must disappear after reaching X10, on later days too.");
+    }
+    [UnityTest] public IEnumerator CartReturnRequiresWholeBodyInsideBay()
+    {
+        arrival.Abort();var cart=Object.FindFirstObjectByType<PushableCart>();cart.Release();
+        var bay=Object.FindFirstObjectByType<CartReturnZone>();var zone=bay.GetComponent<BoxCollider>();
+        PlaceCartCenter(cart,zone.bounds.center);
+        Assert.That(bay.IsCartParked,Is.True,"The whole cart fits when centered in the return bay.");
+        var partlyOutside=zone.bounds.center+zone.transform.right*zone.bounds.extents.x*.8f;
+        PlaceCartCenter(cart,partlyOutside);
+        Assert.That(zone.bounds.Contains(cart.BodyCenter),Is.True,"Its center is still inside.");
+        Assert.That(bay.IsCartParked,Is.False,"A cart sticking out cannot be handed in.");
+        PlaceCartCenter(cart,zone.bounds.center);Assert.That(bay.IsCartParked,Is.True);
+        yield return null;
     }
     [UnityTest] public IEnumerator ResumeRestoresGuardAndDoesNotDuplicateAnExistingFlashlight()
     {

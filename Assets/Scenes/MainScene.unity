@@ -95273,6 +95273,8 @@ MonoBehaviour:
   - {x: 76, y: -0.06400287, z: 31.000002}
   - {x: 76.000015, y: 0, z: 50}
   hallwayThoughtDistance: 4
+  securityPost: {fileID: 1450316418}
+  securityStandDistance: 1.2
   skipHoldSeconds: 3
   player: {fileID: 35779171}
   guard: {fileID: 1395100288}

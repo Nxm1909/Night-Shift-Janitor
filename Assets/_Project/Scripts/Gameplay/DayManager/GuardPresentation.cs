@@ -9,6 +9,16 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private Animator animator;
         [SerializeField] private Transform head, upperArm, forearm, hand;
         [SerializeField] private Vector3 fingerAxis=Vector3.up;
+        [Header("Head Look")]
+        [SerializeField] private bool lookAtPlayer = true;
+        [SerializeField, Min(.1f)] private float headLookDistance = 10f;
+        [SerializeField, Range(0f, 90f)] private float headMaximumYaw = 70f;
+        [SerializeField, Range(0f, 60f)] private float headMaximumPitch = 30f;
+        [SerializeField, Min(1f)] private float headTurnSpeed = 160f;
+        private NightShiftJanitor.Core.PlayerController lookPlayer;
+        private Transform lookView;
+        private Quaternion headOffset = Quaternion.identity, headAnimationPose, headAppliedPose;
+        private bool headPoseApplied;
         private Gesture gesture;
         private Vector3 target;
         private float reachWeight;
@@ -26,6 +36,7 @@ namespace NightShiftJanitor.Gameplay
         { gesture=value;if(value!=Gesture.None){target=point;pointing=value==Gesture.Point;}if(animator)animator.SetInteger("Gesture",(int)value); }
         private void LateUpdate()
         {
+            UpdateHeadLook();
             if(!upperArm||!forearm||!hand||Time.deltaTime<=0)return;
             reachWeight=Mathf.MoveTowards(reachWeight,gesture==Gesture.None?0:1,Time.deltaTime*5);
             if(reachWeight<=0)return;
@@ -40,6 +51,39 @@ namespace NightShiftJanitor.Gameplay
             forearm.rotation=Quaternion.Slerp(b,solvedB,reachWeight);
             hand.rotation=Quaternion.Slerp(h,solvedHand,reachWeight);
         }
+        private void UpdateHeadLook()
+        {
+            if(!head||Time.deltaTime<=0)return;
+            ClearHeadOffset();
+            if(!lookPlayer)lookPlayer=FindFirstObjectByType<NightShiftJanitor.Core.PlayerController>();
+            if(!lookView&&lookPlayer)lookView=lookPlayer.GetComponent<NightShiftJanitor.Core.PlayerLook>()?.PlayerCamera;
+            Quaternion desired=Quaternion.identity;
+            if(lookAtPlayer&&lookPlayer&&lookView&&
+                (lookPlayer.transform.position-transform.position).sqrMagnitude<=headLookDistance*headLookDistance)
+            {
+                Vector3 direction=Quaternion.Inverse(transform.rotation)*(lookView.position-head.position);
+                float yaw=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
+                float pitch=-Mathf.Atan2(direction.y,new Vector2(direction.x,direction.z).magnitude)*Mathf.Rad2Deg;
+                // Let a player walking behind leave the guard's view instead of twisting the neck backwards.
+                if(Mathf.Abs(yaw)<120f)
+                    desired=Quaternion.Euler(Mathf.Clamp(pitch,-headMaximumPitch,headMaximumPitch),
+                        Mathf.Clamp(yaw,-headMaximumYaw,headMaximumYaw),0f);
+            }
+            headOffset=Quaternion.RotateTowards(headOffset,desired,headTurnSpeed*Time.deltaTime);
+            headAnimationPose=head.localRotation;
+            Quaternion worldOffset=transform.rotation*headOffset*Quaternion.Inverse(transform.rotation);
+            head.rotation=worldOffset*head.rotation;
+            headAppliedPose=head.localRotation;
+            headPoseApplied=true;
+        }
+        private void ClearHeadOffset()
+        {
+            // Some clips leave the head unkeyed. Remove only our own last pose so it cannot accumulate.
+            if(headPoseApplied&&head&&Quaternion.Angle(head.localRotation,headAppliedPose)<.01f)
+                head.localRotation=headAnimationPose;
+            headPoseApplied=false;
+        }
+        private void OnDisable(){ClearHeadOffset();headOffset=Quaternion.identity;}
         private static void SolveArm(Transform upper,Transform lower,Transform end,Vector3 goal,Vector3 pole)
         {
             Vector3 origin=upper.position,delta=goal-origin;

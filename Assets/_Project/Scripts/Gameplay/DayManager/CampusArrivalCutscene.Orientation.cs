@@ -31,6 +31,10 @@ namespace NightShiftJanitor.Gameplay
         [Header("Hallway Thought")]
         [SerializeField, Min(1f)] private float hallwayThoughtDistance = 4f;
         private bool workFloorLookPending;
+        [Header("Later-day guard")]
+        [SerializeField] private Transform securityPost;
+        [SerializeField, Min(.5f)] private float securityStandDistance = 1.2f;
+        private int guardPostedDay;
         private ElevatorTeleporter arrivedWorkElevator;
         private static RunSaveData Run => PlayerDataManager.Instance?.Data?.run;
         private static string GuardName => GameLocalization.Pair("Bảo vệ", "Guard");
@@ -50,7 +54,7 @@ namespace NightShiftJanitor.Gameplay
                 if(groundElevators!=null)foreach(var lift in groundElevators)if(lift)lift.Travelled+=LeftCampus;
                 subscribed=true;
             }
-            if(Run?.currentDay>1)guard.gameObject.SetActive(false);
+            if(Run?.currentDay>1)UpdateLaterDayGuard();
         }
         private void UnsubscribeOrientation()
         {
@@ -71,6 +75,7 @@ namespace NightShiftJanitor.Gameplay
         private void Update()
         {
             UpdateSkipInput();
+            if(Run?.currentDay>1)UpdateLaterDayGuard();
             if(workFloorLookPending&&!IsPlaying&&CanLookAroundWorkFloor())
             {workFloorLookPending=false;PlayWorkFloorThought();return;}
             if(IsPlaying||Run?.currentDay!=1||OrientationStep!=2||!cart||!cart.IsPushedBy(player.transform)||Time.time<nextEscortAttempt)return;
@@ -128,13 +133,49 @@ namespace NightShiftJanitor.Gameplay
             FindFirstObjectByType<StressEffectsController>()?.PlayCampusDismissal();
             Release();sequence=null;Stage="GameOver";
         }
-        public string GuardInteractionPrompt => !IsPlaying&&Run?.currentDay==1&&
-            (OrientationStep==1||(OrientationStep==3&&!Run.guardFlashlightGiven))
+        public string GuardInteractionPrompt => !IsPlaying&&guard&&guard.gameObject.activeSelf&&
+            (Run?.currentDay>1||Run?.currentDay==1&&(OrientationStep==1||(OrientationStep==3&&!Run.guardFlashlightGiven)))
             ?GameLocalization.Pair("[E] Nói chuyện với bảo vệ","[E] Talk to the guard"):string.Empty;
         public void InteractWithGuard(GameObject interactor)
         {
             if(!interactor||interactor!=player.gameObject||string.IsNullOrEmpty(GuardInteractionPrompt))return;
-            StartOrientationSequence(OrientationStep==3?FinishHandoff():AfterNotebook());
+            StartOrientationSequence(Run?.currentDay>1?LaterDayGreeting():OrientationStep==3?FinishHandoff():AfterNotebook());
+        }
+        private void UpdateLaterDayGuard()
+        {
+            if(!guard||!player||entrancePath==null||entrancePath.Length==0)return;
+            if(!capsule)capsule=player.GetComponent<CharacterController>();
+            if(!guardCapsule)guardCapsule=guard.GetComponent<CharacterController>();
+            bool onCampus=Vector3.ProjectOnPlane(player.transform.position-entrancePath[0],Vector3.up).sqrMagnitude<120f*120f;
+            if(!onCampus){guard.gameObject.SetActive(false);guardPostedDay=0;return;}
+            if(guardPostedDay==Run.currentDay&&guard.gameObject.activeSelf)return;
+            Vector3 entry=entrancePath[entrancePath.Length-1];
+            Vector3 point=notebookStandPoint;
+            if(securityPost)
+            {
+                var renderers=securityPost.GetComponentsInChildren<Renderer>(true);
+                if(renderers.Length>0)
+                {
+                    Bounds bounds=renderers[0].bounds;foreach(var renderer in renderers)bounds.Encapsulate(renderer.bounds);
+                    Vector3 outward=Vector3.ProjectOnPlane(entry-bounds.center,Vector3.up).normalized;
+                    if(outward.sqrMagnitude<.01f)outward=Vector3.forward;
+                    point=bounds.ClosestPoint(new Vector3(entry.x,bounds.center.y,entry.z))+outward*securityStandDistance;
+                }
+                else point=securityPost.position+securityPost.forward*securityStandDistance;
+            }
+            point.y=entrancePath[0].y;
+            Vector3 facing=Vector3.ProjectOnPlane(entrancePath[0]-point,Vector3.up);
+            guard.gameObject.SetActive(true);
+            PlaceGuard(point,facing.sqrMagnitude>.01f?Quaternion.LookRotation(facing):Quaternion.identity,true);
+            guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+            guardPostedDay=Run.currentDay;
+        }
+        private IEnumerator LaterDayGreeting()
+        {
+            Stage="LaterDayGreeting";FacePlayer();
+            yield return GuardSays(("Ồ, tới rồi à", "Oh, you're here."),
+                ("Hôm nay cũng làm việc chăm chỉ nhá", "Work hard today, too."));
+            FinishInteractiveStage("LaterDayReady");
         }
         private IEnumerator AfterNotebook()
         {
@@ -272,6 +313,7 @@ namespace NightShiftJanitor.Gameplay
         }
         private void LeftCampus()
         {
+            guardPostedDay=0;
             if(groundElevators!=null)arrivedWorkElevator=groundElevators.Select(l=>l?l.DestinationElevator:null).FirstOrDefault(l=>l&&l.IsInsideCabin(capsule.bounds.center));
             if(Run!=null&&Run.currentDay==1&&OrientationStep>=3)Run.guardOrientationStep=4;
             if(guard)guard.gameObject.SetActive(false);

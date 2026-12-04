@@ -44,6 +44,27 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
     internal Quaternion FacingRotation(Vector3 direction) => Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(0f, facingOffset, 0f);
     public Vector3 BodyCenter => _body != null ? _body.position + _body.rotation * _bodyCenterOffset : transform.position;
+    internal bool IsBodyInside(BoxCollider zone)
+    {
+        if (!zone || _colliders == null) return false;
+        Bounds localZone = new Bounds(zone.center, zone.size + Vector3.one * .02f);
+        bool hasBody = false;
+        foreach (var collider in _colliders)
+        {
+            if (!collider || !collider.enabled || collider.isTrigger || collider.attachedRigidbody != _body ||
+                collider.GetComponentInParent<CartToolSlot>() != null) continue;
+            hasBody = true;
+            Bounds bounds = collider.bounds;
+            for (int x = -1; x <= 1; x += 2)
+                for (int y = -1; y <= 1; y += 2)
+                    for (int z = -1; z <= 1; z += 2)
+                    {
+                        Vector3 corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(x, y, z));
+                        if (!localZone.Contains(zone.transform.InverseTransformPoint(corner))) return false;
+                    }
+        }
+        return hasBody;
+    }
     internal bool IntersectsBody(Bounds area)
     {
         if(_colliders==null)return true;

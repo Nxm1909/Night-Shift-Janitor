@@ -29,6 +29,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             var shift = Object.FindAnyObjectByType<ShiftTimeManager>();
             var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
             bootstrapper.GetType().GetMethod("EnterGameplay", Private).Invoke(bootstrapper, new object[] { false });
+            Object.FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.Abort();
             Set(shift, "_phase", ShiftPhase.PREPARING);
             shift.TryStartShift();
             shift.DevSeekToHour(19f);
