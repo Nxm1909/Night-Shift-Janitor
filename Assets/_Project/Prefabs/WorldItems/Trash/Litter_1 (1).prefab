@@ -158,7 +158,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TaskInteractable
   _interactionPrompt: "[E] Qu\xE9t b\xE3i thu\u1ED1c "
-  _holdDuration: 1
+  _holdDuration: 5
   _progressAmount: 25
   requiredItem: {fileID: 11400000, guid: ae42f786cb730f4499cd7b6bcd17ff5f, type: 2}
   objectiveId: 0

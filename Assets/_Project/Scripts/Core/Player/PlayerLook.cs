@@ -21,11 +21,15 @@ namespace NightShiftJanitor.Core
         [Header("Sensitivity & Control")]
         [SerializeField] private float mouseSensitivityX = 15f;
         [SerializeField] private float mouseSensitivityY = 15f;
+        [SerializeField, Range(0.02f, 0.05f)] private float lookSmoothTime = 0.035f;
         [SerializeField] private bool invertY = false;
 
         [Header("Pitch Constraints")]
-        [SerializeField] private float minPitchAngle = -85f;
-        [SerializeField] private float maxPitchAngle = 75f;
+        [SerializeField] private float minPitchAngle = -65f;
+        [SerializeField] private float maxPitchAngle = 70f;
+
+        [Header("Camera FOV")]
+        [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
 
         [Header("Pushing Cart Configs")]
         private bool _isUsingCart;
@@ -40,7 +44,15 @@ namespace NightShiftJanitor.Core
         [Header("Camera Motion")]
         [SerializeField, Range(0f, 1f)] private float locomotionMotion = 1f;
 
+        [Header("Head Tracking")]
+        [SerializeField] private bool followHeadBone = true;
+        [SerializeField] private Vector3 headEyeOffset = new Vector3(0f, 0.08f, 0.08f);
+
         private float _cameraPitch = 0f;
+        private Vector2 _smoothedLookInput;
+        private Vector2 _lookInputVelocity;
+        private Transform _cameraHolder;
+        private Transform _headBone;
         private float _authoredSensitivityX;
         private float _authoredSensitivityY;
         private float _sensitivityMultiplier = 1f;
@@ -119,8 +131,23 @@ namespace NightShiftJanitor.Core
                 playerCamera.TryGetComponent(out Camera view))
             {
                 foreach (var renderer in firstPersonBody.GetComponentsInChildren<Renderer>(true))
-                    renderer.gameObject.layer = bodyLayer;
+                {
+                    string partName = renderer.gameObject.name;
+                    bool isHeadPart = partName.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      partName.IndexOf("Hair", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (isHeadPart)
+                        renderer.gameObject.layer = bodyLayer;
+                }
                 view.cullingMask &= ~(1 << bodyLayer);
+                view.fieldOfView = baseFov;
+            }
+
+            _cameraHolder = playerCamera != null && playerCamera.parent != transform ? playerCamera.parent : null;
+            if (firstPersonBody != null)
+            {
+                Animator bodyAnimator = firstPersonBody.GetComponentInChildren<Animator>(true);
+                if (bodyAnimator != null && bodyAnimator.isHuman)
+                    _headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
             }
         }
 
@@ -164,7 +191,13 @@ namespace NightShiftJanitor.Core
         public void ProcessLook(Vector2 lookInput)
         {
             ClearCameraMotion();
-            if (lookInput == Vector2.zero) return;
+            _smoothedLookInput = Vector2.SmoothDamp(_smoothedLookInput, lookInput, ref _lookInputVelocity, lookSmoothTime);
+            if (lookInput == Vector2.zero && _smoothedLookInput.sqrMagnitude < 0.000001f)
+            {
+                _smoothedLookInput = Vector2.zero;
+                _lookInputVelocity = Vector2.zero;
+                return;
+            }
             if (_focusRoutine != null)
             {
                 if (!_focusIsInterruptible) return;
@@ -172,8 +205,8 @@ namespace NightShiftJanitor.Core
                 _focusRoutine = null;
             }
 
-            float mouseX = GetLookYawDelta(lookInput.x);
-            float mouseY = lookInput.y * mouseSensitivityY ;
+            float mouseX = GetLookYawDelta(_smoothedLookInput.x);
+            float mouseY = _smoothedLookInput.y * mouseSensitivityY ;
 
             if(_isUsingCart && !_scriptedFreeLook)
             {
@@ -276,6 +309,11 @@ namespace NightShiftJanitor.Core
 
         private void LateUpdate()
         {
+            if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !IsFocusing)
+            {
+                _cameraHolder.position = _headBone.position + transform.TransformVector(headEyeOffset);
+            }
+
             ClearCameraMotion();
             if (_scriptedFreeLook) { ApplyScriptedFreeLook(); return; }
             if (playerCamera == null || _movement == null) return;
@@ -380,4 +418,3 @@ namespace NightShiftJanitor.Core
         }
     }
 }
-
