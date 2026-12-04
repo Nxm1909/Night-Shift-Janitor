@@ -2253,8 +2253,8 @@ MonoBehaviour:
   mouseSensitivityX: 0.1
   mouseSensitivityY: 0.1
   invertY: 0
-  minPitchAngle: -85
-  maxPitchAngle: 85
+  minPitchAngle: -65
+  maxPitchAngle: 70
   mouseSensXPushingRatio: 0.3
   minYawAngle: -60
   maxYawAngle: 60
@@ -100708,9 +100708,12 @@ MonoBehaviour:
   maxLocomotionSpeed: 7
   speedDampTime: 0.1
   equipBroomDuration: 0.6
-  pickUpDuration: 0.65
-  pushDoorDuration: 0.6
   maxFloorPickupHeight: 0.45
+  armSwayAmount: 1
+  armAimFollowTime: 0.11
+  alignCleaningToolBetweenHands: 1
+  sweepToolEulerOffset: {x: 0, y: 90, z: 0}
+  mopToolEulerOffset: {x: 0, y: 0, z: 0}
 --- !u!82 &3100000800
 AudioSource:
   m_ObjectHideFlags: 0

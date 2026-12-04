@@ -21,11 +21,15 @@ namespace NightShiftJanitor.Core
         [Header("Sensitivity & Control")]
         [SerializeField] private float mouseSensitivityX = 15f;
         [SerializeField] private float mouseSensitivityY = 15f;
+        [SerializeField, Range(0.02f, 0.05f)] private float lookSmoothTime = 0.035f;
         [SerializeField] private bool invertY = false;
 
         [Header("Pitch Constraints")]
-        [SerializeField] private float minPitchAngle = -85f;
-        [SerializeField] private float maxPitchAngle = 85f;
+        [SerializeField] private float minPitchAngle = -65f;
+        [SerializeField] private float maxPitchAngle = 70f;
+
+        [Header("Camera FOV")]
+        [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
 
         [Header("Pushing Cart Configs")]
         private bool _isUsingCart;
@@ -45,6 +49,8 @@ namespace NightShiftJanitor.Core
         [SerializeField] private Vector3 headEyeOffset = new Vector3(0f, 0.08f, 0.08f);
 
         private float _cameraPitch = 0f;
+        private Vector2 _smoothedLookInput;
+        private Vector2 _lookInputVelocity;
         private Transform _cameraHolder;
         private Transform _headBone;
         private float _authoredSensitivityX;
@@ -130,6 +136,7 @@ namespace NightShiftJanitor.Core
                         renderer.gameObject.layer = bodyLayer;
                 }
                 view.cullingMask &= ~(1 << bodyLayer);
+                view.fieldOfView = baseFov;
             }
 
             _cameraHolder = playerCamera != null && playerCamera.parent != transform ? playerCamera.parent : null;
@@ -181,7 +188,13 @@ namespace NightShiftJanitor.Core
         public void ProcessLook(Vector2 lookInput)
         {
             ClearCameraMotion();
-            if (lookInput == Vector2.zero) return;
+            _smoothedLookInput = Vector2.SmoothDamp(_smoothedLookInput, lookInput, ref _lookInputVelocity, lookSmoothTime);
+            if (lookInput == Vector2.zero && _smoothedLookInput.sqrMagnitude < 0.000001f)
+            {
+                _smoothedLookInput = Vector2.zero;
+                _lookInputVelocity = Vector2.zero;
+                return;
+            }
             if (_focusRoutine != null)
             {
                 if (!_focusIsInterruptible) return;
@@ -189,8 +202,8 @@ namespace NightShiftJanitor.Core
                 _focusRoutine = null;
             }
 
-            float mouseX = GetLookYawDelta(lookInput.x);
-            float mouseY = lookInput.y * mouseSensitivityY ;
+            float mouseX = GetLookYawDelta(_smoothedLookInput.x);
+            float mouseY = _smoothedLookInput.y * mouseSensitivityY ;
 
             if(_isUsingCart == true)
             {

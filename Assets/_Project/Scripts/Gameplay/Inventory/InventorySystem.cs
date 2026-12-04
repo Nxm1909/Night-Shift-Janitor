@@ -216,17 +216,28 @@ namespace NightShiftJanitor.Gameplay.Inventory
         private bool TryAddItem(ItemDataSO itemData, int amount, out int slotIndex)
         {
             slotIndex = -1;
+            if (itemData == null || amount <= 0) return false;
             EnsureSlotsInitialized();
-            for (int i=0; i<slots.Length; i++)
+
+            int maxStack = Mathf.Max(1, itemData.MaxStack);
+
+            // 1. Try stacking into an existing slot that still has room
+            for (int i = 0; i < slots.Length; i++)
             {
-                if (slots[i].itemData == itemData)
+                if (!slots[i].IsEmpty && slots[i].itemData == itemData && slots[i].quantity + amount <= maxStack)
                 {
                     slots[i].Add(amount);
                     slotIndex = i;
                     OnSlotUpdate?.Invoke(i, slots[i]);
                     return true;
+                }
+            }
 
-                }else if (slots[i].IsEmpty == true) //Mặc định sẽ add vào trong slot trống đầu tiên
+            // 2. Otherwise place into the first empty slot (capped by maxStack)
+            if (amount > maxStack) return false;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].IsEmpty)
                 {
                     slots[i].itemData = itemData;
                     slots[i].quantity = amount;
