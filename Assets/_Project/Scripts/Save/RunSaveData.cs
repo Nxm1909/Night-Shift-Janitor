@@ -29,4 +29,5 @@ public class RunSaveData
     public int canScheduleSeed;
     public float[] dailyMissionProgress = new float[5];
     public int arRewardDay; // day the AR minigame reward was last paid (0 = never); one reward per day
+    public int handSigilSolvedDay; // day the wall hand sigil was last solved (0 = never); one sigil per day
 }

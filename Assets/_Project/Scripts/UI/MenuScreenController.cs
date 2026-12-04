@@ -1427,6 +1427,8 @@ namespace NightShiftJanitor.UI
             if (_gameOverPanel != null && _gameOverPanel.activeSelf) return;
             ShopUIController shop = FindAnyObjectByType<ShopUIController>();
             if (shop != null && shop.IsOpen) { shop.CloseForCancel(); return; }
+            HandSigilPanel sigil = FindAnyObjectByType<HandSigilPanel>();
+            if (sigil != null && sigil.IsOpen) { sigil.CloseForCancel(); return; }
             MissionPreview missionPreview = FindAnyObjectByType<MissionPreview>();
             if (missionPreview != null && missionPreview.IsOpen) { missionPreview.Close(); return; }
             if (_bootstrapper != null && _bootstrapper.IsGameplayActive)

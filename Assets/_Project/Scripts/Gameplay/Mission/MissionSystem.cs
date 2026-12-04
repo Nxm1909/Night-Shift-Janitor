@@ -164,6 +164,22 @@ namespace NightShiftJanitor.Gameplay
             return true;
         }
 
+        /// <summary>
+        /// Finishes one active cleanup objective at once (hand-sigil reward). Light objectives are refused: they follow
+        /// the switches and could fall back when a light is turned on again.
+        /// </summary>
+        public bool CompleteObjective(ObjectiveId objectiveId)
+        {
+            if (!IsAccepted || objectiveId == ObjectiveId.TurnOffLights || objectiveId == ObjectiveId.TurnOffCommonAreaLights)
+                return false;
+            MissionObjectiveState state = objectiveStates.Find(item => item.Defintion.ObjectiveId == objectiveId);
+            if (state == null || !state.IsActive || state.IsCompleted) return false;
+            state.Restore(state.Defintion.TargetAmount, true);
+            RefreshCompletion();
+            RefreshObjectives();
+            return true;
+        }
+
         public bool AcceptMission()
         {
             if (missionOnDayOne == null)

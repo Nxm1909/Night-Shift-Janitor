@@ -23,6 +23,8 @@ namespace NightShiftJanitor.Core
 
         public event Action<int> OnSlotSelected;
         public event Action OnDropItemPressed;
+        /// <summary>[P]: draw the wall hand sigil (Player action map only).</summary>
+        public event Action OnHandSigilPressed;
         public event Action OnCancelPressed;
         public static bool MenuEntryRequested { get; set; }
         private bool _uiModeRequested;
@@ -190,6 +192,7 @@ namespace NightShiftJanitor.Core
 
             //--Drop item
             _inputActions.Player.DropItem.performed += OnItemDropPerformed;
+            _inputActions.Player.HandSigil.performed += OnHandSigilPerformed;
             foreach (var device in InputSystem.devices) WatchKeyboard(device, InputDeviceChange.Added);
             InputSystem.onDeviceChange += WatchKeyboard;
             InputSystem.onAfterUpdate += TrackTelexKey;
@@ -223,6 +226,7 @@ namespace NightShiftJanitor.Core
 
                 //--Drop item
                 _inputActions.Player.DropItem.performed -= OnItemDropPerformed;
+                _inputActions.Player.HandSigil.performed -= OnHandSigilPerformed;
                 InputSystem.onDeviceChange -= WatchKeyboard;
                 InputSystem.onAfterUpdate -= TrackTelexKey;
                 foreach (var device in InputSystem.devices) WatchKeyboard(device, InputDeviceChange.Removed);
@@ -318,6 +322,8 @@ namespace NightShiftJanitor.Core
             _lastTelexText = Time.realtimeSinceStartupAsDouble;
             CancelPendingDrop();
         }
+
+        private void OnHandSigilPerformed(InputAction.CallbackContext ctx) => OnHandSigilPressed?.Invoke();
 
         private void OnItemDropPerformed(InputAction.CallbackContext ctx)
         {

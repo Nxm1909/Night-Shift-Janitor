@@ -9,7 +9,7 @@ using UnityEngine.XR.ARSubsystems;
 namespace NightShiftJanitor.AR.Gestures
 {
     /// <summary>
-    /// Runs the gesture pipeline on the AR camera image (the phone's rear camera):
+    /// Runs the gesture pipeline (<see cref="HandGesturePipeline"/>) on the AR camera image (the phone's rear camera):
     /// ARCore CPU image -> BlazeHand landmarks -> gesture_mlp -> <see cref="GestureStateMachine"/>.
     /// Inference runs back-to-back but never more than one frame at a time.
     /// </summary>
@@ -25,62 +25,61 @@ namespace NightShiftJanitor.AR.Gestures
         [Tooltip("CPU (Burst) keeps the GPU free for AR rendering; GPUCompute on OpenGL ES measured ~300 ms per hand.")]
         [SerializeField] BackendType backend = BackendType.CPU;
 
-        public readonly GestureStateMachine State = new GestureStateMachine();
-        /// <summary>Last landmarks, normalised 0..1 in the camera image (x right, y down). Valid when HandFound.</summary>
-        public readonly Vector2[] NormalisedLandmarks = new Vector2[GestureFeatures.LandmarkCount];
-        public bool HandFound { get; private set; }
-        public string Status { get; private set; } = "off";
-        public float InferenceMilliseconds { get; private set; }
-        public float[] LastProbabilities { get; } = new float[GestureClassifier.ClassCount];
-        /// <summary>One-line pipeline state for the on-screen diagnostics.</summary>
-        public string DebugLine => _detector == null ? Status
-            : $"{backend} · {(_detector.Tracking ? "track" : "detect")} · palm {_detector.LastPalmScore:0.00} · có tay {_detector.LastPresence:0.00}";
+        static readonly GestureStateMachine IdleState = new GestureStateMachine();
+        static readonly Vector2[] NoLandmarks = new Vector2[GestureFeatures.LandmarkCount];
+        static readonly float[] NoProbabilities = new float[GestureClassifier.ClassCount];
 
-        HandLandmarkDetector _detector;
-        GestureClassifier _classifier;
+        public GestureStateMachine State => _pipeline != null ? _pipeline.State : IdleState;
+        /// <summary>Last landmarks, normalised 0..1 in the camera image (x right, y down). Valid when HandFound.</summary>
+        public Vector2[] NormalisedLandmarks => _pipeline != null ? _pipeline.NormalisedLandmarks : NoLandmarks;
+        public bool HandFound => _pipeline != null && _pipeline.HandFound;
+        public string Status => _pipeline != null ? _pipeline.Status : _status;
+        public float InferenceMilliseconds => _pipeline != null ? _pipeline.InferenceMilliseconds : 0f;
+        public float[] LastProbabilities => _pipeline != null ? _pipeline.LastProbabilities : NoProbabilities;
+        /// <summary>One-line pipeline state for the on-screen diagnostics.</summary>
+        public string DebugLine
+        {
+            get
+            {
+                var detector = _pipeline?.Detector;
+                return detector == null ? Status
+                    : $"{backend} · {(detector.Tracking ? "track" : "detect")} · palm {detector.LastPalmScore:0.00} · có tay {detector.LastPresence:0.00}";
+            }
+        }
+
+        HandGesturePipeline _pipeline;
+        string _status = "off";
         byte[] _rgba;
         int _width, _height;
-        bool _busy;
         bool _failed;
 
         public void SetCameraManager(ARCameraManager manager) => cameraManager = manager;
 
         void OnEnable()
         {
-            if (_detector != null || _failed) return;
+            if (_pipeline != null || _failed) return;
             try
             {
-                _detector = new HandLandmarkDetector(handDetector, handLandmarker, handAnchors, backend);
-                _classifier = new GestureClassifier(gestureClassifier);
-                Status = "ready (" + backend + ")";
+                _pipeline = new HandGesturePipeline(handDetector, handLandmarker, handAnchors, gestureClassifier, backend);
             }
             catch (Exception e)
             {
                 _failed = true;
-                Status = "error: " + e.Message;
+                _status = "error: " + e.Message;
                 Debug.LogException(e, this);
             }
         }
 
-        void OnDisable()
-        {
-            State.Reset();
-            HandFound = false;
-            _detector?.Reset();
-        }
+        void OnDisable() => _pipeline?.Reset();
 
-        void OnDestroy()
-        {
-            _detector?.Dispose();
-            _classifier?.Dispose();
-        }
+        void OnDestroy() => _pipeline?.Dispose();
 
         void Update()
         {
-            if (_busy || _detector == null || cameraManager == null) return;
+            if (_pipeline == null || _pipeline.Busy || cameraManager == null) return;
             if (!cameraManager.TryAcquireLatestCpuImage(out XRCpuImage image))
             {
-                Status = "no camera image";
+                _status = "no camera image";
                 return;
             }
             using (image)
@@ -103,42 +102,7 @@ namespace NightShiftJanitor.AR.Gestures
             Run(_width, _height);
         }
 
-        async void Run(int width, int height)
-        {
-            _busy = true;
-            float started = Time.realtimeSinceStartup;
-            try
-            {
-                var hand = await _detector.DetectAsync(_rgba, width, height);
-                if (!hand.Found)
-                {
-                    HandFound = false;
-                    State.ObserveNoHand(Time.time);
-                    Status = $"no hand ({hand.Score:0.00})";
-                    return;
-                }
-                float shorter = Mathf.Min(width, height);
-                for (int i = 0; i < GestureFeatures.LandmarkCount; i++)
-                    NormalisedLandmarks[i] = new Vector2(hand.Landmarks[i].x / width, hand.Landmarks[i].y / height);
-                var probabilities = _classifier.Classify(hand.Landmarks);
-                Array.Copy(probabilities, LastProbabilities, LastProbabilities.Length);
-                Vector2 pinch = (hand.Landmarks[4] + hand.Landmarks[8]) * (0.5f / shorter);
-                HandFound = true;
-                State.Observe(probabilities, pinch, Time.time,
-                    GestureStateMachine.LooksPinched(hand.Landmarks, State.PinchTouchRatio));
-                Status = $"{State.Candidate} {State.CandidateConfidence:0.00}";
-            }
-            catch (Exception e)
-            {
-                Status = "error: " + e.Message;
-                Debug.LogException(e, this);
-            }
-            finally
-            {
-                InferenceMilliseconds = (Time.realtimeSinceStartup - started) * 1000f;
-                _busy = false;
-            }
-        }
+        async void Run(int width, int height) => await _pipeline.Run(_rgba, width, height, Time.time);
 
         /// <summary>Saves the last analysed frame (what the hand models see) as a PNG; returns its path or null.</summary>
         public string SaveDebugFrame()

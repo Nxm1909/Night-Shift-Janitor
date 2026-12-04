@@ -1,0 +1,244 @@
+using System;
+using System.IO.MemoryMappedFiles;
+using NightShiftJanitor.AR.Gestures;
+using Unity.InferenceEngine;
+using UnityEngine;
+
+namespace NightShiftJanitor.Gameplay.HandSigil
+{
+    /// <summary>
+    /// PC webcam hands for the wall sigil. Frames come from the blink bridge (DL/BlinkDetection/blink_bridge.py), which
+    /// already owns the camera: while active this asks for frames through the shared memory "NSJ_HandFrames" (Unity's
+    /// WebCamTexture only gets black frames from the OBS Virtual Camera). Each new frame runs the AR hand pipeline
+    /// (BlazeHand -> gesture MLP -> GestureStateMachine), on the GPU when compute shaders are available.
+    /// Runs on unscaled time: the game is paused while the sigil panel is open.
+    /// </summary>
+    public sealed class WebcamHandTracker : MonoBehaviour
+    {
+        const string SharedMemoryName = "NSJ_HandFrames";
+        const int Header = 64;
+        const int Capacity = Header + 1280 * 720 * 3;
+
+        [SerializeField] private ModelAsset handDetector;
+        [SerializeField] private ModelAsset handLandmarker;
+        [SerializeField] private TextAsset handAnchors;
+        [SerializeField] private ModelAsset gestureClassifier;
+        [Tooltip("HandImageSample.compute: lets the hand models read the frame on the GPU.")]
+        [SerializeField] private ComputeShader imageSampler;
+        [SerializeField] private bool preferGpu = true;
+        [Tooltip("The bridge needs a few seconds to start MediaPipe and open the camera.")]
+        [SerializeField, Min(1f)] private float startTimeoutSeconds = 12f;
+        [Header("Smoothing (1€ filter)")]
+        [SerializeField, Min(0.01f)] private float minCutoff = 1.2f;
+        [SerializeField, Min(0f)] private float beta = 0.6f;
+
+        public bool Active { get; private set; }
+        /// <summary>No frame arrived in time, or the models could not load: the panel falls back to the mouse.</summary>
+        public bool Failed { get; private set; }
+        public bool HasFrame { get; private set; }
+        public string Status { get; private set; } = "off";
+        /// <summary>The camera frame, rows bottom-up; show it mirrored (uvRect x 1, width -1) like a mirror.</summary>
+        public Texture Video => _frame;
+        public HandGesturePipeline Pipeline => _pipeline;
+        public bool HandFound => _pipeline != null && _pipeline.HandFound;
+        /// <summary>Smoothed landmarks in mirrored view space: 0..1, x right, y up.</summary>
+        public readonly Vector2[] ViewLandmarks = new Vector2[GestureFeatures.LandmarkCount];
+        /// <summary>Smoothed thumb/index midpoint in mirrored view space (the pen).</summary>
+        public Vector2 PenPoint { get; private set; }
+
+        HandGesturePipeline _pipeline;
+        MemoryMappedFile _memory;
+        MemoryMappedViewAccessor _view;
+        Texture2D _frame, _analysis;
+        byte[] _rgb, _rgba;
+        long _lastSeq = -1;
+        float _startedAt;
+        bool _startedBridge;
+        readonly OneEuroFilter[] _filters = new OneEuroFilter[GestureFeatures.LandmarkCount];
+        readonly OneEuroFilter _penFilter = new OneEuroFilter();
+
+        public void Begin()
+        {
+            if (Active) return;
+            Active = true;
+            Failed = false;
+            HasFrame = false;
+            _lastSeq = -1;
+            _startedAt = Time.unscaledTime;
+            Status = "starting camera";
+            try
+            {
+                _pipeline ??= CreatePipeline();
+                _pipeline.Reset();
+                ResetFilters();
+                _memory = MemoryMappedFile.CreateOrOpen(SharedMemoryName, Capacity);
+                _view = _memory.CreateViewAccessor();
+                Request();
+                if (!BlinkBridgeLauncher.IsRunning)
+                {
+                    BlinkBridgeLauncher.Start(true);
+                    _startedBridge = BlinkBridgeLauncher.IsRunning;
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e, this);
+                Fail("error: " + e.Message);
+            }
+        }
+
+        public void End()
+        {
+            if (!Active) return;
+            Active = false;
+            HasFrame = false;
+            _pipeline?.Reset();
+            CloseMemory();
+            if (_startedBridge) BlinkBridgeLauncher.Stop();
+            _startedBridge = false;
+            Status = "off";
+        }
+
+        HandGesturePipeline CreatePipeline()
+        {
+            bool gpu = preferGpu && imageSampler != null && SystemInfo.supportsComputeShaders;
+            var pipeline = new HandGesturePipeline(handDetector, handLandmarker, handAnchors, gestureClassifier,
+                gpu ? BackendType.GPUCompute : BackendType.CPU, gpu ? imageSampler : null);
+            Debug.Log($"[Hand sigil] hand models on {pipeline.Backend}{(gpu ? " (GPU frame sampling)" : "")}.", this);
+            return pipeline;
+        }
+
+        void Update()
+        {
+            if (!Active || Failed) return;
+            Request();
+            if (TryReadFrame())
+            {
+                HasFrame = true;
+                if (!_pipeline.Busy) Analyse();
+            }
+            else if (!HasFrame && Time.unscaledTime - _startedAt > startTimeoutSeconds)
+            {
+                Fail(BlinkBridgeLauncher.IsRunning ? "no camera frames" : "camera bridge not running");
+                return;
+            }
+            UpdateView();
+        }
+
+        /// <summary>Tells the bridge a viewer is present (it streams while this is under a second old).</summary>
+        void Request()
+        {
+            _view?.Write(8, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+
+        bool TryReadFrame()
+        {
+            if (_view == null) return false;
+            long seq = _view.ReadInt64(16);
+            if (seq <= 0 || (seq & 1) != 0 || seq == _lastSeq) return false;
+            int width = _view.ReadInt32(24), height = _view.ReadInt32(28), channels = _view.ReadInt32(32);
+            int size = width * height * 3;
+            if (channels != 3 || width <= 0 || height <= 0 || Header + size > Capacity) return false;
+            if (_rgb == null || _rgb.Length != size) _rgb = new byte[size];
+            _view.ReadArray(Header, _rgb, 0, size);
+            if (_view.ReadInt64(16) != seq) return false;   // overwritten while copying: take the next one
+            _lastSeq = seq;
+
+            if (_frame == null || _frame.width != width || _frame.height != height)
+            {
+                if (_frame != null) Destroy(_frame);
+                // linear: the bytes reach the hand models unchanged (no sRGB conversion when sampled)
+                _frame = new Texture2D(width, height, TextureFormat.RGB24, false, true)
+                    { name = "HandSigilCamera", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            }
+            _frame.LoadRawTextureData(_rgb);
+            _frame.Apply(false);
+            return true;
+        }
+
+        async void Analyse()
+        {
+            if (_pipeline.Detector.SupportsTextureInput)
+            {
+                // The palm and landmark passes must see the same frame, while new frames keep arriving for display.
+                if (_analysis == null || _analysis.width != _frame.width || _analysis.height != _frame.height)
+                {
+                    if (_analysis != null) Destroy(_analysis);
+                    _analysis = new Texture2D(_frame.width, _frame.height, TextureFormat.RGB24, false, true)
+                        { name = "HandSigilAnalysis", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+                }
+                Graphics.CopyTexture(_frame, _analysis);
+                await _pipeline.Run(_analysis, Time.unscaledTime);
+                return;
+            }
+            int pixels = _frame.width * _frame.height;
+            if (_rgba == null || _rgba.Length != pixels * 4) _rgba = new byte[pixels * 4];
+            for (int i = 0, j = 0; i < pixels; i++, j += 3)
+            {
+                _rgba[4 * i] = _rgb[j];
+                _rgba[4 * i + 1] = _rgb[j + 1];
+                _rgba[4 * i + 2] = _rgb[j + 2];
+                _rgba[4 * i + 3] = 255;
+            }
+            await _pipeline.Run(_rgba, _frame.width, _frame.height, Time.unscaledTime);
+        }
+
+        void UpdateView()
+        {
+            if (!HandFound)
+            {
+                ResetFilters();
+                return;
+            }
+            float now = Time.unscaledTime;
+            var raw = _pipeline.NormalisedLandmarks;
+            for (int i = 0; i < raw.Length; i++)
+                ViewLandmarks[i] = _filters[i].Filter(ToView(raw[i]), now);
+            PenPoint = _penFilter.Filter(ToView((raw[4] + raw[8]) * 0.5f), now);
+            Status = _pipeline.Status;
+        }
+
+        /// <summary>Image (x right, y down) -> mirrored view (x flipped, y up).</summary>
+        static Vector2 ToView(Vector2 image) => new Vector2(1f - image.x, 1f - image.y);
+
+        void ResetFilters()
+        {
+            for (int i = 0; i < _filters.Length; i++)
+            {
+                _filters[i] ??= new OneEuroFilter();
+                _filters[i].MinCutoff = minCutoff;
+                _filters[i].Beta = beta;
+                _filters[i].Reset();
+            }
+            _penFilter.MinCutoff = minCutoff;
+            _penFilter.Beta = beta;
+            _penFilter.Reset();
+        }
+
+        void Fail(string status)
+        {
+            Failed = true;
+            Status = status;
+            Debug.LogWarning("[Hand sigil] webcam hands unavailable: " + status, this);
+        }
+
+        void CloseMemory()
+        {
+            _view?.Dispose();
+            _view = null;
+            _memory?.Dispose();
+            _memory = null;
+        }
+
+        void OnDisable() => End();
+
+        void OnDestroy()
+        {
+            End();
+            _pipeline?.Dispose();
+            _pipeline = null;
+            if (_frame != null) Destroy(_frame);
+            if (_analysis != null) Destroy(_analysis);
+        }
+    }
+}
