@@ -1,7 +1,9 @@
 using System.Linq;
+using System.Collections;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.TestTools;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 
@@ -9,6 +11,11 @@ namespace NightShiftJanitor.Tests
 {
     public sealed class CharacterPresentationTests
     {
+        [UnityTearDown] public IEnumerator ExitGameplay()
+        {
+            if(Application.isPlaying)yield return new ExitPlayMode();
+            UnityEditor.SessionState.SetBool("NSJ.CampusArrivalTests",false);
+        }
         [Test] public void PlayerCameraKeepsBodyVisibleAndHeadHidden()
         {
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
@@ -30,13 +37,52 @@ namespace NightShiftJanitor.Tests
                 Assert.That(body.Bones[0].position,Is.EqualTo(hips));
             }
         }
-        [Test] public void SellerInteractionRemainsWired()
+        [UnityTest] public IEnumerator SellerInteractionRemainsWired()
         {
-            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");var station=Object.FindFirstObjectByType<ShopStation>();
-            Assert.That(station,Is.Not.Null);Assert.That(station.ItemForSale.Length,Is.EqualTo(3));Assert.That(station.ItemForSale.All(i=>i!=null),Is.True);
+            UnityEditor.SessionState.SetBool("NSJ.CampusArrivalTests",true);
+            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");yield return new EnterPlayMode();yield return null;
+            PlayerDataManager.Instance.Data.run.campusArrivalSeen=true;
+            var bootstrapper=Object.FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.DayBootstrapper>();
+            typeof(NightShiftJanitor.Gameplay.TimeShift.DayBootstrapper).GetMethod("EnterGameplay",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
+                .Invoke(bootstrapper,new object[]{false});
+            Object.FindFirstObjectByType<CampusArrivalCutscene>()?.Abort();
+            yield return null;
+            VerifyLiveSellerInteraction();
+        }
+        private static void VerifyLiveSellerInteraction()
+        {
+            var station=Object.FindFirstObjectByType<ShopStation>();
+            Assert.That(station,Is.Not.Null);Assert.That(station.ItemForSale,Is.Not.Null);
+            Assert.That(station.ItemForSale.Length,Is.EqualTo(3));
+            foreach(var item in station.ItemForSale)Assert.That(item,Is.Not.Null);
             Assert.That(station.GetComponent<Collider>(),Is.Not.Null);
             bool opened=false;System.Action<ShopStation> callback=s=>opened=s==station;
-            ShopStation.OnShopOpened+=callback;try{station.Interact(null);Assert.That(opened,Is.True);}finally{ShopStation.OnShopOpened-=callback;}
+            ShopStation.OnShopOpened+=callback;
+            try{station.Interact(null);Assert.That(opened,Is.True);}
+            finally{ShopStation.OnShopOpened-=callback;}
+            foreach(var ui in Object.FindObjectsByType<NightShiftJanitor.UI.ShopUIController>(FindObjectsSortMode.None))
+                if(ui.IsOpen)ui.CloseForCancel();
+            NightShiftJanitor.UI.PlayerDialogueUI.Current?.Clear();
+        }
+        [TestCase("3fee574a14fbcb942a22e567c508e00e", "Assets/_Project/Prefabs/Characters/billy-rig/source/BillyRig.fbx")]
+        [TestCase("8e155e3f8b3a2914fbb2196d4e52af38", "Assets/_Project/Prefabs/Characters/billy-rig/source/Billy.mat")]
+        [TestCase("ec3a5bdcb19047e47875bbfba15e6b9a", "Assets/_Project/Prefabs/Characters/lowpoly-character/source/lowpoly_char.fbx")]
+        public void LegacyPrototypeGuidStillResolvesToTheOriginalAsset(string guid,string path)
+        {
+            Assert.That(UnityEditor.AssetDatabase.GUIDToAssetPath(guid),Is.EqualTo(path));
+            Assert.That(UnityEditor.AssetDatabase.LoadMainAssetAtPath(path),Is.Not.Null);
+        }
+        [Test] public void PrototypeSceneHasNoMissingPrefabAssets()
+        {
+            var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/Prototypes/SampleScene.unity");
+            try
+            {
+                foreach(var root in scene.GetRootGameObjects())
+                    foreach(var child in root.GetComponentsInChildren<Transform>(true))
+                        Assert.That(UnityEditor.PrefabUtility.GetPrefabInstanceStatus(child.gameObject),
+                            Is.Not.EqualTo(UnityEditor.PrefabInstanceStatus.MissingAsset),child.name);
+            }
+            finally{EditorSceneManager.ClosePreviewScene(scene);}
         }
     }
 }

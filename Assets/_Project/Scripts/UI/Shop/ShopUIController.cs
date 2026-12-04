@@ -168,8 +168,10 @@ namespace NightShiftJanitor.UI
             if (shopUI != null && Owners.TryGetValue(shopUI, out var owner) && owner != null && owner != this)
             { owner.CloseForCancel(); return; }
             PlayerInputs.Instance?.SwitchPlayerActionMap();
-            shopUI.SetActive(false);
+            ReleaseControls();
+            if (shopUI != null) shopUI.SetActive(false);
             _dialogueHud?.Dispose();_dialogueHud=null;
+            _currentStation = null;
             ResetDetailFrame();
         }
         private void ResetDetailFrame()

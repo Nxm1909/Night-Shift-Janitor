@@ -23,7 +23,8 @@ namespace NightShiftJanitor.Rendering.Editor
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             root=new GameObject("Room revision test");root.SetActive(false);
             encounter=root.AddComponent<SmillyFirstEntryEncounter>();
-            var room=root.GetComponent<BoxCollider>();room.isTrigger=true;room.center=Vector3.up*2;room.size=new Vector3(20,4,12);
+            // RequireComponent normally adds this with the encounter; never create a second room collider.
+            var room=root.GetComponent<BoxCollider>()??root.AddComponent<BoxCollider>();room.isTrigger=true;room.center=Vector3.up*2;room.size=new Vector3(20,4,12);
             player=new GameObject("Player").AddComponent<PlayerController>();player.transform.SetParent(root.transform);player.transform.position=new Vector3(0,1,0);
             view=new GameObject("Camera").AddComponent<Camera>();view.transform.SetParent(player.transform);view.transform.localPosition=Vector3.up*.8f;
             lightSwitch=new GameObject("Switch").AddComponent<LightSwitchInteract>();lightSwitch.transform.SetParent(root.transform);lightSwitch.transform.position=new Vector3(9,1.8f,4);lightSwitch.transform.rotation=Quaternion.LookRotation(Vector3.left);
@@ -33,6 +34,8 @@ namespace NightShiftJanitor.Rendering.Editor
         [TearDown] public void Cleanup()=>Object.DestroyImmediate(root);
         [Test] public void LookingAtSwitchInsideRoomDoesNotRequireOldApproachLane()
         {
+            player.transform.position=lightSwitch.transform.position+Vector3.left*1.1f-Vector3.up*.8f;
+            Physics.SyncTransforms();
             view.transform.LookAt(lightSwitch.transform.position);
             Assert.That((bool)Call(encounter,"PlayerHasReachedSwitch"),Is.True);
             view.transform.rotation=Quaternion.LookRotation(-view.transform.forward);

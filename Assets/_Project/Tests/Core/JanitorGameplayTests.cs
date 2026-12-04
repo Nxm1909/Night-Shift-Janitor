@@ -74,17 +74,30 @@ public sealed class JanitorGameplayTests
         Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
 
         var item = shop.ItemForSale[0];
-        EconomySystem.Instance.AddMoney(item.Price);
+        EconomySystem.Instance.AddMoney(item.Price * 4);
         dialogue.Clear();
+        var owners=(System.Collections.IDictionary)typeof(ShopUIController).GetField("Owners",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).GetValue(null);
+        for(int i=0;i<3;i++)
+        {
+            shop.Interact(player.gameObject);
+            var opened=Object.FindObjectsByType<ShopUIController>(FindObjectsSortMode.None).First(u=>u.IsOpen);
+            opened.CloseForCancel();dialogue.Clear();
+            Assert.That(owners.Count,Is.Zero,"Closing releases the shared panel owner.");
+        }
         shop.Interact(player.gameObject);
         Assert.That(text.text,Is.EqualTo(GameLocalization.Pair("Chú muốn mua gì? Cứ xem qua nhé.","What can I get you? Have a look around.")));
         var ui=Object.FindObjectsByType<ShopUIController>(FindObjectsSortMode.None).First(u=>u.IsOpen);
-        shop.SpawnPurchasedItem(item);
+        int balanceBefore=EconomySystem.Instance.CurrentMoney;
+        var buy=(UnityEngine.UI.Button)typeof(ShopUIController).GetField("btn_buyButton",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(ui);
+        buy.onClick.Invoke();
+        Assert.That(EconomySystem.Instance.CurrentMoney,Is.EqualTo(balanceBefore-item.Price),"One click purchases only once after repeated reopen.");
         var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
             .Single(candidate => candidate.RuntimeSaveId?.StartsWith("shop-purchase-", System.StringComparison.Ordinal) == true);
         Assert.That(dialogue.IsPlaying, Is.True);
         StringAssert.Contains("$"+item.Price,text.text);
         ui.CloseForCancel();dialogue.Clear();
+        buy.onClick.Invoke();
+        Assert.That(EconomySystem.Instance.CurrentMoney,Is.EqualTo(balanceBefore-item.Price),"Closed panels retain no buy listener.");
         pickup.Interact(player.gameObject);
         Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
         Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase")));
