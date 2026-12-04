@@ -18,6 +18,8 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
                 .SingleOrDefault(candidate => candidate.name == "SleepyBlur");
 
             Assert.That(feature, Is.Not.Null, $"Missing SleepyBlur feature in {rendererPath}.");
+            Assert.That(feature, Is.TypeOf<NightShiftJanitor.Rendering.WorldVisionBlurRendererFeature>(),
+                "Vision blur must exclude the CRT UI overlay camera.");
             Assert.That(feature.isActive, Is.False);
             Assert.That(feature.injectionPoint,
                 Is.EqualTo(FullScreenPassRendererFeature.InjectionPoint.AfterRenderingPostProcessing));

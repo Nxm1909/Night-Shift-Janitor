@@ -35,13 +35,43 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     public static PushableCart Active { get; private set; }
     public static event Action<bool> PushingStateChanged;
     public bool IsPushing => _player != null;
+    internal bool FollowPlayerBodyHeading { get; set; }
     internal bool PrioritizePushing { get; set; }
     public bool IsRolling => IsPushing && Time.timeScale > 0f && Time.unscaledTime < _rollingUntil;
     public bool IsPushedBy(Transform player) => player != null && _player == player;
     public bool HasAllTools => _toolSlots != null && _toolSlots.Length > 0 &&
         Array.TrueForAll(_toolSlots, slot => slot != null && slot.Occupied);
     public Vector3 Center => _body != null ? _body.position + _body.rotation * _centerOffset : transform.position;
+    internal Quaternion FacingRotation(Vector3 direction) => Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Euler(0f, facingOffset, 0f);
     public Vector3 BodyCenter => _body != null ? _body.position + _body.rotation * _bodyCenterOffset : transform.position;
+    internal bool IsBodyInside(BoxCollider zone)
+    {
+        if (!zone || _colliders == null) return false;
+        Bounds localZone = new Bounds(zone.center, zone.size + Vector3.one * .02f);
+        bool hasBody = false;
+        foreach (var collider in _colliders)
+        {
+            if (!collider || !collider.enabled || collider.isTrigger || collider.attachedRigidbody != _body ||
+                collider.GetComponentInParent<CartToolSlot>() != null) continue;
+            hasBody = true;
+            Bounds bounds = collider.bounds;
+            for (int x = -1; x <= 1; x += 2)
+                for (int y = -1; y <= 1; y += 2)
+                    for (int z = -1; z <= 1; z += 2)
+                    {
+                        Vector3 corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3(x, y, z));
+                        if (!localZone.Contains(zone.transform.InverseTransformPoint(corner))) return false;
+                    }
+        }
+        return hasBody;
+    }
+    internal bool IntersectsBody(Bounds area)
+    {
+        if(_colliders==null)return true;
+        foreach(var collider in _colliders)
+            if(collider&&collider.enabled&&!collider.isTrigger&&collider.attachedRigidbody==_body&&area.Intersects(collider.bounds))return true;
+        return false;
+    }
     internal Vector3 BodySize { get; private set; }
     public float HoldDuration => 0f;
     public string InteractionPrompt
@@ -144,9 +174,9 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         if (travel.sqrMagnitude < 1f && (travel.sqrMagnitude > 0.000001f || turn > 0.04f))
             _rollingUntil = Time.unscaledTime + 0.2f;
 
-        Vector3 forward = Vector3.ProjectOnPlane(_view.forward, Vector3.up).normalized;
+        Vector3 forward = Vector3.ProjectOnPlane(FollowPlayerBodyHeading?_player.forward:_view.forward, Vector3.up).normalized;
         if (forward.sqrMagnitude < .001f) forward = _player.forward;
-        Quaternion facing = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(0, facingOffset, 0);
+        Quaternion facing = FacingRotation(forward);
         // The authored pivot is the holding anchor. Center is only used by elevator guidance;
         // subtracting it here brings the handle back into the player's capsule.
         Vector3 target = _player.position + forward * pushDistance;

@@ -346,7 +346,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// Arms a configured objective encounter after its task reports completion.
         /// The task transform is captured synchronously before TaskInteractable destroys it.
         /// </summary>
-        public void ArmObjectiveEncounter(TaskInteractable completedTask)
+        public void ArmObjectiveEncounter(TaskInteractable completedTask) => ArmGeneratedObjectiveEncounter(completedTask, completedTask);
+
+        internal void ArmGeneratedObjectiveEncounter(TaskInteractable taskKey, TaskInteractable completedTask)
         {
             if (completedTask == null || !isActiveAndEnabled || missionSystem == null || !missionSystem.IsAccepted)
             {
@@ -362,7 +364,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
             {
-                if (rule == null || rule.completedTask != completedTask || rule.objectiveId != completedTask.Objective)
+                if (rule == null || rule.completedTask != taskKey || rule.objectiveId != completedTask.Objective)
                 {
                     continue;
                 }

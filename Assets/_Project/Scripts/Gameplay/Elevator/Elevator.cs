@@ -32,6 +32,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private bool _playerInside;
         private bool _fired;
         private MissionSystem _missionSystem;
+        private CharacterController _exitingPlayer;
+        private bool _exitPending;
 
         public string PersistentId => PersistentWorldObject.EnsureIdentity(gameObject).StableId;
 
@@ -39,7 +41,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (data == null) return;
             data.stableId = PersistentId;
-            data.playerInside = _playerInside;
+            data.playerInside = _playerInside || _exitPending;
             data.fired = _fired;
         }
 
@@ -50,13 +52,17 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (!CanRestoreSaveData(data)) return false;
             _playerInside = data.playerInside;
             _fired = data.fired;
+            _exitPending=false;
+            _exitingPlayer=_playerInside?FindFirstObjectByType<NightShiftJanitor.Core.PlayerController>()?.GetComponent<CharacterController>():null;
             return true;
         }
 
         private void OnTriggerEnter(Collider other)
         {
             if (!other.CompareTag(playerTag)) return;
-            _playerInside = true;
+            _exitingPlayer=other.GetComponentInParent<CharacterController>();
+            if(_exitingPlayer&&CabinBounds().Contains(_exitingPlayer.bounds.center))
+            {_playerInside=true;_exitPending=false;}
         }
 
         private void OnTriggerExit(Collider other)
@@ -66,11 +72,28 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             _playerInside = false;
             if (!HasAcceptedMission()) return;
-
-            _fired = true;
-
+            _exitingPlayer=other.GetComponentInParent<CharacterController>();
+            _exitPending=true;
+        }
+        private void Update()
+        {
+            if(_fired||!_exitingPlayer||!_exitingPlayer.enabled||Time.timeScale<=0)return;
+            var bounds=CabinBounds();
+            if(bounds.Contains(_exitingPlayer.bounds.center)){_playerInside=true;_exitPending=false;return;}
+            if(!_exitPending&&!_playerInside)return;
+            var door=GetComponentInParent<ElevatorDoorController>();
+            if(door&&(!door.IsOpen||door.IsAnimating||door.IsRideReserved))return;
+            bounds.Expand(.3f);
+            if(bounds.Intersects(_exitingPlayer.bounds)||!HasAcceptedMission())return;
+            _exitPending=false;_playerInside=false;_fired=true;
             OnPlayerExited?.Invoke();
-            Debug.Log("[Elevator] Player exited — OnPlayerExited raised.");
+            Debug.Log("[Elevator] Player fully exited through open doors — OnPlayerExited raised.");
+        }
+        private Bounds CabinBounds()
+        {
+            var door=GetComponentInParent<ElevatorDoorController>();
+            var teleporter=door?door.GetComponentInChildren<ElevatorTeleporter>():null;
+            return teleporter?teleporter.GetComponent<Collider>().bounds:GetComponent<Collider>().bounds;
         }
 
         /// <summary>
@@ -80,6 +103,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (_fired || !HasAcceptedMission()) return;
             _playerInside = false;
+            _exitPending = false;
             _fired = true;
             OnPlayerExited?.Invoke();
             Debug.Log("[Elevator] ActivateExit() called manually.");

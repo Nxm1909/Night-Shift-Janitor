@@ -59,6 +59,9 @@ namespace NightShiftJanitor.Core
         private Coroutine _focusRoutine;
         private bool _focusIsInterruptible;
         private bool _scriptedView;
+        private bool _scriptedFreeLook;
+        private float _freeLookYaw;
+        private bool _freeLookBodyWasVisible;
         private PlayerMovement _movement;
         private PlayerController _controller;
         private float _stepPhase;
@@ -124,7 +127,7 @@ namespace NightShiftJanitor.Core
                 }
             }
             int bodyLayer = LayerMask.NameToLayer("FirstPersonBody");
-            if (firstPersonBody != null && bodyLayer >= 0 && playerCamera != null &&
+            if (firstPersonBody != null && firstPersonBody.GetComponent<ProceduralCharacterBody>() == null && bodyLayer >= 0 && playerCamera != null &&
                 playerCamera.TryGetComponent(out Camera view))
             {
                 foreach (var renderer in firstPersonBody.GetComponentsInChildren<Renderer>(true))
@@ -205,7 +208,7 @@ namespace NightShiftJanitor.Core
             float mouseX = GetLookYawDelta(_smoothedLookInput.x);
             float mouseY = _smoothedLookInput.y * mouseSensitivityY ;
 
-            if(_isUsingCart == true)
+            if(_isUsingCart && !_scriptedFreeLook)
             {
                 mouseX *= mouseSensXPushingRatio;
             }
@@ -220,6 +223,12 @@ namespace NightShiftJanitor.Core
             }
 
             _cameraPitch = Mathf.Clamp(_cameraPitch, minPitchAngle, maxPitchAngle);
+            if (_scriptedFreeLook)
+            {
+                _freeLookYaw += mouseX;
+                ApplyScriptedFreeLook();
+                return;
+            }
             if (playerCamera != null)
             {
                 playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
@@ -241,7 +250,7 @@ namespace NightShiftJanitor.Core
 
         public void FocusOn(Vector3 targetPoint, float duration, bool interruptible, Action onComplete = null)
         {
-            if (playerCamera == null || _scriptedView ||
+            if (playerCamera == null || _scriptedView || _scriptedFreeLook ||
                 (targetPoint - playerCamera.position).sqrMagnitude < 0.0001f)
             {
                 onComplete?.Invoke();
@@ -266,6 +275,38 @@ namespace NightShiftJanitor.Core
             if (active) CancelFocus();
         }
 
+        // Keep the view independent of route/body steering while a cinematic moves the player.
+        // Looking around must not steer the equipment cart off the guard's route.
+        public void SetScriptedFreeLook(bool active)
+        {
+            if (_scriptedFreeLook == active || playerCamera == null) return;
+            ClearCameraMotion();
+            CancelFocus();
+            int bodyLayer = LayerMask.NameToLayer("FirstPersonBody");
+            if (bodyLayer >= 0 && playerCamera.TryGetComponent(out Camera view))
+            {
+                int mask = 1 << bodyLayer;
+                if (active)
+                {
+                    _freeLookBodyWasVisible = (view.cullingMask & mask) != 0;
+                    view.cullingMask &= ~mask;
+                }
+                else if (_freeLookBodyWasVisible) view.cullingMask |= mask;
+            }
+            if (active) _freeLookYaw = playerCamera.eulerAngles.y;
+            else
+            {
+                transform.rotation = Quaternion.Euler(0f, _freeLookYaw, 0f);
+                playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
+            }
+            _scriptedFreeLook = active;
+        }
+
+        private void ApplyScriptedFreeLook()
+        {
+            if (playerCamera != null) playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+        }
+
         private void LateUpdate()
         {
             if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !IsFocusing)
@@ -274,6 +315,7 @@ namespace NightShiftJanitor.Core
             }
 
             ClearCameraMotion();
+            if (_scriptedFreeLook) { ApplyScriptedFreeLook(); return; }
             if (playerCamera == null || _movement == null) return;
 
             bool grounded = _movement.IsGrounded;
@@ -376,4 +418,3 @@ namespace NightShiftJanitor.Core
         }
     }
 }
-

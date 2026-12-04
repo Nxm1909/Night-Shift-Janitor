@@ -18,6 +18,9 @@ public class PlayerInteraction : MonoBehaviour
     [Tooltip("The looping clip played while mopping a task.")]
     [SerializeField] private AudioClip mopCleaningSfx;
     [SerializeField] private AudioSource cleaningAudioSource;
+    [Header("Pickup SFX")]
+    [SerializeField] private AudioClip trashPickupSfx;
+    [SerializeField, Range(0f, 1f)] private float trashPickupVolume = 0.75f;
     [SerializeField, Min(0f)] private float feedbackDuration = 2.5f;
 
     private float _currentHoldTime;
@@ -31,6 +34,8 @@ public class PlayerInteraction : MonoBehaviour
     private float _feedbackRemaining;
     private Ray _debugRay;
     private RectTransform _promptBackdrop;
+    private Component _automaticWorkOwner;
+    private float _automaticWorkProgress;
 
     public event System.Action<HoldAudioKind> CleaningStarted;
     public event System.Action CleaningStopped;
@@ -39,7 +44,26 @@ public class PlayerInteraction : MonoBehaviour
     public event System.Action<IInteractable> InteractionCompleted;
     public System.Func<IInteractable, float?> HoldDurationOverride;
 
-    public bool IsInteractionInProgress => _currentHoldTime > 0f || _isHeldUseAudioPlaying;
+    public void SetAutomaticWorkProgress(Component owner, float progress)
+    { _automaticWorkOwner = owner; _automaticWorkProgress = Mathf.Clamp01(progress); }
+    public void ClearAutomaticWorkProgress(Component owner)
+    {
+        if (_automaticWorkOwner != owner) return;
+        _automaticWorkOwner = null;
+        if (holdProgressImage != null) holdProgressImage.fillAmount = 0f;
+    }
+    private void LateUpdate()
+    {
+        if (_automaticWorkOwner != null && holdProgressImage != null)
+            holdProgressImage.fillAmount = _automaticWorkProgress;
+    }
+
+    public bool IsInteractionInProgress => _automaticWorkOwner != null || _currentHoldTime > 0f || _isHeldUseAudioPlaying;
+
+    internal void PlayTrashPickupSound(Vector3 position)
+    {
+        if (trashPickupSfx != null) AudioSource.PlayClipAtPoint(trashPickupSfx, position, trashPickupVolume);
+    }
 
     public void SetTemporaryTarget(IInteractable target)
     {
@@ -111,6 +135,11 @@ public class PlayerInteraction : MonoBehaviour
 
     public void ProcessInteraction(bool isInteractHeld, bool isAttackPressed, IInteractable onlyInteraction = null)
     {
+        if (NightShiftJanitor.UI.PlayerDialogueUI.IsInteractionActive)
+        {
+            CancelCurrentInteraction();
+            return;
+        }
         _feedbackRemaining = Mathf.Max(0f, _feedbackRemaining - Time.deltaTime);
 
         if (onlyInteraction == null && PushableCart.Active != null && _temporaryTarget == null)
@@ -142,6 +171,9 @@ public class PlayerInteraction : MonoBehaviour
         _debugRay = ray;
 
         IInteractable interactable = onlyInteraction ?? ResolveInteractable(ray);
+        // Cinematic overrides still need to be within reach and in view.
+        if (interactable is NightShiftJanitor.Gameplay.LightSwitchInteract lightSwitch && !CanReachSwitch(lightSwitch))
+            interactable = null;
         if (interactable == null)
         {
             ShowPrompt(null);
@@ -304,6 +336,25 @@ public class PlayerInteraction : MonoBehaviour
         return heldItemUseController != null && heldItemUseController.CanInteract
             ? heldItemUseController
             : null;
+    }
+
+    public bool CanReachSwitch(NightShiftJanitor.Gameplay.LightSwitchInteract target)
+    {
+        if (playerCamera == null || target == null) return false;
+        Collider surface = target.GetComponentInChildren<Collider>();
+        Vector3 point = surface != null ? surface.bounds.center : target.transform.position;
+        Vector3 delta = point - playerCamera.position;
+        if (delta.magnitude > Mathf.Min(interactionDistance, 1.6f)) return false;
+        if (delta.sqrMagnitude < 0.001f) return true;
+        if (Vector3.Dot(playerCamera.forward, delta.normalized) < 0.92f) return false;
+        // Ignore room triggers and the player's own held tools, but never reach through a wall.
+        foreach (RaycastHit obstruction in Physics.RaycastAll(playerCamera.position, delta.normalized,
+                     delta.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (obstruction.transform.IsChildOf(transform) || obstruction.transform.IsChildOf(target.transform)) continue;
+            return false;
+        }
+        return true;
     }
 
     private static void NotifyGuidance(IInteractable interactable)

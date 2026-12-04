@@ -34,6 +34,7 @@ namespace NightShiftJanitor.Core
             _allowScriptedMovement = false;
             _allowScriptedLook = false;
             _blockScriptedInteraction = blockInteraction;
+            if (blockInteraction) _interaction?.CancelCurrentInteraction();
             _scriptedInteraction = scriptedInteraction;
             _waitForInteractRelease = scriptedInteraction != null && _inputs != null && _inputs.IsInteractHeld;
             if (_inputs != null) _inputs.InventoryInputBlocked = blockInteraction || scriptedInteraction != null;

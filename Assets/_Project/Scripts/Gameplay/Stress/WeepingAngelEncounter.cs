@@ -44,9 +44,12 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private AudioClip _fallbackScream;
     private AudioClip _fallbackKill;
     private bool _huntMode;
+    private Component _powerOutageOwner;
+    private bool _outageAwakened;
     private bool[] _lightStates;
     private bool _flashlightWasOn;
     private bool _active;
+    private bool _footstepsPaused;
     private bool _warning;
     private bool _ownsControls;
     private bool _playerWasEnabled;
@@ -86,7 +89,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     /// Night-hunt spawn: no flashlight requirement, no hallway-light takeover and no warning blink.
     /// It appears at <paramref name="position"/> with a scream and starts stalking at once.
     /// </summary>
-    public bool TrySpawnForHunt(Vector3 position, Transform otherHunter, out string reason)
+    public bool TrySpawnForHunt(Vector3 position, Transform otherHunter, out string reason, bool playSpawnScream = true)
     {
         reason = null;
         if (_active) { reason = "The Snatcher is already active."; return false; }
@@ -125,8 +128,32 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         _active = true;
         _warning = false;
         brain.BeginEncounter();
-        PlayScream();
+        if (playSpawnScream) PlayScream();
         return true;
+    }
+
+    public bool TrySpawnForPowerOutage(Vector3 position, Component owner, out string reason)
+    {
+        if (owner == null) { reason = "Missing power outage owner."; return false; }
+        if (!TrySpawnForHunt(position, null, out reason, playSpawnScream: false)) return false;
+        _huntMode = false;
+        _powerOutageOwner = owner;
+        _outageAwakened = false;
+        brain.ResetEncounter();
+        brain.SetPaused(true);
+        return true;
+    }
+
+    public void BeginPowerOutageHunt(Component owner)
+    {
+        if (!_active || _powerOutageOwner != owner || _outageAwakened) return;
+        _outageAwakened = true;
+        brain.BeginEncounter();
+    }
+
+    public void EndPowerOutage(Component owner)
+    {
+        if (_powerOutageOwner == owner) StopEncounter();
     }
 
     public void SetSpeedMultiplier(float multiplier)
@@ -309,6 +336,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         brain.BeginEncounter();
         _warning = false;
         _warningRoutine = null;
+        PlayScream();
     }
 
     private void Update()
@@ -317,6 +345,13 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         if (bootstrapper == null || !bootstrapper.IsGameplayActive || shift.CurrentPhase == ShiftPhase.ENDED ||
             (stress.CurrentLevel == StressLevel.Fainted && !brain.IsKilling)) { StopEncounter(); return; }
         bool paused = bootstrapper.IsGameplayPaused || Time.timeScale <= 0f;
+        if (_powerOutageOwner != null)
+        {
+            brain.SetPaused(paused || !_outageAwakened);
+            _flashlight = CurrentFlashlight();
+            brain.observationLight = _flashlight != null ? _flashlight.BeamLight : null;
+            return;
+        }
         brain.SetPaused(paused);
         if (_huntMode)
         {
@@ -331,11 +366,21 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             brain.observationLight = _flashlight != null && inventory.ActiveHeldVisual != null &&
                 _flashlight.transform.IsChildOf(inventory.ActiveHeldVisual.transform) ? _flashlight.BeamLight : null;
         }
-        if (footsteps != null)
+    }
+
+    private void LateUpdate()
+    {
+        if (!_active || footsteps == null) return;
+        if (!_warning && brain.IsMoving && Time.timeScale > 0f && !AudioListener.pause)
         {
-            bool moving = !_warning && !paused && brain.IsHunting;
-            if (moving && !footsteps.isPlaying) footsteps.Play();
-            else if (!moving && footsteps.isPlaying) footsteps.Stop();
+            if (_footstepsPaused) footsteps.UnPause();
+            else if (!footsteps.isPlaying) footsteps.Play();
+            _footstepsPaused = false;
+        }
+        else if (footsteps.isPlaying)
+        {
+            footsteps.Pause();
+            _footstepsPaused = true;
         }
     }
 
@@ -358,6 +403,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         if (_interaction != null) _interaction.enabled = false;
         if (_itemUse != null) _itemUse.enabled = false;
         if (footsteps != null) footsteps.Stop();
+        _footstepsPaused = false;
     }
 
     private void Blackout()
@@ -392,11 +438,14 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             brain.gameObject.SetActive(false);
         }
         if (footsteps != null) footsteps.Stop();
+        _footstepsPaused = false;
         if (_lightStates != null)
             for (int i = 0; i < hallwayLights.Length; i++) if (hallwayLights[i] != null) hallwayLights[i].SetLights(_lightStates[i]);
-        if (_flashlight != null && !_huntMode) _flashlight.SetLit(_flashlightWasOn);
+        if (_flashlight != null && !_huntMode && _powerOutageOwner == null) _flashlight.SetLit(_flashlightWasOn);
         _lightStates = null;
         _huntMode = false;
+        _powerOutageOwner = null;
+        _outageAwakened = false;
         if (_ownsControls)
         {
             playerCamera.transform.localPosition = _cameraLocalPosition;

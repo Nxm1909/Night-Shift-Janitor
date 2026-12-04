@@ -367,6 +367,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private static string MarceDeathHint() =>
             GameLocalization.Pair("Lẽ ra bạn nên chơi với cô bé.", "You should have played with her.");
+        public void PlayCampusDismissal()
+        {
+            if(!_faintSequenceStarted)BeginFaintSequence(hint:"Why???",capture:CampusDismissalFade());
+        }
+        private IEnumerator CampusDismissalFade(){yield return null;}
 
         private static string DeathHint(Object source) => source switch
         {

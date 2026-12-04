@@ -4,6 +4,7 @@ Shader "NightShiftJanitor/GuidanceSilhouetteMask"
  {
   [HideInInspector] _GuidanceFrontSlice("Front slice", Vector) = (0,0,0,0)
   [HideInInspector] _GuidanceFlatAxis("Flat axis", Vector) = (0,0,0,0)
+  [HideInInspector] _GuidanceFrontOnly("View-facing surface only", Float) = 0
  }
  SubShader
  {
@@ -19,6 +20,7 @@ Shader "NightShiftJanitor/GuidanceSilhouetteMask"
    CBUFFER_START(UnityPerMaterial)
    float4 _GuidanceFrontSlice;
    float4 _GuidanceFlatAxis;
+   float _GuidanceFrontOnly;
    CBUFFER_END
    struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
    struct Varyings
@@ -50,6 +52,7 @@ Shader "NightShiftJanitor/GuidanceSilhouetteMask"
    }
    half4 Frag(Varyings input):SV_Target
    {
+    if (_GuidanceFrontOnly < 0.5) return 1;
     if (dot(_GuidanceFrontSlice.xyz, _GuidanceFrontSlice.xyz) > 0.5)
     {
      clip(dot(input.positionWS, _GuidanceFrontSlice.xyz) - _GuidanceFrontSlice.w);
