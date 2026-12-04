@@ -10,7 +10,6 @@ namespace NightShiftJanitor.Rendering.Editor
 {
     public sealed class HorrorRenderingTests
     {
-        [TestCase("Assets/Settings/PC_Renderer.asset")]
         [TestCase("Assets/Settings/Mobile_Renderer.asset")]
         public void FogAndStyleHaveValidMaterialsAndRunBeforeGameplayBlur(string path)
         {

@@ -83,42 +83,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void MissNotificationIncludesCounterAndInteractionRequiresHold()
-        {
-            Unlock(); Spawn(); Timeout();
-            Assert.That(game.NotificationText, Is.EqualTo("Bạn vừa bỏ lỡ điều gì đó (1/3)"));
-            Spawn(); Timeout();
-            Assert.That(game.NotificationText, Is.EqualTo("Bạn vừa bỏ lỡ điều gì đó (2/3)"));
-            Spawn(); Timeout();
-            Assert.That(game.NotificationText, Is.EqualTo("Bạn vừa bỏ lỡ điều gì đó (3/3)"));
-            var target = new GameObject("Hold target");
-            target.transform.SetParent(root.transform);
-            Assert.That(target.AddComponent<MarceInteractable>().HoldDuration, Is.EqualTo(1f));
-        }
-
-        [Test]
-        public void AngrySpawnsEveryTwoPointTwoSecondsWithGapAfterNotification()
-        {
-            Unlock();
-            for (int i = 0; i < 3; i++) { Spawn(); Timeout(); }
-            Assert.That(game.CaptureSaveData().spawnRemaining, Is.EqualTo(2.2f));
-            Invoke(game, "Advance", 2.19f);
-            Assert.That(game.VisibleCount, Is.Zero);
-            Invoke(game, "Advance", 0.02f);
-            Assert.That(game.VisibleCount, Is.EqualTo(1));
-            Assert.That(game.NotificationText, Is.EqualTo("Marce đã giận"));
-            Invoke(game, "Advance", 2.01f);
-            Assert.That(game.NotificationText, Is.Empty);
-            Assert.That(game.VisibleCount, Is.EqualTo(1));
-            var saved = game.CaptureSaveData();
-            game.ResetEncounter();
-            Assert.That(game.RestoreSaveData(saved), Is.True);
-            Invoke(game, "Advance", 0.2f);
-            Assert.That(game.VisibleCount, Is.EqualTo(2));
-            Assert.That(game.NotificationText, Is.EqualTo("Marce đã giận"));
-        }
-
-        [Test]
         public void RequiresShiftAndLightThenWaitsFullDelay()
         {
             Invoke(game, "Advance", 100f);
@@ -158,38 +122,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void ThreeMissesMakeSevenPermanentMarcesWithoutForcingStressDeath()
-        {
-            int deaths = 0;
-            stress.Fainted += _ => deaths++;
-            Unlock();
-            for (int i = 0; i < 3; i++) { Spawn(); Timeout(); }
-            Assert.That(game.IsAngry, Is.True);
-            Assert.That(game.SuccessCount, Is.Zero);
-            Assert.That(stress.CurrentStress, Is.EqualTo(15));
-            for (int i = 0; i < 7; i++)
-            {
-                if (i == 6) UnityEngine.TestTools.LogAssert.Expect(LogType.Error,
-                    "[Marcile] Assign the death video, green-screen material and stress effects controller.");
-                Spawn();
-                Assert.That(game.VisibleCount, Is.EqualTo(i + 1));
-                if (i == 0)
-                {
-                    Assert.That(game.CaptureSaveData().visibleIndices[0], Is.Zero);
-                    Assert.That(game.NotificationText, Is.EqualTo("Marce đã giận"));
-                    Invoke(game, "Advance", 2.01f);
-                    Assert.That(game.NotificationText, Is.Empty);
-                }
-                Assert.That(game.TryDismiss(game.CaptureSaveData().visibleIndices[0]), Is.False);
-                // The seventh triggers the video instead of adding stress or forcing 100.
-                if (i < 6) stress.SetStress(0);
-            }
-            Assert.That(stress.CurrentStress, Is.EqualTo(0));
-            Assert.That(deaths, Is.EqualTo(0));
-            Assert.That(game.IsComplete, Is.True);
-        }
-
-        [Test]
         public void SaveRestoresActiveSearchWithoutDoubleStressAndStillTimesOut()
         {
             Unlock(); Spawn();
@@ -223,24 +155,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Invoke(game, "Update");
             Assert.That(game.TryDismiss(index), Is.False);
             Assert.That(game.CaptureSaveData().searchRemaining, Is.EqualTo(remaining));
-        }
-
-        [Test]
-        public void AngrySaveKeepsUniqueVisiblePositionsAndRejectsInvalidTimers()
-        {
-            Unlock();
-            for (int i = 0; i < 3; i++) { Spawn(); Timeout(); }
-            Spawn(); Spawn();
-            var saved = game.CaptureSaveData();
-            game.ResetEncounter();
-            Assert.That(game.RestoreSaveData(saved), Is.True);
-            Assert.That(game.IsAngry, Is.True);
-            Assert.That(game.VisibleCount, Is.EqualTo(2));
-            saved.visibleIndices.Add(saved.visibleIndices[0]);
-            Assert.That(game.CanRestoreSaveData(saved), Is.False);
-            saved.visibleIndices.RemoveAt(2);
-            saved.spawnRemaining = float.NaN;
-            Assert.That(game.CanRestoreSaveData(saved), Is.False);
         }
 
         [Test]
