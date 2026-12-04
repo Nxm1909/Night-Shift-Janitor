@@ -29,6 +29,7 @@ public sealed class DayGuidance : MonoBehaviour
     private const int ClassroomStage = 4;
     private const int ObjectiveStage = 5;
     internal const int LightSwitchStage = 6;
+    private const float SwitchLookSeconds = 0.6f;
 
     private ClassroomHidingDoor _classroomDoor;
     private GuidanceTarget _flashlightTarget;
@@ -198,14 +199,9 @@ public sealed class DayGuidance : MonoBehaviour
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    // On day one Smilly's encounter plays its own look-around and lines for the dark room.
-                    if (classroomSmilly == null || (!classroomSmilly.IsIntroductionPending &&
-                        !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
-                    {
-                        _classroomDialogue = PlayerDialogueUI.Show(
-                            GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
-                            GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
-                    }
+                    _classroomDialogue = PlayerDialogueUI.Show(
+                        GameLocalization.Pair("Phòng tối quá, mở đèn lên cái.", "It's too dark in here. Lights on."));
+                    LookTowardSwitch();
                 }
                 else _stage = ObjectiveStage;
             }
@@ -217,11 +213,21 @@ public sealed class DayGuidance : MonoBehaviour
         {
             if (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout)
                 _stage = ObjectiveStage;
-            else if (_classroomDialogue?.IsPlaying != true && classroomSmilly?.IsIntroductionDialoguePlaying != true)
+            else if (_classroomDialogue?.IsPlaying != true)
                 return _switchTarget;
         }
 
         return null;
+    }
+
+    /// <summary>A gentle turn toward the classroom switch; moving the mouse takes the view back at once.</summary>
+    private void LookTowardSwitch()
+    {
+        var player = PlayerInputs.Instance;
+        if (player == null || !player.TryGetComponent(out PlayerLook look)) return;
+        Vector3 point = classroomLightSwitch.TryGetComponent(out Collider switchCollider)
+            ? switchCollider.bounds.center : classroomLightSwitch.transform.position;
+        look.FocusOn(point, SwitchLookSeconds, interruptible: true);
     }
 
     private bool PlayerIsInsideClassroom()

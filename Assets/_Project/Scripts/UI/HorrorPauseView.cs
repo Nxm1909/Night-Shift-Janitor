@@ -132,12 +132,15 @@ namespace NightShiftJanitor.UI
             int day = bootstrapper != null ? Mathf.Max(1, bootstrapper.CurrentDay) : 1;
             if (_day != null) _day.text = GameLocalization.Pair($"NGÀY {day:D2}", $"DAY {day:D2}");
 
+            var missions = Object.FindAnyObjectByType<MissionSystem>();
+            // The clock only runs once the shift is accepted and the player has reached floor 10.
             var time = Object.FindAnyObjectByType<ShiftTimeManager>();
-            if (_clock != null) _clock.text = time != null ? ShiftTimerUI.FormatHour24(time.CurrentGameHour) : string.Empty;
+            bool clockRunning = time != null && time.CurrentPhase != ShiftPhase.PREPARING &&
+                missions != null && missions.IsAccepted;
+            if (_clock != null) _clock.text = clockRunning ? ShiftTimerUI.FormatHour24(time.CurrentGameHour) : string.Empty;
 
             if (_note == null) return;
             var rows = new List<HorrorScreens.NoteRow>();
-            var missions = Object.FindAnyObjectByType<MissionSystem>();
             if (missions != null && missions.IsAccepted)
             {
                 foreach (MissionObjectiveState state in missions.ObjectiveStates)

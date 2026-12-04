@@ -96,25 +96,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!GameplayRunning || Time.deltaTime <= 0f) return;
             if (IsMarceMeetingActive)
             {
-                YieldToMarce(beforeDialogue: false);
+                YieldToMarce();
                 return;
             }
             UpdateDarkRoomScare();
-            if (hunt?.IsActive == true)
-            {
-                if (_visible) Hide(true);
-                return;
-            }
-            if (!_hasEntered && PlayerInsideClassroom())
-            {
-                if (!_arrivalPlayed) TryPlayDarkArrival();
-                else TryEnterClassroom();
-            }
-            if (_visible)
-            {
-                FaceSmillyTowards(classroomCamera.transform.position);
-                return;
-            }
+            if (hunt?.IsActive == true) return;
+            if (!_hasEntered && PlayerInsideClassroom()) TryEnterClassroom();
             if (!_hasEntered || _lightScare != null || classroomStress == null || PlayerDefeated ||
                 hunt?.IsLightSweepStage == true) return;
 
@@ -141,7 +128,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _trackingSweepRoom = sweeping;
             }
             _huntRoomTime += Time.deltaTime;
-            if (_huntRoomScared || _huntRoomTime < huntHideSeconds || _lightScare != null || _visible ||
+            if (_huntRoomScared || _huntRoomTime < huntHideSeconds || _lightScare != null ||
                 classroomStress == null || PlayerDefeated ||
                 (!sweeping && !hunt.PrepareForSmillyScare()) || classroomPlayer.HasScriptedControls) return;
 
@@ -205,12 +192,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             return inRoom && room == _huntScareRoom;
         }
 
-        private void FaceSmillyTowards(Vector3 target)
-        {
-            Vector3 direction = Vector3.ProjectOnPlane(target - smilly.transform.position, Vector3.up);
-            if (direction.sqrMagnitude > 0.01f) smilly.transform.rotation = Quaternion.LookRotation(direction);
-        }
-
         private void LateUpdate()
         {
             if (_showingScare) FrameScareFace();
@@ -239,7 +220,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _showingScare = true;
             smilly.SetActive(true);
             FrameScareFace();
-            StopSmillySound();
+            sfxSource.Stop();
             if (jumpscareSfx != null) sfxSource.PlayOneShot(jumpscareSfx);
 
             // The minimum also covers scenes without a jumpscare clip. Let the actual playback

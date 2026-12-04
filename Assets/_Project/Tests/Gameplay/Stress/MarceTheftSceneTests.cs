@@ -63,7 +63,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                    Time.realtimeSinceStartup < realDeadline) yield return null;
             Assert.That((GameObject)Get(marce, "_marce"), Is.Not.Null);
             Assert.That(Get(marce, "_conversation"), Is.Null);
-            Assert.That(smilly.IsVisible || smilly.IsLightScareActive, Is.False);
+            Assert.That(smilly.IsLightScareActive, Is.False);
 
             typeof(SmillyFirstEntryEncounter).GetField("_hasEntered", Private).SetValue(smilly, true);
             typeof(SmillyFirstEntryEncounter).GetField("_untilNextScare", Private).SetValue(smilly, 0f);

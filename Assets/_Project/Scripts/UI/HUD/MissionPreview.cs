@@ -41,6 +41,14 @@ namespace NightShiftJanitor.UI
 
         private void Awake()
         {
+            // The note opens only from the notebook; a scene saved while it was open must not show it on load,
+            // and task lines saved with it would duplicate the ones Open() builds.
+            if (previewPanel != null) previewPanel.SetActive(false);
+            if (objectivesHolder != null)
+                foreach (Transform stale in objectivesHolder)
+                    if (objectiveTextTemplate == null || stale != objectiveTextTemplate.transform)
+                        Destroy(stale.gameObject);
+
             if (previewPanel != null && previewPanel.TryGetComponent<Image>(out var paper))
             {
                 var paperMaterial = Resources.Load<Material>("UI/Shift Note Paper");
