@@ -214,7 +214,7 @@ namespace NightShiftJanitor.UI
         }
 
         private static bool VisibleBeforeAcceptance(MissionObjectiveDefinition objective) =>
-            !objective.HiddenUntilActivated && (objective.ShowAfterObjectivesCompleted?.Length ?? 0) == 0;
+            objective.IsListedAtAcceptance;
 
         public void Close()
         {

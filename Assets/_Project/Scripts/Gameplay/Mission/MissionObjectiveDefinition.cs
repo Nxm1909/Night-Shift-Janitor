@@ -9,6 +9,7 @@ namespace NightShiftJanitor.Gameplay
         public ObjectiveId ObjectiveId;
         public string Description;
         public int TargetAmount;
+        public bool IsListedAtAcceptance => !HiddenUntilActivated && (ShowAfterObjectivesCompleted?.Length ?? 0) == 0;
         public string LocalizedDescription => ObjectiveId switch
         {
             global::ObjectiveId.CollectCan => GameLocalization.Pair($"Nhặt {TargetAmount} lon nước bỏ vào thùng rác",
