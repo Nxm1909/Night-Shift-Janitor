@@ -16,10 +16,22 @@ App AR (ArPhoneSync) ──MQTT──┘                    └── Dashboard 
 
 ## Chạy
 
-```cmd
-cd Docker
-docker compose up -d --build
+Từ thư mục gốc của repo, chạy `cd Docker`. Trên mỗi máy triển khai, đặt `POSTGRES_PASSWORD` trong môi trường hoặc tạo file `.env` một lần bằng Python. Lệnh sau tạo mật khẩu ngẫu nhiên, giữ kín giá trị trên terminal và dừng nếu file đã tồn tại.
+
+```sh
+python -c "import secrets; from pathlib import Path; f = Path('.env').open('x', encoding='ascii'); f.write('POSTGRES_PASSWORD=' + secrets.token_urlsafe(32) + '\n'); f.close()"
 ```
+
+**Database mới.** Chạy `docker compose up -d --build`. Postgres dùng mật khẩu này khi khởi tạo volume.
+
+**Database đã có dữ liệu.** File `.env` cấu hình mật khẩu cho ứng dụng. Để cập nhật cả tài khoản `nsj` trong volume hiện có, chạy từ thư mục `Docker` trên máy đang giữ volume:
+
+```sh
+docker compose up -d db
+docker compose exec db psql -U nsj -d nsj
+```
+
+Trong psql, gõ `\password nsj`, nhập mật khẩu mới đúng như trong `.env` ở cả hai lần nhắc, rồi gõ `\q`. Chạy `docker compose up -d --build` và kiểm tra `http://localhost:8080/api/health` trả về `"db": true`. Giữ volume `db-data` trong suốt quá trình đổi mật khẩu.
 
 - Dashboard: http://localhost:8080
 - Kiểm tra trạng thái: http://localhost:8080/api/health trả về `{"db": true, "mqtt": true}`
