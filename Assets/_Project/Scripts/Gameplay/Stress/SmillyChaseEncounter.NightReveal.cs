@@ -23,7 +23,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         [Header("The Thing Introduction")]
         [SerializeField, Min(0.5f)] private float nightRevealPeekAfterPassDistance = 2f;
 
-        private const float NightRevealDialogueSeconds = 8f;
         private const float NightRevealDialogueDelay = BlackoutDialogueSeconds + 1.25f;
         private const float RevealRunSpeed = 7.5f;
         private AudioSource _nightRevealAudio;
@@ -88,7 +87,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     source != null && scream != null) source.PlayOneShot(scream, screamVolume);
                 if (previous < NightRevealDialogueDelay && _nightRevealElapsed >= NightRevealDialogueDelay)
                 {
-                    PlayerDialogueUI.ShowForSeconds(NightRevealDialogueSeconds,
+                    PlayerDialogueUI.ShowThought(
                         GameLocalization.Pair("Tiếng gì thế?", "What was that sound?"),
                         GameLocalization.Pair("Tốt nhất là nên ra khỏi đây.", "I'd better get out of here."));
                 }
@@ -217,7 +216,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private IEnumerator WatchHunterLeave(ClassroomHidingDoor door, Vector3 hallPoint, Vector3? departure)
         {
-            PlayerDialogueUI.ShowForSeconds(NightRevealDialogueSeconds,
+            PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("CÁI QUÁI GÌ THẾ HẢ? CÁI NÀY ĐÂU CÓ TRONG HỒ SƠ CÔNG VIỆC!",
                     "WHAT THE HELL WAS THAT? THIS WASN'T IN THE JOB DESCRIPTION!"),
                 GameLocalization.Pair("Mình có thể nấp sau cửa lớp. Phải tìm đường ra khỏi đây.",
@@ -402,7 +401,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 bool hunterIsClosingIn = pursue;
                 System.Action keepComing = () => { if (hunterIsClosingIn) UpdateNightHunterMotion(true, 5f); };
                 yield return TurnPlayerToward(door.Inward, 0.3f, keepComing);
-                yield return Ticking(door.SwingBoth(true, 0.45f), keepComing);
+                yield return Ticking(door.SwingBoth(true, 0.45f, playHideSfx: true), keepComing);
                 Vector3 inside = door.TransitPoint(true, _playerBody.radius);
                 yield return RunRevealLeg(inside, false);
                 if (!door.IsInside(PlayerTarget))
@@ -413,7 +412,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (!pursue) hunterIsClosingIn = SetHuntDestination(route[route.Length - 1]);
                 if (eyes != null) eyes.localPosition = eyeHome;
                 yield return TurnPlayerToward(-door.Inward, 0.35f, keepComing);
-                yield return Ticking(door.SwingBoth(false, 0.35f), keepComing);
+                yield return Ticking(door.SwingBoth(false, 0.35f, playHideSfx: true), keepComing);
                 yield return Ticking(WalkTo(StancePoint(door)), keepComing);
             }
             finally

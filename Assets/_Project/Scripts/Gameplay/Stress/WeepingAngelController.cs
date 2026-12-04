@@ -36,6 +36,8 @@ public class WeepingAngelController : MonoBehaviour
     public UnityEvent onFinished = new UnityEvent();
     public bool IsKilling => state == State.Killing;
     public bool IsHunting => state == State.Hunting;
+    public bool IsMoving => IsHunting && !paused && agent != null && agent.isActiveAndEnabled &&
+        agent.isOnNavMesh && !agent.isStopped && agent.velocity.sqrMagnitude > 0.01f;
     bool encounterEnabled;
     bool paused;
     float animatorSpeedBeforePause;

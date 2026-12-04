@@ -165,7 +165,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             _escalation = HuntEscalation.Snatcher;
             SetThreatHud(MissionHUD.ThreatStage.Snatcher);
-            PlayerDialogueUI.ShowForSeconds(5f, GameLocalization.Pair(
+            PlayerDialogueUI.ShowThought(GameLocalization.Pair(
                 "Tiếng hét gì vậy...? Còn thứ gì khác ở đây!", "What was that scream...? Something else is here!"));
             return true;
         }
@@ -233,7 +233,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
                 _rageAudio.PlayOneShot(scream, rageRoarVolume);
             }
-            PlayerDialogueUI.ShowForSeconds(5f, GameLocalization.Pair(
+            PlayerDialogueUI.ShowThought(GameLocalization.Pair(
                 "Chúng nó... đang phát điên rồi!", "They're... going berserk!"));
         }
 
@@ -422,6 +422,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (open)
             {
                 _visitDoorOpen = true;
+                if (_visitCertain || _hidingDoor == door || _transitDoor == door) PlayDoorBreakSfx(door);
                 yield return door.Swing(true, 0.5f);
                 for (float time = 0f; time < 1.2f; time += Time.deltaTime)
                 {
@@ -433,7 +434,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                         _visitCertain = false;
                         // Still right behind this door: taken on the spot. Farther in the room: it comes in after them.
                         if (_hidingDoor == door || _transitDoor == door || !BeginRoomHunt(door))
-                            BeginCapture(door, approachDoor: false);
+                            BeginCapture(door, approachDoor: false, doorAlreadyOpened: true);
                         yield break;
                     }
                     if (VisitInterrupted()) yield break;
@@ -599,7 +600,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             _phase = ChasePhase.Patrolling;
             BeginPursuit();
             agent.isStopped = false;
-            PlayerDialogueUI.ShowForSeconds(3f, GameLocalization.Pair("Nó vào rồi! CHẠY ĐI!", "It's coming in! RUN!"));
+            PlayerDialogueUI.ShowThought(GameLocalization.Pair("Nó vào rồi! CHẠY ĐI!", "It's coming in! RUN!"));
             return true;
         }
 
@@ -705,8 +706,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (Time.time < _nextJamFeedback) return;
             _nextJamFeedback = Time.time + 1.2f;
+            if (lockedDoorSfx != null) AudioSource.PlayClipAtPoint(lockedDoorSfx, door.Center, lockedDoorVolume);
             StartCoroutine(door.Rattle());
-            PlayerDialogueUI.ShowForSeconds(3f, unexpected
+            PlayerDialogueUI.ShowThought(unexpected
                 ? GameLocalization.Pair("Hình như cửa bị kẹt rồi.", "The door seems to be stuck.")
                 : GameLocalization.Pair("Kẹt rồi... có thứ gì chặn ở bên trong!", "It's stuck... something is blocking it inside!"));
         }

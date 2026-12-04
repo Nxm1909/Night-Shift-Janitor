@@ -13,6 +13,7 @@ Shader "NightShiftJanitor/GuidanceOutlineComposite"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
    float4 _Color; float _WidthPixels; float _GlowPixels;
+   float4 _GuidanceMaskTexelSize;
    float Mask(float2 uv) { return SAMPLE_TEXTURE2D_X(_BlitTexture,sampler_PointClamp,uv).r; }
    float Expand(float2 uv,float radius)
    {
@@ -20,7 +21,8 @@ Shader "NightShiftJanitor/GuidanceOutlineComposite"
     [unroll] for(int i=0;i<8;i++)
     {
      float angle=i*0.785398163;
-     result=max(result,Mask(uv+float2(cos(angle),sin(angle))*_BlitTexture_TexelSize.xy*radius));
+     // Use this mask's dimensions, never state left by another blit during a load/resize.
+     result=max(result,Mask(saturate(uv+float2(cos(angle),sin(angle))*_GuidanceMaskTexelSize.xy*clamp(radius,0,8))));
     }
     return result;
    }

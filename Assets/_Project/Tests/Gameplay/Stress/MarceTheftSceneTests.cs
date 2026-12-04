@@ -23,6 +23,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         {
             Time.captureFramerate = 0;
             if (Application.isPlaying) yield return new ExitPlayMode();
+            UnityEditor.SessionState.SetBool("NSJ.CampusArrivalTests",false);
         }
 
         [UnityTest]
@@ -40,7 +41,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var bear = (GameObject)Get(marce, "deskBear");
             Assert.That(bear.activeInHierarchy, Is.True);
-            Assert.That(marce.transform.parent.name, Is.EqualTo("North_B"));
+            Assert.That(marce.transform.parent.name, Is.EqualTo("Marce"));
             var zone = (BoxCollider)Get(marce, "classroomZone");
             Assert.That(zone.bounds.Contains(bear.transform.position), Is.True);
             var desk = GameObject.Find("T10_Source_North_B_Desk__4__18").GetComponent<Renderer>().bounds;
@@ -62,6 +63,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             while (Get(marce, "_conversation") != null && Time.time < meetingDeadline &&
                    Time.realtimeSinceStartup < realDeadline) yield return null;
             Assert.That((GameObject)Get(marce, "_marce"), Is.Not.Null);
+            Assert.That(((GameObject)Get(marce,"_marce")).GetComponentsInChildren<Transform>(true).Single(t=>t.name=="Hmb").gameObject.activeSelf,Is.False,"Marce has not received Humbie yet.");
             Assert.That(Get(marce, "_conversation"), Is.Null);
             Assert.That(smilly.IsVisible || smilly.IsLightScareActive, Is.False);
 
@@ -71,11 +73,14 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             int accepted = run.marceAcceptedVisits;
             marce.Interact(inventory.gameObject);
             Assert.That(inventory.ContainsItem((ItemDataSO)Get(marce, "humbie")), Is.False);
-            yield return WaitForGameSeconds(7f);
+            yield return WaitForDialogueEnd(marce);
+            yield return WaitForGameSeconds(1f);
             Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted));
             Assert.That(smilly.IsLightScareActive, Is.False, "Smilly waits through the invitation and the two-second delay.");
             yield return WaitForGameSeconds(1.2f);
-            Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted + 1), "The first play session starts automatically.");
+            Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted), "The first invitation waits for an explicit choice.");
+            yield return ChoosePlay(marce);
+            Assert.That(run.marceAcceptedVisits, Is.EqualTo(accepted + 1));
             Assert.That(smilly.IsLightScareActive, Is.False);
         }
 
@@ -116,7 +121,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             yield return WaitForGameSeconds(0.4f);
             Assert.That(marce.IsTheftBlackoutActive, Is.False);
             Assert.That(floor.GetComponentsInChildren<Light>().Any(light => light.enabled), Is.True);
-            yield return WaitForGameSeconds(4.1f);
+            yield return WaitForDialogueEnd(marce);
 
             var clue = (GameObject)Get(marce, "_theftClue");
             Bounds bin = cart.GetComponentInChildren<TrashBinInteractable>().GetComponent<Collider>().bounds;
@@ -128,7 +133,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             marce.Interact(inventory.gameObject);
             Assert.That(marce.CaptureSaveData("test").theftClueFound, Is.True);
             Assert.That(MarceClassroomEncounter.CanRestore(marce.CaptureSaveData("test")), Is.True);
-            yield return WaitForGameSeconds(6.1f);
+            yield return WaitForDialogueEnd(marce);
 
             var room = Get(marce, "CurrentTheftRoom");
             var door = ((ClassroomHidingDoor[])GetPublic(room, "doors"))[0];
@@ -138,18 +143,24 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             Vector3 hidingSpot = (Vector3)GetPublic(room, "marcePosition");
             PlacePlayer(inventory, hidingSpot);
-            yield return WaitForGameSeconds(3f);
+            yield return null;
             Assert.That(marce.CaptureSaveData("test").theftQuestionAsked, Is.True);
+            yield return WaitForDialogueEnd(marce);
             Assert.That(marce.InteractionPrompt, Is.Not.Empty);
             marce.Interact(inventory.gameObject);
+            yield return ChoosePlay(marce);
             Assert.That(run.marceDeclinedVisits, Is.Zero);
             Assert.That(run.marceReconciliations, Is.EqualTo(1));
             yield return WaitForGameSeconds(2.2f);
             var feedback = (PlayerDialogueUI)Get(marce, "_dialogue");
             Assert.That(feedback.IsPlaying, Is.True);
             Assert.That(feedback.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSize, Is.EqualTo(52f));
-            yield return WaitForGameSeconds(3.5f);
+            yield return WaitForDialogueEnd(marce);
             Assert.That(feedback.IsPlaying, Is.False);
+            float releaseDeadline = Time.realtimeSinceStartup + 35f;
+            while (Get(marce, "_conversation") != null && Time.realtimeSinceStartup < releaseDeadline)
+                yield return null;
+            Assert.That(Get(marce, "_conversation"), Is.Null);
 
             var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
                 .Single(p => p.RuntimeSaveId == stolen.stolenRuntimeId);
@@ -215,9 +226,57 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(run.marceDeclinedVisits, Is.EqualTo(2));
         }
 
+        [UnityTest]
+        public IEnumerator RefusingDuringTheftLeavesTheBearClueAndDoesNotRespawnMarce()
+        {
+            var marce=Object.FindAnyObjectByType<MarceClassroomEncounter>();
+            yield return PrepareTheftInvitation(marce);
+            marce.Interact(InventorySystem.Instance.gameObject);
+            yield return WaitForChoices();PlayerDialogueUI.Current.SelectChoice(1);
+            float deadline=Time.realtimeSinceStartup+50;
+            while(marce.BlocksSave&&Time.realtimeSinceStartup<deadline)yield return null;
+            Assert.That(marce.BlocksSave,Is.False);
+            Assert.That(PlayerDataManager.Instance.Data.run.marceDeclinedVisits,Is.EqualTo(1));
+            yield return WaitForGameSeconds(.2f);
+            Assert.That(Get(marce,"_marce"),Is.Null);
+            Assert.That((GameObject)Get(marce,"_theftClue"),Is.Not.Null);
+            Assert.That(marce.CaptureSaveData("test").stolenItemId,Is.Not.Null.And.Not.Empty);
+            Assert.That(InventorySystem.Instance.GetComponent<PlayerController>().HasScriptedControls,Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator IgnoringDuringTheftWarnsAndLeavesEquipmentAndBearClue()
+        {
+            var marce=Object.FindAnyObjectByType<MarceClassroomEncounter>();yield return PrepareTheftInvitation(marce);
+            marce.GetType().GetField("_theftIgnoreRemaining",Private).SetValue(marce,.03f);
+            yield return WaitForGameSeconds(.9f);
+            Assert.That(PlayerDataManager.Instance.Data.run.marceMissedVisits,Is.EqualTo(1));
+            Assert.That(Get(marce,"_marce"),Is.Null);Assert.That((GameObject)Get(marce,"_theftClue"),Is.Not.Null);
+            Assert.That(marce.CaptureSaveData("test").stolenItemId,Is.Not.Null.And.Not.Empty);
+            Assert.That(InventorySystem.Instance.GetComponent<PlayerController>().HasScriptedControls,Is.False);
+            Assert.That(PlayerDialogueUI.Current.GetComponentsInChildren<TMPro.TMP_Text>(true).Any(t=>t.name=="NPC relationship warning"&&t.text.Contains("Marce")),Is.True);
+        }
+
+        private static IEnumerator PrepareTheftInvitation(MarceClassroomEncounter marce)
+        {
+            Assert.That((bool)marce.GetType().GetMethod("StartTheftInRoom",Private).Invoke(marce,new object[]{0,null}),Is.True);
+            yield return WaitForGameSeconds(3.2f);yield return WaitForDialogueEnd(marce);
+            var room=Get(marce,"CurrentTheftRoom");PlacePlayer(InventorySystem.Instance,(Vector3)GetPublic(room,"marcePosition"));yield return null;
+            var actor=(GameObject)Get(marce,"_marce");Assert.That(actor,Is.Not.Null);
+            Assert.That(actor.GetComponentsInChildren<Transform>(true).Single(t=>t.name=="Hmb").gameObject.activeSelf,Is.False,"Humbie is left as the clue, not duplicated in her arms.");
+            Assert.That(marce.InteractionPrompt,Is.Not.Empty);
+        }
+        private static IEnumerator WaitForChoices()
+        {
+            float until=Time.realtimeSinceStartup+30;
+            while((!PlayerDialogueUI.Current||!PlayerDialogueUI.Current.IsChoosing)&&Time.realtimeSinceStartup<until)yield return null;
+            Assert.That(PlayerDialogueUI.Current&&PlayerDialogueUI.Current.IsChoosing,Is.True);
+        }
+
         [UnitySetUp]
         public IEnumerator PrepareShift()
         {
+            UnityEditor.SessionState.SetBool("NSJ.CampusArrivalTests",true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             Assert.That(Application.isPlaying, Is.True);
@@ -228,6 +287,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Time.timeScale = 1f;
             Time.captureFramerate = 30;
             var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+            PlayerDataManager.Instance.Data.run.campusArrivalSeen=true;
             Invoke(bootstrapper, "EnterGameplay", false);
             var shift = Object.FindAnyObjectByType<ShiftTimeManager>();
             shift.GetType().GetField("_phase", Private).SetValue(shift, ShiftPhase.PREPARING);
@@ -249,6 +309,24 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             float timeout = Time.realtimeSinceStartup + 20f;
             while (Time.time < deadline && Time.realtimeSinceStartup < timeout) yield return null;
             Assert.That(Time.time, Is.GreaterThanOrEqualTo(deadline));
+        }
+        private static IEnumerator ChoosePlay(MarceClassroomEncounter marce)
+        {
+            float until=Time.realtimeSinceStartup+30;
+            while((!PlayerDialogueUI.Current||!PlayerDialogueUI.Current.IsChoosing)&&Time.realtimeSinceStartup<until)yield return null;
+            Assert.That(PlayerDialogueUI.Current&&PlayerDialogueUI.Current.IsChoosing,Is.True);
+            int before=PlayerDataManager.Instance.Data.run.marceAcceptedVisits;PlayerDialogueUI.Current.SelectChoice(0);
+            until=Time.realtimeSinceStartup+30;
+            while(PlayerDataManager.Instance.Data.run.marceAcceptedVisits==before&&Time.realtimeSinceStartup<until)yield return null;
+            Assert.That(PlayerDataManager.Instance.Data.run.marceAcceptedVisits,Is.EqualTo(before+1));
+        }
+
+        private static IEnumerator WaitForDialogueEnd(MarceClassroomEncounter marce)
+        {
+            var dialogue = (PlayerDialogueUI)Get(marce, "_dialogue");
+            float timeout = Time.realtimeSinceStartup + 25f;
+            while (dialogue != null && dialogue.IsPlaying && Time.realtimeSinceStartup < timeout) yield return null;
+            Assert.That(dialogue == null || !dialogue.IsPlaying, Is.True, "Marce's dialogue should finish.");
         }
 
         private static bool DoorIsOpen(ClassroomHidingDoor door) =>

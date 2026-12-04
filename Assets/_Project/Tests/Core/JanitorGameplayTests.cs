@@ -1,7 +1,12 @@
 using System.Collections;
+using System.Linq;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
+using NightShiftJanitor.Gameplay.Economy;
 using NightShiftJanitor.Gameplay.Inventory;
+using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
+using NightShiftJanitor.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -11,7 +16,94 @@ using UnityEngine.TestTools;
 public sealed class JanitorGameplayTests
 {
     [UnityTearDown]
-    public IEnumerator Exit() { if (Application.isPlaying) yield return new ExitPlayMode(); }
+    public IEnumerator Exit() { if (Application.isPlaying) yield return new ExitPlayMode(); SessionState.SetBool("NSJ.CampusArrivalTests",false); }
+
+    [UnityTest]
+    public IEnumerator ShopGreetsOnApproachAndThanksAfterPurchasedItemPickup()
+    {
+        SessionState.SetBool("NSJ.CampusArrivalTests",true);
+        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+        yield return new EnterPlayMode();
+        yield return null;
+        var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+        PlayerDataManager.Instance.Data.run.campusArrivalSeen=true;
+        typeof(DayBootstrapper).GetMethod("EnterGameplay",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Invoke(bootstrapper, new object[] { false });
+
+        var shop = Object.FindAnyObjectByType<ShopStation>();
+        var player = PlayerInputs.Instance;
+        var inventory = player.GetComponent<InventorySystem>();
+        var controller = player.GetComponent<CharacterController>();
+        var dialogue = Object.FindAnyObjectByType<PlayerDialogueUI>();
+        var text = dialogue.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+        var counter=(Transform)typeof(ShopStation).GetField("_tableTransform",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(shop);
+        Vector3 near = counter.position + shop.transform.forward * 2f;
+        Vector3 far = counter.position + shop.transform.forward * 6f;
+
+        void SetPlayerPosition(Vector3 position)
+        {
+            controller.enabled = false;
+            player.transform.position = position;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        SetPlayerPosition(far);
+        dialogue.Clear();
+        yield return null;
+        Assert.That(dialogue.IsPlaying, Is.False);
+        SetPlayerPosition(near);
+        yield return null;
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+        Assert.That(PlayerDialogueUI.IsInteractionActive,Is.True);
+        Assert.That(Object.FindFirstObjectByType<HotbarUI>().GetComponent<CanvasGroup>().alpha,Is.Zero);
+        var interaction=player.GetComponent<PlayerInteraction>();
+        interaction.GetType().GetMethod("ShowPrompt",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(interaction,new object[]{"Old pickup prompt"});
+        interaction.ProcessInteraction(false,false);
+        var prompt=(TMPro.TMP_Text)interaction.GetType().GetField("promptText",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(interaction);
+        Assert.That(prompt.gameObject.activeSelf,Is.False);
+        var frame=text.transform.parent.GetComponent<RectTransform>();Assert.That(frame.anchoredPosition.y,Is.EqualTo(64));
+        dialogue.Clear();
+        yield return null;
+        Assert.That(dialogue.IsPlaying, Is.False);
+        SetPlayerPosition(far);
+        yield return null;
+        SetPlayerPosition(near);
+        yield return null;
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+
+        var item = shop.ItemForSale[0];
+        EconomySystem.Instance.AddMoney(item.Price * 4);
+        dialogue.Clear();
+        var owners=(System.Collections.IDictionary)typeof(ShopUIController).GetField("Owners",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).GetValue(null);
+        for(int i=0;i<3;i++)
+        {
+            shop.Interact(player.gameObject);
+            var opened=Object.FindObjectsByType<ShopUIController>(FindObjectsSortMode.None).First(u=>u.IsOpen);
+            opened.CloseForCancel();dialogue.Clear();
+            Assert.That(owners.Count,Is.Zero,"Closing releases the shared panel owner.");
+        }
+        shop.Interact(player.gameObject);
+        Assert.That(text.text,Is.EqualTo(GameLocalization.Pair("Chú muốn mua gì? Cứ xem qua nhé.","What can I get you? Have a look around.")));
+        var ui=Object.FindObjectsByType<ShopUIController>(FindObjectsSortMode.None).First(u=>u.IsOpen);
+        int balanceBefore=EconomySystem.Instance.CurrentMoney;
+        var buy=(UnityEngine.UI.Button)typeof(ShopUIController).GetField("btn_buyButton",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(ui);
+        buy.onClick.Invoke();
+        Assert.That(EconomySystem.Instance.CurrentMoney,Is.EqualTo(balanceBefore-item.Price),"One click purchases only once after repeated reopen.");
+        var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
+            .Single(candidate => candidate.RuntimeSaveId?.StartsWith("shop-purchase-", System.StringComparison.Ordinal) == true);
+        Assert.That(dialogue.IsPlaying, Is.True);
+        StringAssert.Contains("$"+item.Price,text.text);
+        ui.CloseForCancel();dialogue.Clear();
+        buy.onClick.Invoke();
+        Assert.That(EconomySystem.Instance.CurrentMoney,Is.EqualTo(balanceBefore-item.Price),"Closed panels retain no buy listener.");
+        pickup.Interact(player.gameObject);
+        Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase")));
+        Assert.That(dialogue.GetComponent<AudioSource>().isPlaying, Is.False);
+    }
+
     [Test]
     public void Stamina_15SecondsDrain_30SecondsRefill_IdleDoesNotDrain()
     {

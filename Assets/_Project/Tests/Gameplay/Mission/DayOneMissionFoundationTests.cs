@@ -65,6 +65,34 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [Test]
+        public void PowerOutageTemporarilyReplacesLightAndBloodObjectivesWithoutChangingProgress()
+        {
+            var system = CreateMissionSystem();
+            system.AcceptMission();
+            typeof(MissionSystem).GetMethod("ConfigureLightSweep", BindingFlags.Instance|BindingFlags.NonPublic).Invoke(system,new object[]{7,5});
+            MissionEvents.ReportProgress(ObjectiveId.SweepTrash, 8f);
+            MissionEvents.ReportProgress(ObjectiveId.CollectCan, 3f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
+            typeof(MissionSystem).GetMethod("SyncLightsOffProgress", BindingFlags.Instance|BindingFlags.NonPublic).Invoke(system,new object[]{2,1});
+            var lights = system.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
+            var blood = system.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.CleanBlood);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True);
+            Assert.That(system.IsObjectiveVisible(blood), Is.True);
+            system.SetPowerOutageActive(true);
+            typeof(MissionSystem).GetMethod("SyncLightsOffProgress", BindingFlags.Instance|BindingFlags.NonPublic).Invoke(system,new object[]{7,5});
+            Assert.That(system.IsObjectiveVisible(lights), Is.False);
+            Assert.That(system.IsObjectiveVisible(blood), Is.False);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(2f), "A blackout must not count as switching lights off.");
+            Assert.That(system.AreAllObjectivesCompleted, Is.False);
+            system.SetPowerOutageActive(false);
+            Assert.That(system.IsObjectiveVisible(lights), Is.True);
+            Assert.That(system.IsObjectiveVisible(blood), Is.True);
+            Assert.That(lights.CurrentProgress, Is.EqualTo(2f));
+            Assert.That(lights.Defintion.displayMode, Is.EqualTo(ObjectiveDisplayMode.Count));
+        }
+
+        [Test]
         public void SwitchObjectiveCanBeReducedBeforeMissionCompletesAndClampsAtZero()
         {
             MissionSystem system = CreateMissionSystem();
@@ -172,9 +200,8 @@ namespace NightShiftJanitor.Gameplay.Editor
             Scene scene = EditorSceneManager.OpenPreviewScene(scenePath);
             try
             {
-                GameObject eventsObject = FindObject(scene, "Events");
-                Assert.That(eventsObject, Is.Not.Null);
-                AbnormalEventDirector director = eventsObject.GetComponent<AbnormalEventDirector>();
+                AbnormalEventDirector director = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<AbnormalEventDirector>(true)).Single();
                 Assert.That(director, Is.Not.Null);
 
                 TaskInteractable puddle = FindObject(scene, "PuddleColor").GetComponent<TaskInteractable>();
@@ -235,6 +262,42 @@ namespace NightShiftJanitor.Gameplay.Editor
         }
 
         [UnityTest]
+        public IEnumerator ClassroomStainsIncreaseAndLeaveStandingRoomOnEveryDay()
+        {
+            yield return new EnterPlayMode();
+            SceneManager.LoadScene("Assets/Scenes/MainScene.unity", LoadSceneMode.Single);
+            for (int frame = 0; frame < 3; frame++) yield return null;
+
+            for (int day = 1; day <= 3; day++)
+            {
+                if (day > 1)
+                {
+                    PlayerDataManager.Instance.Data.run.currentDay = day;
+                    SceneManager.LoadScene("Assets/Scenes/MainScene.unity", LoadSceneMode.Single);
+                    for (int frame = 0; frame < 3; frame++) yield return null;
+                }
+
+                var area = FindObject(SceneManager.GetActiveScene(), "Area-X10.07").GetComponent<AbnormalArea>();
+                var mission = Object.FindFirstObjectByType<MissionSystem>();
+                TaskInteractable[] stains = FindWaterStains();
+                Assert.That(stains.Length, Is.EqualTo(day + 2), $"Day {day}");
+                Assert.That(PuddleTarget(mission), Is.EqualTo(stains.Length));
+                foreach (TaskInteractable stain in stains)
+                {
+                    Vector3 point = stain.transform.position;
+                    Assert.That(area.Contains(point + Vector3.up * 0.3f), Is.True);
+                    Assert.That(Physics.Raycast(point + Vector3.up * 0.3f, Vector3.down, out RaycastHit floor,
+                        0.4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), Is.True);
+                    Assert.That(Physics.OverlapBox(point + Vector3.up * 0.92f, new Vector3(0.55f, 0.88f, 0.55f),
+                        Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        .All(collider => collider == floor.collider || collider is CharacterController ||
+                                         collider.attachedRigidbody != null), Is.True, $"Obstructed stain at {point}");
+                }
+            }
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator ExistingGameplayBleedingActivationPreventsDuplicatePuddleEncounter()
         {
             yield return new EnterPlayMode();
@@ -251,7 +314,7 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(bleeding, Is.Not.Null);
 
             Assert.That(mission.AcceptMission(), Is.True);
-            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, PuddleTarget(mission));
             FieldInfo activationCount = typeof(AbnormalEvent).GetField("_activationCount", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(activationCount, Is.Not.Null);
             activationCount.SetValue(bleeding, 1);
@@ -279,7 +342,7 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(director, Is.Not.Null);
             Assert.That(puddle, Is.Not.Null);
             Assert.That(mission.AcceptMission(), Is.True);
-            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, PuddleTarget(mission));
             MissionEvents.ActivateObjective(ObjectiveId.CleanBlood);
 
             director.ArmObjectiveEncounter(puddle);
@@ -301,7 +364,9 @@ namespace NightShiftJanitor.Gameplay.Editor
             MissionSystem mission = Object.FindFirstObjectByType<MissionSystem>();
             ShiftTimeManager time = Object.FindFirstObjectByType<ShiftTimeManager>();
             AbnormalEventDirector director = Object.FindFirstObjectByType<AbnormalEventDirector>();
-            TaskInteractable puddle = FindObject(SceneManager.GetActiveScene(), "PuddleColor").GetComponent<TaskInteractable>();
+            TaskInteractable[] stains = FindWaterStains();
+            Assert.That(stains.Length, Is.EqualTo(3));
+            TaskInteractable puddle = stains[0];
             AbnormalEvent clock = FindObject(SceneManager.GetActiveScene(), "ClockFalling-Event").GetComponent<AbnormalEvent>();
             AbnormalEvent bleeding = FindObject(SceneManager.GetActiveScene(), "Bleeding-Event").GetComponent<AbnormalEvent>();
             Assert.That(mission, Is.Not.Null);
@@ -314,14 +379,20 @@ namespace NightShiftJanitor.Gameplay.Editor
             var trash = FindObject(SceneManager.GetActiveScene(), "TrashItems");
             Assert.That(trash.activeInHierarchy, Is.False);
             Assert.That(puddle.gameObject.activeInHierarchy, Is.False);
+            typeof(DayBootstrapper).GetMethod("EnterGameplay", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(Object.FindFirstObjectByType<DayBootstrapper>(), new object[] { false });
             Assert.That(mission.AcceptMission(), Is.True);
             time.TryStartShift();
+            yield return null;
             Assert.That(trash.activeInHierarchy, Is.True);
-            Assert.That(puddle.gameObject.activeInHierarchy, Is.True);
+            Assert.That(stains.All(stain => stain.gameObject.activeInHierarchy && stain.GetComponent<Collider>().isTrigger), Is.True);
+            Assert.That(stains.Select(stain => stain.GetComponentInChildren<SpriteRenderer>().sprite).Distinct().Count(),
+                Is.EqualTo(3));
             Assert.That(trash.GetComponentsInChildren<WorldItemPickup>().All(can =>
-                can.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name == "Classroom Can Outline")),
-                Is.True, "Spawned classroom cans have an outline.");
-            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, 1f);
+                !can.GetComponentsInChildren<MeshRenderer>().Any(renderer => renderer.name.Contains("Outline"))),
+                Is.True, "Cleaning targets must not have a highlight.");
+            Assert.That(PuddleTarget(mission), Is.EqualTo(stains.Length));
+            MissionEvents.ReportProgress(ObjectiveId.CleanPuddle, PuddleTarget(mission));
 
             typeof(AbnormalEvent).GetField("_isActive", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?.SetValue(clock, true);
@@ -343,7 +414,13 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(prepared.TryPrepare(placementContext, new System.Random(1234)), Is.True,
                 "Bleeding must resolve floor and ceiling surfaces at the puddle point.");
             prepared.ClearPreparedState();
-            director.ArmObjectiveEncounter(puddle);
+            var completion = (System.Action<TaskInteractable>)typeof(TaskInteractable)
+                .GetField("_completion", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(puddle);
+            Assert.That(completion, Is.Not.Null);
+            completion(puddle);
+            object rule = GetDayOneEncounterRule(director);
+            Assert.That((bool)rule.GetType().GetField("armed").GetValue(rule), Is.True);
+            rule.GetType().GetField("retryAt").SetValue(rule, Time.time);
 
             for (int frame = 0; frame < 10 && !bleeding.IsActive; frame++) yield return null;
 
@@ -356,6 +433,13 @@ namespace NightShiftJanitor.Gameplay.Editor
 
             yield return new ExitPlayMode();
         }
+
+        private static float PuddleTarget(MissionSystem mission) => mission.ObjectiveStates
+            .Single(state => state.Defintion.ObjectiveId == ObjectiveId.CleanPuddle).Defintion.TargetAmount;
+
+        private static TaskInteractable[] FindWaterStains() => Object.FindObjectsByType<TaskInteractable>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None).Where(task =>
+            task.Objective == ObjectiveId.CleanPuddle && task.GetComponentInChildren<SpriteRenderer>(true) != null).ToArray();
 
         [Test]
         public void DayOneLightsDefinitionRequiresMainCleanupOnly()
@@ -466,6 +550,42 @@ namespace NightShiftJanitor.Gameplay.Editor
             {
                 EditorSceneManager.ClosePreviewScene(scene);
             }
+        }
+
+        [Test]
+        public void DailyCanDeskPositionsAreSupportedAndRepeatForTheSameDayAndSeed()
+        {
+            Scene scene = EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            MissionSystem system = CreateMissionSystem();
+            var trash = FindObject(scene, "TrashItems");
+            var cans = trash.GetComponentsInChildren<WorldItemPickup>(true).Where(item => item.IsSodaCan).ToArray();
+            var original = cans.ToDictionary(item => item.PersistentId, item => item.PersistenceRoot.transform.position);
+            DailyCanTaskSetup.Configure(40, system, runSeed: 12345);
+            var placed = cans.ToDictionary(item => item.PersistentId, item => item.PersistenceRoot.transform.position);
+            var elevated = cans.Where(item => placed[item.PersistentId].y > original[item.PersistentId].y + .5f).ToArray();
+            Assert.That(elevated.Length, Is.GreaterThan(0), "Some selected cans should use the desks.");
+            Assert.That(elevated.Length, Is.LessThan(cans.Length), "Keep floor litter as well as desk litter.");
+            foreach (var pickup in elevated)
+            {
+                Bounds bounds = pickup.GetComponentInChildren<Renderer>().bounds;
+                Vector3 bottom = new(bounds.center.x, bounds.min.y, bounds.center.z);
+                var supports = Physics.RaycastAll(bottom + Vector3.up * .03f, Vector3.down, .09f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    .Where(hit => hit.collider.name.Contains("Desk", System.StringComparison.OrdinalIgnoreCase) ||
+                                  hit.collider.name.Contains("Table", System.StringComparison.OrdinalIgnoreCase)).ToArray();
+                Assert.That(supports.Length, Is.GreaterThan(0), pickup.name + " must rest directly on furniture.");
+                Assert.That(supports.Any(hit => hit.point.y >= hit.collider.bounds.max.y - .2f), Is.True,
+                    pickup.name + " must be on the desktop, not the lower bench underneath it.");
+            }
+            DailyCanTaskSetup.Configure(1, system, runSeed: 98765);
+            DailyCanTaskSetup.Configure(40, system, runSeed: 12345);
+            foreach (var pickup in cans)
+                Assert.That(Vector3.Distance(pickup.PersistenceRoot.transform.position, placed[pickup.PersistentId]), Is.LessThan(.001f),
+                    "Reconfiguring or resuming must reproduce both the can selection and its surface position.");
+            DailyCanTaskSetup.Configure(1, system, DailyCanTaskSetup.CanSchedule.Legacy);
+            foreach (var pickup in cans)
+                Assert.That(Vector3.Distance(pickup.PersistenceRoot.transform.position, original[pickup.PersistentId]), Is.LessThan(.001f),
+                    "Legacy layouts keep their authored floor positions.");
         }
 
         private MissionSystem CreateMissionSystem()

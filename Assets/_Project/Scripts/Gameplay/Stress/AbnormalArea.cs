@@ -15,6 +15,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public string AreaId => areaId;
         public int Priority => priority;
+        internal IReadOnlyList<Bounds> LocalBounds => bounds;
 
         public bool Contains(Vector3 worldPosition)
         {

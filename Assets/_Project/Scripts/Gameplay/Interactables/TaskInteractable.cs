@@ -17,8 +17,10 @@ namespace NightShiftJanitor.Gameplay
         public float HoldDuration => _holdDuration;
         [SerializeField] private float _progressAmount = 25f;
         [SerializeField] private ItemDataSO requiredItem;
-         private bool CanInteract => requiredItem == null ||
-                (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem);
+        private MissionSystem _assignedMission;
+        private Action<TaskInteractable> _completion;
+        private bool CanInteract => (_assignedMission == null || _assignedMission.IsAccepted) &&
+            (requiredItem == null || (InventorySystem.Instance != null && InventorySystem.Instance.ActiveItemOnHand == requiredItem));
 
 
         [SerializeField] private ObjectiveId objectiveId = ObjectiveId.None;
@@ -33,6 +35,18 @@ namespace NightShiftJanitor.Gameplay
             _ => HoldAudioKind.None
         };
 
+        internal void ConfigureFrom(TaskInteractable template, MissionSystem mission, Action<TaskInteractable> completion)
+        {
+            _interactionPrompt = template._interactionPrompt;
+            _holdDuration = template._holdDuration;
+            _progressAmount = template._progressAmount;
+            requiredItem = template.requiredItem;
+            objectiveId = template.objectiveId;
+            destroyOnComplete = template.destroyOnComplete;
+            _assignedMission = mission;
+            _completion = completion;
+        }
+
         public void Interact(GameObject interactor)
         {
             if(!CanInteract) return;
@@ -41,6 +55,7 @@ namespace NightShiftJanitor.Gameplay
             {
                 MissionEvents.ReportProgress(objectiveId, _progressAmount);
                 onCompleted?.Invoke();
+                _completion?.Invoke(this);
                 if (destroyOnComplete)
                 {
                     PersistentWorldObject.MarkRemoved(gameObject);

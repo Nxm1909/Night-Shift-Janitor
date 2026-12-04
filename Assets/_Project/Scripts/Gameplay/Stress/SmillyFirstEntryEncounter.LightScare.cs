@@ -25,7 +25,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.1f)] private float warningSeconds = 8f;
         [SerializeField, Min(0.1f)] private float stunSeconds = 3f;
         [SerializeField, Min(0.1f)] private float huntHideSeconds = 20f;
+        [SerializeField, Range(1f, 1.5f)] private float scareFramingScale = 1.2f;
         [SerializeField] private AudioClip jumpscareSfx;
+        [SerializeField] private AudioClip tinnitusSfx;
+        [SerializeField, Range(0f, 1f)] private float tinnitusVolume = 0.3f;
 
         private BoxCollider _classroom;
         private CharacterController _playerBody;
@@ -94,6 +97,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 CancelLightScare();
 
             if (!GameplayRunning || Time.deltaTime <= 0f) return;
+            if (SnatcherPowerOutage.Active != null) return;
             if (IsMarceMeetingActive)
             {
                 YieldToMarce(beforeDialogue: false);
@@ -213,21 +217,29 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void LateUpdate()
         {
-            if (_showingScare) FrameScareFace();
+            if (_showingScare)
+            {
+                FrameScareFace();
+                PoseScareHands(1f);
+            }
         }
 
         private void FrameScareFace()
         {
             Transform view = classroomCamera.transform;
             Transform model = smilly.transform;
-            float distance = ScareFaceDistance;
+            // Place the face above center so the lower part of the frame holds the shoulders.
+            Vector3 faceDirection = (view.forward + view.up * 0.025f).normalized;
+            float distance = _scareDistance;
             // Keep the close-up readable when the player is looking at nearby scenery.
-            if (Physics.Raycast(view.position, view.forward, out RaycastHit hit, distance,
+            if (Physics.Raycast(view.position, faceDirection, out RaycastHit hit, distance,
                     Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 distance = Mathf.Max(classroomCamera.nearClipPlane + 0.12f, hit.distance - 0.1f);
-            model.localScale = _smillyHomeScale * (distance / ScareFaceDistance);
-            model.rotation = Quaternion.LookRotation(-view.forward, view.up);
-            model.position += view.position + view.forward * distance - SmillyFacePosition;
+            model.localScale = _smillyHomeScale * (scareFramingScale * distance / _scareDistance);
+            model.rotation = Quaternion.LookRotation(-view.forward, _ceilingScare ? -view.up : view.up);
+            model.position += view.position + faceDirection * distance - SmillyFacePosition;
+            if (_rushAudio != null) _rushAudio.transform.position = SmillyFacePosition;
+            UpdateScareLighting();
         }
 
         private IEnumerator PlayCameraScare()
@@ -236,10 +248,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
             _playerItems?.SetCinematicFlashlightSuppressed(true);
             _playerLook?.CancelFocus();
-            _showingScare = true;
-            smilly.SetActive(true);
-            FrameScareFace();
             StopSmillySound();
+            yield return PlayScareApproach();
             if (jumpscareSfx != null) sfxSource.PlayOneShot(jumpscareSfx);
 
             // The minimum also covers scenes without a jumpscare clip. Let the actual playback
@@ -248,6 +258,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying) yield return null;
 
             _showingScare = false;
+            RestoreScarePose();
+            EndScareLighting();
             _playerItems?.SetCinematicFlashlightSuppressed(false);
             smilly.SetActive(false);
             classroomSwitch.SetSmillyBlackout(false);
@@ -256,6 +268,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (stressEffects?.IsFaintSequenceStarted == true) yield break;
             classroomPlayer.SetScriptedControlPermissions(this, allowMovement: true);
             scareBlur?.SetScareBlur(true);
+            if (tinnitusSfx != null) sfxSource.PlayOneShot(tinnitusSfx, tinnitusVolume);
             yield return new WaitForSeconds(stunSeconds);
         }
 
@@ -271,6 +284,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void FinishLightScare()
         {
+            RestoreScarePose();
+            EndScareLighting();
             _lightScare = null;
             _warning = false;
             _showingScare = false;

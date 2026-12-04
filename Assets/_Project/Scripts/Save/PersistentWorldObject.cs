@@ -11,7 +11,7 @@ namespace NightShiftJanitor.Save
     public sealed class PersistentWorldObject : MonoBehaviour
     {
         private static readonly HashSet<string> RemovedIds = new HashSet<string>(StringComparer.Ordinal);
-        private string _stableId;
+        [SerializeField, HideInInspector] private string _stableId;
         private string _runtimeId;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -138,10 +138,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (controller == null || !IsInsideCabin(controller.bounds.center))
             {
                 if (chaseGate != null && chaseGate.HasBlackoutThisShift)
-                    PlayerDialogueUI.Show(GameLocalization.Pair("Mình phải vào hẳn trong thang máy.",
+                    PlayerDialogueUI.ShowThought(GameLocalization.Pair("Mình phải vào hẳn trong thang máy.",
                         "I need to step fully inside the elevator."));
                 return false;
             }
+            var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
+            if(orientation&&!orientation.TryAuthorizeElevator(this,passenger))return false;
             if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
             if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart()) return false;
             return chaseGate.TryAllowElevatorTravel();
@@ -153,7 +155,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 IsInsideCabin(nightEscapeCart.BodyCenter))
                 return true;
 
-            PlayerDialogueUI.Show(GameLocalization.Pair(
+            PlayerDialogueUI.ShowThought(GameLocalization.Pair(
                 "Mình phải đưa xe đẩy và đủ dụng cụ vào thang máy.",
                 "I need to bring the cart and all its tools into the elevator."));
             return false;
@@ -207,6 +209,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
             Transform playerPassenger = passengers.Find(passenger => passenger != null &&
                 passenger.GetComponent<PlayerController>() != null);
+            if(playerPassenger!=null)
+            {
+                var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
+                if(orientation&&!orientation.TryAuthorizeElevator(this,playerPassenger))return false;
+            }
             if (chaseGate != null && chaseGate.UsesNightHunter)
             {
                 if (playerPassenger == null && chaseGate.HasBlackoutThisShift) return false;
@@ -473,6 +480,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 controller.enabled = true;
             }
             if (motor != null) motor.RestoreVelocity(cabinRotation * motorVelocity);
+            LightingModeController.NotifyTeleported(passenger);
         }
 
         private bool HasOccupants()
