@@ -221,6 +221,20 @@ namespace NightShiftJanitor.Gameplay.Inventory
             _litWhenNextHeld = null;
         }
 
+        /// <summary>Whether <see cref="TryAddItem(ItemDataSO, int)"/> would succeed, without changing anything.</summary>
+        public bool CanAddItem(ItemDataSO itemData, int amount = 1)
+        {
+            if (itemData == null || amount <= 0) return false;
+            EnsureSlotsInitialized();
+            int maxStack = Mathf.Max(1, itemData.MaxStack);
+            foreach (InventorySlot slot in slots)
+                if (!slot.IsEmpty && slot.itemData == itemData && slot.quantity + amount <= maxStack) return true;
+            if (amount > maxStack) return false;
+            foreach (InventorySlot slot in slots)
+                if (slot.IsEmpty) return true;
+            return false;
+        }
+
         public bool TryAddItemToHand(ItemDataSO itemData)
         {
             if (!TryAddItem(itemData, 1, out int slotIndex)) return false;

@@ -1,28 +1,40 @@
 // Affine crop of a camera frame into a BlazeHand input tensor (NHWC float, 0..1), the GPU twin of
 // HandLandmarkDetector.SampleAffine: Row0/Row1 map an output pixel (x right, y down in the tensor) to an image pixel
 // (y up, origin bottom-left); bilinear sampling, black outside the image.
+// Taps x Taps samples spread over the output pixel are averaged (less noise when the crop is much larger than the tensor).
+// Levels (x black point, y gain, z gamma, w on) normalise the brightness of dark or low-contrast frames.
 #pragma kernel SampleAffine
 
 Texture2D<float4> Source;
 SamplerState sampler_linear_clamp;
 RWStructuredBuffer<float> Result;
 uint OutSize;
+uint Taps;
 float4 SourceSize;
 float4 Row0;
 float4 Row1;
+float4 Levels;
 
 [numthreads(8, 8, 1)]
 void SampleAffine(uint3 id : SV_DispatchThreadID)
 {
     if (id.x >= OutSize || id.y >= OutSize) return;
-    float px = Row0.x * id.x + Row0.y * id.y + Row0.z;
-    float py = Row1.x * id.x + Row1.y * id.y + Row1.z;
-    uint o = (id.y * OutSize + id.x) * 3;
-    if (px < 0 || py < 0 || px > SourceSize.x || py > SourceSize.y)
+    uint taps = max(Taps, 1u);
+    float3 sum = 0;
+    for (uint ty = 0; ty < taps; ty++)
     {
-        Result[o] = 0; Result[o + 1] = 0; Result[o + 2] = 0;
-        return;
+        for (uint tx = 0; tx < taps; tx++)
+        {
+            float sx = id.x + (tx + 0.5) / taps - 0.5;
+            float sy = id.y + (ty + 0.5) / taps - 0.5;
+            float px = Row0.x * sx + Row0.y * sy + Row0.z;
+            float py = Row1.x * sx + Row1.y * sy + Row1.z;
+            if (px < 0 || py < 0 || px > SourceSize.x || py > SourceSize.y) continue;   // black
+            sum += Source.SampleLevel(sampler_linear_clamp, float2(px, py) / SourceSize.xy, 0).rgb;
+        }
     }
-    float3 c = Source.SampleLevel(sampler_linear_clamp, float2(px, py) / SourceSize.xy, 0).rgb;
+    float3 c = sum / (taps * taps);
+    if (Levels.w > 0.5) c = pow(saturate((c - Levels.x) * Levels.y), Levels.z);
+    uint o = (id.y * OutSize + id.x) * 3;
     Result[o] = c.r; Result[o + 1] = c.g; Result[o + 2] = c.b;
 }

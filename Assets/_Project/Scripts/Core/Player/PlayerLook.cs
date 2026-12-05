@@ -84,6 +84,8 @@ namespace NightShiftJanitor.Core
         private bool _cameraMotionApplied;
 
         public Transform PlayerCamera => playerCamera;
+        /// <summary>The humanoid Animator of the first-person body (null without one).</summary>
+        public Animator BodyAnimator { get; private set; }
         public bool IsFocusing => _focusRoutine != null;
         public float SensitivityMultiplier => _sensitivityMultiplier;
         public float CameraPitch => _cameraPitch;
@@ -153,7 +155,10 @@ namespace NightShiftJanitor.Core
             {
                 Animator bodyAnimator = firstPersonBody.GetComponentInChildren<Animator>(true);
                 if (bodyAnimator != null && bodyAnimator.isHuman)
+                {
                     _headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
+                    BodyAnimator = bodyAnimator;
+                }
             }
             _animationPresenter = GetComponent<Animation.PlayerAnimationPresenter>();
             if (_headBone) _restHeadRotation = Quaternion.Inverse(transform.rotation) * _headBone.rotation;

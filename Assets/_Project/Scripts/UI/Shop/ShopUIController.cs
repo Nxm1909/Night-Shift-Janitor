@@ -39,7 +39,6 @@ namespace NightShiftJanitor.UI
         private ShopStation _currentStation;
         private readonly List<ShopSlotUI> _slots = new();
         private TMP_Text _hint;
-        private static Sprite _leftScrim;
         private System.IDisposable _dialogueHud;
         private static readonly Dictionary<GameObject, ShopUIController> Owners = new();
         private bool CanPresent => shopUI != null && (!Owners.TryGetValue(shopUI, out var owner) || owner == null || owner == this);
@@ -219,6 +218,8 @@ namespace NightShiftJanitor.UI
             HorrorScreens.RestoreGameplayHud(this);
             _dialogueHud?.Dispose();_dialogueHud=null;
             if (ShopStation.Serving == _currentStation) ShopStation.Serving = null;
+            // After the shop's own dialogue hold is released, so the thanks gets the dialogue box to itself.
+            if (_currentStation != null) _currentStation.FinishVisit();
             _currentStation = null;
             ResetDetailFrame();
         }
@@ -258,7 +259,7 @@ namespace NightShiftJanitor.UI
             panel.offsetMin = panel.offsetMax = Vector2.zero;
             if (panel.TryGetComponent(out Image scrim))
             {
-                scrim.sprite = LeftScrim();
+                scrim.sprite = HorrorScreens.LeftScrim();
                 scrim.type = Image.Type.Simple;
                 scrim.color = Color.black;
             }
@@ -373,27 +374,5 @@ namespace NightShiftJanitor.UI
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
-        /// <summary>Black on the left fading to clear on the right, so the list reads and the shopkeeper stays in view.</summary>
-        private static Sprite LeftScrim()
-        {
-            if (_leftScrim != null) return _leftScrim;
-            const int width = 128;
-            var texture = new Texture2D(width, 1, TextureFormat.RGBA32, false)
-            {
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-                hideFlags = HideFlags.DontSave
-            };
-            for (int x = 0; x < width; x++)
-            {
-                float t = x / (width - 1f);
-                float alpha = Mathf.Lerp(0.92f, 0f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, t)));
-                texture.SetPixel(x, 0, new Color(1f, 1f, 1f, alpha));
-            }
-            texture.Apply();
-            _leftScrim = Sprite.Create(texture, new Rect(0, 0, width, 1), new Vector2(0.5f, 0.5f));
-            _leftScrim.hideFlags = HideFlags.DontSave;
-            return _leftScrim;
-        }
     }
 }

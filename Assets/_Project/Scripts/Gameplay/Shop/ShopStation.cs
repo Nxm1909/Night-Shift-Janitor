@@ -23,6 +23,7 @@ namespace NightShiftJanitor.Gameplay
 
         private DayBootstrapper _gameplay;
         private bool _hasGreeted;
+        private int _purchasesThisVisit;
 
         /// <summary>The shopkeeper's upper body (this object's own collider); the shop view frames it on the right.</summary>
         public Vector3 KeeperFocusPoint => TryGetComponent(out Collider keeper)
@@ -81,16 +82,23 @@ namespace NightShiftJanitor.Gameplay
             PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop"),false));
         }
 
-        internal static void ThankForPickup(string runtimeId)
+        /// <summary>
+        /// The shop window closed (ShopUIController): the shopkeeper thanks the player once if anything was bought
+        /// during this visit, instead of on every purchased item picked up from the counter.
+        /// </summary>
+        internal void FinishVisit()
         {
-            if (runtimeId != null && runtimeId.StartsWith(PurchaseIdPrefix, StringComparison.Ordinal))
-                PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase"),false));
+            if (_purchasesThisVisit <= 0) return;
+            _purchasesThisVisit = 0;
+            PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair(
+                "Cảm ơn quý khách đã mua hàng. Hẹn gặp lại!", "Thank you for your purchase. Come again!"),false));
         }
 
         public void Interact(GameObject interactor)
         {
             if (itemForSale.Length != 0)
             {                    
+                _purchasesThisVisit = 0;
                 // Fire event for ui to listen
                 OnShopOpened?.Invoke(this);
                 _hasGreeted=true;
@@ -115,6 +123,7 @@ namespace NightShiftJanitor.Gameplay
                 spawnPosition = new Vector3(tableCollider.bounds.center.x, tableCollider.bounds.max.y, tableCollider.bounds.center.z);
             }
 
+            _purchasesThisVisit++;
             GameObject spawnedItem = Instantiate(itemDataSO.WorldPrefab, spawnPosition, _tableTransform.rotation);
             WorldItemPickup pickup = spawnedItem.GetComponentInChildren<WorldItemPickup>(true);
             if (pickup != null) pickup.AssignRuntimeSaveId(PurchaseIdPrefix + Guid.NewGuid().ToString("N"));

@@ -19,7 +19,7 @@ public sealed class JanitorGameplayTests
     public IEnumerator Exit() { if (Application.isPlaying) yield return new ExitPlayMode(); SessionState.SetBool("NSJ.CampusArrivalTests",false); }
 
     [UnityTest]
-    public IEnumerator ShopGreetsOnApproachAndThanksAfterPurchasedItemPickup()
+    public IEnumerator ShopGreetsOnApproachAndThanksOnceWhenLeavingAfterPurchase()
     {
         SessionState.SetBool("NSJ.CampusArrivalTests",true);
         EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
@@ -95,12 +95,19 @@ public sealed class JanitorGameplayTests
             .Single(candidate => candidate.RuntimeSaveId?.StartsWith("shop-purchase-", System.StringComparison.Ordinal) == true);
         Assert.That(dialogue.IsPlaying, Is.True);
         StringAssert.Contains("$"+item.Price,text.text);
-        ui.CloseForCancel();dialogue.Clear();
+        ui.CloseForCancel();
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng. Hẹn gặp lại!",
+            "Thank you for your purchase. Come again!")), "Leaving the shop after a purchase thanks the player once.");
+        dialogue.Clear();
         buy.onClick.Invoke();
         Assert.That(EconomySystem.Instance.CurrentMoney,Is.EqualTo(balanceBefore-item.Price),"Closed panels retain no buy listener.");
+        var bought = pickup.ItemData;
         pickup.Interact(player.gameObject);
-        Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
-        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase")));
+        float pickedBy = Time.realtimeSinceStartup + 4f;   // a pick-up from the floor waits for its animation
+        while (!inventory.ContainsItem(bought) && Time.realtimeSinceStartup < pickedBy) yield return null;
+        Assert.That(inventory.ContainsItem(bought), Is.True);
+        Assert.That(inventory.ActiveItemData, Is.SameAs(bought), "A picked-up item ends in the hand.");
+        Assert.That(dialogue.IsPlaying, Is.False, "Picking up a purchase is not thanked again.");
         Assert.That(dialogue.GetComponent<AudioSource>().isPlaying, Is.False);
     }
 
@@ -146,8 +153,7 @@ public sealed class JanitorGameplayTests
         {
             pickup.Interact(player);
             Assert.That(progress, Is.Zero);
-            inventory.TrySelectSlot(0);
-            Assert.That(inventory.ActiveItemData, Is.SameAs(item));
+            Assert.That(inventory.ActiveItemData, Is.SameAs(item), "A picked-up item goes straight into the hand.");
             var bin = new GameObject("Bin").AddComponent<TrashBinInteractable>();
             bin.Interact(player);
             Assert.That(progress, Is.EqualTo(1));

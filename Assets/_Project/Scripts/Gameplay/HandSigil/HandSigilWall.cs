@@ -59,6 +59,8 @@ namespace NightShiftJanitor.Gameplay.HandSigil
 
         public SigilEntry Current => _current;
         public ArQrSpot CurrentSpot => _spot;
+        /// <summary>Side of the square decal on the wall, in metres.</summary>
+        public float Size => size;
         public bool IsShown => _current != null && decal != null && decal.enabled;
 
         public string InteractionPrompt => IsShown ? GameLocalization.Pair("[E] Vẽ ký hiệu", "[E] Draw the sigil") : string.Empty;
@@ -118,14 +120,59 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 return;
             }
             _spot = spots[UnityEngine.Random.Range(0, spots.Count)];
-            // The spot's +Z points into the surface; the Quad faces -Z, i.e. out of it. Lift it 5 mm against z-fighting.
-            transform.SetPositionAndRotation(_spot.transform.position - _spot.transform.forward * 0.005f, _spot.transform.rotation);
+            // The spot's +Z points into the surface; the Quad faces -Z, i.e. out of it. Spots are placed by hand and some
+            // sit a little inside the wall (the QR board still shows there, a flat decal does not), so snap onto the
+            // surface actually found in front and lift it 1 cm against z-fighting.
             transform.localScale = Vector3.one * size;
+            transform.SetPositionAndRotation(SurfacePoint(_spot.transform) - _spot.transform.forward * SurfaceLift,
+                _spot.transform.rotation);
             ApplyTexture();
             SetShown(true);
 #if UNITY_EDITOR
             Debug.Log($"[Hand sigil] {_current.shape} ({_current.reward}) at spot '{_spot.name}' {_spot.transform.position}", this);
 #endif
+        }
+
+        const float SurfaceLift = 0.01f;
+        const float SurfaceSearch = 0.5f;
+        private static readonly RaycastHit[] SurfaceHits = new RaycastHit[16];
+
+        /// <summary>
+        /// The visible surface under the spot: rays from 0.5 m in front of the spot, through its centre and near its four
+        /// corners, along +Z. The outermost hit wins so no part of the decal ends up behind the wall. Falls back to the
+        /// spot itself when nothing is hit (a wall without a collider).
+        /// </summary>
+        private Vector3 SurfacePoint(Transform spot)
+        {
+            Vector3 into = spot.forward, centre = spot.position;
+            float half = size * 0.4f;
+            Vector3 right = spot.right * half, up = spot.up * half;
+            float outermost = float.PositiveInfinity;
+            TrySurface(centre, into, ref outermost);
+            TrySurface(centre + right + up, into, ref outermost);
+            TrySurface(centre + right - up, into, ref outermost);
+            TrySurface(centre - right + up, into, ref outermost);
+            TrySurface(centre - right - up, into, ref outermost);
+            return float.IsPositiveInfinity(outermost) ? centre : centre + into * outermost;
+        }
+
+        /// <param name="outermost">Signed offset along <paramref name="into"/> from the spot plane (negative = in front).</param>
+        private void TrySurface(Vector3 probe, Vector3 into, ref float outermost)
+        {
+            int count = Physics.RaycastNonAlloc(probe - into * SurfaceSearch, into, SurfaceHits, SurfaceSearch * 2f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = SurfaceHits[i];
+                Collider other = hit.collider;
+                if (other == null || other.transform.IsChildOf(transform)) continue;
+                if (other is CharacterController || other.GetComponentInParent<ArQrBoard>() != null) continue;
+                if (other.attachedRigidbody != null && !other.attachedRigidbody.isKinematic) continue;   // loose props
+                if (Vector3.Dot(hit.normal, -into) < 0.35f) continue;   // edges and side faces
+                nearest = Mathf.Min(nearest, hit.distance);
+            }
+            if (!float.IsPositiveInfinity(nearest)) outermost = Mathf.Min(outermost, nearest - SurfaceSearch);
         }
 
         private void ApplyTexture()

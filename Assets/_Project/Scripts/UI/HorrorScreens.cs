@@ -154,6 +154,34 @@ namespace NightShiftJanitor.UI
             return text;
         }
 
+        private static Sprite _leftScrim;
+
+        /// <summary>
+        /// Black on the left fading to clear on the right (from 60 % of the image's width), the backdrop of the shop and
+        /// hand-sigil screens: the text column reads while the game stays in view on the right.
+        /// </summary>
+        public static Sprite LeftScrim()
+        {
+            if (_leftScrim != null) return _leftScrim;
+            const int width = 128;
+            var texture = new Texture2D(width, 1, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.DontSave
+            };
+            for (int x = 0; x < width; x++)
+            {
+                float t = x / (width - 1f);
+                float alpha = Mathf.Lerp(0.92f, 0f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 1f, t)));
+                texture.SetPixel(x, 0, new Color(1f, 1f, 1f, alpha));
+            }
+            texture.Apply();
+            _leftScrim = UnityEngine.Sprite.Create(texture, new Rect(0, 0, width, 1), new Vector2(0.5f, 0.5f));
+            _leftScrim.hideFlags = HideFlags.DontSave;
+            return _leftScrim;
+        }
+
         public static void Place(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
         {
             rect.anchorMin = rect.anchorMax = anchor;

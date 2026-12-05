@@ -465,11 +465,34 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (_abnormalDirector != null) _abnormalDirector.SetGameplayPaused(false);
             AudioListener.pause = false;
             Time.timeScale = _timeScaleBeforePause > 0f ? _timeScaleBeforePause : 1f;
-            if (showDaySplash && daySplashUI != null) daySplashUI.Show(GetCurrentDay());
+            if (showDaySplash && daySplashUI != null) ShowDaySplashWhenShiftStarts();
             if (screenFader != null) StartCoroutine(screenFader.FadeIn());
             _stressEffects?.SetGameplaySessionActive(true);
             GameplaySessionStarted?.Invoke();
             FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.TryBegin();
+        }
+
+        /// <summary>
+        /// "Ca làm ngày X" appears when the shift clock starts (the player steps out of the elevator onto the work
+        /// floor), not while the day loads and the arrival plays.
+        /// </summary>
+        private void ShowDaySplashWhenShiftStarts()
+        {
+            if (shiftTimeManager == null)
+            {
+                daySplashUI.Show(GetCurrentDay());
+                return;
+            }
+            shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
+            // A shift already running (or over) has no start left to announce.
+            if (shiftTimeManager.CurrentPhase == NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.PREPARING)
+                shiftTimeManager.ShiftStarted += ShowDaySplashOnShiftStart;
+        }
+
+        private void ShowDaySplashOnShiftStart()
+        {
+            if (shiftTimeManager != null) shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
+            if (daySplashUI != null) daySplashUI.Show(GetCurrentDay());
         }
 
         private void ReleaseMenuCamera()
@@ -520,6 +543,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnDestroy()
         {
+            if (shiftTimeManager != null) shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
             if (_classroomCanOutline != null) Destroy(_classroomCanOutline);
             if (_classroomStainChromaMaterial != null) Destroy(_classroomStainChromaMaterial);
         }

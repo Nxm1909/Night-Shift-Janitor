@@ -25,6 +25,9 @@ namespace NightShiftJanitor.UI
         int _dx0, _dy0, _dx1, _dy1, _cx0, _cy0, _cx1, _cy1;
         bool _upload;
 
+        /// <summary>The RawImage that shows the lines.</summary>
+        public RawImage Image => _image;
+
         public SoftLineLayer(RawImage image, float outerWidth, float innerWidth, Color glow, Color core)
         {
             _image = image;
