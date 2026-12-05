@@ -51,6 +51,21 @@ namespace NightShiftJanitor.AR.Gestures
         readonly Vector2[] _yUp = new Vector2[NumKeypoints];
         Roi _roi;
         bool _hasRoi;
+        // Frame being analysed: CPU bytes (AR phone) or a texture sampled on the GPU (PC webcam).
+        readonly ComputeShader _imageSampler;
+        readonly int _sampleKernel = -1;
+        byte[] _rgba;
+        Texture _texture;
+        int _width, _height;
+        static readonly int SourceId = Shader.PropertyToID("Source");
+        static readonly int ResultId = Shader.PropertyToID("Result");
+        static readonly int OutSizeId = Shader.PropertyToID("OutSize");
+        static readonly int SourceSizeId = Shader.PropertyToID("SourceSize");
+        static readonly int Row0Id = Shader.PropertyToID("Row0");
+        static readonly int Row1Id = Shader.PropertyToID("Row1");
+
+        /// <summary>True when <see cref="DetectAsync(Texture)"/> can sample on the GPU.</summary>
+        public bool SupportsTextureInput => _sampleKernel >= 0;
 
         public float ScoreThreshold = 0.5f;
         public float PresenceThreshold = 0.5f;
@@ -62,8 +77,14 @@ namespace NightShiftJanitor.AR.Gestures
         /// <summary>Forget the tracked hand (next call runs the palm detector).</summary>
         public void Reset() => _hasRoi = false;
 
-        public HandLandmarkDetector(ModelAsset detectorAsset, ModelAsset landmarkerAsset, TextAsset anchorsCsv, BackendType backend)
+        public HandLandmarkDetector(ModelAsset detectorAsset, ModelAsset landmarkerAsset, TextAsset anchorsCsv, BackendType backend,
+            ComputeShader imageSampler = null)
         {
+            if (imageSampler != null && SystemInfo.supportsComputeShaders)
+            {
+                _imageSampler = imageSampler;
+                _sampleKernel = imageSampler.FindKernel("SampleAffine");
+            }
             _anchors = LoadAnchors(anchorsCsv.text);
             var detectorModel = ModelLoader.Load(detectorAsset);
             // Keep only the best-scoring palm: (index, score, box).
@@ -83,7 +104,27 @@ namespace NightShiftJanitor.AR.Gestures
         }
 
         /// <param name="rgba">RGBA32 pixels, rows bottom-up (Texture2D layout), width x height.</param>
-        public async Awaitable<HandDetection> DetectAsync(byte[] rgba, int width, int height)
+        public Awaitable<HandDetection> DetectAsync(byte[] rgba, int width, int height)
+        {
+            _rgba = rgba;
+            _texture = null;
+            _width = width;
+            _height = height;
+            return Detect(width, height);
+        }
+
+        /// <param name="texture">Frame sampled on the GPU (pixel (0,0) bottom-left); needs the image sampler.</param>
+        public Awaitable<HandDetection> DetectAsync(Texture texture)
+        {
+            if (!SupportsTextureInput) throw new InvalidOperationException("HandLandmarkDetector has no GPU image sampler.");
+            _texture = texture;
+            _rgba = null;
+            _width = texture.width;
+            _height = texture.height;
+            return Detect(_width, _height);
+        }
+
+        async Awaitable<HandDetection> Detect(int width, int height)
         {
             var result = new HandDetection { Found = false, Landmarks = _landmarks };
             // A tracked crop that loses the hand falls back to the palm detector within the same frame.
@@ -92,10 +133,10 @@ namespace NightShiftJanitor.AR.Gestures
                 Tracking = _hasRoi;
                 if (!_hasRoi)
                 {
-                    if (!await FindPalm(rgba, width, height)) break;
+                    if (!await FindPalm(width, height)) break;
                     _hasRoi = true;
                 }
-                if (await RunLandmarker(rgba, width, height))
+                if (await RunLandmarker(width, height))
                 {
                     result.Found = true;
                     break;
@@ -107,14 +148,35 @@ namespace NightShiftJanitor.AR.Gestures
             return result;
         }
 
-        async Awaitable<bool> FindPalm(byte[] rgba, int width, int height)
+        /// <summary>Fills a model input tensor with the current frame through the tensor -> image transform m.</summary>
+        void Sample(Tensor<float> tensor, float[] pixels, int size, float2x3 m)
+        {
+            if (_texture == null)
+            {
+                SampleAffine(_rgba, _width, _height, pixels, size, m);
+                tensor.Upload(pixels);
+                return;
+            }
+            // Same contract as SampleAffine: bilinear, black outside the image, values 0..1 (the texture is linear, so
+            // the bytes reach the shader unchanged), NHWC order.
+            var buffer = ComputeTensorData.Pin(tensor).buffer;
+            _imageSampler.SetTexture(_sampleKernel, SourceId, _texture);
+            _imageSampler.SetBuffer(_sampleKernel, ResultId, buffer);
+            _imageSampler.SetInt(OutSizeId, size);
+            _imageSampler.SetVector(SourceSizeId, new Vector4(_width, _height, 0f, 0f));
+            _imageSampler.SetVector(Row0Id, new Vector4(m.c0.x, m.c1.x, m.c2.x, 0f));
+            _imageSampler.SetVector(Row1Id, new Vector4(m.c0.y, m.c1.y, m.c2.y, 0f));
+            int groups = (size + 7) / 8;
+            _imageSampler.Dispatch(_sampleKernel, groups, groups, 1);
+        }
+
+        async Awaitable<bool> FindPalm(int width, int height)
         {
             int size = Mathf.Max(width, height);
             float scale = size / (float)DetectorSize;
             // tensor -> image (pixel, y-up) transform, letterboxed into a square
             float2x3 m = Mul(Translation(0.5f * new float2(width - size, height + size)), Scale(new float2(scale, -scale)));
-            SampleAffine(rgba, width, height, _detectorPixels, DetectorSize, m);
-            _detectorInput.Upload(_detectorPixels);
+            Sample(_detectorInput, _detectorPixels, DetectorSize, m);
             _detector.Schedule(_detectorInput);
 
             // start all three readbacks before awaiting so they complete together
@@ -146,11 +208,10 @@ namespace NightShiftJanitor.AR.Gestures
             return true;
         }
 
-        async Awaitable<bool> RunLandmarker(byte[] rgba, int width, int height)
+        async Awaitable<bool> RunLandmarker(int width, int height)
         {
             float2x3 m2 = RoiTransform(_roi);
-            SampleAffine(rgba, width, height, _landmarkerPixels, LandmarkerSize, m2);
-            _landmarkerInput.Upload(_landmarkerPixels);
+            Sample(_landmarkerInput, _landmarkerPixels, LandmarkerSize, m2);
             _landmarker.Schedule(_landmarkerInput);
 
             var landmarksRead = (_landmarker.PeekOutput("Identity") as Tensor<float>).ReadbackAndCloneAsync();

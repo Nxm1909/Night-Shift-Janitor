@@ -32,7 +32,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 MQTT_HOST = os.environ.get("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://nsj:nsj@localhost:5432/nsj")
+DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://nsj@localhost:5432/nsj")
 TOPIC_ROOT = "nsj/s/"
 STATIC = Path(__file__).parent / "static"
 

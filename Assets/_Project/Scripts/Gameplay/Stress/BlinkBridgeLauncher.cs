@@ -71,9 +71,14 @@ public static class BlinkBridgeLauncher
     static string PidFile => Path.Combine(Application.temporaryCachePath, PidFileName);
 
     /// <summary>Call from the main thread after the UDP listener is bound.</summary>
-    public static void Start()
+    public static void Start() => Start(false);
+
+    /// <param name="ignoreBlinkSetting">True for the hand-sigil panel, which needs the bridge's camera frames even when
+    /// webcam blinks are turned off in Settings.</param>
+    public static void Start(bool ignoreBlinkSetting)
     {
-        if (!AutoStartEnabled || !NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled || IsRunning) return;
+        if (!AutoStartEnabled || IsRunning ||
+            (!ignoreBlinkSetting && !NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled)) return;
         KillStaleProcess();
 
         string dir = BridgeDirectory;

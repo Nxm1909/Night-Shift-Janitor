@@ -37,11 +37,19 @@ namespace NightShiftJanitor.Core
         }
 
         public bool IsGrounded => _characterController != null && _characterController.isGrounded;
-        public Vector3 CurrentVelocity => _characterController != null ? _characterController.velocity : Vector3.zero;
+        private Vector3 _restoredVelocity, _restoredAtPosition;
+        private bool _hasRestoredVelocity;
+        public Vector3 CurrentVelocity => !this ? Vector3.zero :
+            _hasRestoredVelocity && transform.position == _restoredAtPosition
+                ? _restoredVelocity : _characterController != null ? _characterController.velocity : Vector3.zero;
         public float ExternalSpeedMultiplier => _externalSpeedMultiplier;
 
         public void RestoreVelocity(Vector3 velocity)
         {
+            if (!this) return;
+            _restoredVelocity = velocity;
+            _restoredAtPosition = transform.position;
+            _hasRestoredVelocity = true;
             _currentMoveVelocity = new Vector3(velocity.x, 0f, velocity.z);
             _velocity.y = velocity.y;
         }
@@ -105,6 +113,7 @@ namespace NightShiftJanitor.Core
 
             // Move CharacterController
             CollisionFlags contacts = _characterController.Move(finalMove * Time.deltaTime);
+            _hasRestoredVelocity = false;
             if (_velocity.y > 0f && (contacts & CollisionFlags.Above) != 0)
                 _velocity.y = 0f;
         }

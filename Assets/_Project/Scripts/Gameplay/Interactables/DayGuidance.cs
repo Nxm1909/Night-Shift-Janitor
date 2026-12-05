@@ -152,7 +152,7 @@ public sealed class DayGuidance : MonoBehaviour
 
         foreach (var target in GuidanceTarget.Targets)
             target.SetHighlighted(ShouldHighlight(target, selected), allowUnlitSwitch:
-                target == _switchTarget && (_stage == LightSwitchStage || classroomSmilly?.IsVisible == true));
+                target == _switchTarget && _stage == LightSwitchStage);
     }
 
     private GuidanceTarget SelectTarget()
@@ -163,17 +163,13 @@ public sealed class DayGuidance : MonoBehaviour
         if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&elevator!=null&&PlayerInputs.Instance!=null&&
             PlayerInputs.Instance.TryGetComponent<CharacterController>(out var tutorialBody)&&elevator.IsInsideCabin(tutorialBody.bounds.center))
             return elevator.DoorController?.IsRideReserved==true?null:_rideTarget;
-        if (_stage == CartStage)
-        {
-            if (flashlight != null && flashlight.isActiveAndEnabled) return _flashlightTarget;
-            if (cart == null || !cart.IsPushing) return null;
-            _stage = ElevatorStage;
-        }
+        if (_stage == CartStage) _stage = ElevatorStage;
 
         if (_stage == ElevatorStage || _stage == RideButtonStage)
         {
-            bool cartInside = elevator != null && cart != null && elevator.IsInsideCabin(cart.BodyCenter);
-            _stage = cartInside ? RideButtonStage : ElevatorStage;
+            bool playerInside = elevator != null && PlayerInputs.Instance != null &&
+                PlayerInputs.Instance.TryGetComponent<CharacterController>(out var rider) && elevator.IsInsideCabin(rider.bounds.center);
+            _stage = playerInside ? RideButtonStage : ElevatorStage;
             var cabinDoor = elevator != null ? elevator.DoorController : null;
             if (cabinDoor != null && cabinDoor.IsRideReserved) return null;
 
@@ -186,7 +182,7 @@ public sealed class DayGuidance : MonoBehaviour
                 return nearButton ? (cabinDoor.IsAnimating ? null : _callTarget) : _cabinTarget;
             }
 
-            return cartInside ? _rideTarget : _cabinTarget;
+            return playerInside ? _rideTarget : _cabinTarget;
         }
 
         bool blackout = classroomDoors != null && classroomDoors.HasBlackoutThisShift;
@@ -205,14 +201,11 @@ public sealed class DayGuidance : MonoBehaviour
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    // On day one Smilly's encounter plays its own look-around and lines for the dark room.
-                    if (classroomSmilly == null || (!classroomSmilly.IsIntroductionPending &&
-                        !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
-                    {
-                        _classroomDialogue = PlayerDialogueUI.ShowThought(
-                            GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
-                            GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
-                    }
+                    // The thought stays up until the lights come on; the switch is highlighted meanwhile.
+                    _classroomDialogue = PlayerDialogueUI.ShowThoughtUntil(
+                        () => _stage != LightSwitchStage || classroomLightSwitch == null || classroomLightSwitch.LightsOn,
+                        GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
+                        GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
                 }
                 else _stage = ObjectiveStage;
             }
@@ -224,7 +217,7 @@ public sealed class DayGuidance : MonoBehaviour
         {
             if (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout)
                 _stage = ObjectiveStage;
-            else if (_classroomDialogue?.IsPlaying != true && classroomSmilly?.IsIntroductionDialoguePlaying != true)
+            else
                 return _switchTarget;
         }
 
@@ -245,8 +238,6 @@ public sealed class DayGuidance : MonoBehaviour
         if (target == null || target.IsCleaningTarget) return false;
         if (SnatcherPowerOutage.Active?.HasPowerCut == true)
             return SnatcherPowerOutage.Active.ShouldHighlight(target);
-        if (classroomSmilly != null && classroomSmilly.IsVisible)
-            return target == _switchTarget && !classroomSmilly.IsIntroductionDialoguePlaying;
         if (target.TryGetComponent<ElectricalCabinetRepair>(out var cabinet))
             return !string.IsNullOrEmpty(cabinet.InteractionPrompt) && PlayerInputs.Instance != null && PlayerInputs.Instance.IsInteractHeld;
         var orientation=PlayerDataManager.Instance?.Data?.run;

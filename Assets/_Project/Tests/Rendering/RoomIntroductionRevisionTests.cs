@@ -32,27 +32,6 @@ namespace NightShiftJanitor.Rendering.Editor
             root.SetActive(true);Physics.SyncTransforms();
         }
         [TearDown] public void Cleanup()=>Object.DestroyImmediate(root);
-        [Test] public void LookingAtSwitchInsideRoomDoesNotRequireOldApproachLane()
-        {
-            player.transform.position=lightSwitch.transform.position+Vector3.left*1.1f-Vector3.up*.8f;
-            Physics.SyncTransforms();
-            view.transform.LookAt(lightSwitch.transform.position);
-            Assert.That((bool)Call(encounter,"PlayerHasReachedSwitch"),Is.True);
-            view.transform.rotation=Quaternion.LookRotation(-view.transform.forward);
-            Assert.That((bool)Call(encounter,"PlayerHasReachedSwitch"),Is.False);
-            player.transform.position=new Vector3(11,1,4);view.transform.LookAt(lightSwitch.transform.position);
-            Assert.That((bool)Call(encounter,"PlayerHasReachedSwitch"),Is.False);
-        }
-        [Test] public void ArrivalAnchorsStayInsideRoomAndIgnoreEntryHeading()
-        {
-            var left=(Vector3)Call(encounter,"ArrivalLookPoint",-1f);var right=(Vector3)Call(encounter,"ArrivalLookPoint",1f);
-            view.transform.rotation=Quaternion.Euler(0,137,0);
-            Assert.That(Vector3.Distance(left,(Vector3)Call(encounter,"ArrivalLookPoint",-1f)),Is.LessThan(.001f));
-            Assert.That(Vector3.Distance(right,(Vector3)Call(encounter,"ArrivalLookPoint",1f)),Is.LessThan(.001f));
-            Assert.That(root.GetComponent<BoxCollider>().bounds.Contains(left),Is.True);
-            Assert.That(root.GetComponent<BoxCollider>().bounds.Contains(right),Is.True);
-            Assert.That(Vector3.Distance(left,right),Is.GreaterThan(8));
-        }
         [Test] public void PuddleArtworkScaleRepeatsInRequestedRange()
         {
             var type=typeof(DayBootstrapper).Assembly.GetType("NightShiftJanitor.Gameplay.DailyPuddleTaskSetup");

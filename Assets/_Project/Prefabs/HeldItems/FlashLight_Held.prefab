@@ -260,6 +260,7 @@ MonoBehaviour:
   closeDimmingDistance: 4
   wallClearance: 0.85
   maxRetraction: 0.42
-  swayAmount: 0
+  swayAmount: 1
   aimFollowTime: 0.11
   beamStepSway: 1.4
+  emitFromFlashlightForward: 0

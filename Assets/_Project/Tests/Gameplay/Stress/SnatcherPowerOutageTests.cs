@@ -120,7 +120,6 @@ public sealed class SnatcherPowerOutageSceneTests
         PlaceAtPanel(outage, cabinet);
         var introduction = Object.FindFirstObjectByType<SmillyFirstEntryEncounter>();
         Set(introduction, "_hasEntered", true);
-        Set(introduction, "_visible", false);
         Set(outage, "automatic", true);
         shift.DevSeekToHour(19.8f);
         yield return null; yield return null;

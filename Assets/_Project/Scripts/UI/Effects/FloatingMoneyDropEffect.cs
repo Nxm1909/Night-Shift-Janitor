@@ -30,8 +30,8 @@ namespace NightShiftJanitor.UI.Effects
         [SerializeField] private Ease dropEase = Ease.InQuad;
 
         [Header("Colors")]
-        [SerializeField] private Color addColor = new Color(0.3f, 1f, 0.4f);       // Xanh lá sáng khi nhận tiền
-        [SerializeField] private Color subtractColor = new Color(1f, 0.3f, 0.3f);    // Đỏ sáng khi bị trừ tiền
+        [SerializeField] private Color addColor = new Color32(242, 242, 238, 255);  // Trắng dịu khi nhận tiền
+        [SerializeField] private Color subtractColor = new Color32(224, 71, 58, 255); // Đỏ máu khi bị trừ tiền
 
         [Header("Landing Impact Settings")]
         [Tooltip("Độ nảy của ví khi tiền rơi chạm đích")]
@@ -79,8 +79,13 @@ namespace NightShiftJanitor.UI.Effects
             // 1. Tạo GameObject Text nổi độc lập
             TMP_Text popupText = CreatePopupInstance();
             RectTransform popupRect = popupText.rectTransform;
+            // Share the wallet text's anchoring so anchoredPosition means the same spot.
+            popupRect.anchorMin = targetWalletTransform.anchorMin;
+            popupRect.anchorMax = targetWalletTransform.anchorMax;
+            popupRect.pivot = targetWalletTransform.pivot;
+            popupRect.sizeDelta = targetWalletTransform.sizeDelta;
 
-            popupText.text = isAddition ? $"+${amount:N0}" : $"-${amount:N0}";
+            popupText.text = (isAddition ? "+" : "-") + HudStyle.Money(amount);
             popupText.color = isAddition ? addColor : subtractColor;
 
             // 2. Thiết lập vị trí ban đầu (ở trên đầu ví)
@@ -159,9 +164,10 @@ namespace NightShiftJanitor.UI.Effects
             {
                 newTmp.font = sourceText.font;
                 newTmp.fontSharedMaterial = sourceText.fontSharedMaterial;
-                newTmp.fontSize = sourceText.fontSize * 0.9f;
-                newTmp.fontStyle = FontStyles.Bold;
-                newTmp.alignment = TextAlignmentOptions.Center;
+                newTmp.fontSize = sourceText.fontSize * 0.62f;
+                newTmp.fontStyle = FontStyles.Normal;
+                HudStyle.Outline(newTmp);
+                newTmp.alignment = TextAlignmentOptions.BottomRight;
             }
             else
             {

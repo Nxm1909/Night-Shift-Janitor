@@ -3,6 +3,7 @@
     "rootNamespace": "NightShiftJanitor",
     "references": [
         "NightShiftJanitor.AR",
+        "Unity.InferenceEngine",
         "NightShiftJanitor.MenuMusic",
         "DOTween.Modules",
         "M2Mqtt",

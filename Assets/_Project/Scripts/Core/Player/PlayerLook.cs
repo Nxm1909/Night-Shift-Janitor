@@ -27,6 +27,8 @@ namespace NightShiftJanitor.Core
         [Header("Pitch Constraints")]
         [SerializeField] private float minPitchAngle = -65f;
         [SerializeField] private float maxPitchAngle = 70f;
+        [Tooltip("While a cutscene steers the body, the head may only turn this far left/right of it (a real neck turns ~70-80°).")]
+        [SerializeField, Range(0f, 180f)] private float freeLookYawLimit = 75f;
 
         [Header("Camera FOV")]
         [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
@@ -53,6 +55,10 @@ namespace NightShiftJanitor.Core
         private Vector2 _lookInputVelocity;
         private Transform _cameraHolder;
         private Transform _headBone;
+        private Animation.PlayerAnimationPresenter _animationPresenter;
+        private Quaternion _restHeadRotation;
+        private Quaternion _holderRestRotation;
+        private float _bodyActionPitch;
         private float _authoredSensitivityX;
         private float _authoredSensitivityY;
         private float _sensitivityMultiplier = 1f;
@@ -149,6 +155,9 @@ namespace NightShiftJanitor.Core
                 if (bodyAnimator != null && bodyAnimator.isHuman)
                     _headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
             }
+            _animationPresenter = GetComponent<Animation.PlayerAnimationPresenter>();
+            if (_headBone) _restHeadRotation = Quaternion.Inverse(transform.rotation) * _headBone.rotation;
+            if (_cameraHolder) _holderRestRotation = _cameraHolder.localRotation;
         }
 
         private void OnDestroy()
@@ -165,6 +174,8 @@ namespace NightShiftJanitor.Core
         private void OnDisable()
         {
             ClearCameraMotion();
+            if (_cameraHolder) _cameraHolder.localRotation = _holderRestRotation;
+            _bodyActionPitch = 0f;
             PushableCart.PushingStateChanged -= OnPushingStateChanged;
         }
 
@@ -304,7 +315,11 @@ namespace NightShiftJanitor.Core
 
         private void ApplyScriptedFreeLook()
         {
-            if (playerCamera != null) playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+            if (playerCamera == null) return;
+            // The route keeps turning the body, so re-clamp against its current heading every frame.
+            float bodyYaw = transform.eulerAngles.y;
+            _freeLookYaw = bodyYaw + Mathf.Clamp(Mathf.DeltaAngle(bodyYaw, _freeLookYaw), -freeLookYawLimit, freeLookYawLimit);
+            playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
         }
 
         private void LateUpdate()
@@ -315,6 +330,17 @@ namespace NightShiftJanitor.Core
             }
 
             ClearCameraMotion();
+            if (_cameraHolder && _headBone)
+            {
+                float targetBend = 0f;
+                if (!_scriptedView && !IsFocusing && _animationPresenter && _animationPresenter.IsBodyActionActive)
+                {
+                    Quaternion delta = Quaternion.Inverse(_restHeadRotation) * Quaternion.Inverse(transform.rotation) * _headBone.rotation;
+                    targetBend = Mathf.Clamp(Mathf.DeltaAngle(0f, delta.eulerAngles.x), -25f, 55f);
+                }
+                _bodyActionPitch = Mathf.Lerp(_bodyActionPitch, targetBend, 1f - Mathf.Exp(-12f * Time.deltaTime));
+                _cameraHolder.localRotation = _holderRestRotation * Quaternion.Euler(_bodyActionPitch, 0f, 0f);
+            }
             if (_scriptedFreeLook) { ApplyScriptedFreeLook(); return; }
             if (playerCamera == null || _movement == null) return;
 

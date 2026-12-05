@@ -58,6 +58,11 @@ namespace NightShiftJanitor.Core.Animation
         private CleaningAnimState _sweepState;
         private CleaningAnimState _mopState;
         private TimedActionAnimState _equipBroomState;
+        public bool IsBodyActionActive => _stateMachine != null &&
+            (ReferenceEquals(_stateMachine.CurrentState, _sweepState) ||
+             ReferenceEquals(_stateMachine.CurrentState, _mopState) ||
+             animator != null && (animator.GetCurrentAnimatorStateInfo(0).IsName("PickUp") ||
+                animator.IsInTransition(0) && animator.GetNextAnimatorStateInfo(0).IsName("PickUp")));
 
         private void Awake()
         {
@@ -274,6 +279,11 @@ namespace NightShiftJanitor.Core.Animation
                 : transform.position.y - 1f;
 
             return pickup.transform.position.y <= feetY + maxFloorPickupHeight;
+        }
+
+        public void StopLocomotion()
+        {
+            if (animator) animator.SetFloat(SpeedHash, 0f);
         }
 
         private void UpdateLocomotion()

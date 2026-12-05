@@ -55,7 +55,7 @@ namespace NightShiftJanitor.Gameplay.Items
 
         public float InteractionSpeedMultiplier => effects == null
             ? 1f
-            : Mathf.Max(0.01f, effects.SpeedMultiplier);
+            : Mathf.Max(0.01f, effects.InteractionSpeedMultiplier);
 
         public string InteractionPrompt
         {
@@ -273,7 +273,7 @@ namespace NightShiftJanitor.Gameplay.Items
                     return TryToggleFlashlight();
                 case ItemUseKind.ColaSpeed:
                     if (effects == null) return false;
-                    effects.ApplyCola(settings.ColaSpeedMultiplier, settings.ColaDurationSeconds);
+                    effects.ApplyCola(settings.ColaSpeedMultiplier, settings.ColaInteractionMultiplier, settings.ColaDurationSeconds);
                     return true;
                 case ItemUseKind.PythonSleepy:
                     return TryUsePython(settings);

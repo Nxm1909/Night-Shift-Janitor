@@ -125,7 +125,8 @@ MonoBehaviour:
     sfxVolume: 1
     sfxFadeOutSeconds: 0.25
     loopSfxWhileUsing: 1
-    colaSpeedMultiplier: 10
+    colaSpeedMultiplier: 1
+    colaInteractionMultiplier: 2
     colaDurationSeconds: 30
     safeStressTarget: 24
     sleepyDurationSeconds: 10

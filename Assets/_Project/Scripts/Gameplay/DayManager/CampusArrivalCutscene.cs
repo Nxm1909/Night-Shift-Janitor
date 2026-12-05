@@ -7,6 +7,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay
 {
+    [DefaultExecutionOrder(200)]
     public sealed partial class CampusArrivalCutscene : MonoBehaviour
     {
         [SerializeField] private PlayerController player;
@@ -21,6 +22,7 @@ namespace NightShiftJanitor.Gameplay
         private CharacterController capsule,guardCapsule;
         private PlayerDialogueUI dialogue;
         private System.IDisposable dialogueHud;
+        private bool keepGuardInFrame;
         public bool IsPlaying => sequence!=null;
         public bool Completed { get; private set; }
         public string Stage { get; private set; }
@@ -64,6 +66,12 @@ namespace NightShiftJanitor.Gameplay
             yield return Focus(eye+front*9-player.transform.right*6,.8f);
             yield return Focus(eye+front*9+player.transform.right*6,1.2f);
             yield return Focus(eye+front*10,.7f);
+            yield return ContinueAfterGate();
+        }
+        private IEnumerator ContinueAfterGate()
+        {
+            Stage="GuardApproach";
+            yield return null;
             if(Run!=null&&Run.currentDay>1)
             {
                 while(dialogue&&dialogue.IsPlaying)yield return null;
@@ -76,9 +84,19 @@ namespace NightShiftJanitor.Gameplay
             yield return new WaitForSeconds(1f);
             Stage="ShoulderTap";
             Vector3 shoulder=look.PlayerCamera.position+player.transform.right*.35f-Vector3.up*.35f;
+            // The replacement rig has a different arm span. Approach within reach before
+            // the player turns around, keeping the feet on the same floor.
+            Vector3 reachDelta=shoulder-guard.RightShoulderPosition;
+            float reach=guard.ArmReach*.92f;
+            float horizontalReach=Mathf.Sqrt(Mathf.Max(.01f,reach*reach-reachDelta.y*reachDelta.y));
+            Vector3 horizontal=Vector3.ProjectOnPlane(reachDelta,Vector3.up);
+            if(horizontal.magnitude>horizontalReach)
+                PlaceGuard(guard.transform.position+horizontal.normalized*(horizontal.magnitude-horizontalReach),guard.transform.rotation);
             guard.SetGesture(GuardPresentation.Gesture.ShoulderTap,shoulder);
             yield return new WaitForSeconds(.45f);
-            yield return Focus(guard.FacePosition,.8f);
+            guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+            yield return StepBackAfterTap();
+            yield return FocusGuard(.8f);
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             dialogue=PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Bảo vệ","Guard"),(GameLocalization.Pair(
                 "Anh kia, anh là ai? Có việc gì mà đến đây vào giờ này?",
@@ -90,6 +108,7 @@ namespace NightShiftJanitor.Gameplay
             yield return GuardSays(("Ơ? Thế anh là nhân viên vệ sinh mới à?","Oh, you're the new night janitor?"),("Đây đây, theo tôi.","Right. Come with me."));
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             Stage="Escort";
+            escortTrail.Clear();escortTrailCursor=1;
             dialogue=PlayerDialogueUI.ShowConversation(GuardName,(GameLocalization.Pair("Sau này đi làm, cứ tới góc này.","When you come in for work, head over to this corner."),false));
             for(int i=0;i<escortPath.Length;i++){yield return EscortTo(escortPath[i],i>0);if(!IsPlaying)yield break;}
             guard.SetWalking(0);movement.RestoreVelocity(Vector3.zero);
@@ -116,8 +135,23 @@ namespace NightShiftJanitor.Gameplay
             var run=Run;if(run!=null){run.campusArrivalSeen=true;run.campusArrivalDay=run.currentDay;run.guardOrientationStep=1;}
             Completed=true;Stage="AwaitNotebook";Release();sequence=null;
         }
+        private IEnumerator StepBackAfterTap()
+        {
+            // The tap needs contact distance; conversation needs room for the camera.
+            guard.SetWalking(walkSpeed);
+            for(float elapsed=0f;elapsed<1f;elapsed+=Time.deltaTime)
+            {
+                Vector3 away=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up);
+                if(away.magnitude>=1.65f)break;
+                if(away.sqrMagnitude<.01f)away=player.transform.right;
+                guardCapsule.Move(away.normalized*Mathf.Min(walkSpeed*Time.deltaTime,1.65f-away.magnitude)+Vector3.down*2f*Time.deltaTime);
+                yield return null;
+            }
+            guard.SetWalking(0f);FacePlayer();
+        }
         private IEnumerator WalkPlayer(Vector3 floorPoint)
         {
+            keepGuardInFrame=false;
             float stalled=0;Vector3 previous=player.transform.position;
             while(Vector3.ProjectOnPlane(floorPoint-player.transform.position,Vector3.up).magnitude>.16f)
             {
@@ -133,38 +167,51 @@ namespace NightShiftJanitor.Gameplay
         }
         private IEnumerator EscortTo(Vector3 floorPoint,bool followPlayer)
         {
+            keepGuardInFrame=false;
             float stalled=0,elapsed=0;Vector3 previous=guard.transform.position;
+            var navigation=new GuardRoutePlanner(guardCapsule,player.transform);
             float timeout=Vector3.Distance(floorPoint,previous)/walkSpeed*3+12;
             while(Vector3.ProjectOnPlane(floorPoint-guard.transform.position,Vector3.up).magnitude>.18f)
             {
-                Vector3 direction=Vector3.ProjectOnPlane(floorPoint-guard.transform.position,Vector3.up).normalized;
+                bool hasRoute=navigation.Next(floorPoint,out var steeringPoint);
+                Vector3 direction=Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).normalized;
                 float separation=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up).magnitude;
-                float speed=followPlayer&&separation>(EscortingCart?7f:3f)?0:walkSpeed;
-                guard.transform.rotation=Quaternion.Slerp(guard.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5);
-                Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(floorPoint-guard.transform.position,Vector3.up).magnitude);
-                guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);guard.SetWalking(speed);
-                Vector3 follow=(EscortingCart&&followPlayer?FollowEscortTrail():guard.transform.position-direction*1.65f)-player.transform.position;
+                float speed=!hasRoute||followPlayer&&separation>3f?0:walkSpeed;
+                if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.Slerp(guard.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5);
+                Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).magnitude);
+                guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);
+                guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime));
+                Vector3 trailTarget=FollowEscortTrail(1.65f);
+                Vector3 follow=(followPlayer?trailTarget:guard.transform.position-direction*1.65f)-player.transform.position;
                 if(followPlayer&&Vector3.ProjectOnPlane(follow,Vector3.up).magnitude>.12f)
                 {
-                    if(EscortingCart){capsule.Move(Vector3.ClampMagnitude(Vector3.ProjectOnPlane(follow,Vector3.up),walkSpeed*1.08f*Time.deltaTime)+Vector3.down*2*Time.deltaTime);movement.RestoreVelocity(Vector3.zero);}
-                    else MovePlayer(follow,walkSpeed*1.08f);
+                    MovePlayer(follow,walkSpeed*1.08f);
                 }
                 else movement.ProcessMovement(Vector2.zero,false,false);
-                Vector3 view=Vector3.ProjectOnPlane(EscortingCart?(followPlayer?follow:player.transform.forward):guard.transform.position-player.transform.position,Vector3.up);
+                Vector3 view=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up);
                 if(view.sqrMagnitude>.01f)player.transform.rotation=Quaternion.Slerp(player.transform.rotation,Quaternion.LookRotation(view),Time.deltaTime*4);
-                stalled=Vector3.Distance(previous,guard.transform.position)<.001f&&speed>0?stalled+Time.deltaTime:0;previous=guard.transform.position;
-                if(stalled>3){Debug.LogError("Guard escort route is blocked; controls returned to the player.",this);Abort();yield break;}
-                elapsed+=Time.deltaTime;if(elapsed>timeout){Debug.LogError("Guard escort timed out; controls returned to the player.",this);Abort();yield break;}
+                stalled=Vector3.Distance(previous,guard.transform.position)<.001f&&(speed>0||!hasRoute)?stalled+Time.deltaTime:0;previous=guard.transform.position;
+                if(stalled>15){Debug.LogWarning("Guard could not find a clear route; controls returned to the player.",this);Abort();yield break;}
+                elapsed+=speed>0?Time.deltaTime:0f;if(elapsed>timeout){Debug.LogError("Guard escort timed out; controls returned to the player.",this);Abort();yield break;}
                 yield return null;
             }
+            StopArrivalMotion();
         }
         private void MovePlayer(Vector3 direction,float speed)
         {
             Vector3 local=player.transform.InverseTransformDirection(Vector3.ProjectOnPlane(direction,Vector3.up).normalized);
             movement.ProcessMovement(new Vector2(local.x,local.z)*Mathf.Clamp01(speed/4f),false,false);
         }
+        private void StopArrivalMotion()
+        {
+            movement?.RestoreVelocity(Vector3.zero);
+            player.GetComponent<NightShiftJanitor.Core.Animation.PlayerAnimationPresenter>()?.StopLocomotion();
+            guard.SetWalking(0f);
+        }
         private IEnumerator Focus(Vector3 point,float seconds)
         {
+            StopArrivalMotion();
+            keepGuardInFrame=false;
             look.CancelFocus();Vector3 direction=point-look.PlayerCamera.position;
             Quaternion from=player.transform.rotation,to=Quaternion.LookRotation(Vector3.ProjectOnPlane(direction,Vector3.up));
             float pitch=look.CameraPitch,targetPitch=-Mathf.Asin(Mathf.Clamp(direction.normalized.y,-1,1))*Mathf.Rad2Deg;
@@ -176,6 +223,28 @@ namespace NightShiftJanitor.Gameplay
             }
             player.transform.rotation=to;look.RestoreCameraPitch(targetPitch);
         }
+        private IEnumerator FocusGuard(float seconds)
+        {
+            yield return Focus(guard.FacePosition,seconds);
+            keepGuardInFrame=true;
+        }
+        private void LateUpdate()
+        {
+            if(!keepGuardInFrame||!IsPlaying||!guard||!look||Time.timeScale<=0f)return;
+            Transform camera=look.PlayerCamera;
+            // Body rotation moves the animated eye socket. Resolve that offset before
+            // aiming from the actual eye position, after animation and head look.
+            look.RestoreCameraPitch(look.CameraPitch);
+            for(int i=0;i<4;i++)
+            {
+                Vector3 horizontal=Vector3.ProjectOnPlane(guard.FacePosition-camera.position,Vector3.up);
+                if(horizontal.sqrMagnitude>.0001f)player.transform.rotation=Quaternion.LookRotation(horizontal);
+            }
+            Vector3 direction=guard.FacePosition-camera.position;
+            if(direction.sqrMagnitude<.0001f)return;
+            look.RestoreCameraPitch(-Mathf.Atan2(direction.y,Vector3.ProjectOnPlane(direction,Vector3.up).magnitude)*Mathf.Rad2Deg);
+            camera.rotation=Quaternion.LookRotation(direction,Vector3.up);
+        }
         private void PlaceGuard(Vector3 position,Quaternion rotation,bool usePointFloor=false)
         {
             bool enabledBefore=guardCapsule.enabled;guardCapsule.enabled=false;
@@ -184,9 +253,9 @@ namespace NightShiftJanitor.Gameplay
             guard.transform.SetPositionAndRotation(position,rotation);guardCapsule.enabled=enabledBefore;
         }
         public void Abort()
-        {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(Stage=="ElevatorEscort"&&cart)cart.Release();if(sequence!=null)StopCoroutine(sequence);sequence=null;dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
+        {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(sequence!=null)StopCoroutine(sequence);sequence=null;ReleaseBoardingDoor();dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
         private void Release()
-        {HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(cart)cart.FollowPlayerBodyHeading=false;if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
-        private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();UnsubscribeOrientation();}
+        {keepGuardInFrame=false;HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
+        private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();ReleaseBoardingDoor();UnsubscribeOrientation();}
     }
 }

@@ -19,9 +19,7 @@ namespace NightShiftJanitor.UI.Effects
         [Tooltip("Kiểu gia tốc mượt của hoạt ảnh")]
         [SerializeField] private Ease easeType = Ease.OutQuad;
 
-        [Tooltip("Hậu tố đơn vị (ví dụ: '$')")]
-        [SerializeField] private string suffix = "$";
-
+        // Số tiền luôn hiển thị theo HudStyle.Money (vd. 150.000đ); tiền tố là tùy chọn.
         [Tooltip("Tiền tố đơn vị (để trống nếu không dùng)")]
         [SerializeField] private string prefix = "";
 
@@ -54,7 +52,7 @@ namespace NightShiftJanitor.UI.Effects
             if (EconomySystem.Instance != null)
             {
                 currentDisplayedValue = EconomySystem.Instance.CurrentMoney;
-                textComponent.text = $"{prefix}{currentDisplayedValue:N0}{suffix}";
+                textComponent.text = prefix + HudStyle.Money(currentDisplayedValue);
             }
         }
 
@@ -66,7 +64,7 @@ namespace NightShiftJanitor.UI.Effects
             rollTween = DOTween.To(() => currentDisplayedValue, x =>
             {
                 currentDisplayedValue = x;
-                textComponent.text = $"{prefix}{currentDisplayedValue:N0}{suffix}";
+                textComponent.text = prefix + HudStyle.Money(currentDisplayedValue);
             }, targetValue, rollDuration)
             .SetEase(easeType)
             .SetUpdate(true);
@@ -86,7 +84,7 @@ namespace NightShiftJanitor.UI.Effects
             if (EconomySystem.Instance == null || textComponent == null) return;
             rollTween?.Kill();
             currentDisplayedValue = EconomySystem.Instance.CurrentMoney;
-            textComponent.text = $"{prefix}{currentDisplayedValue:N0}{suffix}";
+            textComponent.text = prefix + HudStyle.Money(currentDisplayedValue);
         }
     }
 }

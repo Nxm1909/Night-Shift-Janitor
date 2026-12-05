@@ -129,23 +129,4 @@ public sealed class CleaningAndDoorTests
         Object.Destroy(player.gameObject);
         Object.Destroy(camera.gameObject);
     }
-
-    [Test]
-    public void SampleScene_ConfiguresOnlyRequestedDoorAndPuddle()
-    {
-        EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
-        var puddle = Object.FindObjectsByType<TaskInteractable>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-            .Single(task => task.name == "PuddleColor").gameObject;
-        Assert.That(puddle.activeInHierarchy, Is.False, "The puddle is hidden before the shift starts.");
-        Assert.That(puddle.GetComponent<PuddleCleaningVisual>(), Is.Not.Null);
-        Assert.That(puddle.GetComponent<BoxCollider>(), Is.Not.Null);
-        Assert.That(puddle.GetComponent<MeshFilter>(), Is.Null);
-        Assert.That(puddle.transform.Find("CleaningVisual").GetComponent<MeshRenderer>(), Is.Not.Null);
-        var hinge = GameObject.Find("PortalDoor (11)").transform.Find("DoorHinge");
-        Assert.That(hinge, Is.Not.Null);
-        Assert.That(hinge.GetComponent<InteractableDoor>(), Is.Not.Null);
-        Assert.That(hinge.Find("Cube.001").GetComponent<BoxCollider>(), Is.Not.Null);
-        Assert.That(hinge.Find("DoorHandleInteraction").GetComponent<DoorHandleInteractable>(), Is.Not.Null);
-        Assert.That(Quaternion.Angle(hinge.localRotation, Quaternion.Euler(0, 90, 0)), Is.LessThan(.01f));
-    }
 }

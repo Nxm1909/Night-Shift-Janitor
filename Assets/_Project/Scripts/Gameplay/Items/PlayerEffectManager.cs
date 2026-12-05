@@ -13,6 +13,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private Coroutine _colaRoutine;
         private Coroutine _sleepyRoutine;
         private float _speedMultiplier = 1f;
+        private float _interactionMultiplier = 1f;
         private bool _isSleepy;
         private float _sleepyBlurCycleSeconds = 1f;
         private float _colaEndsAt;
@@ -21,6 +22,8 @@ namespace NightShiftJanitor.Gameplay.Items
         public event Action<bool> VisionStateChanged;
 
         public float SpeedMultiplier => _speedMultiplier;
+        /// <summary>Item-use speed from the active cola (1 when none).</summary>
+        public float InteractionSpeedMultiplier => _interactionMultiplier;
         public bool IsSleepy => _isSleepy;
         public float SleepyBlurCycleSeconds => _sleepyBlurCycleSeconds;
 
@@ -29,6 +32,7 @@ namespace NightShiftJanitor.Gameplay.Items
             if (data == null) return;
             data.captured = true;
             data.speedMultiplier = _speedMultiplier;
+            data.interactionSpeedMultiplier = _interactionMultiplier;
             data.colaRemainingSeconds = _colaRoutine != null ? Mathf.Max(0f, _colaEndsAt - Time.time) : 0f;
             data.sleepy = _isSleepy;
             data.sleepyRemainingSeconds = _sleepyRoutine != null ? Mathf.Max(0f, _sleepyEndsAt - Time.time) : 0f;
@@ -41,7 +45,10 @@ namespace NightShiftJanitor.Gameplay.Items
 
             ResetEffects();
             if (data.colaRemainingSeconds > 0f)
-                ApplyCola(data.speedMultiplier, data.colaRemainingSeconds);
+                // Saves made before the move/interaction split have no interaction value (0): it was the same multiplier.
+                ApplyCola(data.speedMultiplier,
+                    data.interactionSpeedMultiplier > 0f ? data.interactionSpeedMultiplier : data.speedMultiplier,
+                    data.colaRemainingSeconds);
             if (data.sleepy && data.sleepyRemainingSeconds > 0f)
                 StartSleepy(data.sleepyRemainingSeconds, data.sleepyBlurCycleSeconds);
             return true;
@@ -52,6 +59,7 @@ namespace NightShiftJanitor.Gameplay.Items
             return data != null && data.captured && IsFinite(data.speedMultiplier) &&
                    IsFinite(data.colaRemainingSeconds) && IsFinite(data.sleepyRemainingSeconds) &&
                    IsFinite(data.sleepyBlurCycleSeconds) && data.speedMultiplier >= 0.01f &&
+                   IsFinite(data.interactionSpeedMultiplier) && data.interactionSpeedMultiplier >= 0f &&
                    data.colaRemainingSeconds >= 0f && data.sleepyRemainingSeconds >= 0f &&
                    data.sleepyBlurCycleSeconds > 0f;
         }
@@ -61,9 +69,14 @@ namespace NightShiftJanitor.Gameplay.Items
             movement ??= GetComponent<PlayerMovement>();
         }
 
-        public void ApplyCola(float multiplier, float durationSeconds)
+        public void ApplyCola(float multiplier, float durationSeconds) => ApplyCola(multiplier, multiplier, durationSeconds);
+
+        /// <param name="moveMultiplier">Walking/running speed.</param>
+        /// <param name="interactionMultiplier">Item-use speed (<see cref="PlayerItemUseController.InteractionSpeedMultiplier"/>).</param>
+        public void ApplyCola(float moveMultiplier, float interactionMultiplier, float durationSeconds)
         {
-            _speedMultiplier = Mathf.Max(0.01f, multiplier);
+            _speedMultiplier = Mathf.Max(0.01f, moveMultiplier);
+            _interactionMultiplier = Mathf.Max(0.01f, interactionMultiplier);
             movement?.SetExternalSpeedMultiplier(_speedMultiplier);
 
             if (_colaRoutine != null)
@@ -136,6 +149,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private void ClearCola()
         {
             _speedMultiplier = 1f;
+            _interactionMultiplier = 1f;
             _colaEndsAt = 0f;
             movement?.SetExternalSpeedMultiplier(1f);
         }

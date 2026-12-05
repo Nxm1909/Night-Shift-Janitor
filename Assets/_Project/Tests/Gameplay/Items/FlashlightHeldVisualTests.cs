@@ -71,6 +71,35 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
         }
 
         [Test]
+        public void BeamStaysNearTheFlashlightAxisWhenTheViewPitchesFarAway()
+        {
+            GameObject cameraObject = new GameObject("Test Camera");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(60f, 0f, 0f));
+
+            GameObject heldVisual = new GameObject("FlashLight_Held");
+            GameObject beamOrigin = new GameObject("BeamOrigin");
+            beamOrigin.transform.SetParent(heldVisual.transform);
+            beamOrigin.transform.SetPositionAndRotation(new Vector3(0.3f, -0.2f, 0.4f), Quaternion.identity);
+            Light light = beamOrigin.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.range = 12f;
+
+            FlashlightHeldVisual visual = heldVisual.AddComponent<FlashlightHeldVisual>();
+            InvokeAwake(visual);
+            SetPrivateField(visual, "_aimCamera", camera);
+            visual.SetLit(true);
+            InvokeLateUpdate(visual);
+
+            float fromAxis = Vector3.Angle(light.transform.forward, heldVisual.transform.forward);
+            Assert.That(fromAxis, Is.InRange(7.9f, 8.01f), "the beam tracks the crosshair only up to its deviation limit");
+            Assert.That(light.transform.forward.y, Is.LessThan(0f), "the beam still leans toward where the player looks");
+
+            Object.DestroyImmediate(heldVisual);
+            Object.DestroyImmediate(cameraObject);
+        }
+
+        [Test]
         public void WorldFlashlightAddsADimOutlineWithoutChangingPickupColliders()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(

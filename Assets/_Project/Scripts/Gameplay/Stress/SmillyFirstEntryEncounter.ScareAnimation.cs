@@ -30,30 +30,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool _animatorWasEnabled;
         private ScareArm _leftScareArm, _rightScareArm;
         private AudioSource _rushAudio;
-        private AudioSource _entryAudio;
         private AudioClip _analysedFootstep;
         private float _footstepAttackTime;
-
-        private void PlayEntryNoise()
-        {
-            if (entrySfx == null) return;
-            if (_entryAudio == null)
-            {
-                var sound = new GameObject("Smilly classroom can noise");
-                sound.transform.SetParent(transform, false);
-                _entryAudio = sound.AddComponent<AudioSource>();
-                _entryAudio.playOnAwake = false;
-                _entryAudio.spatialBlend = 1f;
-                _entryAudio.minDistance = 2f;
-                _entryAudio.maxDistance = 25f;
-                _entryAudio.dopplerLevel = 0f;
-                _entryAudio.outputAudioMixerGroup = sfxSource.outputAudioMixerGroup;
-            }
-            _entryAudio.transform.position = smilly.transform.position;
-            _entryAudio.clip = entrySfx;
-            _entryAudio.volume = _sfxVolume;
-            _entryAudio.Play();
-        }
 
         private IEnumerator PlayScareApproach()
         {

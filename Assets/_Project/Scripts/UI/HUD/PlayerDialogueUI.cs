@@ -5,6 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using NightShiftJanitor.Localization;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
@@ -43,6 +44,26 @@ namespace NightShiftJanitor.UI
         private System.Action _onSecondFocusComplete;
         private System.Action _onComplete;
         private System.IDisposable _lineHudLease;
+        private bool _revealImmediately, _advanceLine, _allowAdvance;
+        private int _lineStartedFrame, _lastAdvanceFrame = -1;
+
+        public bool IsRevealing => IsPlaying && _text && _text.maxVisibleCharacters < _text.textInfo.characterCount;
+
+        public void AdvanceDialogue()
+        {
+            if (!IsPlaying || IsChoosing || !_allowAdvance || Time.timeScale <= 0f ||
+                Time.frameCount <= _lineStartedFrame || _lastAdvanceFrame == Time.frameCount) return;
+            _lastAdvanceFrame = Time.frameCount;
+            if (IsRevealing) _revealImmediately = true;
+            else _advanceLine = true;
+        }
+
+        private void Update()
+        {
+            if (Keyboard.current?.enterKey.wasPressedThisFrame == true ||
+                Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true ||
+                Mouse.current?.leftButton.wasPressedThisFrame == true) AdvanceDialogue();
+        }
 
         public bool IsPlaying => _sequence != null;
 
@@ -88,6 +109,10 @@ namespace NightShiftJanitor.UI
 
         public static PlayerDialogueUI ShowThought(params string[] lines)
             => ShowSequence(null, null, null, lines, playTypingSound: true);
+
+        /// <summary>A thought whose last line stays on screen until <paramref name="done"/> returns true.</summary>
+        public static PlayerDialogueUI ShowThoughtUntil(System.Func<bool> done, params string[] lines)
+            => ShowSequence(null, null, null, lines, playTypingSound: true, holdLastUntil: done);
 
         public static PlayerDialogueUI ShowConversation(params (string Text, bool IsPlayer)[] lines)
             => ShowConversation(null, lines);
@@ -146,7 +171,8 @@ namespace NightShiftJanitor.UI
             System.Action onBlackoutCovered = null,
             bool[] playerLines = null,
             bool conversation = false,
-            string speaker = null)
+            string speaker = null,
+            System.Func<bool> holdLastUntil = null)
         {
             if (_gameplayDialogue == null)
                 new GameObject("Player Dialogue").AddComponent<PlayerDialogueUI>();
@@ -161,8 +187,9 @@ namespace NightShiftJanitor.UI
             dialogue._secondLineInteractable = secondLineInteractable;
             dialogue._onSecondFocusComplete = onSecondFocusComplete;
             dialogue._onComplete = onComplete;
+            dialogue._allowAdvance = !blackout;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds, blackoutFadeSeconds,
-                onBlackoutCovered, playTypingSound, playerLines, speaker));
+                onBlackoutCovered, playTypingSound, playerLines, speaker, holdLastUntil));
             return dialogue;
         }
 
@@ -268,7 +295,8 @@ namespace NightShiftJanitor.UI
         }
 
         private IEnumerator Play(string[] lines, float lineSeconds, float blackoutFadeSeconds,
-            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines, string speaker)
+            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines, string speaker,
+            System.Func<bool> holdLastUntil = null)
         {
             if (blackoutFadeSeconds > 0f)
             {
@@ -301,10 +329,20 @@ namespace NightShiftJanitor.UI
                 _currentIsThought = playerLines==null&&playTypingSound;
                 _playTypingSound = playerLines == null ? playTypingSound : playerLines[i];
                 _text.maxVisibleCharacters = 0;
+                _revealImmediately = false; _advanceLine = false;
+                _lineStartedFrame = Time.frameCount;
                 UpdateLocalizedLine();
                 _group.alpha = 1;
                 yield return RevealLine();
-                yield return new WaitForSeconds(lineSeconds);
+                if (holdLastUntil != null && i == lines.Length - 1)
+                    while (!holdLastUntil()) yield return null;   // a held thought ignores skip presses
+                else
+                {
+                    // A reveal press only completes this line; a fresh press advances it.
+                    float readTime = 0f;
+                    while (readTime < lineSeconds && !_advanceLine)
+                    { readTime += Time.deltaTime; yield return null; }
+                }
             }
             if (blackoutFadeSeconds > 0f)
                 yield return FadeBlackout(1f, 0f, blackoutFadeSeconds, fadeText: true);
@@ -348,6 +386,8 @@ namespace NightShiftJanitor.UI
                     _thoughtAudio.UnPause();
                     sourcePaused = false;
                 }
+
+                if (_revealImmediately) break;
 
                 int beats = 0;
                 if (hasAudio && _thoughtAudio.isPlaying)
@@ -448,6 +488,7 @@ namespace NightShiftJanitor.UI
             if (_sequence != null) StopCoroutine(_sequence);
             _sequence = null;
             if (_thoughtAudio != null) _thoughtAudio.Stop();
+            _allowAdvance = false; _revealImmediately = false; _advanceLine = false;
             _currentLine = string.Empty;
             _currentSpeaker = null;
             if (_speakerText) { _speakerText.text = string.Empty; _speakerText.gameObject.SetActive(false); }

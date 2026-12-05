@@ -1,5 +1,5 @@
 # Night Shift Janitor - sync server for the PC game and the AR phone app.
-#   docker compose up -d --build        (from this folder)
+#   Set POSTGRES_PASSWORD as described in README.md, then run docker compose up -d --build.
 #   Dashboard: http://localhost:8080     MQTT: <PC LAN IP>:1883
 name: nsj
 
@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: nsj
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nsj}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Docker/.env}
       POSTGRES_DB: nsj
     volumes:
       - db-data:/var/lib/postgresql/data
@@ -44,7 +44,8 @@ services:
     environment:
       MQTT_HOST: mqtt
       MQTT_PORT: 1883
-      DATABASE_URL: postgresql://nsj:${POSTGRES_PASSWORD:-nsj}@db:5432/nsj
+      DATABASE_URL: postgresql://nsj@db:5432/nsj
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Docker/.env}
     ports:
       - "8080:8080"
     depends_on:
