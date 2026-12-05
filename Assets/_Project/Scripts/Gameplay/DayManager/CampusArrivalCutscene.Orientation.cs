@@ -327,7 +327,7 @@ namespace NightShiftJanitor.Gameplay
             if(!arrivedWorkElevator&&groundElevators!=null)
                 arrivedWorkElevator=groundElevators.Select(l=>l?l.DestinationElevator:null).Where(l=>l).OrderBy(l=>Vector3.Distance(l.transform.position,player.transform.position)).FirstOrDefault();
             if(!arrivedWorkElevator||Vector3.ProjectOnPlane(player.transform.position-arrivedWorkElevator.transform.position,Vector3.up).magnitude>120f)return false;
-            if(arrivedWorkElevator.IsInsideCabin(capsule.bounds.center)||arrivedWorkElevator.DoorController?.IsRideReserved==true)return false;
+            if(arrivedWorkElevator.IsInsideCabin(capsule.bounds.center))return false;
             if(player.HasScriptedControls||PlayerDialogueUI.Current?.IsPlaying==true)return false;
             var game=FindFirstObjectByType<DayBootstrapper>();
             return !game||(game.IsGameplayActive&&!game.IsGameplayPaused);

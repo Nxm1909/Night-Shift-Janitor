@@ -13,6 +13,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.Rendering.Universal;
 using Object=UnityEngine.Object;
 
 public sealed class CampusOrientationTests
@@ -134,6 +135,59 @@ public sealed class CampusOrientationTests
         PlacePlayer(new Vector3(-604.84f,4.44f,-175f));yield return new WaitForSecondsRealtime(.3f);
         foreach(var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>())
         {Assert.That(skin.renderingLayerMask&mask,Is.Zero);Assert.That(skin.renderingLayerMask&2u,Is.EqualTo(2u));}
+    }
+    [UnityTest] public IEnumerator CabinLightingMatchesAcrossStopsAndRejectsOutsideLight()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var lights=Object.FindObjectsByType<Light>(FindObjectsInactive.Include,FindObjectsSortMode.None).Where(l=>l.name=="Cabin Light").ToArray();
+        Assert.That(lights.Length,Is.EqualTo(6));
+        Assert.That(lights.Select(l=>(uint)l.renderingLayerMask).Distinct().Count(),Is.EqualTo(6),"Adjacent cabins must not add light to one another on mobile.");
+        var lift=arrival.EscortElevator;var cabinLight=lights.Single(l=>lift.transform.IsChildOf(l.transform.parent));
+        var cabinLayer=(uint)cabinLight.renderingLayerMask;
+        PlacePlayer(lift.transform.position);yield return new WaitForSecondsRealtime(.3f);
+        foreach(var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            Assert.That(skin.renderingLayerMask&cabinLayer,Is.EqualTo(cabinLayer));
+            Assert.That(skin.renderingLayerMask&1u,Is.Zero,"Sunlight must not reach a passenger through a cabin wall excluded from the sun's shadow layers.");
+            Assert.That(skin.lightProbeUsage,Is.EqualTo(UnityEngine.Rendering.LightProbeUsage.CustomProvided));
+        }
+        PlacePlayer(new Vector3(-604.84f,4.44f,-175f));yield return new WaitForSecondsRealtime(.3f);
+        foreach(var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {Assert.That(skin.renderingLayerMask&cabinLayer,Is.Zero);Assert.That(skin.renderingLayerMask&3u,Is.EqualTo(3u));Assert.That(skin.lightProbeUsage,Is.EqualTo(UnityEngine.Rendering.LightProbeUsage.BlendProbes));}
+        var origin=new Vector3(0,-1000,0);
+        var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);quad.transform.SetPositionAndRotation(origin,Quaternion.Euler(90,0,0));quad.transform.localScale=Vector3.one*4;
+        var surface=quad.GetComponent<MeshRenderer>();var material=new Material(Shader.Find("Universal Render Pipeline/Lit"));material.SetColor("_BaseColor",Color.gray);material.SetFloat("_Smoothness",0);surface.sharedMaterial=material;
+        var cameraObject=new GameObject("Cabin comparison camera");var camera=cameraObject.AddComponent<Camera>();camera.transform.SetPositionAndRotation(origin+Vector3.up*2.5f,Quaternion.LookRotation(Vector3.down,Vector3.forward));camera.orthographic=true;camera.orthographicSize=1;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=Color.black;camera.allowHDR=false;camera.nearClipPlane=.1f;camera.farClipPlane=10;
+        var rt=new RenderTexture(32,32,24);camera.targetTexture=rt;var image=new Texture2D(32,32,TextureFormat.RGB24,false);
+        var lamp=new GameObject("Cabin comparison lamp").AddComponent<Light>();lamp.type=LightType.Point;lamp.shadows=LightShadows.None;
+        var rogue=new GameObject("Outside light rejection probe").AddComponent<Light>();rogue.type=LightType.Point;rogue.range=8;rogue.intensity=100;rogue.color=Color.red;rogue.transform.position=origin+Vector3.up;
+        var previousProbe=RenderSettings.ambientProbe;var previousAmbient=RenderSettings.ambientLight;
+        Color Sample()
+        {
+            camera.Render();var previous=RenderTexture.active;RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,32,32),0,0);image.Apply();RenderTexture.active=previous;return image.GetPixel(16,16);
+        }
+        try
+        {
+            Color baseline=default;
+            for(int i=0;i<lights.Length;i++)
+            {
+                var source=lights[i];var hull=source.transform.parent.GetComponentsInChildren<MeshRenderer>(true).Single(r=>r.name=="elevator");
+                Assert.That(hull.lightProbeUsage,Is.EqualTo(UnityEngine.Rendering.LightProbeUsage.CustomProvided),"The environment initializer must not replace the cabin's fixed ambient probe.");
+                var block=new MaterialPropertyBlock();hull.GetPropertyBlock(block);surface.SetPropertyBlock(block);surface.lightProbeUsage=UnityEngine.Rendering.LightProbeUsage.CustomProvided;surface.renderingLayerMask=hull.renderingLayerMask;
+                lamp.color=source.color;lamp.intensity=source.intensity;lamp.range=source.range;lamp.transform.position=origin+Vector3.up*(source.transform.position.y-hull.bounds.min.y-1.6f);
+                lamp.GetUniversalAdditionalLightData().renderingLayers=source.renderingLayerMask;
+                rogue.GetUniversalAdditionalLightData().renderingLayers=lights[(i+1)%lights.Length].renderingLayerMask;
+                yield return null;var sample=Sample();Assert.That(sample.maxColorComponent,Is.GreaterThan(.02f));
+                if(i==0)baseline=sample;else Assert.That(Vector3.Distance(new Vector3(sample.r,sample.g,sample.b),new Vector3(baseline.r,baseline.g,baseline.b)),Is.LessThan(.025f),"Different cabin sizes must produce similar illumination at eye level.");
+                var ambient=new UnityEngine.Rendering.SphericalHarmonicsL2();ambient.AddAmbientLight(Color.blue*5);RenderSettings.ambientProbe=ambient;RenderSettings.ambientLight=Color.blue*5;
+                rogue.color=Color.green;var changed=Sample();Assert.That(Vector3.Distance(new Vector3(sample.r,sample.g,sample.b),new Vector3(changed.r,changed.g,changed.b)),Is.LessThan(.01f),"Sky ambient and another cabin's light cannot tint the cabin.");
+            }
+        }
+        finally
+        {
+            RenderSettings.ambientProbe=previousProbe;RenderSettings.ambientLight=previousAmbient;camera.targetTexture=null;
+            Object.DestroyImmediate(cameraObject);Object.DestroyImmediate(quad);Object.DestroyImmediate(material);Object.DestroyImmediate(lamp.gameObject);Object.DestroyImmediate(rogue.gameObject);Object.DestroyImmediate(image);Object.DestroyImmediate(rt);
+        }
     }
     [UnityTest] public IEnumerator HeldFlashlightPointsForwardWhenLookingAround()
     {
@@ -575,7 +629,9 @@ public sealed class CampusOrientationTests
         Assert.That(Vector3.Distance(cart.transform.position,parked),Is.LessThan(.05f));
         foreach(var button in Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None))
             if(button.ControlledElevator==source||button.ControlledElevator==upstairs){Set(button,"rideSeconds",.5f);Set(button,"rideMusic",null);}
-        Set(upstairs.DoorController,"autoCloseDelay",1.5f);
+        Set(upstairs.DoorController,"autoCloseDelay",60f);
+        var returnRide=Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None).Single(b=>b.ControlledElevator==upstairs);
+        Set(returnRide,"rideSeconds",20f);
         var ride=Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None).Single(b=>b.ControlledElevator==source);
         Time.timeScale=1;
         Set(source.DoorController,"autoCloseDelay",.25f);
@@ -597,11 +653,26 @@ public sealed class CampusOrientationTests
         var outside=upper.center+exit*(depth+1.2f);outside.y=upstairs.transform.position.y;
         PlacePlayer(outside);yield return Frames(3);
         Assert.That(run.guardReturnedFromWork,Is.False);Assert.That(run.firstWorkFloorLookSeen,Is.False);
-        yield return Until(()=>run.guardReturnedFromWork,35);
+        yield return Until(()=>arrival.Stage=="GuardFarewell",3);
+        Assert.That(upstairs.DoorController.IsOpen,Is.True);
+        Assert.That(player.HasScriptedControls,Is.False,"The farewell does not pull the player camera back into the cabin.");
+        bool sawFarewell=false,sawWork=false;float farewellDeadline=Time.realtimeSinceStartup+8;
+        while(arrival.Stage=="GuardFarewell"&&Time.realtimeSinceStartup<farewellDeadline)
+        {
+            foreach(var text in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
+            {sawFarewell|=text.text.Contains("Anh dẫn chú tới đây thôi");sawWork|=text.text.Contains("làm việc chăm chỉ nhá");}
+            Assert.That(upstairs.DoorController.IsOpen,Is.True,"The door stays open until the farewell ends.");
+            PlayerDialogueUI.Current?.AdvanceDialogue();yield return null;
+        }
+        Assert.That(sawFarewell&&sawWork,Is.True,"Both requested farewell lines must play.");
+        float departure=Time.realtimeSinceStartup;
+        yield return Until(()=>run.guardReturnedFromWork,8);
+        Assert.That(Time.realtimeSinceStartup-departure,Is.LessThan(8),"The NPC bypasses the sixty-second automatic close timer.");
         Assert.That(upstairs.DoorController.IsOpen,Is.False);
         Assert.That(guard.transform.position.x,Is.GreaterThan(-500),"The guard must actually ride down before the thought starts.");
         Assert.That(player.transform.position.x,Is.LessThan(-500));Assert.That(guard.gameObject.activeSelf,Is.False);
         yield return Until(()=>run.firstWorkFloorLookSeen,5);
+        Assert.That(returnRide.IsRiding,Is.True,"The hallway thought starts after the guard transfers down, without waiting for his twenty-second arrival timer.");
         Assert.That(player.HasScriptedControls,Is.False);Assert.That(Vector3.Distance(cart.transform.position,parked),Is.LessThan(.05f));
         yield return Until(()=>!player.GetComponent<PlayerLook>().IsFocusing,3);
         yield return Frames(2);
