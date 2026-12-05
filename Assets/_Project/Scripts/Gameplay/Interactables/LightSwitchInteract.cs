@@ -69,6 +69,23 @@ namespace NightShiftJanitor.Gameplay
         public bool SwitchOn => _lightsOn;
         internal bool CanCheckPower => _powerCut && _canCheckPower;
         internal bool IsPowerInterrupted => _powerCut || _temporaryPowerCut;
+
+        // Switches whose power the main breaker has cut (snatcher outage, night-hunt blackout).
+        private static readonly HashSet<LightSwitchInteract> BreakerCut = new HashSet<LightSwitchInteract>();
+        /// <summary>True while the main breaker is down somewhere: the building's lights are off.</summary>
+        public static bool AnyBreakerCut => BreakerCut.Count > 0;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetBreakerState() => BreakerCut.Clear();
+
+        private void TrackBreaker()
+        {
+            if (_powerCut && isActiveAndEnabled) BreakerCut.Add(this);
+            else BreakerCut.Remove(this);
+        }
+
+        private void OnEnable() => TrackBreaker();
+        private void OnDisable() => BreakerCut.Remove(this);
         internal bool IsSmillyBlackout => _smillyBlackout;
         public int ControlledGroupCount => controlledLightGroups.Length;
         public event System.Action<bool> LightsChanged;
@@ -82,6 +99,7 @@ namespace NightShiftJanitor.Gameplay
             _powerCut = false;
             _temporaryPowerCut = false;
             _canCheckPower = false;
+            TrackBreaker();
             SetLights(startWithLightsOn);
         }
 
@@ -90,6 +108,7 @@ namespace NightShiftJanitor.Gameplay
             if (_powerCut == powerCut) return;
             bool previous = LightsOn;
             _powerCut = powerCut;
+            TrackBreaker();
             ApplyLightState(previous);
         }
 

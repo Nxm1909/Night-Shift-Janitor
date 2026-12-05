@@ -36,6 +36,21 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     private bool _hasClassroomOutline;
 
+    /// <summary>Every enabled pickup in the world (for the blackout glow).</summary>
+    public static readonly System.Collections.Generic.List<WorldItemPickup> Active = new();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Active.Clear();
+
+    private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+    private void OnDisable() => Active.Remove(this);
+
+    /// <summary>
+    /// Small things a player carries and may drop (flashlight, teddy, Python book, cola, keys...): they glow while the
+    /// breaker is down so they can be found in the dark. Cleaning tools (broom, mop) and trash never do.
+    /// </summary>
+    public bool GlowsInDarkness => itemData != null && !IsCleaningPickup && itemData.ItemType != ItemType.Trash;
+
     private void Start()
     {
         if (IsCleaningPickup || worldOutlineMaterial == null) return;
