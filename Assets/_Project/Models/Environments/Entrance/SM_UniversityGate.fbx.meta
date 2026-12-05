@@ -1,34 +1,9 @@
 fileFormatVersion: 2
-guid: 10b3495ab90c15d4f92f8e171d2ed729
+guid: 0984ae3f1242ab14ab9ebf30b0b83438
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects:
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: building_walls
-    second: {fileID: 2100000, guid: c49f0756f988ad1448bc9565c27bf841, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: door
-    second: {fileID: 2100000, guid: fbf9dc8b6b12b42409c2f911b600d1b9, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: floor
-    second: {fileID: 2100000, guid: 630ca8d2d08ce564082b09f32b813bf0, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: gate_border
-    second: {fileID: 2100000, guid: 5e1c95d949bc7df4698b5fd9eb3e13fe, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: glass
-    second: {fileID: 2100000, guid: 9471ca4190519884d82121c963c351c4, type: 2}
+  externalObjects: {}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -61,7 +36,7 @@ ModelImporter:
     lODScreenPercentages: []
     globalScale: 1
     meshCompression: 0
-    addColliders: 1
+    addColliders: 0
     useSRGBMaterialColor: 1
     sortHierarchyByName: 1
     importPhysicalCameras: 1
