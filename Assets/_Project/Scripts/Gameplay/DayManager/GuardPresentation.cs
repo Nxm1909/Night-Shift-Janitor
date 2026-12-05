@@ -5,7 +5,7 @@ namespace NightShiftJanitor.Gameplay
     [DefaultExecutionOrder(150)]
     public sealed class GuardPresentation : MonoBehaviour, NightShiftJanitor.Core.Interfaces.IInteractable
     {
-        public enum Gesture { None, ShoulderTap, Point }
+        public enum Gesture { None, ShoulderTap, Point, Grab }
         [SerializeField] private Animator animator;
         [SerializeField] private Transform head, upperArm, forearm, hand;
         [SerializeField] private Vector3 fingerAxis=Vector3.up;
@@ -37,7 +37,13 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => FindFirstObjectByType<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
         public void Interact(GameObject interactor) => FindFirstObjectByType<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
         public Vector3 FingerDirection => hand ? hand.TransformDirection(fingerAxis).normalized : transform.forward;
-        public void SetWalking(float speed) { if(animator)animator.SetFloat("Speed",speed); }
+        public void SetWalking(float speed)
+        {
+            if(!animator)return;
+            animator.SetFloat("Speed",speed);
+            float referenceSpeed=speed>3.6f?5.2f:2.4f;
+            animator.speed=speed>.1f?Mathf.Clamp(speed/referenceSpeed,.65f,1.5f):1f;
+        }
         private void Awake()
         {
             contactUpper=upperArm;contactForearm=forearm;contactHand=hand;
@@ -56,12 +62,13 @@ namespace NightShiftJanitor.Gameplay
         }
         public void SetGesture(Gesture value, Vector3 point)
         {
+            if(value==Gesture.Grab&&gesture==Gesture.Grab){target=point;return;}
             gesture=value;
             if(value!=Gesture.None)
             {
                 target=point;pointing=value==Gesture.Point;
                 bool right=Vector3.Dot(point-transform.position,transform.right)>=0f;
-                if(pointing&&leftUpper&&leftForearm&&leftHand&&rightUpper&&rightForearm&&rightHand)
+                if((pointing||value==Gesture.Grab)&&leftUpper&&leftForearm&&leftHand&&rightUpper&&rightForearm&&rightHand)
                 {
                     upperArm=right?rightUpper:leftUpper;forearm=right?rightForearm:leftForearm;hand=right?rightHand:leftHand;
                     armSide=right?1f:-1f;
@@ -70,7 +77,7 @@ namespace NightShiftJanitor.Gameplay
             }
             // The authored Point clip keys only the left arm. Build the directional
             // gesture over idle so the unused arm does not sweep across the torso.
-            if(animator)animator.SetInteger("Gesture",value==Gesture.Point?0:(int)value);
+            if(animator)animator.SetInteger("Gesture",value==Gesture.Point||value==Gesture.Grab?0:(int)value);
         }
         private void LateUpdate()
         {

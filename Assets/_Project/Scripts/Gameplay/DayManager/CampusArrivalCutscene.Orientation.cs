@@ -85,6 +85,7 @@ namespace NightShiftJanitor.Gameplay
             if(IsPlaying||Run?.currentDay!=1)return;
             var game=FindFirstObjectByType<DayBootstrapper>();
             if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
+            if(OrientationStep==3&&Run.guardFlashlightGiven&&Stage=="AwaitElevator")UpdateBoardingWait();
             if(OrientationStep==2&&Time.time>=nextEscortAttempt)
             {nextEscortAttempt=Time.time+5;StartOrientationSequence(EscortToElevator());}
         }
@@ -297,6 +298,7 @@ namespace NightShiftJanitor.Gameplay
             if(OrientationStep==3)
             {
                 if(IsPlaying||!lift.IsInsideCabin(guardCapsule.bounds.center))return false;
+                boardingWaitActive=false;
                 ReleaseBoardingDoor();
             }
             return true;

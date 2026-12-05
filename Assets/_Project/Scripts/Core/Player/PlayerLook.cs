@@ -328,7 +328,14 @@ namespace NightShiftJanitor.Core
         {
             if (playerCamera != null)
             {
-                playerCamera.position=transform.TransformPoint(_standingEyeLocalPosition);
+                // Match the normal animated eye socket instead of the prefab's
+                // pre-animation pose, which can sit behind the character's neck.
+                if(followHeadBone&&_headBone&&_cameraHolder)
+                {
+                    _cameraHolder.position=_headBone.position+transform.TransformVector(headEyeOffset);
+                    playerCamera.position=_cameraHolder.TransformPoint(_freeLookRestCameraLocalPosition);
+                }
+                else playerCamera.position=transform.TransformPoint(_standingEyeLocalPosition);
                 playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
             }
         }

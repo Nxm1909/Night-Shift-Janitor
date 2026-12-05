@@ -7,7 +7,7 @@ using System.Collections;
 
 namespace NightShiftJanitor.Gameplay.Stress
 {
-    /// <summary>Introduces Smilly in the classroom and manages its recurring light scare.</summary>
+    /// <summary>Guides the first dark-room visit and manages later recurring light scares.</summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BoxCollider), typeof(AudioSource))]
     public sealed partial class SmillyFirstEntryEncounter : MonoBehaviour
@@ -49,6 +49,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnEnable()
         {
+            ClassroomHidingDoor.PlayerOpened+=OnClassroomDoorOpened;
             if (classroomSwitch != null)
             {
                 classroomSwitch.LightsChanged += OnLightsChanged;
@@ -65,6 +66,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDisable()
         {
+            ClassroomHidingDoor.PlayerOpened-=OnClassroomDoorOpened;
             EndScareLighting();
             StopIntroduction();
             if (classroomSwitch != null)
@@ -95,13 +97,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!isActiveAndEnabled || _hasEntered || IsMarceMeetingActive || classroomSwitch == null ||
                 classroomSwitch.IsPowerInterrupted || smilly == null) return false;
-            if (Application.isPlaying && (Time.timeScale <= 0f ||
-                (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
-                (bootstrapper != null && (!bootstrapper.IsGameplayActive || bootstrapper.IsGameplayPaused)) ||
-                // The board/noise reveal follows entry automatically; later manual presses
-                // still obey the normal switch reach and gaze checks.
-                (classroomPlayer != null && (!_arrivalPlayed || _introRoutine != null || !PlayerInsideClassroom() ||
-                    (!_arrivalRevealReady && (!PlayerWithinSwitchReach() || (!switchWasPressed && !PlayerHasReachedSwitch()))))))) return false;
             // Run state survives day checkpoints, which reset scene-local world data.
             RunSaveData run = Application.isPlaying ? PlayerDataManager.Instance?.Data?.run : null;
             if (run?.smillyClassroomIntroductionSeen == true)
@@ -109,23 +104,10 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _hasEntered = true;
                 return false;
             }
-            if (Application.isPlaying && ((run?.currentDay ?? bootstrapper?.CurrentDay ?? 1) != 1 ||
-                (classroomPlayer != null && classroomPlayer.HasScriptedControls))) return false;
-
-            if (classroomSwitch.LightsOn) classroomSwitch.SetLights(false);
-            _hasEntered = true;
-            if (run != null) run.smillyClassroomIntroductionSeen = true;
-
-            _visible = true;
-            smilly.SetActive(true);
-            if (classroomCamera != null) FaceSmillyTowards(classroomCamera.transform.position);
-            PlayEntryNoise();
-            if (Application.isPlaying && playEntryDialogue)
-            {
-                StopIntroduction();
-                _introRoutine = StartCoroutine(PlaySmillyReveal());
-            }
-            return true;
+            if(!Application.isPlaying){CompleteDarkRoomTutorial();return true;}
+            if(!GameplayRunning||Time.timeScale<=0f||!PlayerInsideClassroom())return false;
+            TryPlayDarkArrival();
+            return _arrivalPlayed;
         }
 
         private bool PlayerHasReachedSwitch()
@@ -284,8 +266,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_hasEntered && run != null) run.smillyClassroomIntroductionSeen = true;
             // A save taken before Smilly appeared replays the look-around on load.
             _arrivalPlayed = _hasEntered;
-            _visible = data.visible && classroomSwitch != null && !classroomSwitch.LightsOn;
-            if (smilly != null) smilly.SetActive(_visible);
+            // Legacy saves must not resurrect the removed first-meeting appearance.
+            _visible = false;
+            if (smilly != null) smilly.SetActive(false);
             // Restoring an ongoing encounter never replays its one-shot sound.
             return true;
         }

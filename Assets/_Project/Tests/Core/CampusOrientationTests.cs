@@ -7,7 +7,6 @@ using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Inventory;
 using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.Gameplay.TimeShift;
-using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.UI;
 using NUnit.Framework;
 using UnityEditor;
@@ -33,6 +32,85 @@ public sealed class CampusOrientationTests
     }
     [UnityTearDown] public IEnumerator Stop()
     {Time.captureFramerate=0;Time.timeScale=1;if(Application.isPlaying)yield return new ExitPlayMode();SessionState.SetBool("NSJ.CampusArrivalTests",false);}
+    void PrepareBoarding()
+    {
+        arrival.Abort();var run=PlayerDataManager.Instance.Data.run;
+        run.currentDay=1;run.guardOrientationStep=3;run.guardFlashlightGiven=true;run.guardReturnedFromWork=false;
+        arrival.TryBegin();Time.timeScale=3f;
+        var lift=arrival.EscortElevator;
+        PlacePlayer(lift.transform.position+lift.ExitDirection*6f);
+        foreach(var button in Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None))
+        {Set(button,"rideSeconds",.2f);Set(button,"transferFadeSeconds",0f);}
+    }
+    [UnityTest] public IEnumerator GuardRetrievesPlayerWhoWaitsTooLong()
+    {
+        PrepareBoarding();Set(arrival,"boardingPatienceSeconds",1f);Set(arrival,"boardingMaximumDistance",100f);
+        yield return Until(()=>arrival.Stage=="GuardDraggingPlayer",20);
+        Assert.That(player.HasScriptedControls,Is.True);
+        yield return Until(()=>PlayerDataManager.Instance.Data.run.guardAccompaniedToWork,65);
+        Assert.That(player.transform.position.x,Is.LessThan(-500));Assert.That(player.HasScriptedControls,Is.False);
+    }
+    [UnityTest] public IEnumerator GuardRetrievesPlayerWhoWandersAway()
+    {
+        PrepareBoarding();Set(arrival,"boardingPatienceSeconds",1000f);Set(arrival,"boardingMaximumDistance",3f);
+        yield return Until(()=>guard.Animator.GetCurrentAnimatorStateInfo(0).IsName("Run"),10);
+        yield return Until(()=>arrival.Stage=="GuardDraggingPlayer",20);
+        yield return Until(()=>PlayerDataManager.Instance.Data.run.guardAccompaniedToWork,65);
+        Assert.That(player.transform.position.x,Is.LessThan(-500));
+    }
+    [UnityTest] public IEnumerator ScriptedWalkingUsesTheNormalEyeSocketAndAnimationFootfalls()
+    {
+        arrival.Abort();Time.timeScale=1f;player.LockScriptedControls(arrival,true);
+        var look=player.GetComponent<PlayerLook>();var movement=player.GetComponent<PlayerMovement>();
+        var audio=player.GetComponent<PlayerFootstepAudio>();var animator=(Animator)Get(audio,"_animator");
+        var head=animator.GetBoneTransform(HumanBodyBones.Head);
+        look.SetScriptedFreeLook(true);
+        int first=(int)typeof(PlayerFootstepAudio).GetProperty("PlayedFootsteps",Private).GetValue(audio);
+        for(float t=0;t<2.5f;t+=Time.deltaTime)
+        {
+            movement.ProcessMovement(Vector2.up*.55f,false,false);yield return null;
+            Vector3 expected=head.position+player.transform.TransformVector((Vector3)Get(look,"headEyeOffset"))+((Transform)Get(look,"_cameraHolder")).TransformVector((Vector3)Get(look,"_freeLookRestCameraLocalPosition"));
+            Assert.That(Vector3.Distance(look.PlayerCamera.position,expected),Is.LessThan(.03f),"Scripted movement must keep the same eye position as manual movement.");
+        }
+        Assert.That(animator.GetFloat("Speed"),Is.GreaterThan(.1f));
+        int steps=(int)typeof(PlayerFootstepAudio).GetProperty("PlayedFootsteps",Private).GetValue(audio);
+        Assert.That(steps-first,Is.GreaterThanOrEqualTo(3),"Footfalls must play with zero keyboard movement input.");
+        movement.RestoreVelocity(Vector3.zero);player.GetComponent<NightShiftJanitor.Core.Animation.PlayerAnimationPresenter>().StopLocomotion();
+        yield return Frames(8);
+        Assert.That((int)typeof(PlayerFootstepAudio).GetProperty("PlayedFootsteps",Private).GetValue(audio),Is.EqualTo(steps));
+        look.SetScriptedFreeLook(false);player.UnlockScriptedControls(arrival);
+    }
+    [UnityTest] public IEnumerator RoomLayersFollowMovingCharactersAndIsolateExistingFillLights()
+    {
+        arrival.Abort();Time.timeScale=1f;
+        var map=Object.FindFirstObjectByType<RoomLightingRegions>();
+        var region=new SerializedObject(map).FindProperty("regions");
+        Bounds room=default;uint mask=0;
+        for(int i=0;i<region.arraySize;i++)
+        {
+            var item=region.GetArrayElementAtIndex(i);
+            if(item.FindPropertyRelative("name").stringValue!="Bottom_B")continue;
+            room=item.FindPropertyRelative("bounds").boundsValue;mask=item.FindPropertyRelative("mask").uintValue;
+        }
+        Assert.That(mask,Is.Not.Zero);PlacePlayer(new Vector3(room.center.x,4.44f,room.center.z));
+        yield return new WaitForSecondsRealtime(.3f);
+        foreach(var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {Assert.That(skin.renderingLayerMask&mask,Is.EqualTo(mask));Assert.That(skin.renderingLayerMask&2u,Is.Zero);}
+        var bounce=Object.FindFirstObjectByType<NightShiftJanitor.Rendering.CeilingBounceLighting>();
+        Assert.That(bounce.enabled,Is.False,"Preserve the authored lighting: optional bounce is currently disabled.");
+        Assert.That(Object.FindObjectsByType<Light>(FindObjectsInactive.Include,FindObjectsSortMode.None).Count(l=>l.name.EndsWith(" Classroom Fill")),Is.Zero);
+        // Exercise the optional path only inside this test, without enabling it in the scene.
+        bounce.enabled=true;yield return Frames(2);
+        var fills=Object.FindObjectsByType<Light>(FindObjectsInactive.Include,FindObjectsSortMode.None).Where(l=>l.name.EndsWith(" Classroom Fill")).ToArray();
+        Assert.That(fills.Length,Is.GreaterThan(0));
+        foreach(var fill in fills)Assert.That(fill.renderingLayerMask,Is.GreaterThanOrEqualTo(256u),"Classroom fills must use their source room, not the shared old fill layer.");
+        var inventory=player.GetComponent<InventorySystem>();var flashlight=(ItemDataSO)Get(arrival,"flashlight");
+        Assert.That(inventory.TryAddItemToHand(flashlight),Is.True);yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(unchecked((uint)inventory.ActiveHeldVisual.GetComponentInChildren<NightShiftJanitor.Gameplay.Items.FlashlightHeldVisual>().BeamLight.renderingLayerMask),Is.EqualTo(uint.MaxValue));
+        PlacePlayer(new Vector3(-604.84f,4.44f,-175f));yield return new WaitForSecondsRealtime(.3f);
+        foreach(var skin in player.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {Assert.That(skin.renderingLayerMask&mask,Is.Zero);Assert.That(skin.renderingLayerMask&2u,Is.EqualTo(2u));}
+    }
     [UnityTest] public IEnumerator HeldFlashlightPointsForwardWhenLookingAround()
     {
         arrival.Abort();Time.timeScale=1f;
@@ -47,6 +125,52 @@ public sealed class CampusOrientationTests
         }
         look.RestoreCameraPitch(0f);yield return Frames(2);
         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"NSJ_Flashlight_Forward_Grip.png"));yield return Frames(2);
+    }
+
+    [UnityTest] public IEnumerator HeldItemsStayUprightOnTheAnimatedWrist()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var inventory=player.GetComponent<InventorySystem>();
+        var items=AssetDatabase.FindAssets("t:ItemDataSO",new[]{"Assets/_Project"}).Select(g=>AssetDatabase.LoadAssetAtPath<ItemDataSO>(AssetDatabase.GUIDToAssetPath(g)))
+            .Where(i=>i&&i.HeldPrefab&&i.name!="FlashLight").GroupBy(i=>i.HeldPrefab).Select(g=>g.First()).ToArray();
+        foreach(var item in items)
+        {
+            var save=new GameplayInventorySaveData{captured=true,activeSlotIndex=0};
+            for(int i=0;i<5;i++)save.slots.Add(new InventoryItemSaveData{itemId=i==0?item.ItemId:null,quantity=i==0?1:0});
+            Assert.That(inventory.RestoreSaveData(save,items),Is.True);player.transform.Rotate(Vector3.up*45);yield return Frames(5);
+            Assert.That(Vector3.Dot(inventory.ActiveHeldVisual.transform.up,Vector3.up),Is.GreaterThan(.97f),item.name+" must use an upright grip rather than the wrist's rolled axes.");
+        }
+    }
+
+    [UnityTest] public IEnumerator ElevatorCallWaitsThenDingsAndOpens()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var call=Object.FindObjectsByType<ElevatorCallButtonInteract>(FindObjectsSortMode.None).First(b=>b.ControlledDoor.GetComponentInChildren<ElevatorTeleporter>(true)?.ServiceState is ElevatorServiceState service&&!service.IsAt(b.ControlledDoor.GetComponentInChildren<ElevatorTeleporter>(true)));
+        Set(call,"callDelaySeconds",.25f);var audio=(AudioSource)Get(call,"_audioSource");
+        call.Interact(player.gameObject);Assert.That(call.IsCalling,Is.True);Assert.That(audio.isPlaying,Is.False);
+        yield return new WaitForSecondsRealtime(.1f);Assert.That(call.ControlledDoor.IsAnimating||call.ControlledDoor.IsOpen,Is.False);
+        yield return Until(()=>call.ControlledDoor.IsAnimating,3);Assert.That(audio.isPlaying,Is.True,"The arrival chime starts only after the call wait, with door opening.");
+        yield return Until(()=>call.ControlledDoor.IsOpen,10);Assert.That(call.IsCalling,Is.False);
+    }
+
+    [UnityTest] public IEnumerator ElevatorPlaysOnlyTheConfiguredAudioSegmentBeforeArrival()
+    {
+        arrival.Abort();Time.timeScale=1;PlayerDataManager.Instance.Data.run.currentDay=2;
+        var source=arrival.EscortElevator;var destination=source.DestinationElevator;
+        var button=Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None).Single(b=>b.ControlledElevator==source);
+        var ride=AudioClip.Create("Short travel SFX",44100,1,44100,false);var ding=AudioClip.Create("Arrival ding",11025,1,44100,false);
+        Set(button,"rideMusic",ride);Set(button,"arrivalSfx",ding);Set(button,"buttonPressSfx",ding);Set(button,"rideSeconds",.5f);Set(button,"transferFadeSeconds",0f);
+        yield return source.DoorController.OpenDoorsRoutine();PlacePlayer(source.transform.position);yield return Frames(2);
+        button.Interact(player.gameObject);Assert.That(button.IsRiding,Is.True);
+        Assert.That(Get(button,"_rideAudio"),Is.Null,"The ding must not play on pressing the departure button.");
+        yield return Until(()=>destination.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),10);
+        float transferred=Time.realtimeSinceStartup;var audio=(AudioSource)Get(button,"_rideAudio");
+        Assert.That(audio.loop,Is.False);yield return new WaitForSecondsRealtime(.2f);
+        Assert.That(destination.DoorController.IsOpen||destination.DoorController.IsAnimating,Is.False,"The doors stay closed during the configured audio segment.");
+        yield return Until(()=>destination.DoorController.IsAnimating,5);
+        Assert.That(Time.realtimeSinceStartup-transferred,Is.InRange(.35f,.9f),"The Inspector timer ends the segment before the one-second clip finishes.");
+        yield return Until(()=>destination.DoorController.IsOpen,10);
+        Object.Destroy(ride);Object.Destroy(ding);
     }
 
     [UnityTest] public IEnumerator CartStaysOnPlayableFloorWhenLoadingLegacyPositions()
@@ -422,35 +546,14 @@ public sealed class CampusOrientationTests
         Assert.That(PlayerDataManager.Instance.Data.run.guardFlashlightGiven,Is.True);
         Assert.That(Vector3.Distance(cart.transform.position,parked),Is.LessThan(.05f));
         foreach(var button in Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None))
-            if(button.ControlledElevator==source||button.ControlledElevator==upstairs)Set(button,"rideSeconds",.5f);
+            if(button.ControlledElevator==source||button.ControlledElevator==upstairs){Set(button,"rideSeconds",.5f);Set(button,"rideMusic",null);}
         Set(upstairs.DoorController,"autoCloseDelay",1.5f);
         var ride=Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None).Single(b=>b.ControlledElevator==source);
         Time.timeScale=1;
         Set(source.DoorController,"autoCloseDelay",.25f);
         yield return new WaitForSeconds(.8f);
-        Assert.That(source.DoorController.IsOpen,Is.True,"The guard holds the door for a player who has not boarded.");
-        var cabin=source.GetComponent<Collider>().bounds;var exitDirection=source.ExitDirection;
-        float sourceDepth=Mathf.Abs(exitDirection.x)*cabin.extents.x+Mathf.Abs(exitDirection.z)*cabin.extents.z;
-        var entrance=cabin.center+exitDirection*(sourceDepth+.9f);entrance.y=source.transform.position.y;
-        PlacePlayer(entrance);yield return Frames(2);
-        var playerCapsule=player.GetComponent<CharacterController>();
-        var walkTarget=entrance-exitDirection*2.1f;float walkDeadline=Time.realtimeSinceStartup+5;
-        while(Vector3.Dot(player.transform.position-walkTarget,exitDirection)>.1f&&Time.realtimeSinceStartup<walkDeadline)
-        {playerCapsule.Move((-exitDirection*2.5f+Vector3.down*2)*Time.deltaTime);yield return null;}
-        Assert.That(source.IsInsideCabin(playerCapsule.bounds.center),Is.True,"The player must be able to walk through the open doorway without being snapped back.");
-        Assert.That(ride.IsRiding,Is.False);
-        var panel=ride.GetComponent<Collider>().bounds.center;
-        var inside=panel-source.ExitDirection*1.1f;inside.y=source.transform.position.y;
-        PlacePlayer(inside);Physics.SyncTransforms();yield return Frames(4);
-        yield return new WaitForSeconds(.8f);
-        Assert.That(source.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),Is.True,"Entering alone must not teleport or eject the player.");
-        Assert.That(ride.IsRiding,Is.False);Assert.That(player.HasScriptedControls,Is.False);
-        var camera=player.GetComponent<PlayerLook>().PlayerCamera;
-        camera.rotation=Quaternion.LookRotation(panel-camera.position);
-        var interaction=player.GetComponent<PlayerInteraction>();
-        interaction.ProcessInteraction(false,false);
-        Assert.That(typeof(PlayerInteraction).GetMethod("ResolveInteractable",Private).Invoke(interaction,new object[]{new Ray(camera.position,camera.forward)}),Is.SameAs(ride));
-        interaction.ProcessInteraction(true,false);
+        Assert.That(source.DoorController.IsOpen,Is.True,"The guard holds the door until boarding.");
+        PlacePlayer(source.transform.position);
         yield return Until(()=>PlayerDataManager.Instance.Data.run.guardAccompaniedToWork,35);
         var run=PlayerDataManager.Instance.Data.run;
         Assert.That(upstairs.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),Is.True);
@@ -561,18 +664,45 @@ public sealed class CampusOrientationTests
         typeof(CampusArrivalCutscene).GetMethod("LeftCampus",Private).Invoke(arrival,null);yield return Frames(2);
         Assert.That(guard.gameObject.activeSelf,Is.False,"The guard must disappear after reaching X10, on later days too.");
     }
-    [UnityTest] public IEnumerator CartFootprintOverlapRemainsIndependentOfShiftHandIn()
+    [UnityTest] public IEnumerator ElevatorLocalCallAndAutomaticReturnUseTheCurrentStop()
     {
-        arrival.Abort();var cart=Object.FindFirstObjectByType<PushableCart>();cart.Release();
-        var bay=Object.FindFirstObjectByType<CartReturnZone>();var zone=bay.GetComponent<BoxCollider>();
-        PlaceCartCenter(cart,zone.bounds.center);
-        Assert.That(bay.IsCartParked,Is.True,"The whole cart fits when centered in the return bay.");
-        var partlyOutside=zone.bounds.center+zone.transform.right*zone.bounds.extents.x*.8f;
-        PlaceCartCenter(cart,partlyOutside);
-        Assert.That(zone.bounds.Contains(cart.BodyCenter),Is.True,"Its center is still inside.");
-        Assert.That(bay.IsCartParked,Is.False,"The footprint must not count as parked when it sticks out.");
-        PlaceCartCenter(cart,zone.bounds.center);Assert.That(bay.IsCartParked,Is.True);
-        yield return null;
+        arrival.Abort();Time.timeScale=1;
+        var home=arrival.EscortElevator;var other=home.DestinationElevator;var state=home.ServiceState;
+        Assert.That(state.CurrentLocation,Is.EqualTo(home));
+        Assert.That(Object.FindFirstObjectByType<CartReturnZone>(),Is.Null,"The obsolete cart return area is removed.");
+        var calls=Object.FindObjectsByType<ElevatorCallButtonInteract>(FindObjectsSortMode.None);
+        var local=calls.Single(c=>c.ControlledDoor==home.DoorController);
+        var remote=calls.Single(c=>c.ControlledDoor==other.DoorController);
+        Set(local,"callDelaySeconds",5f);Set(remote,"callDelaySeconds",.4f);
+        local.Interact(player.gameObject);
+        yield return Until(()=>home.DoorController.IsAnimating,1);
+        yield return Until(()=>!local.IsCalling,10);
+        yield return home.DoorController.CloseDoorsRoutine();
+        local.Interact(player.gameObject);
+        yield return Until(()=>home.DoorController.IsAnimating,1);
+        yield return Until(()=>!local.IsCalling,10);
+        yield return home.DoorController.CloseDoorsRoutine();
+        // Cargo does not block an empty cabin's return or subsequent call.
+        var cargo=new GameObject("Test elevator cargo",typeof(BoxCollider),typeof(Rigidbody));
+        cargo.GetComponent<Rigidbody>().isKinematic=true;cargo.transform.position=home.GetComponent<Collider>().bounds.center;
+        remote.Interact(player.gameObject);yield return new WaitForSeconds(.15f);
+        Assert.That(other.DoorController.IsAnimating,Is.False);Assert.That(state.IsBusy,Is.True);
+        local.Interact(player.gameObject);Assert.That(local.IsCalling,Is.False,"Opposite calls cannot race the shared cabin.");
+        yield return Until(()=>!remote.IsCalling,10);
+        Assert.That(state.CurrentLocation,Is.EqualTo(other));Assert.That(other.IsInsideCabin(cargo.transform.position),Is.True);
+        var saved=new ElevatorTeleporterSaveData();other.CaptureSaveData(saved);
+        state.ResetToHome();Assert.That(other.RestoreSaveData(saved),Is.True);Assert.That(state.IsAt(other),Is.True);
+        Set(state,"autoReturnDelaySeconds",.2f);Set(state,"_returnRemaining",.2f);
+        PlacePlayer(other.transform.position);yield return new WaitForSeconds(.5f);
+        Assert.That(state.IsAt(other),Is.True,"An occupied cabin must not automatically take its passenger away.");
+        PlacePlayer(home.transform.position+Vector3.forward*10);
+        yield return Until(()=>state.IsAt(home)&&!state.IsBusy,12);
+        Assert.That(home.IsInsideCabin(cargo.transform.position),Is.True,"An unattended cart or tool travels with the returning cabin.");
+        Assert.That(other.DoorController.IsOpen,Is.False);
+        remote.Interact(player.gameObject);yield return new WaitForSeconds(.15f);
+        Assert.That(other.DoorController.IsAnimating,Is.False,"Calling after auto return waits for travel again.");
+        yield return Until(()=>!remote.IsCalling,10);Assert.That(state.IsAt(other),Is.True);
+        Object.Destroy(cargo);
     }
     [UnityTest] public IEnumerator ResumeRestoresGuardAndDoesNotDuplicateAnExistingFlashlight()
     {

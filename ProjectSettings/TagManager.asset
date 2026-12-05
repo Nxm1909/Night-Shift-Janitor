@@ -44,10 +44,23 @@ TagManager:
     locked: 0
   m_RenderingLayers:
   - Default
-  - Light Layer 1
+  - Hallway
   - Light Layer 2
   - Light Layer 3
   - Light Layer 4
   - Light Layer 5
   - X10 Classroom Fill
   - X10 Ceiling Bounce
+  - Room_Bottom_A
+  - Room_Bottom_B
+  - Room_Computer
+  - Room_East_Lower
+  - Room_East_Middle
+  - Room_East_Upper
+  - Room_Laboratory
+  - Room_Middle_A
+  - Room_North_A
+  - Room_North_B
+  - Room_South_A
+  - Room_South_B
+  - Room_Restroom

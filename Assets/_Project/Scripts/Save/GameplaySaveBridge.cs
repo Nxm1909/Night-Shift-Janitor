@@ -179,7 +179,7 @@ namespace NightShiftJanitor.Save
         private bool ElevatorRideInProgress()
         {
             foreach (ElevatorTeleporter teleporter in _teleporters.Values)
-                if (teleporter != null && teleporter.DoorController?.IsRideReserved == true) return true;
+                if (teleporter != null && (teleporter.DoorController?.IsRideReserved == true||teleporter.ServiceState?.IsBusy==true)) return true;
             return false;
         }
 
@@ -277,12 +277,15 @@ namespace NightShiftJanitor.Save
             }
             if (gameplay.player.hidingInClassroom)
                 FindAnyObjectByType<SmillyChaseEncounter>()?.RestoreHidingSpot();
+            foreach(var saved in gameplay.world.teleporters)
+                if(!saved.hasCabinState&&_teleporters.TryGetValue(saved.stableId,out var stop))stop.ServiceState?.InferLegacyOccupiedStop();
             error = null;
             return true;
         }
 
         public void ResetForNewGame()
         {
+            foreach(var service in FindObjectsByType<ElevatorServiceState>(FindObjectsSortMode.None))service.ResetToHome();
             FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(0);
             _progressRecordingSuppressed = true;
             RunSaveData newGameRun = PlayerDataManager.Instance?.Data?.run;

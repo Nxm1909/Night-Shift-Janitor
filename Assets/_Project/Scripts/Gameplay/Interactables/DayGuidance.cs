@@ -214,14 +214,14 @@ public sealed class DayGuidance : MonoBehaviour
 
             if (blackout || (_classroomDoor == null && door != null && door.IsOpen))
                 _stage = ObjectiveStage;
-            else if (_classroomDoor != null && PlayerIsInsideClassroom())
+            else if (_classroomDoor != null && (PlayerIsInsideClassroom() || classroomSmilly?.HasEntered==true&&_classroomDoor.IsOpen))
             {
                 if (classroomSmilly?.IsMarceMeetingActive == true) return null;
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
                     // On day one Smilly's encounter plays its own look-around and lines for the dark room.
-                    if (classroomSmilly == null || (!classroomSmilly.IsIntroductionPending &&
+                    if (classroomSmilly == null || (PlayerDataManager.Instance?.Data?.run?.smillyClassroomIntroductionSeen!=true && !classroomSmilly.IsIntroductionPending &&
                         !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
                     {
                         _classroomDialogue = PlayerDialogueUI.ShowThought(

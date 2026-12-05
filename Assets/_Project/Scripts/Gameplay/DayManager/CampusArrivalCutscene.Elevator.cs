@@ -60,14 +60,23 @@ namespace NightShiftJanitor.Gameplay
             Stage="GuardBoarding";EnsureGuardPassenger();
             boardingDoor=boardingElevator.DoorController;
             boardingDoor.HoldAutomaticClose(this,true);
-            guard.SetGesture(GuardPresentation.Gesture.Point,boardingElevator.DoorController.transform.position);
-            yield return boardingElevator.DoorController.OpenDoorsRoutine();
+            guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+            var call=FindObjectsByType<ElevatorCallButtonInteract>(FindObjectsSortMode.None).FirstOrDefault(b=>b.ControlledDoor==boardingDoor);
+            var callShape=call?call.GetComponentInChildren<Collider>():null;
+            Vector3 pressPoint=callShape?callShape.bounds.center:boardingElevator.GetComponent<Collider>().bounds.center+boardingElevator.ExitDirection*4f;
+            pressPoint+=boardingElevator.ExitDirection*Mathf.Max(.9f,guardCapsule.radius*guard.transform.lossyScale.x+.5f);
+            pressPoint.y=boardingElevator.transform.position.y;
+            yield return EscortTo(pressPoint,false);
+            if(!IsPlaying)yield break;
+            if(call){call.Interact(guard.gameObject);while(call.IsCalling)yield return null;}
+            else yield return boardingElevator.DoorController.OpenDoorsRoutine();
+            yield return GuardSays(("Tôi dẫn cậu lên tầng","I'll take you upstairs."),
+                ("Sau này tự đi lên mà dọn đấy","Next time, head upstairs and clean on your own."));
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             yield return EscortTo(GuardCabinFloor(boardingElevator),false);
             if(!IsPlaying)yield break;
             StopArrivalMotion();FacePlayer();Completed=true;
-            yield return GuardSays(("Cậu vào đi. Tự bấm bảng điều khiển trong cabin để đóng cửa và lên tầng 10 nhé.",
-                "Step inside, then press the control panel to close the doors and go to floor ten."));
+            boardingWaitElapsed=0f;boardingWaitActive=true;
             FinishInteractiveStage("AwaitElevator");
         }
         private void ReleaseBoardingDoor()
@@ -103,6 +112,7 @@ namespace NightShiftJanitor.Gameplay
                 PlaceGuard(GuardCabinFloor(boardingElevator),Quaternion.identity,true);
                 boardingDoor=boardingElevator.DoorController;
                 if(boardingDoor){boardingDoor.HoldAutomaticClose(this,true);boardingDoor.OpenDoors();}
+                boardingWaitElapsed=0f;boardingWaitActive=Run?.guardFlashlightGiven==true;
             }
         }
         private void RestoreGuardOnWorkFloor()

@@ -182,7 +182,7 @@ namespace NightShiftJanitor.Gameplay
                 Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).magnitude);
                 guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);
                 guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime));
-                Vector3 trailTarget=FollowEscortTrail(1.65f);
+                Vector3 trailTarget=FollowEscortTrail(draggingPlayer?.95f:1.65f);
                 Vector3 follow=(followPlayer?trailTarget:guard.transform.position-direction*1.65f)-player.transform.position;
                 if(followPlayer&&Vector3.ProjectOnPlane(follow,Vector3.up).magnitude>.12f)
                 {
@@ -231,6 +231,7 @@ namespace NightShiftJanitor.Gameplay
         }
         private void LateUpdate()
         {
+            UpdateDragGrip();
             if(!keepGuardInFrame||!IsPlaying||!guard||!look||Time.timeScale<=0f)return;
             Transform camera=look.PlayerCamera;
             // Body rotation moves the animated eye socket. Resolve that offset before
@@ -256,7 +257,7 @@ namespace NightShiftJanitor.Gameplay
         public void Abort()
         {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(sequence!=null)StopCoroutine(sequence);sequence=null;ReleaseBoardingDoor();dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
         private void Release()
-        {keepGuardInFrame=false;HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
+        {draggingPlayer=false;keepGuardInFrame=false;HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
         private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();ReleaseBoardingDoor();UnsubscribeOrientation();}
     }
 }

@@ -7,22 +7,27 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay.Stress
 {
     /// <summary>
-    /// Day-one classroom introduction: look toward the board, hear a noise, see Smilly,
-    /// then return control so the player can find and turn on the highlighted switch.
+    /// Day-one room tutorial: notice the darkness, then face the light switch.
     /// </summary>
     public sealed partial class SmillyFirstEntryEncounter
     {
         private const float LookAroundDistance = 6f;
         private const float LookAroundDrop = 0.35f;
-        private const float RevealNoticeDelay = 0.55f;
-        private const float RevealTurnSeconds = 0.9f;
-        private const float RevealStareSeconds = 1.1f;
 
         private Coroutine _introRoutine;
         private bool _arrivalPlayed;
         private bool _arrivalRevealReady;
         private bool _switchTargetForced;
         private bool _revealAwaitingSwitch;
+        private ClassroomHidingDoor _entryDoor;
+
+        private void OnClassroomDoorOpened(ClassroomHidingDoor door)
+        {
+            if(!door||_classroom==null||classroomPlayer==null||!IsIntroductionPending)return;
+            if(!_classroom.bounds.Contains(door.Center+door.Inward*.6f)||
+                Vector3.ProjectOnPlane(classroomPlayer.transform.position-door.Center,Vector3.up).sqrMagnitude>16f)return;
+            _entryDoor=door;TryPlayDarkArrival();
+        }
 
         /// <summary>True while the day-one introduction still owns the dark classroom's first visit.</summary>
         internal bool IsIntroductionPending => isActiveAndEnabled && !_hasEntered && classroomSwitch != null &&
@@ -45,8 +50,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_arrivalPlayed || !CanStartIntroductionStep()) return;
             _arrivalPlayed = true;
-            // Nothing to react to when the room is already lit; the switch reveal handles the rest.
-            if (classroomSwitch.LightsOn) return;
+            if (classroomSwitch.LightsOn) {CompleteDarkRoomTutorial();return;}
             _introRoutine = StartCoroutine(PlayDarkArrival());
         }
 
@@ -55,34 +59,26 @@ namespace NightShiftJanitor.Gameplay.Stress
             _introductionControlsActive = true;
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
 
-            // One look at the board, followed by the sound/reveal in the same entry beat.
+            while(_entryDoor&&_entryDoor.IsOpening)yield return null;
             yield return Focus(ArrivalLookPoint(1f), .85f);
-            _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair("Sao tối vậy ta...", "Why is it so dark in here..."));
+            _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair("Sao tối thế nhỉ...", "Why is it so dark in here..."));
             while (_dialogue != null && _dialogue.IsPlaying) yield return null;
-            _arrivalRevealReady = true;
-            FinishIntroductionStep();
-        }
-
-        private IEnumerator PlaySmillyReveal()
-        {
-            _introductionControlsActive = true;
-            classroomPlayer?.LockScriptedControls(this, blockInteraction: true);
-            _playerItems?.SetCinematicFlashlightSuppressed(true);
-
-            _dialogue = PlayerDialogueUI.ShowThought(
-                GameLocalization.Pair("Tiếng gì vậy?", "What was that noise?"));
-            yield return new WaitForSeconds(RevealNoticeDelay);
-            yield return Focus(SmillyFacePosition, RevealTurnSeconds);
-            yield return new WaitForSeconds(RevealStareSeconds);
-            while (_dialogue != null && _dialogue.IsPlaying) yield return null;
-
-            _dialogue = PlayerDialogueUI.ShowThought(
-                GameLocalization.Pair("Mình phải mở đèn nhanh mới được!", "I have to turn the lights on, quick!"));
-            // Keep the player's gaze on Smilly. The switch is guidance, never another forced turn.
+            yield return Focus(SwitchFocusPoint,.65f);
+            _dialogue=PlayerDialogueUI.ShowThought(GameLocalization.Pair("Mình nên bật đèn lên.","I should turn the lights on."));
+            while(_dialogue!=null&&_dialogue.IsPlaying)yield return null;
             var switchGuide = classroomSwitch.GetComponent<GuidanceTarget>();
             switchGuide?.ResetInteraction();
             switchGuide?.SetHighlighted(true, allowUnlitSwitch: true);
+            CompleteDarkRoomTutorial();
             FinishIntroductionStep();
+        }
+
+        private void CompleteDarkRoomTutorial()
+        {
+            _hasEntered=true;_arrivalPlayed=true;_arrivalRevealReady=false;
+            var run=Application.isPlaying?PlayerDataManager.Instance?.Data?.run:null;
+            if(run!=null)run.smillyClassroomIntroductionSeen=true;
+            Hide();
         }
 
         private void FinishRevealOnLightsOn()
