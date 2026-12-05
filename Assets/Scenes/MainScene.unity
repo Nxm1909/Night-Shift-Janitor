@@ -4780,8 +4780,8 @@ MonoBehaviour:
   indoorBounds:
     m_Center: {x: -580, y: 9, z: -210}
     m_Extent: {x: 60, y: 15, z: 56}
-  indoorAmbient: {r: 0.04, g: 0.04, b: 0.05, a: 1}
-  indoorAmbientOff: {r: 0.03, g: 0.03, b: 0.04, a: 1}
+  indoorAmbient: {r: 0.15, g: 0.15, b: 0.17, a: 1}
+  indoorAmbientOff: {r: 0.14, g: 0.14, b: 0.16, a: 1}
   ambientTransitionSeconds: 0.4
   indoorReflectionIntensity: 0.03
   indoorFarClip: 120

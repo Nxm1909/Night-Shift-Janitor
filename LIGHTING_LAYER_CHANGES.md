@@ -62,3 +62,18 @@ Nhật ký TSV có từng đèn theo đường dẫn hierarchy, mask cũ/mới, 
 ## Kiểm tra gameplay sau thay đổi
 
 7 kiểm tra đạt: hai nhánh bảo vệ kéo người chơi (có xác nhận trạng thái Run); camera và SFX khi cutscene di chuyển; nhân vật/đèn pin qua Rendering Layers và hệ fill dự phòng; bỏ qua đoạn đi bộ rồi bảo vệ bấm nút ngoài cửa; toàn bộ chuyến bảo vệ lên tầng 10 rồi trở xuống; mở cửa lớp và hai câu thoại hướng tới công tắc. Chi tiết: Logs/guard-camera-lighting-final-results.json.
+
+## Cập nhật độ nhìn rõ khi phòng tắt đèn
+
+Theo phản hồi phòng tắt đèn quá tối, nâng ambient nền trong nhà; không đổi đèn phòng, đèn cabin, Range, màu hay Intensity của các đèn, không thêm shadow/light và không thay Rendering Layers.
+
+| Trường trong LightingModeController | Cũ | Mới |
+|---|---|---|
+| Indoor Ambient | (0.04, 0.04, 0.05) | (0.15, 0.15, 0.17) |
+| Indoor Ambient Off | (0.03, 0.03, 0.04) | (0.14, 0.14, 0.16) |
+
+Cả hai mức nền được nâng vì khi đứng ngoài cửa, camera có thể chọn trạng thái sáng của hành lang trong khi nhìn vào phòng tắt đèn. Bật đèn vẫn tạo tương phản rõ. Reflection giữ 0.03; bounce vẫn tắt.
+
+Kiểm tra Play Mode ở North_B, cùng vị trí và hướng nhìn, không dùng đèn pin: vùng bàn ghế tăng trung bình khoảng 2.97 → 16.08/255 khi đèn tắt; bật đèn đạt khoảng 52.13/255. Ảnh: Logs/dark-room-ambient-before.png, Logs/dark-room-ambient-after.png, Logs/dark-room-ambient-lit.png. Đây là phép đo tại một góc nhìn, không phải tỷ lệ tăng độ sáng của toàn bộ cảnh.
+
+Để hoàn tác riêng điều chỉnh này, đặt lại hai trường màu về giá trị cũ trong bảng. Menu Restore Before Layer Setup khôi phục phân lớp ánh sáng; điều chỉnh ambient này độc lập với nhật ký Light Layers.

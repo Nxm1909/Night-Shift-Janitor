@@ -14,8 +14,11 @@ namespace NightShiftJanitor.Core
         [SerializeField] private Transform indoorRoot;
         [SerializeField] private Transform[] outdoorRoots = System.Array.Empty<Transform>();
         [SerializeField] private Bounds indoorBounds = new Bounds(new Vector3(-580f, 9f, -210f), new Vector3(120f, 30f, 112f));
-        [SerializeField] private Color indoorAmbient = new Color(0.04f, 0.04f, 0.05f, 1f);
-        [SerializeField] private Color indoorAmbientOff = new Color(0.03f, 0.03f, 0.04f, 1f);
+        [Header("Indoor visibility")]
+        [Tooltip("Background illumination with nearby lights on. Keeps unlit parts of the room readable.")]
+        [SerializeField] private Color indoorAmbient = new Color(0.15f, 0.15f, 0.17f, 1f);
+        [Tooltip("Dark-room background illumination. Low enough to keep the room dark, without hiding the path and furniture.")]
+        [SerializeField] private Color indoorAmbientOff = new Color(0.14f, 0.14f, 0.16f, 1f);
         [SerializeField, Min(0f)] private float ambientTransitionSeconds = 0.4f;
         [SerializeField, Range(0f, 1f)] private float indoorReflectionIntensity = 0.03f;
         [SerializeField, Min(20f)] private float indoorFarClip = 120f;

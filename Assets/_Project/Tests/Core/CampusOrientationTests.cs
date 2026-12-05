@@ -32,6 +32,30 @@ public sealed class CampusOrientationTests
     }
     [UnityTearDown] public IEnumerator Stop()
     {Time.captureFramerate=0;Time.timeScale=1;if(Application.isPlaying)yield return new ExitPlayMode();SessionState.SetBool("NSJ.CampusArrivalTests",false);}
+    [UnityTest] public IEnumerator GuardKeepsTheSameFacingAcrossIdleWalkRunAndBack()
+    {
+        arrival.Abort();Time.timeScale=1f;guard.gameObject.SetActive(true);
+        Set(guard,"lookAtPlayer",false);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+        guard.transform.rotation=Quaternion.identity;
+        guard.Animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+        var bones=guard.GetComponentsInChildren<Transform>(true);
+        var hips=bones.First(t=>t.name=="Hips");var head=bones.First(t=>t.name=="Head");
+        var left=bones.First(t=>t.name=="Shoulder.L");var right=bones.First(t=>t.name=="Shoulder.R");
+        Vector3 Facing()=>Vector3.ProjectOnPlane(Vector3.Cross(right.position-left.position,head.position-hips.position),Vector3.up).normalized;
+        guard.SetWalking(0f);guard.Animator.Play("Idle",0,0f);yield return Frames(4);
+        Vector3 reference=Facing();
+        foreach(var motion in new[]{("Walk",2.4f),("Run",5.2f),("Walk",2.4f),("Idle",0f)})
+        {
+            guard.SetWalking(motion.Item2);
+            yield return Until(()=>guard.Animator.GetCurrentAnimatorStateInfo(0).IsName(motion.Item1),5);
+            for(float elapsed=0;elapsed<1.2f;elapsed+=Time.deltaTime)
+            {
+                Assert.That(Vector3.Dot(Facing(),reference),Is.GreaterThan(.9f),motion.Item1+" must not flip the body relative to Idle.");
+                Assert.That((head.position-hips.position).normalized.y,Is.GreaterThan(.8f),motion.Item1+" must keep the model upright.");
+                yield return null;
+            }
+        }
+    }
     void PrepareBoarding()
     {
         arrival.Abort();var run=PlayerDataManager.Instance.Data.run;
