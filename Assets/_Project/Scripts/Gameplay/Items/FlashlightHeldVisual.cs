@@ -32,7 +32,6 @@ namespace NightShiftJanitor.Gameplay.Items
         private float _fullBeamIntensity;
         private PlayerLook _playerLook;
         private Vector3 _restPosition;
-        private Quaternion _restRotation;
         private Vector3 _restLensPosition;
         private Quaternion _restLensRotation;
         private Quaternion _followRotation;
@@ -46,6 +45,10 @@ namespace NightShiftJanitor.Gameplay.Items
         private bool _beamSuppressed;
         private Quaternion _beamInHeldSpace;
         private Transform _holdingArm;
+        private Transform _holdingForearm;
+        private Transform _holdingHand;
+        private NightShiftJanitor.Core.Animation.PlayerAnimationPresenter _animationPresenter;
+        private readonly System.Collections.Generic.List<SkinnedMeshRenderer> _armSkinsWithFreshBounds = new();
         private float _armAimPitch;
         private bool _hasArmAimPitch;
 
@@ -66,11 +69,19 @@ namespace NightShiftJanitor.Gameplay.Items
             {
                 Transform rightArm = body.GetBoneTransform(HumanBodyBones.RightUpperArm);
                 Transform leftArm = body.GetBoneTransform(HumanBodyBones.LeftUpperArm);
-                _holdingArm = rightArm != null && transform.IsChildOf(rightArm) ? rightArm
-                    : leftArm != null && transform.IsChildOf(leftArm) ? leftArm : null;
+                bool right = rightArm != null && transform.IsChildOf(rightArm);
+                bool left = !right && leftArm != null && transform.IsChildOf(leftArm);
+                if (right || left)
+                {
+                    _holdingArm = right ? rightArm : leftArm;
+                    _holdingForearm = body.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
+                    _holdingHand = body.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+                    KeepArmSkinsVisible(body);
+                }
             }
+            _animationPresenter = _playerLook != null
+                ? _playerLook.GetComponent<NightShiftJanitor.Core.Animation.PlayerAnimationPresenter>() : null;
             _restPosition = transform.localPosition;
-            _restRotation = transform.localRotation;
             if (flashlight != null && flashlight.type != LightType.Spot)
             {
                 Debug.LogWarning($"{name} expects a Spot Light for its forward beam.", this);
@@ -198,12 +209,19 @@ namespace NightShiftJanitor.Gameplay.Items
         }
 
         /// <summary>
-        /// The hold animation keeps the arm level, so pitch the holding arm (after the Animator) until the
-        /// flashlight's axis matches the smoothed view pitch. Yaw already follows through the body.
+        /// The hold animation is authored for a level view. After the Animator, follow the smoothed view pitch:
+        /// looking down swings the arm at the shoulder; looking up swings the pose around the camera so the hand
+        /// keeps its place on screen, then bends the arm (two-bone IK) so it still reaches from the shoulder. It depends only on the view, never on how the
+        /// item sits in the hand socket (UpdateHeldMotion points the flashlight itself). Yaw follows the body.
         /// </summary>
         private void AimHoldingArm()
         {
-            if (!aimArmWithView || _holdingArm == null) return;
+            if (!aimArmWithView || _holdingArm == null || _holdingForearm == null || _holdingHand == null) return;
+            if (_animationPresenter != null && _animationPresenter.IsBodyActionActive)
+            {
+                _hasArmAimPitch = false;   // pick-ups and cleaning keep their authored arm motion
+                return;
+            }
 
             Transform body = _playerLook.transform;
             float viewPitch = PitchOf(_aimCamera.transform.forward, body.up);
@@ -212,16 +230,83 @@ namespace NightShiftJanitor.Gameplay.Items
                 : viewPitch;
             _hasArmAimPitch = true;
 
-            float applied = 0f;
-            for (int i = 0; i < 2; i++)   // second pass removes the error from an off-plane hold pose
+            float pitch = Mathf.Clamp(_armAimPitch, -maxArmPitch, maxArmPitch);
+            if (Mathf.Abs(pitch) < 0.01f) return;
+
+            Quaternion swing = Quaternion.AngleAxis(pitch, body.right);
+            if (pitch > 0f)
             {
-                // Measure the un-swayed hold pose so the arm does not cancel the item's own sway.
-                Quaternion axis = flashlight.transform.parent == transform
-                    ? transform.parent.rotation * _restRotation * _restLensRotation : LensRestRotation();
-                float correction = Mathf.DeltaAngle(PitchOf(axis * Vector3.forward, body.up), _armAimPitch);
-                correction = Mathf.Clamp(applied + correction, -maxArmPitch, maxArmPitch) - applied;
-                _holdingArm.rotation = Quaternion.AngleAxis(correction, body.right) * _holdingArm.rotation;
-                applied += correction;
+                // Looking down: swinging around the eyes would push the hand into the chest, so pivot at the shoulder.
+                _holdingArm.rotation = swing * _holdingArm.rotation;
+                return;
+            }
+
+            // Looking up: the shoulder sits below the eyes, so a shoulder swing drops the hand off screen.
+            // Swing the hand around the eyes instead, then slide it along its own view ray until the arm can
+            // reach it: any point on that ray keeps the same place on screen.
+            Vector3 pivot = _aimCamera.transform.position;
+            Vector3 shoulder = _holdingArm.position;
+            float armLength = Vector3.Distance(shoulder, _holdingForearm.position) +
+                Vector3.Distance(_holdingForearm.position, _holdingHand.position);
+            Vector3 swung = swing * (_holdingHand.position - pivot);
+            float distance = swung.magnitude;
+            if (distance < 0.0001f || armLength < 0.0001f) return;
+            Vector3 ray = swung / distance;
+            Vector3 fromShoulder = pivot - shoulder;
+            float along = Vector3.Dot(fromShoulder, ray);
+            float discriminant = along * along - (fromShoulder.sqrMagnitude - armLength * armLength * 0.94f);
+            if (discriminant > 0f) distance = Mathf.Min(distance, -along + Mathf.Sqrt(discriminant));
+            Vector3 handTarget = pivot + ray * distance;
+            Quaternion handRotation = swing * _holdingHand.rotation;
+
+            SolveTwoBoneArm(handTarget);
+            _holdingHand.rotation = handRotation;
+        }
+
+        private void SolveTwoBoneArm(Vector3 target)
+        {
+            Vector3 shoulder = _holdingArm.position;
+            float upper = Vector3.Distance(shoulder, _holdingForearm.position);
+            float lower = Vector3.Distance(_holdingForearm.position, _holdingHand.position);
+            Vector3 toTarget = target - shoulder;
+            float reach = toTarget.magnitude;
+            if (upper < 0.0001f || lower < 0.0001f || reach < 0.0001f) return;
+
+            Vector3 axis = toTarget / reach;
+            reach = Mathf.Clamp(reach, Mathf.Abs(upper - lower) + 0.001f, upper + lower - 0.001f);
+            // A fixed "down and outward" elbow keeps the bend from flipping between frames.
+            Transform body = _playerLook.transform;
+            float side = Vector3.Dot(shoulder - body.position, body.right) >= 0f ? 1f : -1f;
+            Vector3 bend = Vector3.ProjectOnPlane(-body.up + body.right * (0.6f * side) - body.forward * 0.2f, axis);
+            if (bend.sqrMagnitude < 0.000001f) bend = Vector3.ProjectOnPlane(body.right * side, axis);
+            bend.Normalize();
+
+            float cosShoulder = Mathf.Clamp((upper * upper + reach * reach - lower * lower) / (2f * upper * reach), -1f, 1f);
+            float sinShoulder = Mathf.Sqrt(1f - cosShoulder * cosShoulder);
+            Vector3 elbow = shoulder + (axis * cosShoulder + bend * sinShoulder) * upper;
+
+            _holdingArm.rotation = Quaternion.FromToRotation(_holdingForearm.position - shoulder, elbow - shoulder) *
+                _holdingArm.rotation;
+            Vector3 elbowNow = _holdingForearm.position;
+            Vector3 handGoal = shoulder + axis * reach;
+            _holdingForearm.rotation = Quaternion.FromToRotation(_holdingHand.position - elbowNow, handGoal - elbowNow) *
+                _holdingForearm.rotation;
+        }
+
+        /// <summary>
+        /// Skinned bounds follow the authored animation, not the arm aim applied afterwards. Looking up then
+        /// leaves the body's bounds below the view and Unity culls the whole arm mesh, so while the flashlight
+        /// is held the meshes skinned to this arm recompute their bounds every frame.
+        /// </summary>
+        private void KeepArmSkinsVisible(Animator body)
+        {
+            foreach (SkinnedMeshRenderer skin in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin.updateWhenOffscreen || skin.bones == null) continue;
+                if (System.Array.IndexOf(skin.bones, _holdingHand) < 0 &&
+                    System.Array.IndexOf(skin.bones, _holdingForearm) < 0) continue;
+                skin.updateWhenOffscreen = true;
+                _armSkinsWithFreshBounds.Add(skin);
             }
         }
 
@@ -245,6 +330,9 @@ namespace NightShiftJanitor.Gameplay.Items
 
         private void OnDestroy()
         {
+            foreach (SkinnedMeshRenderer skin in _armSkinsWithFreshBounds)
+                if (skin != null) skin.updateWhenOffscreen = false;
+            _armSkinsWithFreshBounds.Clear();
             SetLit(false);
         }
 

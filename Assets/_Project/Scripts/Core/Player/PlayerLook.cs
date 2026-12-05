@@ -27,6 +27,8 @@ namespace NightShiftJanitor.Core
         [Header("Pitch Constraints")]
         [SerializeField] private float minPitchAngle = -65f;
         [SerializeField] private float maxPitchAngle = 70f;
+        [Tooltip("While a cutscene steers the body, the head may only turn this far left/right of it (a real neck turns ~70-80°).")]
+        [SerializeField, Range(0f, 180f)] private float freeLookYawLimit = 75f;
 
         [Header("Camera FOV")]
         [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
@@ -313,7 +315,11 @@ namespace NightShiftJanitor.Core
 
         private void ApplyScriptedFreeLook()
         {
-            if (playerCamera != null) playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+            if (playerCamera == null) return;
+            // The route keeps turning the body, so re-clamp against its current heading every frame.
+            float bodyYaw = transform.eulerAngles.y;
+            _freeLookYaw = bodyYaw + Mathf.Clamp(Mathf.DeltaAngle(bodyYaw, _freeLookYaw), -freeLookYawLimit, freeLookYawLimit);
+            playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
         }
 
         private void LateUpdate()
