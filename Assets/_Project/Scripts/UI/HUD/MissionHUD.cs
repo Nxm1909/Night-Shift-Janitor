@@ -293,9 +293,7 @@ namespace NightShiftJanitor.UI
         {
             if (closeShiftHintText != null)
             {
-                closeShiftHintText.text = NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Đỗ xe vào ô sáng, rồi trả ca tại sổ giao ca.",
-                    "Park the cart in the highlighted bay, then hand in the shift at the notebook.");
+                closeShiftHintText.text = NightShiftJanitor.Localization.GameLocalization.Pair("Quay lại cuốn sổ để trả ca.", "Return to the logbook and sign out.");
                 closeShiftHintText.transform.SetAsLastSibling();
                 closeShiftHintText.gameObject.SetActive(_threatStage != ThreatStage.Escaped);
             }

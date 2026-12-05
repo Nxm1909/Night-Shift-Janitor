@@ -69,9 +69,7 @@ namespace NightShiftJanitor.Gameplay
         private void Update()
         {
             if (_marker == null) return;
-            _marker.enabled = mission != null && mission.AreAllObjectivesCompleted && shift != null &&
-                shift.CurrentPhase == ShiftPhase.IN_PROGRESS && !EscapedTheThingToday;
-            if (_marker.enabled) _markerMaterial.color = IsCartParked ? ParkedColor : WaitingColor;
+            _marker.enabled = false;
         }
 
         private void OnDisable()

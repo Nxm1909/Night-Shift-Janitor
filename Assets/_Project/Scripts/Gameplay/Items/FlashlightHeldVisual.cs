@@ -25,7 +25,6 @@ namespace NightShiftJanitor.Gameplay.Items
         private float _fullBeamIntensity;
         private PlayerLook _playerLook;
         private Vector3 _restPosition;
-        private Quaternion _restRotation;
         private Vector3 _restLensPosition;
         private Quaternion _restLensRotation;
         private Quaternion _followRotation;
@@ -37,6 +36,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private float _retraction;
         private float _retractionVelocity;
         private bool _beamSuppressed;
+        private Quaternion _beamInHeldSpace;
 
         private void Awake()
         {
@@ -46,10 +46,11 @@ namespace NightShiftJanitor.Gameplay.Items
             {
                 _restLensPosition = flashlight.transform.localPosition;
                 _restLensRotation = flashlight.transform.localRotation;
+                _beamInHeldSpace = Quaternion.LookRotation(transform.InverseTransformDirection(flashlight.transform.forward),
+                    transform.InverseTransformDirection(flashlight.transform.up));
             }
             _playerLook = GetComponentInParent<PlayerLook>();
             _restPosition = transform.localPosition;
-            _restRotation = transform.localRotation;
             if (flashlight != null && flashlight.type != LightType.Spot)
             {
                 Debug.LogWarning($"{name} expects a Spot Light for its forward beam.", this);
@@ -163,7 +164,8 @@ namespace NightShiftJanitor.Gameplay.Items
                 + view.up * (pitch * -0.0015f + step * 0.008f)
                 - viewRay.direction * _retraction;
             transform.localPosition = _restPosition + transform.parent.InverseTransformVector(offset);
-            transform.localRotation = _restRotation * Quaternion.Euler(pitch, yaw + step * 0.75f, -yaw * 0.3f);
+            transform.rotation = Quaternion.LookRotation(viewRay.direction, view.up) *
+                Quaternion.Euler(pitch, yaw + step * 0.75f, -yaw * 0.3f) * Quaternion.Inverse(_beamInHeldSpace);
         }
 
         private void KeepLensInFrontOfWall(Vector3 viewOrigin)

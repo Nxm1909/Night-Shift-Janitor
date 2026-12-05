@@ -106,6 +106,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// <summary>Opens doors and yields until the animation completes.</summary>
         public IEnumerator OpenDoorsRoutine()
         {
+            if (IsOpen && !IsAnimating) yield break;
             CancelAllPending();
             yield return RunOpen(null);
         }
@@ -113,6 +114,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// <summary>Closes doors and yields until the animation completes.</summary>
         public IEnumerator CloseDoorsRoutine()
         {
+            if (!IsOpen && !IsAnimating) yield break;
             CancelAllPending();
             yield return RunClose(null);
         }

@@ -52,6 +52,37 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         /// <summary>The paired elevator at the other end of this trip.</summary>
         public ElevatorTeleporter DestinationElevator => destinationElevator;
+        public Vector3 ExitDirection
+        {
+            get
+            {
+                Vector3 doorway=Vector3.zero;int count=0;Bounds doorBounds=default;
+                if(DoorController)foreach(var renderer in DoorController.GetComponentsInChildren<Renderer>(true))
+                {
+                    string part=renderer.name.ToLowerInvariant();
+                    if(!part.Contains("door")||(!part.Contains("left")&&!part.Contains("right")))continue;
+                    doorway+=renderer.bounds.center;
+                    if(count==0)doorBounds=renderer.bounds;else doorBounds.Encapsulate(renderer.bounds);
+                    count++;
+                }
+                var cabin=GetComponent<Collider>().bounds;
+                Vector3 forward=count>0?Vector3.ProjectOnPlane(doorway/count-CabinAnchor.position,Vector3.up):Vector3.zero;
+                ClassroomHidingDoor nearest=null;float nearestDistance=80f*80f;
+                foreach(var room in FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None))
+                {
+                    float distance=Vector3.ProjectOnPlane(room.Center-cabin.center,Vector3.up).sqrMagnitude;
+                    if(distance<nearestDistance){nearestDistance=distance;nearest=room;}
+                }
+                if(nearest&&count>0)
+                {
+                    var intoWorkFloor=nearest.Center-cabin.center;
+                    forward=doorBounds.size.x<doorBounds.size.z?
+                        Vector3.right*Mathf.Sign(intoWorkFloor.x):Vector3.forward*Mathf.Sign(intoWorkFloor.z);
+                }
+                if(forward.sqrMagnitude<.01f)forward=Vector3.ProjectOnPlane(CabinAnchor.forward,Vector3.up);
+                return forward.sqrMagnitude>.01f?forward.normalized:Vector3.forward;
+            }
+        }
 
         /// <summary>Door controller of this elevator (assigned, or found on this object / parents).</summary>
         public ElevatorDoorController DoorController
@@ -145,20 +176,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
             if(orientation&&!orientation.TryAuthorizeElevator(this,passenger))return false;
             if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
-            if (chaseGate.HasBlackoutThisShift && !HasLoadedEscapeCart()) return false;
             return chaseGate.TryAllowElevatorTravel();
-        }
-
-        private bool HasLoadedEscapeCart()
-        {
-            if (nightEscapeCart != null && nightEscapeCart.isActiveAndEnabled && nightEscapeCart.HasAllTools &&
-                IsInsideCabin(nightEscapeCart.BodyCenter))
-                return true;
-
-            PlayerDialogueUI.ShowThought(GameLocalization.Pair(
-                "Mình phải đưa xe đẩy và đủ dụng cụ vào thang máy.",
-                "I need to bring the cart and all its tools into the elevator."));
-            return false;
         }
 
         internal static Collider[] FindCabinOverlaps(Collider cabinCollider, QueryTriggerInteraction triggers)
@@ -206,23 +224,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
 
             // Checked after the cheap validations so it has no side effects on a failed trip.
-            if (chaseGate != null && !chaseGate.TryAllowElevatorTravel()) return false;
             Transform playerPassenger = passengers.Find(passenger => passenger != null &&
                 passenger.GetComponent<PlayerController>() != null);
-            if(playerPassenger!=null)
-            {
-                var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
-                if(orientation&&!orientation.TryAuthorizeElevator(this,playerPassenger))return false;
-            }
-            if (chaseGate != null && chaseGate.UsesNightHunter)
-            {
-                if (playerPassenger == null && chaseGate.HasBlackoutThisShift) return false;
-                if (playerPassenger != null && !TryAuthorizePlayerRide(playerPassenger)) return false;
-                // Authorization already checked the physical cart and tool slots. Carry it even
-                // when its kinematic Rigidbody did not generate a cabin trigger callback.
-                if (chaseGate.HasBlackoutThisShift && !passengers.Contains(nightEscapeCart.transform))
-                    passengers.Add(nightEscapeCart.transform);
-            }
+            if(playerPassenger!=null&&!TryAuthorizePlayerRide(playerPassenger))return false;
 
             float cooldownEnd = Time.time + travelCooldown;
             blockedUntil = cooldownEnd;
@@ -240,7 +244,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                     continue;
                 }
 
-                Vector3 targetPosition = targetAnchor.position + cabinRotation * (passenger.position - sourceAnchor.position) + adjustment;
+                Vector3 sourcePosition=passenger.TryGetComponent<Rigidbody>(out var passengerBody)?passengerBody.position:passenger.position;
+                Vector3 targetPosition = targetAnchor.position + cabinRotation * (sourcePosition - sourceAnchor.position) + adjustment;
                 MovePassenger(passenger, targetPosition, cabinRotation);
             }
 
@@ -259,9 +264,29 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private Vector3 GetArrivalAdjustment(List<Transform> passengers, Transform sourceAnchor, Quaternion rotation)
         {
-            if (!fitArrivalToCabin || !TryGetCabinBounds(out Bounds cabin)) return Vector3.zero;
+            bool hasNpc = passengers.Exists(p => p && p.GetComponent<ElevatorPassenger>() && p.GetComponent<CharacterController>());
+            if ((!fitArrivalToCabin && !hasNpc) || !TryGetCabinBounds(out Bounds cabin)) return Vector3.zero;
             var cart = passengers.Find(passenger => passenger != null && passenger.TryGetComponent<PushableCart>(out _));
-            if (cart == null) return Vector3.zero;
+            if (cart == null)
+            {
+                Bounds group = default; bool hasBody = false;
+                foreach (var passenger in passengers)
+                {
+                    if (!passenger) continue;
+                    if (passenger.TryGetComponent<CharacterController>(out var character)) Include(character.bounds);
+                    else foreach (var shape in passenger.GetComponentsInChildren<Collider>())
+                        if(shape.enabled&&!shape.isTrigger)Include(shape.bounds);
+                }
+                return hasBody ? new Vector3(FitOffset(cabin.min.x,cabin.max.x,group.min.x,group.max.x),0f,
+                    FitOffset(cabin.min.z,cabin.max.z,group.min.z,group.max.z)) : Vector3.zero;
+
+                void Include(Bounds bounds)
+                {
+                    var projected=ProjectArrivalBounds(bounds,sourceAnchor.position,rotation);
+                    if(hasBody)group.Encapsulate(projected);else group=projected;
+                    hasBody=true;
+                }
+            }
 
             var body = cart.GetComponent<Rigidbody>();
             Bounds footprint = default;
@@ -461,7 +486,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
 
             Rigidbody body = passenger.GetComponent<Rigidbody>();
-            Quaternion rotation = cabinRotation * passenger.rotation;
+            Quaternion rotation = cabinRotation * (body ? body.rotation : passenger.rotation);
             passenger.SetPositionAndRotation(position, rotation);
 
             if (body != null)

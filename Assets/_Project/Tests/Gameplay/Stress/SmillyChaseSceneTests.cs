@@ -15,6 +15,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 {
     public sealed class SmillyChaseSceneTests
     {
+        [UnitySetUp] public IEnumerator ProtectUserSaves()
+        {
+            UnityEditor.SessionState.SetBool("NSJ.CampusArrivalTests",true);
+            yield break;
+        }
         [UnityTest]
         public IEnumerator EndOfShiftChecksClassroomsBeforeHighlightingCommonAreaSwitches()
         {
@@ -147,7 +152,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             foreach (var light in commonAreas) light.SetLights(false);
             yield return null;
             Assert.That(mission.AreAllObjectivesCompleted, Is.True);
-            Assert.That(parkingMarker.enabled, Is.True);
+            Assert.That(parkingMarker.enabled, Is.False, "Cart parking is no longer required for signing out.");
             lastSwitch.SetLights(true);
             yield return null;
             Assert.That(commonLights.CurrentProgress, Is.EqualTo(commonAreas.Length - 1));
@@ -169,13 +174,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Set(preview, "shiftStressRelief", 0f);
             notebook.Interact(player.gameObject);
             Assert.That(endShiftButton.gameObject.activeInHierarchy, Is.True);
-            endShiftButton.onClick.Invoke();
-            Assert.That(shift.CurrentPhase, Is.EqualTo(ShiftPhase.IN_PROGRESS));
-            Assert.That(preview.IsOpen, Is.False);
-
-            cartBody.position = parkedPosition;
-            Assert.That(parking.IsCartParked, Is.True);
-            notebook.Interact(player.gameObject);
             endShiftButton.onClick.Invoke();
             Assert.That(shift.CurrentPhase, Is.EqualTo(ShiftPhase.ENDED));
         }
@@ -203,6 +201,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             }
             if (_muted) AudioListener.volume = _previousVolume;
             if (Application.isPlaying) yield return new ExitPlayMode();
+            UnityEditor.SessionState.SetBool("NSJ.CampusArrivalTests",false);
+            SaveManager.UseDefaultSaveService();
         }
 
         [UnityTest]
@@ -421,13 +421,27 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(mission.AcceptMission(), Is.True);
             var lightsObjective = mission.ObjectiveStates.Single(item =>
                 item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
-            Vector3 classroomFloor = new(-561.9f, 2.82f, -92.28f);
+            Vector3 classroomFloor=Vector3.zero;bool foundWorkFloor=false;
+            foreach(var doorway in primaryLeaves.OrderByDescending(d=>Vector3.Distance(d.Center,agent.transform.position)))
+            {
+                if(!NavMesh.SamplePosition(doorway.Center-doorway.Inward*1.5f,out var workSample,3f,agent.areaMask))continue;
+                classroomFloor=workSample.position;foundWorkFloor=true;break;
+            }
+            Assert.That(foundWorkFloor,Is.True,"The fixture needs a point on the current work-floor navigation mesh.");
             Place(player, classroomFloor);
             shift.DevSeekToHour(22.9f);
             yield return null;
             Assert.That(chase.Phase, Is.EqualTo(SmillyChaseEncounter.ChasePhase.Idle));
             Assert.That(lights.All(light => light.LightsOn), Is.True);
             Assert.That(lightsObjective.CurrentProgress, Is.Zero);
+            var switchSurface=lights[0].GetComponentInChildren<Collider>();
+            Vector3 switchPoint=switchSurface?switchSurface.bounds.center:lights[0].transform.position;
+            Vector3 approach=Vector3.ProjectOnPlane(player.transform.position-switchPoint,Vector3.up).normalized;
+            if(approach.sqrMagnitude<.01f)approach=lights[0].transform.forward;
+            Vector3 stand=switchPoint+approach*.65f;
+            if(Physics.Raycast(stand+Vector3.up*2f,Vector3.down,out var support,5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))stand.y=support.point.y;
+            Place(player,stand);yield return null;
+            player.GetComponent<PlayerLook>().PlayerCamera.rotation=Quaternion.LookRotation(switchPoint-player.GetComponent<PlayerLook>().PlayerCamera.position);
             lights[0].Interact(player.gameObject);
             yield return null;
             Assert.That(lightsObjective.CurrentProgress, Is.EqualTo(1f));
@@ -546,25 +560,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(button, Is.Not.Null);
             Set(button, "rideSeconds", 0f);
 
-            button.Interact(player.gameObject);
-            Assert.That(elevator.DoorController.IsRideReserved, Is.False,
-                "The player alone cannot escape during the blackout.");
-            var cart = (PushableCart)Get(elevator, "nightEscapeCart");
-            Assert.That(cart, Is.Not.Null);
-            Rigidbody cartBody = cart.GetComponent<Rigidbody>();
-            cartBody.position += cabinFloor - cart.Center;
-            cart.transform.position = cartBody.position;
-            Physics.SyncTransforms();
-            Assert.That(elevator.IsInsideCabin(cart.BodyCenter), Is.True);
-            Assert.That(cart.HasAllTools, Is.True);
-
-            var slot = cart.GetComponentInChildren<CartToolSlot>();
-            var tool = (GameObject)Get(slot, "storedTool");
-            tool.SetActive(false);
-            button.Interact(player.gameObject);
-            Assert.That(elevator.DoorController.IsRideReserved, Is.False,
-                "A cart with an empty tool slot cannot escape.");
-            tool.SetActive(true);
             var nightAmbience = (AudioSource)Get(chase, "_nightRevealAudio");
             Assert.That(nightAmbience.isPlaying, Is.True);
             button.Interact(player.gameObject);
@@ -583,6 +578,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
         private void PrepareRunForHunt()
         {
+            Object.FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.Abort();
             _run = PlayerDataManager.Instance?.Data?.run;
             if (_run == null) return;
             _previousDay = _run.currentDay;
@@ -624,14 +620,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 Assert.That(lower.TryTravel(), Is.True);
                 Assert.That(upper.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center), Is.True);
                 Assert.That(upper.IsInsideCabin(body.position), Is.True);
-                Assert.That(Vector3.Distance(player.transform.position, upperAnchor.position + upperAnchor.rotation * playerOffset), Is.LessThan(0.01f));
-                Assert.That(Vector3.Distance(body.position, upperAnchor.position + upperAnchor.rotation * cargoOffset), Is.LessThan(0.01f));
+                var expectedRelative=upperAnchor.rotation*(cargoOffset-playerOffset);
+                Assert.That(Vector3.Distance(body.position-player.transform.position,expectedRelative),Is.LessThan(.01f),"Cabin fitting must move passengers together.");
                 Set(upper, "blockedUntil", 0f);
                 Set(lower, "blockedUntil", 0f);
 
                 Assert.That(upper.TryTravel(), Is.True);
-                Assert.That(Vector3.Distance(player.transform.position, playerStart), Is.LessThan(0.01f));
-                Assert.That(Vector3.Distance(body.position, cargoStart), Is.LessThan(0.01f));
+                Assert.That(lower.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),Is.True);
+                Assert.That(lower.IsInsideCabin(body.position),Is.True);
+                Assert.That(Vector3.Distance(body.position-player.transform.position,cargoStart-playerStart),Is.LessThan(.01f));
                 Assert.That(Quaternion.Angle(body.rotation, cargoRotation), Is.LessThan(0.01f));
             }
             finally

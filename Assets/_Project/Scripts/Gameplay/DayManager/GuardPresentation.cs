@@ -27,6 +27,9 @@ namespace NightShiftJanitor.Gameplay
         public Vector3 FacePosition => head ? head.position : transform.position+Vector3.up*2.7f;
         public Vector3 HandPosition => hand ? hand.position : transform.position;
         public Transform Hand => hand;
+        public Vector3 RightShoulderPosition => upperArm ? upperArm.position : transform.position;
+        public float ArmReach => upperArm && forearm && hand
+            ? Vector3.Distance(upperArm.position,forearm.position)+Vector3.Distance(forearm.position,hand.position) : 0f;
         public float HoldDuration => 0f;
         public string InteractionPrompt => FindFirstObjectByType<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
         public void Interact(GameObject interactor) => FindFirstObjectByType<CampusArrivalCutscene>()?.InteractWithGuard(interactor);

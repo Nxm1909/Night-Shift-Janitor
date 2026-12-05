@@ -22,7 +22,6 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Button acceptButton;
         [SerializeField] private Button declineButton;
         [SerializeField] private Button endShiftButton;
-        [SerializeField] private CartReturnZone cartReturnZone;
         [Header("Shift Pay")]
         [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
         [SerializeField, Min(0)] private int shiftWage = 150000;
@@ -249,24 +248,9 @@ namespace NightShiftJanitor.UI
         private void EndShift()
         {
             if (!CanEndShift) return;
-            if (!CartReturnZone.EscapedTheThingToday && (cartReturnZone == null || !cartReturnZone.IsCartParked))
-            {
-                Close();
-                PlayerDialogueUI.ShowThought(NightShiftJanitor.Localization.GameLocalization.Pair(
-                    "Mình phải đỗ xe đẩy vào ô có viền sáng trước.",
-                    "I need to park the cart inside the highlighted bay first."));
-                return;
-            }
+            var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
+            if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return;
 
-            ShiftTimeManager shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
-            if (shiftTimeManager == null)
-            {
-                Debug.LogError("MissionPreview is missing ShiftTimeManager.", this);
-                return;
-            }
-            if (shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return;
-
-            Close();
             // Pay and rest before the shift ends, so the end-of-day panel and the day checkpoint include both.
             PayShift();
             shiftTimeManager.EndShift();
