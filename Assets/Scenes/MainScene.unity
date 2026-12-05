@@ -3443,6 +3443,27 @@ MonoBehaviour:
   interactionPrompt: "[E] G\u1ECDi thang m\xE1y"
   buttonPressSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   buttonPressVolume: 1
+--- !u!65 &61373863
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 61373857}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.58135676, y: 0.1810837, z: 1.4988377}
+  m_Center: {x: -4.0646386, y: 2.2793493, z: -0.6998098}
 --- !u!1 &61558376
 GameObject:
   m_ObjectHideFlags: 0
@@ -37433,7 +37454,9 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: -0.38
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: -5440929642056979182, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+    - {fileID: -2188605926202880952, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -37461,6 +37484,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 571485087}
+    - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 571485090}
   m_SourcePrefab: {fileID: 100100000, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!1 &571485081 stripped
 GameObject:
@@ -37558,8 +37584,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.827446, y: 0.57107687, z: 0.5223368}
-  m_Center: {x: -0.000000017508258, y: -0.000020621876, z: 0.16740516}
+  m_Size: {x: 0.8374458, y: 0.5810768, z: 0.2669935}
+  m_Center: {x: 0, y: 0, z: 0.034733232}
 --- !u!114 &571485089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -37583,6 +37609,27 @@ MonoBehaviour:
   rideMusicVolume: 0.8
   arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   arrivalVolume: 1
+--- !u!65 &571485090
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 571485083}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.58135676, y: 0.1810837, z: 1.4988377}
+  m_Center: {x: -4.0646386, y: 2.2793493, z: -0.6998098}
 --- !u!1 &573596903
 GameObject:
   m_ObjectHideFlags: 0
@@ -39447,7 +39494,9 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 6
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: -5440929642056979182, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+    - {fileID: -2188605926202880952, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -39472,9 +39521,15 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 631733221}
+    - targetCorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 631733222}
     - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 61373862}
+    - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 61373863}
   m_SourcePrefab: {fileID: 100100000, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!4 &631733219 stripped
 Transform:
@@ -39509,6 +39564,27 @@ MonoBehaviour:
   rideMusicVolume: 0.79999995
   arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   arrivalVolume: 1
+--- !u!65 &631733222
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 631733220}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.8374458, y: 0.5810768, z: 0.2669935}
+  m_Center: {x: 0, y: 0, z: 0.034733232}
 --- !u!1 &631997673
 GameObject:
   m_ObjectHideFlags: 0
@@ -43771,6 +43847,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       propertyPath: m_Name
       value: Elevator (1)
@@ -43779,7 +43859,13 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 1
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    - target: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      propertyPath: m_Layer
+      value: 6
+      objectReference: {fileID: 0}
+    m_RemovedComponents:
+    - {fileID: -5440929642056979182, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+    - {fileID: -2188605926202880952, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -43794,9 +43880,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1764410156}
-    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1225319249}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
@@ -43804,9 +43887,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 716777932}
+    - targetCorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 716777935}
+    - targetCorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 716777936}
     - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1803079182}
+    - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1803079183}
   m_SourcePrefab: {fileID: 100100000, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!4 &716777930 stripped
 Transform:
@@ -43859,6 +43951,55 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1 &716777934 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+  m_PrefabInstance: {fileID: 716777929}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &716777935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716777934}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 637e0d9b3f8a4c54a2ad40878e469c11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ElevatorButtonInteract
+  elevator: {fileID: 1122860196}
+  doorController: {fileID: 716777932}
+  interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
+  rideSeconds: 10
+  transferFadeSeconds: 0.15
+  buttonPressSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
+  buttonPressVolume: 1
+  rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
+  rideMusicVolume: 0.79999995
+  arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
+  arrivalVolume: 1
+--- !u!65 &716777936
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 716777934}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.8374458, y: 0.5810768, z: 0.2669935}
+  m_Center: {x: 0, y: 0, z: 0.034733232}
 --- !u!1 &719053237
 GameObject:
   m_ObjectHideFlags: 0
@@ -50689,7 +50830,9 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: -0.38
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: -5440929642056979182, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+    - {fileID: -2188605926202880952, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -50711,9 +50854,15 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 885607041}
+    - targetCorrespondingSourceObject: {fileID: -411994364051459454, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 885607043}
     - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 885607040}
+    - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 885607042}
   m_SourcePrefab: {fileID: 100100000, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!4 &885607034 stripped
 Transform:
@@ -50815,6 +50964,48 @@ MonoBehaviour:
   rideMusicVolume: 0.8
   arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   arrivalVolume: 1
+--- !u!65 &885607042
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 885607035}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.58135676, y: 0.1810837, z: 1.4988377}
+  m_Center: {x: -4.0646386, y: 2.2793493, z: -0.6998098}
+--- !u!65 &885607043
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 885607036}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.8374458, y: 0.5810768, z: 0.2669935}
+  m_Center: {x: 0, y: 0, z: 0.034733232}
 --- !u!1 &886766308
 GameObject:
   m_ObjectHideFlags: 0
@@ -65290,144 +65481,6 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
---- !u!1 &1225319248
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1225319249}
-  - component: {fileID: 1225319253}
-  - component: {fileID: 1225319252}
-  - component: {fileID: 1225319251}
-  - component: {fileID: 1225319250}
-  m_Layer: 6
-  m_Name: Elevator ride button
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1225319249
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1225319248}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.5087348, y: -0.49110985, z: -0.5087348, w: -0.49110985}
-  m_LocalPosition: {x: 2.027089, y: -0.30334213, z: -0.4421635}
-  m_LocalScale: {x: 0.5757219, y: 0.47565863, z: 0.21859095}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 716777930}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1225319250
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1225319248}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 637e0d9b3f8a4c54a2ad40878e469c11, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Gameplay.TimeShift.ElevatorButtonInteract
-  elevator: {fileID: 1122860196}
-  doorController: {fileID: 716777932}
-  interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
-  rideSeconds: 10
-  transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
-  buttonPressVolume: 1
-  rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
-  rideMusicVolume: 0.79999995
-  arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
-  arrivalVolume: 1
---- !u!64 &1225319251
-MeshCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1225319248}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 5
-  m_Convex: 0
-  m_CookingOptions: 30
-  m_Mesh: {fileID: -3714465655094550051, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
---- !u!23 &1225319252
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1225319248}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: c46b14060f335e843b8a39c102f73077, type: 2}
-  - {fileID: 2100000, guid: 4e41cc9197b693143a59dc0fa7f61530, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1225319253
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1225319248}
-  m_Mesh: {fileID: -3714465655094550051, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!1 &1226223070
 GameObject:
   m_ObjectHideFlags: 0
@@ -95491,6 +95544,27 @@ MonoBehaviour:
   interactionPrompt: "[E] G\u1ECDi thang m\xE1y"
   buttonPressSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   buttonPressVolume: 1
+--- !u!65 &1803079183
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1803079177}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.58135676, y: 0.1810837, z: 1.4988377}
+  m_Center: {x: -4.0646386, y: 2.2793493, z: -0.6998098}
 --- !u!1 &1803361444
 GameObject:
   m_ObjectHideFlags: 0
@@ -99527,7 +99601,8 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: -0.38
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: -5440929642056979182, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -99552,6 +99627,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1897735268}
+    - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1897735271}
   m_SourcePrefab: {fileID: 100100000, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!1 &1897735262 stripped
 GameObject:
@@ -99674,6 +99752,27 @@ MonoBehaviour:
   rideMusicVolume: 0.8
   arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   arrivalVolume: 1
+--- !u!65 &1897735271
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1897735264}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.58135676, y: 0.1810837, z: 1.4988377}
+  m_Center: {x: -4.0646386, y: 2.2793493, z: -0.6998098}
 --- !u!1 &1897752065
 GameObject:
   m_ObjectHideFlags: 0
@@ -105495,7 +105594,8 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: -0.38
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: -5440929642056979182, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
@@ -105517,6 +105617,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2051926027}
+    - targetCorrespondingSourceObject: {fileID: 1596596886413802925, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2051926029}
   m_SourcePrefab: {fileID: 100100000, guid: d3e0973e1b78dbd4fbddcb3426721ced, type: 3}
 --- !u!1 &2051926021 stripped
 GameObject:
@@ -105618,6 +105721,27 @@ MonoBehaviour:
   rideMusicVolume: 0.8
   arrivalSfx: {fileID: 8300000, guid: dbb1b205fe162664286540a9460da09b, type: 3}
   arrivalVolume: 1
+--- !u!65 &2051926029
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2051926023}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.58135676, y: 0.1810837, z: 1.4988377}
+  m_Center: {x: -4.0646386, y: 2.2793493, z: -0.6998098}
 --- !u!1 &2052047433
 GameObject:
   m_ObjectHideFlags: 0
@@ -115232,11 +115356,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -695.51
+      value: -648.21
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3.6644
+      value: 4.12
       objectReference: {fileID: 0}
     - target: {fileID: 3612017021013055746, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: m_LocalPosition.z

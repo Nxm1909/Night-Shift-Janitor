@@ -48,6 +48,60 @@ public sealed class CampusOrientationTests
         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"NSJ_Flashlight_Forward_Grip.png"));yield return Frames(2);
     }
 
+    [UnityTest] public IEnumerator CartStaysOnPlayableFloorWhenLoadingLegacyPositions()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var cart=Object.FindFirstObjectByType<PushableCart>();var staged=cart.transform.position;
+        Physics.SyncTransforms();
+        Assert.That(Physics.RaycastAll(staged+Vector3.up*.3f,Vector3.down,1f,~0,QueryTriggerInteraction.Ignore)
+            .Any(h=>!h.transform.IsChildOf(cart.transform)&&h.normal.y>.9f),Is.True,"The cart must stand on the playable floor.");
+        var bridge=Object.FindFirstObjectByType<NightShiftJanitor.Save.GameplaySaveBridge>();
+        var world=new GameplayWorldSaveData();object[] capture={world,null};
+        Assert.That(bridge.GetType().GetMethod("CaptureWorld",Private).Invoke(bridge,capture),Is.EqualTo(true),capture[1]?.ToString());
+        foreach(var legacy in new[]{new Vector3(-32,2.5f,-190),new Vector3(-647.8f,3.9744f,-201.3f)})
+        {
+            world.cartLayoutVersion=1;world.cartPosition=legacy;object[] restore={world,null};
+            Assert.That(bridge.GetType().GetMethod("RestoreWorld",Private).Invoke(bridge,restore),Is.EqualTo(true),restore[1]?.ToString());
+            Assert.That(Vector3.Distance(cart.transform.position,staged),Is.LessThan(.01f));
+        }
+        world.cartLayoutVersion=2;world.cartPosition=staged+Vector3.forward;object[] current={world,null};
+        Assert.That(bridge.GetType().GetMethod("RestoreWorld",Private).Invoke(bridge,current),Is.EqualTo(true));
+        Assert.That(Vector3.Distance(cart.transform.position,world.cartPosition),Is.LessThan(.01f),"Current saves preserve where the player left the cart.");
+        yield return null;
+    }
+
+    [UnityTest] public IEnumerator GuardUsesTheArmOnTheTargetsSide()
+    {
+        arrival.Abort();Time.timeScale=1;guard.SetWalking(0f);
+        foreach(float side in new[]{-1f,1f})
+        {
+            var target=guard.transform.position+guard.transform.right*side*4+guard.transform.forward*2+Vector3.up*2.4f;
+            guard.SetGesture(GuardPresentation.Gesture.Point,target);
+            yield return Until(()=>(float)Get(guard,"reachWeight")>=.999f,3);
+            yield return Frames(2);
+            Assert.That(guard.Hand.name,Is.EqualTo(side<0?"Hand.L":"Hand.R"));
+            Assert.That(Vector3.Dot(guard.FingerDirection,(target-guard.HandPosition).normalized),Is.GreaterThan(.95f),$"side={side}, weight={Get(guard,"reachWeight")}");
+            Assert.That(Vector3.Dot(guard.HandPosition-guard.transform.position,guard.transform.right)*side,Is.GreaterThan(0),"The pointing arm must stay on the target's side of the torso.");
+        }
+        guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+    }
+
+    [UnityTest] public IEnumerator UpstairsCallButtonOpensDoorsThroughPlayerInteraction()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var upstairs=arrival.EscortElevator.DestinationElevator;
+        var call=Object.FindObjectsByType<ElevatorCallButtonInteract>(FindObjectsSortMode.None)
+            .Single(b=>(Object)Get(b,"doorController")==upstairs.DoorController);
+        var surface=call.GetComponent<Collider>();
+        var floor=surface.bounds.center+upstairs.ExitDirection*1.2f;floor.y=upstairs.transform.position.y;
+        PlacePlayer(floor);yield return Frames(4);
+        var camera=player.GetComponent<PlayerLook>().PlayerCamera;camera.rotation=Quaternion.LookRotation(surface.bounds.center-camera.position);
+        var interaction=player.GetComponent<PlayerInteraction>();
+        Assert.That(typeof(PlayerInteraction).GetMethod("ResolveInteractable",Private).Invoke(interaction,new object[]{new Ray(camera.position,camera.forward)}),Is.SameAs(call));
+        interaction.ProcessInteraction(false,false);interaction.ProcessInteraction(true,false);
+        yield return Until(()=>upstairs.DoorController.IsOpen,10);
+    }
+
     [UnityTest] public IEnumerator CompletedShiftCanBeHandedInWithoutParkingCart()
     {
         arrival.Abort();var mission=Object.FindFirstObjectByType<MissionSystem>();mission.AcceptMission();
@@ -330,11 +384,33 @@ public sealed class CampusOrientationTests
         foreach(var button in Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None))
             if(button.ControlledElevator==source||button.ControlledElevator==upstairs)Set(button,"rideSeconds",.5f);
         Set(upstairs.DoorController,"autoCloseDelay",1.5f);
-        var bounds=source.GetComponent<Collider>().bounds;
-        var side=Vector3.ProjectOnPlane(guard.transform.position-bounds.center,Vector3.up).normalized;
-        if(side.sqrMagnitude<.01f)side=Vector3.right;
-        var inside=bounds.center-side*.75f;inside.y=source.transform.position.y;
-        PlacePlayer(inside);Physics.SyncTransforms();
+        var ride=Object.FindObjectsByType<ElevatorButtonInteract>(FindObjectsSortMode.None).Single(b=>b.ControlledElevator==source);
+        Time.timeScale=1;
+        Set(source.DoorController,"autoCloseDelay",.25f);
+        yield return new WaitForSeconds(.8f);
+        Assert.That(source.DoorController.IsOpen,Is.True,"The guard holds the door for a player who has not boarded.");
+        var cabin=source.GetComponent<Collider>().bounds;var exitDirection=source.ExitDirection;
+        float sourceDepth=Mathf.Abs(exitDirection.x)*cabin.extents.x+Mathf.Abs(exitDirection.z)*cabin.extents.z;
+        var entrance=cabin.center+exitDirection*(sourceDepth+.9f);entrance.y=source.transform.position.y;
+        PlacePlayer(entrance);yield return Frames(2);
+        var playerCapsule=player.GetComponent<CharacterController>();
+        var walkTarget=entrance-exitDirection*2.1f;float walkDeadline=Time.realtimeSinceStartup+5;
+        while(Vector3.Dot(player.transform.position-walkTarget,exitDirection)>.1f&&Time.realtimeSinceStartup<walkDeadline)
+        {playerCapsule.Move((-exitDirection*2.5f+Vector3.down*2)*Time.deltaTime);yield return null;}
+        Assert.That(source.IsInsideCabin(playerCapsule.bounds.center),Is.True,"The player must be able to walk through the open doorway without being snapped back.");
+        Assert.That(ride.IsRiding,Is.False);
+        var panel=ride.GetComponent<Collider>().bounds.center;
+        var inside=panel-source.ExitDirection*1.1f;inside.y=source.transform.position.y;
+        PlacePlayer(inside);Physics.SyncTransforms();yield return Frames(4);
+        yield return new WaitForSeconds(.8f);
+        Assert.That(source.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),Is.True,"Entering alone must not teleport or eject the player.");
+        Assert.That(ride.IsRiding,Is.False);Assert.That(player.HasScriptedControls,Is.False);
+        var camera=player.GetComponent<PlayerLook>().PlayerCamera;
+        camera.rotation=Quaternion.LookRotation(panel-camera.position);
+        var interaction=player.GetComponent<PlayerInteraction>();
+        interaction.ProcessInteraction(false,false);
+        Assert.That(typeof(PlayerInteraction).GetMethod("ResolveInteractable",Private).Invoke(interaction,new object[]{new Ray(camera.position,camera.forward)}),Is.SameAs(ride));
+        interaction.ProcessInteraction(true,false);
         yield return Until(()=>PlayerDataManager.Instance.Data.run.guardAccompaniedToWork,35);
         var run=PlayerDataManager.Instance.Data.run;
         Assert.That(upstairs.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),Is.True);

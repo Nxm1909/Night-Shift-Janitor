@@ -23,6 +23,9 @@ namespace NightShiftJanitor.Gameplay
         private Vector3 target;
         private float reachWeight;
         private bool pointing;
+        private Transform contactUpper, contactForearm, contactHand;
+        private Transform leftUpper, leftForearm, leftHand, rightUpper, rightForearm, rightHand;
+        private float armSide = 1f;
         public Animator Animator => animator;
         public Vector3 FacePosition => head ? head.position : transform.position+Vector3.up*2.7f;
         public Vector3 HandPosition => hand ? hand.position : transform.position;
@@ -35,8 +38,40 @@ namespace NightShiftJanitor.Gameplay
         public void Interact(GameObject interactor) => FindFirstObjectByType<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
         public Vector3 FingerDirection => hand ? hand.TransformDirection(fingerAxis).normalized : transform.forward;
         public void SetWalking(float speed) { if(animator)animator.SetFloat("Speed",speed); }
+        private void Awake()
+        {
+            contactUpper=upperArm;contactForearm=forearm;contactHand=hand;
+            foreach(var bone in GetComponentsInChildren<Transform>(true))
+            {
+                switch(bone.name)
+                {
+                    case "UpperArm.L": leftUpper=bone;break;
+                    case "Forearm.L": leftForearm=bone;break;
+                    case "Hand.L": leftHand=bone;break;
+                    case "UpperArm.R": rightUpper=bone;break;
+                    case "Forearm.R": rightForearm=bone;break;
+                    case "Hand.R": rightHand=bone;break;
+                }
+            }
+        }
         public void SetGesture(Gesture value, Vector3 point)
-        { gesture=value;if(value!=Gesture.None){target=point;pointing=value==Gesture.Point;}if(animator)animator.SetInteger("Gesture",(int)value); }
+        {
+            gesture=value;
+            if(value!=Gesture.None)
+            {
+                target=point;pointing=value==Gesture.Point;
+                bool right=Vector3.Dot(point-transform.position,transform.right)>=0f;
+                if(pointing&&leftUpper&&leftForearm&&leftHand&&rightUpper&&rightForearm&&rightHand)
+                {
+                    upperArm=right?rightUpper:leftUpper;forearm=right?rightForearm:leftForearm;hand=right?rightHand:leftHand;
+                    armSide=right?1f:-1f;
+                }
+                else {upperArm=contactUpper;forearm=contactForearm;hand=contactHand;armSide=upperArm&&Vector3.Dot(upperArm.position-transform.position,transform.right)<0?-1f:1f;}
+            }
+            // The authored Point clip keys only the left arm. Build the directional
+            // gesture over idle so the unused arm does not sweep across the torso.
+            if(animator)animator.SetInteger("Gesture",value==Gesture.Point?0:(int)value);
+        }
         private void LateUpdate()
         {
             UpdateHeadLook();
@@ -47,7 +82,7 @@ namespace NightShiftJanitor.Gameplay
             Vector3 goal=target;
             float length=Vector3.Distance(upperArm.position,forearm.position)+Vector3.Distance(forearm.position,hand.position);
             if(gesture==Gesture.Point)goal=upperArm.position+(target-upperArm.position).normalized*length*.97f;
-            SolveArm(upperArm,forearm,hand,goal,transform.right*.5f-Vector3.up);
+            SolveArm(upperArm,forearm,hand,goal,transform.right*(armSide*.5f)-Vector3.up);
             if(pointing&&(target-hand.position).sqrMagnitude>.0001f)hand.rotation=Quaternion.FromToRotation(FingerDirection,target-hand.position)*hand.rotation;
             Quaternion solvedA=upperArm.rotation,solvedB=forearm.rotation,solvedHand=hand.rotation;
             upperArm.rotation=Quaternion.Slerp(a,solvedA,reachWeight);

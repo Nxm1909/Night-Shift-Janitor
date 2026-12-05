@@ -253,9 +253,9 @@ namespace NightShiftJanitor.Gameplay
             guard.transform.SetPositionAndRotation(position,rotation);guardCapsule.enabled=enabledBefore;
         }
         public void Abort()
-        {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(sequence!=null)StopCoroutine(sequence);sequence=null;dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
+        {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(sequence!=null)StopCoroutine(sequence);sequence=null;ReleaseBoardingDoor();dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
         private void Release()
         {keepGuardInFrame=false;HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
-        private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();UnsubscribeOrientation();}
+        private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();ReleaseBoardingDoor();UnsubscribeOrientation();}
     }
 }

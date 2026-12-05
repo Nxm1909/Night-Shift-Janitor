@@ -56,29 +56,18 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             get
             {
-                Vector3 doorway=Vector3.zero;int count=0;Bounds doorBounds=default;
+                Vector3 doorway=Vector3.zero;int count=0;
                 if(DoorController)foreach(var renderer in DoorController.GetComponentsInChildren<Renderer>(true))
                 {
                     string part=renderer.name.ToLowerInvariant();
                     if(!part.Contains("door")||(!part.Contains("left")&&!part.Contains("right")))continue;
                     doorway+=renderer.bounds.center;
-                    if(count==0)doorBounds=renderer.bounds;else doorBounds.Encapsulate(renderer.bounds);
                     count++;
                 }
                 var cabin=GetComponent<Collider>().bounds;
-                Vector3 forward=count>0?Vector3.ProjectOnPlane(doorway/count-CabinAnchor.position,Vector3.up):Vector3.zero;
-                ClassroomHidingDoor nearest=null;float nearestDistance=80f*80f;
-                foreach(var room in FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None))
-                {
-                    float distance=Vector3.ProjectOnPlane(room.Center-cabin.center,Vector3.up).sqrMagnitude;
-                    if(distance<nearestDistance){nearestDistance=distance;nearest=room;}
-                }
-                if(nearest&&count>0)
-                {
-                    var intoWorkFloor=nearest.Center-cabin.center;
-                    forward=doorBounds.size.x<doorBounds.size.z?
-                        Vector3.right*Mathf.Sign(intoWorkFloor.x):Vector3.forward*Mathf.Sign(intoWorkFloor.z);
-                }
+                // Arrival anchors may sit at the threshold. The cabin's volume,
+                // rather than its anchor or a classroom through a wall, defines inside.
+                Vector3 forward=count>0?Vector3.ProjectOnPlane(doorway/count-cabin.center,Vector3.up):Vector3.zero;
                 if(forward.sqrMagnitude<.01f)forward=Vector3.ProjectOnPlane(CabinAnchor.forward,Vector3.up);
                 return forward.sqrMagnitude>.01f?forward.normalized:Vector3.forward;
             }

@@ -62,6 +62,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         public bool IsRideReserved { get; private set; }
 
+        private readonly System.Collections.Generic.HashSet<object> _openHolds = new();
+        public void HoldAutomaticClose(object owner, bool hold)
+        {
+            if (owner == null) return;
+            if (hold) { _openHolds.Add(owner); CancelAutoClose(); }
+            else _openHolds.Remove(owner);
+        }
+
         internal bool TryReserveRide()
         {
             if (!isActiveAndEnabled || IsAnimating || IsRideReserved) return false;
@@ -243,7 +251,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             {
                 bool playerInside = CheckPlayerInCabin();
 
-                if (playerInside)
+                if (playerInside || _openHolds.Count > 0)
                 {
                     CancelAutoClose();
                 }
@@ -278,7 +286,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             yield return new WaitForSeconds(autoCloseDelay);
             _autoCloseCoroutine = null;
 
-            if (IsOpen && !CheckPlayerInCabin())
+            if (IsOpen && _openHolds.Count == 0 && !CheckPlayerInCabin())
                 yield return RunClose(null);
         }
 
@@ -354,6 +362,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void OnDisable()
         {
             CancelAllPending();
+            _openHolds.Clear();
             IsRideReserved = false;
             IsOpen = false;
         }

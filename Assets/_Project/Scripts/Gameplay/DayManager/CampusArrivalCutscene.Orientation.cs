@@ -87,7 +87,6 @@ namespace NightShiftJanitor.Gameplay
             if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
             if(OrientationStep==2&&Time.time>=nextEscortAttempt)
             {nextEscortAttempt=Time.time+5;StartOrientationSequence(EscortToElevator());}
-            if(OrientationStep==3&&Run.guardFlashlightGiven)TryBeginAccompaniedRide();
         }
         private void StartOrientationSequence(IEnumerator routine)
         {
@@ -294,6 +293,11 @@ namespace NightShiftJanitor.Gameplay
             {
                 if(Time.time>=nextCartReminder){nextCartReminder=Time.time+4;PlayerDialogueUI.ShowConversation(GuardName,(GameLocalization.Pair("Cậu nói chuyện với tôi và lấy đủ đồ trước đã nhé.","Talk to me and get your equipment first."),false));}
                 return false;
+            }
+            if(OrientationStep==3)
+            {
+                if(IsPlaying||!lift.IsInsideCabin(guardCapsule.bounds.center))return false;
+                ReleaseBoardingDoor();
             }
             return true;
         }

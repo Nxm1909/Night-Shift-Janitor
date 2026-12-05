@@ -102,6 +102,7 @@ public sealed class GameplayWorldSaveData
 {
     public int snatcherPowerOutageCompletedDay;
     public bool cartCaptured;
+    public int cartLayoutVersion;
     public Vector3 cartPosition;
     public Quaternion cartRotation = Quaternion.identity;
     public int guidanceStage = 1;

@@ -8,6 +8,7 @@ namespace NightShiftJanitor.Gameplay
     public sealed partial class CampusArrivalCutscene
     {
         private ElevatorTeleporter boardingElevator;
+        private ElevatorDoorController boardingDoor;
         private Vector3 authoredCartPosition;
         private Quaternion authoredCartRotation;
         private bool hasHallwayLookPoint;
@@ -57,25 +58,22 @@ namespace NightShiftJanitor.Gameplay
             boardingElevator=SelectLobbyElevator();
             if(!boardingElevator||!boardingElevator.DoorController){Debug.LogError("Orientation elevator is missing.",this);Abort();yield break;}
             Stage="GuardBoarding";EnsureGuardPassenger();
+            boardingDoor=boardingElevator.DoorController;
+            boardingDoor.HoldAutomaticClose(this,true);
             guard.SetGesture(GuardPresentation.Gesture.Point,boardingElevator.DoorController.transform.position);
             yield return boardingElevator.DoorController.OpenDoorsRoutine();
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             yield return EscortTo(GuardCabinFloor(boardingElevator),false);
             if(!IsPlaying)yield break;
             StopArrivalMotion();FacePlayer();Completed=true;
+            yield return GuardSays(("Cậu vào đi. Tự bấm bảng điều khiển trong cabin để đóng cửa và lên tầng 10 nhé.",
+                "Step inside, then press the control panel to close the doors and go to floor ten."));
             FinishInteractiveStage("AwaitElevator");
         }
-        private void TryBeginAccompaniedRide()
+        private void ReleaseBoardingDoor()
         {
-            boardingElevator=boardingElevator?boardingElevator:SelectLobbyElevator();
-            if(!boardingElevator||!boardingElevator.IsInsideCabin(capsule.bounds.center)||
-                !boardingElevator.IsInsideCabin(guardCapsule.bounds.center)||boardingElevator.DoorController?.IsRideReserved==true)return;
-            var button=RideButton(boardingElevator);
-            if(!button||button.IsRiding)return;
-            OrientPlayerToExit(boardingElevator);
-            guard.SetGesture(GuardPresentation.Gesture.Point,button.transform.position);
-            button.Interact(player.gameObject);
-            if(button.IsRiding){Stage="RideToWork";Completed=false;guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}
+            if(boardingDoor)boardingDoor.HoldAutomaticClose(this,false);
+            boardingDoor=null;
         }
         private void OrientPlayerToExit(ElevatorTeleporter elevator)
         {
@@ -100,7 +98,12 @@ namespace NightShiftJanitor.Gameplay
         private void RestoreGuardInLobbyCabin()
         {
             boardingElevator=SelectLobbyElevator();EnsureGuardPassenger();
-            if(boardingElevator){PlaceGuard(GuardCabinFloor(boardingElevator),Quaternion.identity,true);boardingElevator.DoorController?.OpenDoors();}
+            if(boardingElevator)
+            {
+                PlaceGuard(GuardCabinFloor(boardingElevator),Quaternion.identity,true);
+                boardingDoor=boardingElevator.DoorController;
+                if(boardingDoor){boardingDoor.HoldAutomaticClose(this,true);boardingDoor.OpenDoors();}
+            }
         }
         private void RestoreGuardOnWorkFloor()
         {
