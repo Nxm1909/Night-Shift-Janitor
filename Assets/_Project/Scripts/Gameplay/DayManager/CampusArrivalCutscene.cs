@@ -175,6 +175,7 @@ namespace NightShiftJanitor.Gameplay
             {
                 bool hasRoute=navigation.Next(floorPoint,out var steeringPoint);
                 Vector3 direction=Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).normalized;
+                if(followPlayer)look.SetScriptedLookHeading(direction);
                 float separation=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up).magnitude;
                 float speed=!hasRoute||followPlayer&&separation>3f?0:walkSpeed;
                 if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.Slerp(guard.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5);

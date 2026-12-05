@@ -32,6 +32,7 @@ public sealed class DayGuidance : MonoBehaviour
 
     private ClassroomHidingDoor _classroomDoor;
     private GuidanceTarget _flashlightTarget;
+    private GuidanceTarget _cartTarget;
     private GuidanceTarget _cabinTarget;
     private GuidanceTarget _callTarget;
     private GuidanceTarget _rideTarget;
@@ -46,6 +47,7 @@ public sealed class DayGuidance : MonoBehaviour
     public void RestoreStage(int stage)
     {
         _stage = Mathf.Clamp(stage, CartStage, LightSwitchStage);
+        _nextRefresh=0f;
         _classroomDialogue = null;
         RestoreClassroomDoor();
     }
@@ -59,6 +61,7 @@ public sealed class DayGuidance : MonoBehaviour
 
     private void Start()
     {
+        if(cart!=null)_cartTarget=Guide(cart.gameObject,GuidanceRole.Cart);
         if (flashlight != null)
             _flashlightTarget = Guide(flashlight.PersistenceRoot, GuidanceRole.Flashlight);
 
@@ -126,11 +129,13 @@ public sealed class DayGuidance : MonoBehaviour
     private void OnEnable()
     {
         if (elevator != null) elevator.Travelled += OnTravelled;
+        PushableCart.PushingStateChanged+=OnCartPushingChanged;
     }
 
     private void OnDisable()
     {
         if (elevator != null) elevator.Travelled -= OnTravelled;
+        PushableCart.PushingStateChanged-=OnCartPushingChanged;
         foreach (var target in GuidanceTarget.Targets) target.SetHighlighted(false);
     }
 
@@ -138,6 +143,14 @@ public sealed class DayGuidance : MonoBehaviour
     {
         if (mission != null && mission.IsAccepted && _stage < ClassroomStage)
             _stage = ClassroomStage;
+        _nextRefresh=0f;
+    }
+
+    private void OnCartPushingChanged(bool pushing)
+    {
+        var run=PlayerDataManager.Instance?.Data?.run;
+        if(pushing&&cart&&cart.IsPushedBy(PlayerInputs.Instance?.transform)&&run?.currentDay==1&&_stage==ClassroomStage)
+        {run.firstWorkCartPushed=true;_nextRefresh=0f;}
     }
 
     private void Update()
@@ -164,6 +177,12 @@ public sealed class DayGuidance : MonoBehaviour
             PlayerInputs.Instance.TryGetComponent<CharacterController>(out var tutorialBody)&&elevator.IsInsideCabin(tutorialBody.bounds.center))
             return elevator.DoorController?.IsRideReserved==true?null:_rideTarget;
         if (_stage == CartStage) _stage = ElevatorStage;
+
+        if(orientation?.currentDay==1&&_stage==ClassroomStage&&!orientation.firstWorkCartPushed)
+        {
+            if(cart&&cart.IsPushedBy(PlayerInputs.Instance?.transform))orientation.firstWorkCartPushed=true;
+            else return _cartTarget;
+        }
 
         if (_stage == ElevatorStage || _stage == RideButtonStage)
         {
@@ -248,8 +267,7 @@ public sealed class DayGuidance : MonoBehaviour
         var orientation=PlayerDataManager.Instance?.Data?.run;
         if(orientation?.currentDay==1&&orientation.guardOrientationStep==1)
             return mission!=null&&!mission.IsAccepted&&target.Role==GuidanceRole.Note&&target.IsAvailable;
-        if(orientation?.currentDay==1&&orientation.guardOrientationStep==2)
-            return target.Role==GuidanceRole.Cart&&target.IsAvailable;
+        if(orientation?.currentDay==1&&orientation.guardOrientationStep==2)return false;
         if (mission == null || mission.AreAllObjectivesCompleted) return false;
         if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (selected != null) return target == selected;

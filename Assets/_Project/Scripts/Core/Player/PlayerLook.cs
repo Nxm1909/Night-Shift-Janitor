@@ -65,6 +65,9 @@ namespace NightShiftJanitor.Core
         private bool _scriptedView;
         private bool _scriptedFreeLook;
         private float _freeLookYaw;
+        private float _freeLookHeading;
+        private Vector3 _standingEyeLocalPosition;
+        private Vector3 _freeLookRestCameraLocalPosition;
         private bool _freeLookBodyWasVisible;
         private PlayerMovement _movement;
         private PlayerController _controller;
@@ -147,6 +150,7 @@ namespace NightShiftJanitor.Core
             }
 
             _cameraHolder = playerCamera != null && playerCamera.parent != transform ? playerCamera.parent : null;
+            if(playerCamera)_standingEyeLocalPosition=transform.InverseTransformPoint(playerCamera.position);
             if (firstPersonBody != null)
             {
                 Animator bodyAnimator = firstPersonBody.GetComponentInChildren<Animator>(true);
@@ -171,6 +175,7 @@ namespace NightShiftJanitor.Core
 
         private void OnDisable()
         {
+            if(_scriptedFreeLook)SetScriptedFreeLook(false);
             ClearCameraMotion();
             if (_cameraHolder) _cameraHolder.localRotation = _holderRestRotation;
             _bodyActionPitch = 0f;
@@ -234,7 +239,7 @@ namespace NightShiftJanitor.Core
             _cameraPitch = Mathf.Clamp(_cameraPitch, minPitchAngle, maxPitchAngle);
             if (_scriptedFreeLook)
             {
-                _freeLookYaw += mouseX;
+                _freeLookYaw = _freeLookHeading + Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw)+mouseX,-90f,90f);
                 ApplyScriptedFreeLook();
                 return;
             }
@@ -302,10 +307,18 @@ namespace NightShiftJanitor.Core
                 }
                 else if (_freeLookBodyWasVisible) view.cullingMask |= mask;
             }
-            if (active) _freeLookYaw = playerCamera.eulerAngles.y;
+            if (active)
+            {
+                _freeLookRestCameraLocalPosition=playerCamera.localPosition;
+                _freeLookHeading=transform.eulerAngles.y;
+                _freeLookYaw=_freeLookHeading;
+                _cameraPitch=0f;
+                _smoothedLookInput=Vector2.zero;_lookInputVelocity=Vector2.zero;
+            }
             else
             {
                 transform.rotation = Quaternion.Euler(0f, _freeLookYaw, 0f);
+                playerCamera.localPosition=_freeLookRestCameraLocalPosition;
                 playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
             }
             _scriptedFreeLook = active;
@@ -313,12 +326,23 @@ namespace NightShiftJanitor.Core
 
         private void ApplyScriptedFreeLook()
         {
-            if (playerCamera != null) playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+            if (playerCamera != null)
+            {
+                playerCamera.position=transform.TransformPoint(_standingEyeLocalPosition);
+                playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+            }
+        }
+
+        public void SetScriptedLookHeading(Vector3 direction)
+        {
+            if(!_scriptedFreeLook||Vector3.ProjectOnPlane(direction,Vector3.up).sqrMagnitude<.001f)return;
+            _freeLookHeading=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
+            _freeLookYaw=_freeLookHeading+Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw),-90f,90f);
         }
 
         private void LateUpdate()
         {
-            if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !IsFocusing)
+            if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !_scriptedFreeLook && !IsFocusing)
             {
                 _cameraHolder.position = _headBone.position + transform.TransformVector(headEyeOffset);
             }
@@ -327,7 +351,7 @@ namespace NightShiftJanitor.Core
             if (_cameraHolder && _headBone)
             {
                 float targetBend = 0f;
-                if (!_scriptedView && !IsFocusing && _animationPresenter && _animationPresenter.IsBodyActionActive)
+                if (!_scriptedView && !_scriptedFreeLook && !IsFocusing && _animationPresenter && _animationPresenter.IsBodyActionActive)
                 {
                     Quaternion delta = Quaternion.Inverse(_restHeadRotation) * Quaternion.Inverse(transform.rotation) * _headBone.rotation;
                     targetBend = Mathf.Clamp(Mathf.DeltaAngle(0f, delta.eulerAngles.x), -25f, 55f);

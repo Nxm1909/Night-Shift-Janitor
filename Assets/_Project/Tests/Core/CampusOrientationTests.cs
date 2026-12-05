@@ -7,6 +7,7 @@ using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Inventory;
 using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.UI;
 using NUnit.Framework;
 using UnityEditor;
@@ -55,19 +56,58 @@ public sealed class CampusOrientationTests
         Physics.SyncTransforms();
         Assert.That(Physics.RaycastAll(staged+Vector3.up*.3f,Vector3.down,1f,~0,QueryTriggerInteraction.Ignore)
             .Any(h=>!h.transform.IsChildOf(cart.transform)&&h.normal.y>.9f),Is.True,"The cart must stand on the playable floor.");
+        var props=Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+        var bin=props.Single(r=>r.name=="DECOR_Bin_Recycle_Body");var metal=props.Single(r=>r.name=="Cleaning_trolley_bin");
+        var visual=cart.GetComponentsInChildren<Renderer>().Where(r=>!r.name.Contains("Guidance")).Select(r=>r.bounds).Aggregate((a,b)=>{a.Encapsulate(b);return a;});
+        Assert.That(visual.max.z,Is.LessThan(bin.bounds.min.z));Assert.That(visual.min.z,Is.GreaterThan(metal.bounds.max.z),"Stage the cart between the bins and metal trolley shown in the reference.");
         var bridge=Object.FindFirstObjectByType<NightShiftJanitor.Save.GameplaySaveBridge>();
         var world=new GameplayWorldSaveData();object[] capture={world,null};
         Assert.That(bridge.GetType().GetMethod("CaptureWorld",Private).Invoke(bridge,capture),Is.EqualTo(true),capture[1]?.ToString());
-        foreach(var legacy in new[]{new Vector3(-32,2.5f,-190),new Vector3(-647.8f,3.9744f,-201.3f)})
+        foreach(var legacy in new[]{new Vector3(-32,2.5f,-190),new Vector3(-647.8f,3.9744f,-201.3f),new Vector3(-600.5f,4.43f,-201.3f)})
         {
-            world.cartLayoutVersion=1;world.cartPosition=legacy;object[] restore={world,null};
+            world.cartLayoutVersion=2;world.cartPosition=legacy;object[] restore={world,null};
             Assert.That(bridge.GetType().GetMethod("RestoreWorld",Private).Invoke(bridge,restore),Is.EqualTo(true),restore[1]?.ToString());
             Assert.That(Vector3.Distance(cart.transform.position,staged),Is.LessThan(.01f));
         }
-        world.cartLayoutVersion=2;world.cartPosition=staged+Vector3.forward;object[] current={world,null};
+        world.cartLayoutVersion=3;world.cartPosition=staged+Vector3.forward;object[] current={world,null};
         Assert.That(bridge.GetType().GetMethod("RestoreWorld",Private).Invoke(bridge,current),Is.EqualTo(true));
         Assert.That(Vector3.Distance(cart.transform.position,world.cartPosition),Is.LessThan(.01f),"Current saves preserve where the player left the cart.");
         yield return null;
+    }
+
+    [UnityTest] public IEnumerator CartHighlightsBeforeTheClassroomDoorUntilPushed()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var run=PlayerDataManager.Instance.Data.run;run.guardOrientationStep=4;run.guardReturnedFromWork=true;run.firstWorkCartPushed=false;
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        var shift=Object.FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>();Set(shift,"_phase",NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.IN_PROGRESS);
+        var guidance=Object.FindFirstObjectByType<DayGuidance>();guidance.RestoreStage(4);
+        var cart=Object.FindFirstObjectByType<PushableCart>();PlacePlayer(cart.transform.position+Vector3.left*2f);
+        yield return new WaitForSecondsRealtime(.3f);
+        var cartTarget=cart.GetComponent<GuidanceTarget>();var doorTarget=(GuidanceTarget)Get(guidance,"_doorTarget");
+        Assert.That(cartTarget.IsHighlighted,Is.True,$"stage={guidance.Stage}, accepted={Object.FindFirstObjectByType<MissionSystem>().IsAccepted}, complete={Object.FindFirstObjectByType<MissionSystem>().AreAllObjectivesCompleted}, active={cartTarget.isActiveAndEnabled}, should={guidance.GetType().GetMethod("ShouldHighlight",Private).Invoke(guidance,new object[]{cartTarget,cartTarget})}, smilly={((SmillyFirstEntryEncounter)Get(guidance,"classroomSmilly")).IsVisible}");Assert.That(doorTarget.IsHighlighted,Is.False);
+        cart.Interact(player.gameObject);yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(run.firstWorkCartPushed,Is.True);Assert.That(cartTarget.IsHighlighted,Is.False);Assert.That(doorTarget.IsHighlighted,Is.True);
+        cart.Release();guidance.RestoreStage(4);yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(doorTarget.IsHighlighted,Is.True,"Releasing the cart or restoring guidance must keep the completed cart step.");
+    }
+
+    [UnityTest] public IEnumerator EscortCameraKeepsStandingEyeHeightAndClampsBothSides()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var look=player.GetComponent<PlayerLook>();look.RestoreCameraPitch(60);look.SetScriptedFreeLook(true);look.SetScriptedLookHeading(Vector3.forward);
+        var animator=player.GetComponentInChildren<Animator>();animator.enabled=false;
+        var head=(Transform)Get(look,"_headBone");var originalHead=head.position;head.position-=Vector3.up*.8f;
+        foreach(float side in new[]{1f,-1f})
+        {
+            for(int i=0;i<5;i++){look.ProcessLook(new Vector2(side*10000,0));yield return null;}
+            typeof(PlayerLook).GetMethod("LateUpdate",Private).Invoke(look,null);
+            Assert.That(Mathf.DeltaAngle(0,look.PlayerCamera.eulerAngles.y),Is.EqualTo(side*90f).Within(.1f));
+            var eye=player.transform.TransformPoint((Vector3)Get(look,"_standingEyeLocalPosition"));
+            Assert.That(Vector3.Distance(look.PlayerCamera.position,eye),Is.LessThan(.01f),"Escort eye height must not drop with a lowered animation head.");
+            Assert.That(Mathf.Abs(Vector3.Dot(look.PlayerCamera.forward,Vector3.up)),Is.LessThan(.01f),"The escort starts looking straight ahead, rather than keeping the notebook's downward pitch.");
+        }
+        head.position=originalHead;animator.enabled=true;look.SetScriptedFreeLook(false);
     }
 
     [UnityTest] public IEnumerator GuardUsesTheArmOnTheTargetsSide()

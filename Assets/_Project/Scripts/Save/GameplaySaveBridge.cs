@@ -347,7 +347,7 @@ namespace NightShiftJanitor.Save
             data.snatcherPowerOutageCompletedDay = FindAnyObjectByType<SnatcherPowerOutage>()?.CompletedDay ?? 0;
             var cart = FindFirstObjectByType<PushableCart>();
             data.cartCaptured = cart != null;
-            data.cartLayoutVersion = 2;
+            data.cartLayoutVersion = 3;
             if (cart != null) { data.cartPosition = cart.transform.position; data.cartRotation = cart.transform.rotation; }
             var guidance = FindFirstObjectByType<DayGuidance>();
             data.guidanceStage = guidance != null ? guidance.Stage : 1;
@@ -507,8 +507,9 @@ namespace NightShiftJanitor.Save
             var cart = FindFirstObjectByType<PushableCart>();
             // Old saves put the cart at the campus entrance or the unused floor copy.
             // Keep the authored staging on the playable floor when importing them.
-            bool legacyCampusCart = data.cartLayoutVersion < 2 && cart != null &&
-                cart.transform.position.x < -500f && (data.cartPosition.x > -500f || data.cartPosition.x < -630f);
+            bool legacyCampusCart = data.cartLayoutVersion < 3 && cart != null &&
+                cart.transform.position.x < -500f && (data.cartPosition.x > -500f || data.cartPosition.x < -630f ||
+                    Vector3.Distance(data.cartPosition,new Vector3(-600.5f,4.43f,-201.3f))<.5f);
             if (data.cartCaptured && cart != null && !legacyCampusCart)
             {
                 cart.Release();
