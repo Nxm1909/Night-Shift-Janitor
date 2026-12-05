@@ -15,6 +15,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
         private static void ResetSingleton() => Instance = null;
         [SerializeField] private Transform playerCamera;
         [SerializeField] private Transform handPivot;
+        [SerializeField] private bool attachToCharacterHand = true;
         public ItemDataSO ActiveItemOnHand { get; private set; }
         private GameObject activeItemOnHand = null;
         private PlayerInputs _inputs;
@@ -125,7 +126,26 @@ namespace NightShiftJanitor.Gameplay.Inventory
         private void Awake()
         {
             Instance = this;
+            if (attachToCharacterHand && handPivot != null && playerCamera != null && handPivot.IsChildOf(playerCamera))
+            {
+                Transform handSocket = FindChildByName(transform, "Socket_Hand_R") ?? FindChildByName(transform, "R_Hand");
+                if (handSocket != null)
+                {
+                    handPivot.SetParent(handSocket, false);
+                    handPivot.localPosition = Vector3.zero;
+                    handPivot.localRotation = Quaternion.identity;
+                }
+            }
             EnsureSlotsInitialized();
+        }
+
+        private static Transform FindChildByName(Transform root, string targetName)
+        {
+            foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == targetName) return child;
+            }
+            return null;
         }
 
         private void EnsureSlotsInitialized()
@@ -213,17 +233,28 @@ namespace NightShiftJanitor.Gameplay.Inventory
         private bool TryAddItem(ItemDataSO itemData, int amount, out int slotIndex)
         {
             slotIndex = -1;
+            if (itemData == null || amount <= 0) return false;
             EnsureSlotsInitialized();
-            for (int i=0; i<slots.Length; i++)
+
+            int maxStack = Mathf.Max(1, itemData.MaxStack);
+
+            // 1. Try stacking into an existing slot that still has room
+            for (int i = 0; i < slots.Length; i++)
             {
-                if (slots[i].itemData == itemData)
+                if (!slots[i].IsEmpty && slots[i].itemData == itemData && slots[i].quantity + amount <= maxStack)
                 {
                     slots[i].Add(amount);
                     slotIndex = i;
                     OnSlotUpdate?.Invoke(i, slots[i]);
                     return true;
+                }
+            }
 
-                }else if (slots[i].IsEmpty == true) //Mặc định sẽ add vào trong slot trống đầu tiên
+            // 2. Otherwise place into the first empty slot (capped by maxStack)
+            if (amount > maxStack) return false;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].IsEmpty)
                 {
                     slots[i].itemData = itemData;
                     slots[i].quantity = amount;
@@ -360,7 +391,16 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Instantiate model truoc mat player
             if (slot.itemData.WorldPrefab != null)
             {
-                Vector3 spawnPos = playerCamera.position + playerCamera.forward * 1.2f + Vector3.up * 0.2f;
+                Vector3 dir = playerCamera.forward;
+                float dropDist = 1.2f;
+                int ignorePlayerMask = ~(1 << gameObject.layer | 1 << LayerMask.NameToLayer("FirstPersonBody"));
+                Vector3 spawnPos = Physics.Raycast(playerCamera.position, dir, out RaycastHit hit, dropDist, ignorePlayerMask, QueryTriggerInteraction.Ignore)
+                    ? hit.point - dir * 0.25f + Vector3.up * 0.35f
+                    : playerCamera.position + dir * dropDist + Vector3.up * 0.2f;
+
+                float minSafeY = transform.position.y - 0.2f;
+                if (spawnPos.y < minSafeY) spawnPos.y = minSafeY;
+
                 GameObject spawned = Instantiate(slot.itemData.WorldPrefab, spawnPos, playerCamera.rotation);
                 WorldItemPickup pickup = spawned.GetComponentInChildren<WorldItemPickup>(true);
                 if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));

@@ -19,4 +19,21 @@ MonoBehaviour:
   maxStack: 1
   isDropable: 1
   worldPrefab: {fileID: 2374147746569516562, guid: b878462e96ad8e24cab289c0e20f052a, type: 3}
-  heldPrefab: {fileID: 1261662073511258281, guid: 2499c977b848b7240bf1c429c2ece67a, type: 3}
+  heldPrefab: {fileID: 5455439359604152576, guid: 2499c977b848b7240bf1c429c2ece67a, type: 3}
+  legacyUseSettings:
+    kind: 0
+    prompt: "[E] S\u1EED d\u1EE5ng {itemName}"
+    holdDuration: 0.4
+    unavailableMessage: "M\xECnh c\u1EA3m th\u1EA5y ch\u01B0a n\xEAn s\u1EED d\u1EE5ng
+      {itemName} l\xFAc n\xE0y."
+    consumesOnSuccess: 1
+    useSfx: {fileID: 0}
+    sfxVolume: 1
+    sfxFadeOutSeconds: 0.25
+    loopSfxWhileUsing: 1
+    colaSpeedMultiplier: 1.25
+    colaDurationSeconds: 30
+    safeStressTarget: 24
+    sleepyDurationSeconds: 10
+    sleepyBlurCycleSeconds: 1
+    stressDefinition: {fileID: 0}

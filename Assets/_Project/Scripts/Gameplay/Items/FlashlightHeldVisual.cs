@@ -13,9 +13,10 @@ namespace NightShiftJanitor.Gameplay.Items
         [SerializeField, Min(0.1f)] private float closeDimmingDistance = 4f;
         [SerializeField, Min(0.01f)] private float wallClearance = 0.85f;
         [SerializeField, Min(0f)] private float maxRetraction = 0.42f;
-        [SerializeField, Range(0f, 1f)] private float swayAmount = 1f;
+        [SerializeField, Range(0f, 1f)] private float swayAmount = 0f;
         [SerializeField, Min(0.01f)] private float aimFollowTime = 0.11f;
         [SerializeField, Min(0f)] private float beamStepSway = 1.4f;
+        [SerializeField] private bool emitFromFlashlightForward = true;
 
         public bool IsOn { get; private set; }
         public Light BeamLight => flashlight;
@@ -28,6 +29,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private Vector3 _restPosition;
         private Quaternion _restRotation;
         private Vector3 _restLensPosition;
+        private Quaternion _restLensRotation;
         private Quaternion _followRotation;
         private bool _hasFollowRotation;
         private Quaternion _beamRotation;
@@ -42,7 +44,11 @@ namespace NightShiftJanitor.Gameplay.Items
         {
             flashlight ??= GetComponentInChildren<Light>(true);
             _fullBeamIntensity = flashlight != null ? flashlight.intensity : 0f;
-            if (flashlight != null) _restLensPosition = flashlight.transform.localPosition;
+            if (flashlight != null)
+            {
+                _restLensPosition = flashlight.transform.localPosition;
+                _restLensRotation = flashlight.transform.localRotation;
+            }
             _playerLook = GetComponentInParent<PlayerLook>();
             _restPosition = transform.localPosition;
             _restRotation = transform.localRotation;
@@ -81,32 +87,41 @@ namespace NightShiftJanitor.Gameplay.Items
 
             if (!IsOn) return;
 
-            Vector3 target = crosshairRay.GetPoint(range);
-            if (Physics.Raycast(crosshairRay, out RaycastHit aimHit, range, aimMask,
-                QueryTriggerInteraction.Ignore))
-            {
-                target = aimHit.point;
-            }
-
             Transform lens = flashlight.transform;
-            Vector3 direction = target - lens.position;
-            if (direction.sqrMagnitude <= 0.0001f) direction = crosshairRay.direction;
-
-            // Filter the emitted rotation in world space so a change in hit depth cannot snap the beam.
-            Quaternion targetRotation = Quaternion.LookRotation(direction, _aimCamera.transform.up);
-            bool firstFrame = !_hasBeamRotation;
             float deltaTime = Time.deltaTime;
-            _beamRotation = firstFrame ? targetRotation : Quaternion.Slerp(_beamRotation, targetRotation,
-                1f - Mathf.Exp(-deltaTime / aimFollowTime));
-            _hasBeamRotation = true;
-            Quaternion emittedRotation = _beamRotation;
-            if (_playerLook != null)
+            bool firstFrame = !_hasBeamRotation;
+
+            if (emitFromFlashlightForward)
             {
-                // Keep the light moving with the hand independently of aim smoothing.
-                emittedRotation *= Quaternion.Euler(_heldStep.x * beamStepSway,
-                    _heldStep.y * beamStepSway * 0.55f, 0f);
+                lens.localRotation = _restLensRotation;
+                _hasBeamRotation = true;
             }
-            lens.rotation = emittedRotation;
+            else
+            {
+                Vector3 target = crosshairRay.GetPoint(range);
+                if (Physics.Raycast(crosshairRay, out RaycastHit aimHit, range, aimMask,
+                    QueryTriggerInteraction.Ignore))
+                {
+                    target = aimHit.point;
+                }
+
+                Vector3 direction = target - lens.position;
+                if (direction.sqrMagnitude <= 0.0001f) direction = crosshairRay.direction;
+
+                // Filter the emitted rotation in world space so a change in hit depth cannot snap the beam.
+                Quaternion targetRotation = Quaternion.LookRotation(direction, _aimCamera.transform.up);
+                _beamRotation = firstFrame ? targetRotation : Quaternion.Slerp(_beamRotation, targetRotation,
+                    1f - Mathf.Exp(-deltaTime / aimFollowTime));
+                _hasBeamRotation = true;
+                Quaternion emittedRotation = _beamRotation;
+                if (_playerLook != null)
+                {
+                    // Keep the light moving with the hand independently of aim smoothing.
+                    emittedRotation *= Quaternion.Euler(_heldStep.x * beamStepSway,
+                        _heldStep.y * beamStepSway * 0.55f, 0f);
+                }
+                lens.rotation = emittedRotation;
+            }
 
             // Dim against the surface the emitted light is actually sweeping over.
             bool hasSurface = Physics.Raycast(lens.position, lens.forward, out RaycastHit beamHit,
