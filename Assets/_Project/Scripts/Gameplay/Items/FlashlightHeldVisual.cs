@@ -17,6 +17,11 @@ namespace NightShiftJanitor.Gameplay.Items
         [SerializeField, Min(0.01f)] private float aimFollowTime = 0.11f;
         [SerializeField, Min(0f)] private float beamStepSway = 1.4f;
         [SerializeField] private bool emitFromFlashlightForward = false;
+        [Tooltip("Raise/lower the holding arm with the view pitch so the flashlight itself points where the player looks.")]
+        [SerializeField] private bool aimArmWithView = true;
+        [SerializeField, Range(0f, 90f)] private float maxArmPitch = 80f;
+        [Tooltip("How far the beam may leave the flashlight's own axis while it tracks the crosshair.")]
+        [SerializeField, Range(0f, 45f)] private float maxBeamDeviation = 8f;
 
         public bool IsOn { get; private set; }
         public Light BeamLight => flashlight;
@@ -39,6 +44,9 @@ namespace NightShiftJanitor.Gameplay.Items
         private float _retraction;
         private float _retractionVelocity;
         private bool _beamSuppressed;
+        private Transform _holdingArm;
+        private float _armAimPitch;
+        private bool _hasArmAimPitch;
 
         private void Awake()
         {
@@ -50,6 +58,14 @@ namespace NightShiftJanitor.Gameplay.Items
                 _restLensRotation = flashlight.transform.localRotation;
             }
             _playerLook = GetComponentInParent<PlayerLook>();
+            Animator body = GetComponentInParent<Animator>();
+            if (body != null && body.isHuman)
+            {
+                Transform rightArm = body.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                Transform leftArm = body.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                _holdingArm = rightArm != null && transform.IsChildOf(rightArm) ? rightArm
+                    : leftArm != null && transform.IsChildOf(leftArm) ? leftArm : null;
+            }
             _restPosition = transform.localPosition;
             _restRotation = transform.localRotation;
             if (flashlight != null && flashlight.type != LightType.Spot)
@@ -81,6 +97,7 @@ namespace NightShiftJanitor.Gameplay.Items
             Ray crosshairRay = _aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f));
             if (_playerLook != null && transform.parent != null)
             {
+                AimHoldingArm();
                 UpdateHeldMotion(crosshairRay);
                 KeepLensInFrontOfWall(crosshairRay.origin);
             }
@@ -120,7 +137,9 @@ namespace NightShiftJanitor.Gameplay.Items
                     emittedRotation *= Quaternion.Euler(_heldStep.x * beamStepSway,
                         _heldStep.y * beamStepSway * 0.55f, 0f);
                 }
-                lens.rotation = emittedRotation;
+                // The beam may only fine-tune toward the crosshair; it never leaves the flashlight's own axis.
+                Quaternion lensAxis = LensRestRotation();
+                lens.rotation = Quaternion.RotateTowards(lensAxis, emittedRotation, maxBeamDeviation);
             }
 
             // Dim against the surface the emitted light is actually sweeping over.
@@ -167,6 +186,44 @@ namespace NightShiftJanitor.Gameplay.Items
             transform.localPosition = _restPosition + transform.parent.InverseTransformVector(offset);
             transform.localRotation = _restRotation * Quaternion.Euler(pitch, yaw + step * 0.75f, -yaw * 0.3f);
         }
+
+        private Quaternion LensRestRotation()
+        {
+            Transform lens = flashlight.transform;
+            return lens.parent != null ? lens.parent.rotation * _restLensRotation : _restLensRotation;
+        }
+
+        /// <summary>
+        /// The hold animation keeps the arm level, so pitch the holding arm (after the Animator) until the
+        /// flashlight's axis matches the smoothed view pitch. Yaw already follows through the body.
+        /// </summary>
+        private void AimHoldingArm()
+        {
+            if (!aimArmWithView || _holdingArm == null) return;
+
+            Transform body = _playerLook.transform;
+            float viewPitch = PitchOf(_aimCamera.transform.forward, body.up);
+            _armAimPitch = _hasArmAimPitch
+                ? Mathf.LerpAngle(_armAimPitch, viewPitch, 1f - Mathf.Exp(-Time.deltaTime / aimFollowTime))
+                : viewPitch;
+            _hasArmAimPitch = true;
+
+            float applied = 0f;
+            for (int i = 0; i < 2; i++)   // second pass removes the error from an off-plane hold pose
+            {
+                // Measure the un-swayed hold pose so the arm does not cancel the item's own sway.
+                Quaternion axis = flashlight.transform.parent == transform
+                    ? transform.parent.rotation * _restRotation * _restLensRotation : LensRestRotation();
+                float correction = Mathf.DeltaAngle(PitchOf(axis * Vector3.forward, body.up), _armAimPitch);
+                correction = Mathf.Clamp(applied + correction, -maxArmPitch, maxArmPitch) - applied;
+                _holdingArm.rotation = Quaternion.AngleAxis(correction, body.right) * _holdingArm.rotation;
+                applied += correction;
+            }
+        }
+
+        // Positive is downward, matching the camera's local X rotation.
+        private static float PitchOf(Vector3 direction, Vector3 up) =>
+            -Mathf.Asin(Mathf.Clamp(Vector3.Dot(direction.normalized, up), -1f, 1f)) * Mathf.Rad2Deg;
 
         private void KeepLensInFrontOfWall(Vector3 viewOrigin)
         {
