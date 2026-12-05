@@ -7,6 +7,9 @@ public class RunSaveData
     public int campusArrivalDay;
     public int guardOrientationStep;
     public bool guardFlashlightGiven;
+    public int guardElevatorTutorialVersion;
+    public bool guardAccompaniedToWork;
+    public bool guardReturnedFromWork;
     public bool firstWorkFloorLookSeen;
     public bool smillyClassroomVisited;
     public bool smillyClassroomIntroductionSeen;

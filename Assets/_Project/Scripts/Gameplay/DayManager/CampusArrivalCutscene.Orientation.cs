@@ -41,7 +41,6 @@ namespace NightShiftJanitor.Gameplay
         public int OrientationStep => Run?.guardOrientationStep ?? 0;
         public Vector3[] ElevatorPath => elevatorPath;
         public Vector3[] EvictionPath => evictionPath;
-        private bool EscortingCart => Stage=="ElevatorEscort" && cart && cart.IsPushedBy(player.transform);
 
         private void InitializeOrientation()
         {
@@ -54,6 +53,7 @@ namespace NightShiftJanitor.Gameplay
                 if(groundElevators!=null)foreach(var lift in groundElevators)if(lift)lift.Travelled+=LeftCampus;
                 subscribed=true;
             }
+            MigrateElevatorTutorial();
             if(Run?.currentDay>1)UpdateLaterDayGuard();
         }
         private void UnsubscribeOrientation()
@@ -66,11 +66,15 @@ namespace NightShiftJanitor.Gameplay
         private void RestoreOrientation()
         {
             if(IsPlaying)return;
-            if(OrientationStep>=4){guard.gameObject.SetActive(false);Stage="Complete";return;}
+            if(OrientationStep>=4)
+            {
+                if(Run.guardReturnedFromWork){guard.gameObject.SetActive(false);Stage="Complete";workFloorLookPending=!Run.firstWorkFloorLookSeen;return;}
+                RestoreGuardOnWorkFloor();return;
+            }
             guard.gameObject.SetActive(true);
             if(OrientationStep<=2){PlaceGuard(notebookStandPoint,Quaternion.identity,true);FacePlayer();}
-            else if(elevatorPath!=null&&elevatorPath.Length>0)PlaceGuard(elevatorPath[elevatorPath.Length-1],Quaternion.identity,true);
-            Stage=OrientationStep==1?"AwaitNotebook":OrientationStep==2?"AwaitCart":"AwaitElevator";
+            else RestoreGuardInLobbyCabin();
+            Stage=OrientationStep==1?"AwaitNotebook":OrientationStep==2?"ReadyToEscort":"AwaitElevator";
         }
         private void Update()
         {
@@ -78,11 +82,11 @@ namespace NightShiftJanitor.Gameplay
             if(Run?.currentDay>1)UpdateLaterDayGuard();
             if(workFloorLookPending&&!IsPlaying&&CanLookAroundWorkFloor())
             {workFloorLookPending=false;PlayWorkFloorThought();return;}
-            if(IsPlaying||Run?.currentDay!=1||OrientationStep!=2||!cart||!cart.IsPushedBy(player.transform)||Time.time<nextEscortAttempt)return;
+            if(IsPlaying||Run?.currentDay!=1)return;
             var game=FindFirstObjectByType<DayBootstrapper>();
-            if(game&&!game.IsGameplayActive)return;
-            nextEscortAttempt=Time.time+5;
-            StartOrientationSequence(EscortToElevator());
+            if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
+            if(OrientationStep==2&&Time.time>=nextEscortAttempt)
+            {nextEscortAttempt=Time.time+5;StartOrientationSequence(EscortToElevator());}
         }
         private void StartOrientationSequence(IEnumerator routine)
         {
@@ -93,6 +97,8 @@ namespace NightShiftJanitor.Gameplay
         {Stage=stage;Release();sequence=null;}
         private IEnumerator GuardSays(params (string Vietnamese,string English)[] lines)
         {
+            StopArrivalMotion();
+            if(!keepGuardInFrame)yield return FocusGuard(.35f);
             dialogue=PlayerDialogueUI.ShowConversation(GuardName,lines.Select(line=>(GameLocalization.Pair(line.Vietnamese,line.English),false)).ToArray());
             while(dialogue&&dialogue.IsPlaying)yield return null;
         }
@@ -186,48 +192,34 @@ namespace NightShiftJanitor.Gameplay
                 yield return GuardSays(("Cậu đọc cuốn sổ và nhận ca trước nhé. Xong thì quay lại đây.","Read the logbook and sign in first, then come back to me."));
                 FinishInteractiveStage("AwaitNotebook");yield break;
             }
-            yield return Focus(guard.FacePosition,.45f);
-            yield return GuardSays(("Xong rồi à? Giờ cậu thấy cái xe đẩy đằng kia không? Đẩy nó rồi đi theo tôi.","All set? See that cart over there? Grab it and follow me."));
-            if(cart){cart.PrioritizePushing=true;yield return Focus(cart.BodyCenter,.6f);}
-            Run.guardOrientationStep=2;FinishInteractiveStage("AwaitCart");
+            yield return FocusGuard(.45f);
+            yield return GuardSays(("Đọc xong rồi à, giờ theo tôi, tôi dẫn đến chỗ thang máy.","Finished reading? Follow me. I'll show you to the elevator."));
+            Run.guardOrientationStep=2;
+            yield return EscortToElevator();
         }
         private IEnumerator EscortToElevator()
         {
             Stage="ElevatorEscort";
             player.SetScriptedControlPermissions(this,allowLook:true);look.SetScriptedFreeLook(true);
             if(elevatorPath==null||elevatorPath.Length<2){Debug.LogError("Guard elevator route is missing.",this);Abort();yield break;}
-            cart.FollowPlayerBodyHeading=true;
             originalPlayerStep=capsule.stepOffset;originalGuardStep=guardCapsule.stepOffset;changedStepOffsets=true;
             capsule.stepOffset=Mathf.Max(capsule.stepOffset,.4f);guardCapsule.stepOffset=Mathf.Max(guardCapsule.stepOffset,.4f);
             escortTrail.Clear();escortTrailCursor=1;
-            for(int i=0;i<elevatorPath.Length;i++)
-            {
-                yield return EscortTo(elevatorPath[i],i>0);if(!IsPlaying)yield break;
-                if(!cart.IsPushedBy(player.transform)){FinishInteractiveStage("AwaitCart");yield break;}
-            }
-            Stage="ElevatorBriefing";look.SetScriptedFreeLook(false);player.SetScriptedControlPermissions(this,allowLook:false);guard.SetWalking(0);cart.Release();cart.FollowPlayerBodyHeading=false;
-            // Walk around the parked cart before the handover; never move through it.
-            Vector3 front=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up).normalized;
-            Vector3 side=Vector3.Cross(Vector3.up,front);
-            var floor=player.transform.position;floor.y=guard.transform.position.y;
-            foreach(var point in new[]{guard.transform.position+side*2.4f,floor+side*2.4f+front*.8f,floor+side*1.3f+front*.8f})
-            {yield return EscortTo(point,false);if(!IsPlaying)yield break;}
-            guard.SetWalking(0);
-            FacePlayer();
-            yield return ElevatorBriefing();
+            foreach(var point in elevatorPath){yield return EscortTo(point,true);if(!IsPlaying)yield break;}
+            look.SetScriptedFreeLook(false);player.SetScriptedControlPermissions(this,allowLook:false);
+            StopArrivalMotion();FacePlayer();yield return ElevatorBriefing();
         }
         private IEnumerator ElevatorBriefing()
         {
             Stage="ElevatorBriefing";
-            yield return Focus(guard.FacePosition,.65f);
-            yield return GuardSays(("Giờ cậu lên tầng dọn dẹp xong thì nhớ kiểm tra và tắt hết đèn đi.","Once you've cleaned the floor, check every room and turn all the lights off."),
-                ("Xong việc thì đẩy xe về lại chỗ cuốn sổ để trả ca là xong.","When you're done, bring the cart back to the logbook and sign out."),
-                ("À, suýt thì quên mất. Đây, đèn pin này.","Oh, nearly forgot. Here's a flashlight."));
+            yield return FocusGuard(.65f);
+            yield return GuardSays(("Xe và dụng cụ đã để sẵn trên tầng 10. Dọn xong nhớ kiểm tra và tắt hết đèn nhé.","The cart and tools are already on floor ten. When you're done, check every room and turn the lights off."),
+                ("Đây, cầm lấy đèn pin. Tôi lên cùng cậu.","Here, take this flashlight. I'll come up with you."));
             Run.guardOrientationStep=3;yield return GiveFlashlight();
-            Completed=true;
-            FinishInteractiveStage("AwaitElevator");
+            if(!Run.guardFlashlightGiven){FinishInteractiveStage("AwaitElevator");yield break;}
+            yield return BoardLobbyElevator();
         }
-        private IEnumerator FinishHandoff(){yield return GiveFlashlight();FinishInteractiveStage("AwaitElevator");}
+        private IEnumerator FinishHandoff(){yield return GiveFlashlight();if(Run.guardFlashlightGiven)yield return BoardLobbyElevator();else FinishInteractiveStage("AwaitElevator");}
         private IEnumerator GiveFlashlight()
         {
             var inventory=player.GetComponent<InventorySystem>();
@@ -262,7 +254,7 @@ namespace NightShiftJanitor.Gameplay
             if(handoffVisual)Destroy(handoffVisual);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             Run.guardFlashlightGiven=true;
             if(looseFlashlight){PersistentWorldObject.MarkRemoved(looseFlashlight.PersistenceRoot);looseFlashlight.PersistenceRoot.SetActive(false);}
-            yield return Focus(guard.FacePosition,.35f);
+            yield return FocusGuard(.35f);
         }
         private void FacePlayer()
         {var direction=Vector3.ProjectOnPlane(player.transform.position-guard.transform.position,Vector3.up);if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.LookRotation(direction);}
@@ -280,11 +272,11 @@ namespace NightShiftJanitor.Gameplay
             guard.transform.rotation=player.transform.rotation;guard.SetWalking(walkSpeed);
             guard.SetGesture(GuardPresentation.Gesture.ShoulderTap,player.transform.position-player.transform.forward*.2f+Vector3.up*1.4f);
         }
-        private Vector3 FollowEscortTrail()
+        private Vector3 FollowEscortTrail(float followDistance=1.65f)
         {
             if(escortTrail.Count==0){escortTrail.Add(player.transform.position);escortTrail.Add(guard.transform.position);}
             if(Vector3.Distance(escortTrail[escortTrail.Count-1],guard.transform.position)>.15f)escortTrail.Add(guard.transform.position);
-            float remaining=5.4f;int i=escortTrail.Count-1;Vector3 target=escortTrail[0];
+            float remaining=followDistance;int i=escortTrail.Count-1;Vector3 target=escortTrail[0];
             for(;i>0;i--)
             {
                 float length=Vector3.Distance(escortTrail[i],escortTrail[i-1]);
@@ -302,46 +294,46 @@ namespace NightShiftJanitor.Gameplay
                 if(Time.time>=nextCartReminder){nextCartReminder=Time.time+4;PlayerDialogueUI.ShowConversation(GuardName,(GameLocalization.Pair("Cậu nói chuyện với tôi và lấy đủ đồ trước đã nhé.","Talk to me and get your equipment first."),false));}
                 return false;
             }
-            if(cart&&cart.HasAllTools&&lift.IsInsideCabin(cart.BodyCenter))return true;
-            if(Time.time>=nextCartReminder)
+            if(OrientationStep==3)
             {
-                nextCartReminder=Time.time+5;
-                PlayerDialogueUI.ShowConversation(GuardName,(GameLocalization.Pair("Cậu không đem xe dụng cụ theo thì dọn kiểu gì?","How are you going to clean without your equipment cart?"),false),
-                    (GameLocalization.Pair("Đẩy nó vào thang máy đi.","Bring it into the elevator."),false));
+                if(IsPlaying||!lift.IsInsideCabin(guardCapsule.bounds.center))return false;
+                ReleaseBoardingDoor();
             }
-            return false;
+            return true;
         }
         private void LeftCampus()
         {
             guardPostedDay=0;
             if(groundElevators!=null)arrivedWorkElevator=groundElevators.Select(l=>l?l.DestinationElevator:null).FirstOrDefault(l=>l&&l.IsInsideCabin(capsule.bounds.center));
-            if(Run!=null&&Run.currentDay==1&&OrientationStep>=3)Run.guardOrientationStep=4;
-            if(guard)guard.gameObject.SetActive(false);
-            if(cart){cart.PrioritizePushing=false;cart.FollowPlayerBodyHeading=false;}
+            if(Run!=null&&Run.currentDay==1&&OrientationStep>=3&&arrivedWorkElevator)
+            {
+                Run.guardOrientationStep=4;Run.guardAccompaniedToWork=true;
+                OrientPlayerToExit(arrivedWorkElevator);
+                Completed=false;Stage="RideToWork";
+                if(sequence!=null)StopCoroutine(sequence);
+                sequence=StartCoroutine(WaitForExitAndReturn());
+            }
+            else if(guard)guard.gameObject.SetActive(false);
         }
         private void WorkFloorExited()
         {
-            if(Run?.currentDay!=1||Run.firstWorkFloorLookSeen||OrientationStep<4||IsPlaying)return;
-            workFloorLookPending=true;
+            if(Run?.currentDay==1&&!Run.firstWorkFloorLookSeen&&Run.guardReturnedFromWork)workFloorLookPending=true;
         }
         private bool CanLookAroundWorkFloor()
         {
-            if(Run?.currentDay!=1||Run.firstWorkFloorLookSeen||OrientationStep<4||!capsule||!capsule.enabled||Time.timeScale<=0)return false;
+            if(Run?.currentDay!=1||Run.firstWorkFloorLookSeen||!Run.guardReturnedFromWork||!capsule||!capsule.enabled||Time.timeScale<=0)return false;
             if(!arrivedWorkElevator&&groundElevators!=null)
                 arrivedWorkElevator=groundElevators.Select(l=>l?l.DestinationElevator:null).Where(l=>l).OrderBy(l=>Vector3.Distance(l.transform.position,player.transform.position)).FirstOrDefault();
-            if(!arrivedWorkElevator)return false;
-            var door=arrivedWorkElevator.DoorController;
-            if(door&&door.IsRideReserved)return false;
+            if(!arrivedWorkElevator||Vector3.ProjectOnPlane(player.transform.position-arrivedWorkElevator.transform.position,Vector3.up).magnitude>120f)return false;
+            if(arrivedWorkElevator.IsInsideCabin(capsule.bounds.center)||arrivedWorkElevator.DoorController?.IsRideReserved==true)return false;
             if(player.HasScriptedControls||PlayerDialogueUI.Current?.IsPlaying==true)return false;
             var game=FindFirstObjectByType<DayBootstrapper>();
-            if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return false;
-            var cabin=arrivedWorkElevator.GetComponent<Collider>().bounds;
-            float distance=Vector3.ProjectOnPlane(capsule.bounds.center-cabin.ClosestPoint(capsule.bounds.center),Vector3.up).magnitude;
-            return distance>=hallwayThoughtDistance&&Vector3.ProjectOnPlane(movement.CurrentVelocity,Vector3.up).sqrMagnitude>.04f;
+            return !game||(game.IsGameplayActive&&!game.IsGameplayPaused);
         }
         private void PlayWorkFloorThought()
         {
             Run.firstWorkFloorLookSeen=true;
+            if(arrivedWorkElevator)look.FocusOn(HallwayLookPoint,.55f,interruptible:true);
             PlayerDialogueUI.ShowThought(GameLocalization.Pair("Khu này có hơi ảm đạm thì phải.","This place feels a bit gloomy."),
                 GameLocalization.Pair("Thôi cứ làm cho nhanh rồi về.","Let's get the work done and head home."));
         }

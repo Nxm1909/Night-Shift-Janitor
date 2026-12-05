@@ -16,27 +16,31 @@ namespace NightShiftJanitor.Gameplay
         private GameObject _skipHintRoot;
         private TMP_Text _skipHint;
         private Image _skipFill;
+        private string _skipHintStage;
 
-        public bool CanSkipWalk => IsPlaying && Run?.currentDay == 1 && cart &&
-            elevatorPath != null && elevatorPath.Length >= 2 &&
-            Stage == "ElevatorEscort" && cart.IsPushedBy(player.transform);
-        public bool ConsumesSkipEscape => CanSkipWalk && Time.timeScale > 0f || _consumeEscapeUntilReleased;
+        public bool CanSkipWalk => IsPlaying && Run?.currentDay == 1 &&
+            elevatorPath != null && elevatorPath.Length >= 2 && Stage == "ElevatorEscort";
+        public bool CanSkipArrival => IsPlaying && (Stage == "EnterGate" || Stage == "LookAround" || Stage == "Escort" || Stage == "Notebook");
+        public bool CanSkip => CanSkipWalk || CanSkipArrival;
+        public bool ConsumesSkipEscape => CanSkip && Time.timeScale > 0f || _consumeEscapeUntilReleased;
         public float SkipHoldProgress => Mathf.Clamp01(_skipHeldSeconds / Mathf.Max(.1f, skipHoldSeconds));
 
         private void LockArrivalControls()
         {
             player.LockScriptedControls(this, true);
+            StopArrivalMotion();
             look.SetScriptedFreeLook(false);
         }
 
         private void UpdateSkipInput()
         {
             bool held = Keyboard.current != null && Keyboard.current.escapeKey.isPressed;
+            if (_skipHintStage != Stage) { _skipHintStage = Stage; _skipHeldSeconds = 0f; HideSkipHint(); }
             TickSkipHold(held, Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f);
-            if (!CanSkipWalk || Time.timeScale <= 0f) { HideSkipHint(); return; }
+            if (!CanSkip || Time.timeScale <= 0f || !held) { HideSkipHint(); return; }
             EnsureSkipHint();
             _skipHintRoot.SetActive(true);
-            _skipHint.text = string.Format(GameLocalization.Pair("Giữ Esc để bỏ qua ({0:0.#} giây)", "Hold Esc to skip ({0:0.#}s)"), Mathf.Max(.1f, skipHoldSeconds));
+            _skipHint.text = GameLocalization.Pair("Giữ Esc để bỏ qua", "Hold Esc to skip");
             _skipFill.rectTransform.anchorMax = new Vector2(SkipHoldProgress, 0f);
         }
 
@@ -48,14 +52,54 @@ namespace NightShiftJanitor.Gameplay
                 _consumeEscapeUntilReleased = false;
                 return;
             }
-            if (!CanSkipWalk || unscaledSeconds <= 0f)
+            if (!CanSkip || unscaledSeconds <= 0f)
             {
                 _skipHeldSeconds = 0f;
                 return;
             }
             _consumeEscapeUntilReleased = true;
             _skipHeldSeconds += Mathf.Max(0f, unscaledSeconds);
-            if (_skipHeldSeconds >= Mathf.Max(.1f, skipHoldSeconds)) SkipWalkToElevator();
+            if (_skipHeldSeconds >= Mathf.Max(.1f, skipHoldSeconds))
+            {
+                if (CanSkipWalk) SkipWalkToElevator();
+                else SkipArrivalStage();
+            }
+        }
+
+        public bool SkipArrivalStage()
+        {
+            if (!CanSkipArrival) return false;
+            bool entering = Stage == "EnterGate" || Stage == "LookAround";
+            StopCoroutine(sequence); sequence = null;
+            dialogue?.Clear(); look.CancelFocus();
+            _skipHeldSeconds = 0f; _consumeEscapeUntilReleased = true; HideSkipHint();
+            if (entering)
+            {
+                PlacePlayerAtFloor(entrancePath[entrancePath.Length - 1]);
+                look.RestoreCameraPitch(0f);
+                sequence = StartCoroutine(ContinueAfterGate());
+            }
+            else
+            {
+                guard.gameObject.SetActive(true);
+                PlaceGuard(notebookStandPoint, Quaternion.identity, true);
+                Vector3 away = Vector3.ProjectOnPlane(notebookStandPoint - notebook.transform.position, Vector3.up).normalized;
+                if (away.sqrMagnitude < .01f) away = Vector3.back;
+                PlacePlayerAtFloor(notebook.transform.position + away * 1.8f);
+                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(notebook.transform.position - player.transform.position, Vector3.up));
+                FacePlayer(); look.RestoreCameraPitch(0f);
+                if (Run != null) { Run.campusArrivalSeen = true; Run.campusArrivalDay = Run.currentDay; Run.guardOrientationStep = 1; }
+                Completed = true; Stage = "AwaitNotebook"; Release();
+            }
+            return true;
+        }
+
+        private void PlacePlayerAtFloor(Vector3 floor)
+        {
+            bool wasEnabled = capsule.enabled; capsule.enabled = false;
+            player.transform.position = floor - Vector3.up * (capsule.center.y - capsule.height * .5f) + Vector3.up * .04f;
+            capsule.enabled = wasEnabled; movement.RestoreVelocity(Vector3.zero);
+            Physics.SyncTransforms(); LightingModeController.NotifyTeleported(player.transform);
         }
 
         public bool SkipWalkToElevator()
@@ -66,11 +110,7 @@ namespace NightShiftJanitor.Gameplay
             StopCoroutine(sequence);
             sequence = null;
             dialogue?.Clear();
-            cart.Release();
             Release();
-            // The skipped route normally includes signing in and collecting the equipment
-            // cart. Preserve that progress so the elevator tutorial can still be completed.
-            FindFirstObjectByType<MissionSystem>()?.AcceptMission();
             if (Run != null)
             {
                 Run.campusArrivalSeen = true;
@@ -90,24 +130,6 @@ namespace NightShiftJanitor.Gameplay
             capsule.enabled = capsuleEnabled;
             player.transform.rotation = Quaternion.LookRotation(direction);
             look.RestoreCameraPitch(0f);
-            float bottom = float.PositiveInfinity;
-            foreach (var collider in cart.GetComponentsInChildren<Collider>())
-                if (collider.enabled && !collider.isTrigger) bottom = Mathf.Min(bottom, collider.bounds.min.y);
-            float centerHeight = float.IsPositiveInfinity(bottom) ? .75f : cart.BodyCenter.y - bottom;
-            var cartBody = cart.GetComponent<Rigidbody>();
-            cart.transform.rotation = cart.FacingRotation(direction);
-            if (cartBody != null) cartBody.rotation = cart.transform.rotation;
-            Vector3 targetCenter = end - direction * 1.8f + Vector3.up * (centerHeight + .04f);
-            cart.transform.position += targetCenter - cart.BodyCenter;
-            if (cartBody != null)
-            {
-                cartBody.position = cart.transform.position;
-                if (!cartBody.isKinematic)
-                {
-                    cartBody.linearVelocity = Vector3.zero;
-                    cartBody.angularVelocity = Vector3.zero;
-                }
-            }
             movement.RestoreVelocity(Vector3.zero);
             Physics.SyncTransforms();
             LightingModeController.NotifyTeleported(player.transform);

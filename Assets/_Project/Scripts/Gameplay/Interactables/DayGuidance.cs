@@ -163,17 +163,13 @@ public sealed class DayGuidance : MonoBehaviour
         if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&elevator!=null&&PlayerInputs.Instance!=null&&
             PlayerInputs.Instance.TryGetComponent<CharacterController>(out var tutorialBody)&&elevator.IsInsideCabin(tutorialBody.bounds.center))
             return elevator.DoorController?.IsRideReserved==true?null:_rideTarget;
-        if (_stage == CartStage)
-        {
-            if (flashlight != null && flashlight.isActiveAndEnabled) return _flashlightTarget;
-            if (cart == null || !cart.IsPushing) return null;
-            _stage = ElevatorStage;
-        }
+        if (_stage == CartStage) _stage = ElevatorStage;
 
         if (_stage == ElevatorStage || _stage == RideButtonStage)
         {
-            bool cartInside = elevator != null && cart != null && elevator.IsInsideCabin(cart.BodyCenter);
-            _stage = cartInside ? RideButtonStage : ElevatorStage;
+            bool playerInside = elevator != null && PlayerInputs.Instance != null &&
+                PlayerInputs.Instance.TryGetComponent<CharacterController>(out var rider) && elevator.IsInsideCabin(rider.bounds.center);
+            _stage = playerInside ? RideButtonStage : ElevatorStage;
             var cabinDoor = elevator != null ? elevator.DoorController : null;
             if (cabinDoor != null && cabinDoor.IsRideReserved) return null;
 
@@ -186,7 +182,7 @@ public sealed class DayGuidance : MonoBehaviour
                 return nearButton ? (cabinDoor.IsAnimating ? null : _callTarget) : _cabinTarget;
             }
 
-            return cartInside ? _rideTarget : _cabinTarget;
+            return playerInside ? _rideTarget : _cabinTarget;
         }
 
         bool blackout = classroomDoors != null && classroomDoors.HasBlackoutThisShift;

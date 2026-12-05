@@ -44,6 +44,7 @@ namespace NightShiftJanitor.Gameplay.Items
         private float _retraction;
         private float _retractionVelocity;
         private bool _beamSuppressed;
+        private Quaternion _beamInHeldSpace;
         private Transform _holdingArm;
         private float _armAimPitch;
         private bool _hasArmAimPitch;
@@ -56,6 +57,8 @@ namespace NightShiftJanitor.Gameplay.Items
             {
                 _restLensPosition = flashlight.transform.localPosition;
                 _restLensRotation = flashlight.transform.localRotation;
+                _beamInHeldSpace = Quaternion.LookRotation(transform.InverseTransformDirection(flashlight.transform.forward),
+                    transform.InverseTransformDirection(flashlight.transform.up));
             }
             _playerLook = GetComponentInParent<PlayerLook>();
             Animator body = GetComponentInParent<Animator>();
@@ -184,7 +187,8 @@ namespace NightShiftJanitor.Gameplay.Items
                 + view.up * (pitch * -0.0015f + step * 0.008f)
                 - viewRay.direction * _retraction;
             transform.localPosition = _restPosition + transform.parent.InverseTransformVector(offset);
-            transform.localRotation = _restRotation * Quaternion.Euler(pitch, yaw + step * 0.75f, -yaw * 0.3f);
+            transform.rotation = Quaternion.LookRotation(viewRay.direction, view.up) *
+                Quaternion.Euler(pitch, yaw + step * 0.75f, -yaw * 0.3f) * Quaternion.Inverse(_beamInHeldSpace);
         }
 
         private Quaternion LensRestRotation()

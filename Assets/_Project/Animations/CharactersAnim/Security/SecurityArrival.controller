@@ -21,7 +21,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 4021286452610797997, guid: 3a73dcf587d6b5447a8d02b995f3350f, type: 3}
+  m_Motion: {fileID: 7400000, guid: 63cc50b682817f44fa20fc9f6be81973, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -58,7 +58,7 @@ AnimatorController:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Guard
+  m_Name: SecurityArrival
   serializedVersion: 5
   m_AnimatorParameters:
   - m_Name: Speed
@@ -132,7 +132,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: cd286180968044448898ebae48b9fe20, type: 2}
+  m_Motion: {fileID: 7400000, guid: 7d04c4b8945dddd408e431be3e9f6c5f, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -267,7 +267,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 7400000, guid: b41a7aa09b193984f8e79a964dac1de4, type: 2}
+  m_Motion: {fileID: 7400000, guid: cd6dc01a5499dd24a84243bf0bb2699f, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
@@ -319,7 +319,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -5149231797112555232, guid: 3a73dcf587d6b5447a8d02b995f3350f, type: 3}
+  m_Motion: {fileID: 7400000, guid: 8337535a5b4cd0f44895d84bb25ad0c5, type: 2}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
