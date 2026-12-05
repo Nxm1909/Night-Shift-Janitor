@@ -13,10 +13,10 @@ namespace NightShiftJanitor.Gameplay.Items
         [SerializeField, Min(0.1f)] private float closeDimmingDistance = 4f;
         [SerializeField, Min(0.01f)] private float wallClearance = 0.85f;
         [SerializeField, Min(0f)] private float maxRetraction = 0.42f;
-        [SerializeField, Range(0f, 1f)] private float swayAmount = 0f;
+        [SerializeField, Range(0f, 1f)] private float swayAmount = 1f;
         [SerializeField, Min(0.01f)] private float aimFollowTime = 0.11f;
         [SerializeField, Min(0f)] private float beamStepSway = 1.4f;
-        [SerializeField] private bool emitFromFlashlightForward = true;
+        [SerializeField] private bool emitFromFlashlightForward = false;
 
         public bool IsOn { get; private set; }
         public Light BeamLight => flashlight;
