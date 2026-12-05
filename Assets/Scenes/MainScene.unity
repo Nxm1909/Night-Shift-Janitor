@@ -2388,7 +2388,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NightShiftJanitor.Core.PlayerLook
   playerCamera: {fileID: 330585546}
-  firstPersonBody: {fileID: 647125205}
+  firstPersonBody: {fileID: 1198323866}
   mouseSensitivityX: 0.1
   mouseSensitivityY: 0.1
   lookSmoothTime: 0.035
@@ -40752,7 +40752,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &647125205
 Transform:
   m_ObjectHideFlags: 0
