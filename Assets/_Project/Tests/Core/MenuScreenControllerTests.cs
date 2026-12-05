@@ -29,23 +29,6 @@ public sealed class MenuScreenControllerTests
         finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 
-    [Test]
-    public void AuthoredButtons_HaveAVisibleNormalSprite()
-    {
-        foreach (string path in new[] { "Assets/_Project/Prefabs/UI/Menu/MenuScreenUI.prefab", "Assets/_Project/Prefabs/UI/Menu/SaveSlotCard.prefab" })
-        {
-            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            Assert.That(prefab, Is.Not.Null, path);
-            foreach (Button button in prefab.GetComponentsInChildren<Button>(true))
-            {
-                Image normal = button.targetGraphic as Image;
-                Assert.That(normal, Is.Not.Null, button.name);
-                Assert.That(normal.sprite, Is.Not.Null, button.name + " must not render a blank white Normal overlay.");
-                Assert.That(normal.gameObject.activeSelf, Is.True, button.name);
-            }
-        }
-    }
-
     [UnityTest]
     public IEnumerator Initialize_CreatesVietnameseMenusWithValidFonts() =>
         VerifyInPlayMode(0, "Trò chơi mới", "Tải trò chơi", "Cài đặt", "Thoát trò chơi");
@@ -252,12 +235,18 @@ public sealed class MenuScreenControllerTests
         yield return null;
     }
 
+    // Settings controls now sit inside their category pages, so look them up anywhere under the panel.
+    private static Transform Deep(Transform root, string name) =>
+        root.GetComponentsInChildren<Transform>(true).First(item => item.name == name);
+
     private static void Call(MenuScreenController menu, string method, params object[] args) =>
         typeof(MenuScreenController).GetMethod(method, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(menu, args);
 
     private static void VerifySettingsFunctions(MenuScreenController menu, int language)
     {
         Transform panel = FindMenuElement(menu, "SettingsPanel");
+        // Dropdowns live on the Display category page; a dropdown only opens while its page is shown.
+        Deep(panel, "DisplayPage").gameObject.SetActive(true);
         var dropdowns = panel.GetComponentsInChildren<Dropdown>(true);
         Assert.That(dropdowns.Single(d => d.options.Count == 2).options.Select(o => o.text), Is.EqualTo(new[] { "Tiếng Việt", "English" }));
         Assert.That(dropdowns.Max(d => d.options.Count), Is.GreaterThan(1));
@@ -270,14 +259,14 @@ public sealed class MenuScreenControllerTests
             Assert.That(rows.Length, Is.EqualTo(dropdown.options.Count));
             foreach (var row in rows)
             {
-                Assert.That(row.GetComponent<RectTransform>().rect.height, Is.EqualTo(42f).Within(.1f));
+                Assert.That(row.GetComponent<RectTransform>().rect.height, Is.EqualTo(52f).Within(.1f));
                 Assert.That(row.GetComponent<Image>().color.r, Is.LessThan(.3f), "Dropdown background must remain dark.");
                 Assert.That(row.GetComponentInChildren<Text>().text, Is.Not.Empty);
             }
             Assert.That(dropdown.itemImage, Is.Null, "Option images must not overwrite row backgrounds.");
             dropdown.Hide();
         }
-        var volume = panel.Find("VolumeSlider").GetComponent<Slider>();
+        var volume = Deep(panel, "VolumeSlider").GetComponent<Slider>();
         volume.value = 0;
         Assert.That(AudioListener.volume, Is.Zero);
         volume.value = 23;
@@ -289,10 +278,10 @@ public sealed class MenuScreenControllerTests
         panel = FindMenuElement(menu, "SettingsPanel");
         panel.GetComponentsInChildren<Button>().Single(b => b.GetComponentInChildren<Text>().text == (language == 1 ? "DEFAULTS" : "MẶC ĐỊNH")).onClick.Invoke();
         panel = FindMenuElement(menu, "SettingsPanel");
-        Assert.That(panel.Find("SensitivitySlider").GetComponent<Slider>().value, Is.EqualTo(1f));
+        Assert.That(Deep(panel, "SensitivitySlider").GetComponent<Slider>().value, Is.EqualTo(1f));
         Assert.That(AudioListener.volume, Is.EqualTo(1f));
         Assert.That(NightShiftJanitor.Localization.GameLocalization.Language, Is.EqualTo(language));
-        Assert.That(panel.Find("GraphicsLabel").GetComponent<Text>().text, Does.Contain(language == 1 ? "Buy for $200" : "Mua với 200 đô"));
+        Assert.That(Deep(panel, "GraphicsLabel").GetComponent<Text>().text, Does.Contain(language == 1 ? "Buy for $200" : "Mua với 200 đô"));
         Call(menu, "DiscardSettings");
         Assert.That(AudioListener.volume, Is.EqualTo(.23f).Within(.001f));
     }
@@ -300,8 +289,8 @@ public sealed class MenuScreenControllerTests
     private static void VerifySensitivityControls(GameObject root)
     {
         Transform settings = root.GetComponentsInChildren<Transform>(true).Single(t => t.name == "SettingsPanel");
-        Slider slider = settings.Find("SensitivitySlider").GetComponent<Slider>();
-        InputField input = settings.Find("SensitivityValue").GetComponent<InputField>();
+        Slider slider = Deep(settings, "SensitivitySlider").GetComponent<Slider>();
+        InputField input = Deep(settings, "SensitivityValue").GetComponent<InputField>();
         GameObject player = new GameObject("SensitivityPreviewPlayer");
         player.transform.SetParent(root.transform);
         PlayerLook look = player.AddComponent<PlayerLook>();

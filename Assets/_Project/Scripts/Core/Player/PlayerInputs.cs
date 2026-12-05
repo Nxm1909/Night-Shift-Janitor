@@ -23,6 +23,8 @@ namespace NightShiftJanitor.Core
 
         public event Action<int> OnSlotSelected;
         public event Action OnDropItemPressed;
+        /// <summary>[P]: draw the wall hand sigil (Player action map only).</summary>
+        public event Action OnHandSigilPressed;
         public event Action OnCancelPressed;
         public static bool MenuEntryRequested { get; set; }
         private bool _uiModeRequested;
@@ -82,10 +84,16 @@ namespace NightShiftJanitor.Core
 
         private void LateUpdate()
         {
+            Keyboard keyboard = Keyboard.current;
+            // Escape during gameplay that did not open a menu (pause refused during a transition, cutscene, etc.)
+            // would otherwise leave the Editor's freed cursor visible while the player keeps moving and looking.
+            if (!_uiModeRequested && _inputActions != null && _inputActions.Player.enabled &&
+                keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+                _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
+
             if (_relockCursorUntilFrame < 0) return;
             if (_uiModeRequested) { _relockCursorUntilFrame = -1; return; }
 
-            Keyboard keyboard = Keyboard.current;
             if (keyboard != null && keyboard.escapeKey.isPressed)
                 _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
 
@@ -184,6 +192,7 @@ namespace NightShiftJanitor.Core
 
             //--Drop item
             _inputActions.Player.DropItem.performed += OnItemDropPerformed;
+            _inputActions.Player.HandSigil.performed += OnHandSigilPerformed;
             foreach (var device in InputSystem.devices) WatchKeyboard(device, InputDeviceChange.Added);
             InputSystem.onDeviceChange += WatchKeyboard;
             InputSystem.onAfterUpdate += TrackTelexKey;
@@ -217,6 +226,7 @@ namespace NightShiftJanitor.Core
 
                 //--Drop item
                 _inputActions.Player.DropItem.performed -= OnItemDropPerformed;
+                _inputActions.Player.HandSigil.performed -= OnHandSigilPerformed;
                 InputSystem.onDeviceChange -= WatchKeyboard;
                 InputSystem.onAfterUpdate -= TrackTelexKey;
                 foreach (var device in InputSystem.devices) WatchKeyboard(device, InputDeviceChange.Removed);
@@ -312,6 +322,8 @@ namespace NightShiftJanitor.Core
             _lastTelexText = Time.realtimeSinceStartupAsDouble;
             CancelPendingDrop();
         }
+
+        private void OnHandSigilPerformed(InputAction.CallbackContext ctx) => OnHandSigilPressed?.Invoke();
 
         private void OnItemDropPerformed(InputAction.CallbackContext ctx)
         {

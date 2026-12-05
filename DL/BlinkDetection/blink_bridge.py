@@ -48,6 +48,45 @@ class StageProfile:
         self.rows, self.last = [], time.perf_counter()
 
 
+class HandFrameShare:
+    """Shares raw camera frames with Unity's hand-sigil panel (WebcamHandTracker.cs) through named shared memory.
+
+    Unity cannot read the OBS Virtual Camera through WebCamTexture (black frames), while this process already owns
+    the camera, so frames are copied only while Unity asks for them (it refreshes `requestMs` every frame).
+    Layout (little endian): 0 int32 version | 8 int64 requestMs | 16 int64 seq (odd while writing) |
+    24 int32 width | 28 int32 height | 32 int32 channels | 64.. RGB24 rows bottom-up (Texture2D layout).
+    """
+    NAME = "NSJ_HandFrames"
+    HEADER = 64
+    CAPACITY = HEADER + 1280 * 720 * 3
+
+    def __init__(self):
+        import mmap
+        self.mem = mmap.mmap(-1, self.CAPACITY, tagname=self.NAME)
+        self.mem[0:4] = (1).to_bytes(4, "little")
+        self.seq = 0
+
+    def wanted(self):
+        request = int.from_bytes(self.mem[8:16], "little", signed=True)
+        return 0 <= time.time() * 1000 - request < 1000
+
+    def publish(self, frame):
+        height, width = frame.shape[:2]
+        size = width * height * 3
+        if self.HEADER + size > self.CAPACITY:
+            return
+        rgb = frame[::-1, :, ::-1].tobytes()   # BGR top-down -> RGB bottom-up
+        self.seq += 1                          # odd: writing
+        self.mem[16:24] = self.seq.to_bytes(8, "little")
+        self.mem[24:36] = width.to_bytes(4, "little") + height.to_bytes(4, "little") + (3).to_bytes(4, "little")
+        self.mem[self.HEADER:self.HEADER + size] = rgb
+        self.seq += 1                          # even: complete
+        self.mem[16:24] = self.seq.to_bytes(8, "little")
+
+    def close(self):
+        self.mem.close()
+
+
 def send(sock, packet, target):
     """Fire-and-forget. On Windows a UDP send to a port nobody listens on (Unity not in Play mode yet)
     makes the next socket call raise ConnectionResetError; that must not stop the bridge."""
@@ -84,6 +123,7 @@ def main():
 
     seq, frames, last_report = 0, 0, time.perf_counter()
     profile = StageProfile(args.profile)
+    hand_frames = HandFrameShare()
     try:
         while True:
             t_cam = time.perf_counter()
@@ -92,6 +132,8 @@ def main():
             if not ok:
                 print("\nCamera frame lost.")
                 break
+            if hand_frames.wanted():
+                hand_frames.publish(frame)
             r = pipe.step(frame)
             if args.profile:
                 profile.add(cam_ms, r)
@@ -130,6 +172,7 @@ def main():
         send(sock, {"seq": seq, "t": 0, "backend": args.backend, "face": False, "closed": False,
                     "held": False, "p": 0.0, "blinks": filt.blinks}, target)
         sock.close()
+        hand_frames.close()
         cap.release()
         cv2.destroyAllWindows()
         pipe.close()

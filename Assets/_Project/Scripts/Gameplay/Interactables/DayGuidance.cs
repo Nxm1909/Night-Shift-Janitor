@@ -165,7 +165,7 @@ public sealed class DayGuidance : MonoBehaviour
 
         foreach (var target in GuidanceTarget.Targets)
             target.SetHighlighted(ShouldHighlight(target, selected), allowUnlitSwitch:
-                target == _switchTarget && (_stage == LightSwitchStage || classroomSmilly?.IsVisible == true));
+                target == _switchTarget && _stage == LightSwitchStage);
     }
 
     private GuidanceTarget SelectTarget()
@@ -224,7 +224,8 @@ public sealed class DayGuidance : MonoBehaviour
                     if (classroomSmilly == null || (PlayerDataManager.Instance?.Data?.run?.smillyClassroomIntroductionSeen!=true && !classroomSmilly.IsIntroductionPending &&
                         !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
                     {
-                        _classroomDialogue = PlayerDialogueUI.ShowThought(
+                        _classroomDialogue = PlayerDialogueUI.ShowThoughtUntil(
+                            () => _stage != LightSwitchStage || classroomLightSwitch == null || classroomLightSwitch.LightsOn,
                             GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
                             GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
                     }
@@ -239,7 +240,7 @@ public sealed class DayGuidance : MonoBehaviour
         {
             if (classroomLightSwitch == null || classroomLightSwitch.LightsOn || blackout)
                 _stage = ObjectiveStage;
-            else if (_classroomDialogue?.IsPlaying != true && classroomSmilly?.IsIntroductionDialoguePlaying != true)
+            else
                 return _switchTarget;
         }
 
@@ -260,8 +261,6 @@ public sealed class DayGuidance : MonoBehaviour
         if (target == null || target.IsCleaningTarget) return false;
         if (SnatcherPowerOutage.Active?.HasPowerCut == true)
             return SnatcherPowerOutage.Active.ShouldHighlight(target);
-        if (classroomSmilly != null && classroomSmilly.IsVisible)
-            return target == _switchTarget && !classroomSmilly.IsIntroductionDialoguePlaying;
         if (target.TryGetComponent<ElectricalCabinetRepair>(out var cabinet))
             return !string.IsNullOrEmpty(cabinet.InteractionPrompt) && PlayerInputs.Instance != null && PlayerInputs.Instance.IsInteractHeld;
         var orientation=PlayerDataManager.Instance?.Data?.run;

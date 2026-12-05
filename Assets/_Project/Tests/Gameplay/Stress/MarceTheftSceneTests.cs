@@ -65,7 +65,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That((GameObject)Get(marce, "_marce"), Is.Not.Null);
             Assert.That(((GameObject)Get(marce,"_marce")).GetComponentsInChildren<Transform>(true).Single(t=>t.name=="Hmb").gameObject.activeSelf,Is.False,"Marce has not received Humbie yet.");
             Assert.That(Get(marce, "_conversation"), Is.Null);
-            Assert.That(smilly.IsVisible || smilly.IsLightScareActive, Is.False);
+            Assert.That(smilly.IsLightScareActive, Is.False);
 
             typeof(SmillyFirstEntryEncounter).GetField("_hasEntered", Private).SetValue(smilly, true);
             typeof(SmillyFirstEntryEncounter).GetField("_untilNextScare", Private).SetValue(smilly, 0f);

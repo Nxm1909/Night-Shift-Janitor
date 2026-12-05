@@ -110,6 +110,10 @@ namespace NightShiftJanitor.UI
         public static PlayerDialogueUI ShowThought(params string[] lines)
             => ShowSequence(null, null, null, lines, playTypingSound: true);
 
+        /// <summary>A thought whose last line stays on screen until <paramref name="done"/> returns true.</summary>
+        public static PlayerDialogueUI ShowThoughtUntil(System.Func<bool> done, params string[] lines)
+            => ShowSequence(null, null, null, lines, playTypingSound: true, holdLastUntil: done);
+
         public static PlayerDialogueUI ShowConversation(params (string Text, bool IsPlayer)[] lines)
             => ShowConversation(null, lines);
 
@@ -167,7 +171,8 @@ namespace NightShiftJanitor.UI
             System.Action onBlackoutCovered = null,
             bool[] playerLines = null,
             bool conversation = false,
-            string speaker = null)
+            string speaker = null,
+            System.Func<bool> holdLastUntil = null)
         {
             if (_gameplayDialogue == null)
                 new GameObject("Player Dialogue").AddComponent<PlayerDialogueUI>();
@@ -184,7 +189,7 @@ namespace NightShiftJanitor.UI
             dialogue._onComplete = onComplete;
             dialogue._allowAdvance = !blackout;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds, blackoutFadeSeconds,
-                onBlackoutCovered, playTypingSound, playerLines, speaker));
+                onBlackoutCovered, playTypingSound, playerLines, speaker, holdLastUntil));
             return dialogue;
         }
 
@@ -290,7 +295,8 @@ namespace NightShiftJanitor.UI
         }
 
         private IEnumerator Play(string[] lines, float lineSeconds, float blackoutFadeSeconds,
-            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines, string speaker)
+            System.Action onBlackoutCovered, bool playTypingSound, bool[] playerLines, string speaker,
+            System.Func<bool> holdLastUntil = null)
         {
             if (blackoutFadeSeconds > 0f)
             {
@@ -328,10 +334,15 @@ namespace NightShiftJanitor.UI
                 UpdateLocalizedLine();
                 _group.alpha = 1;
                 yield return RevealLine();
-                // A reveal press only completes this line; a fresh press advances it.
-                float readTime = 0f;
-                while (readTime < lineSeconds && !_advanceLine)
-                { readTime += Time.deltaTime; yield return null; }
+                if (holdLastUntil != null && i == lines.Length - 1)
+                    while (!holdLastUntil()) yield return null;   // a held thought ignores skip presses
+                else
+                {
+                    // A reveal press only completes this line; a fresh press advances it.
+                    float readTime = 0f;
+                    while (readTime < lineSeconds && !_advanceLine)
+                    { readTime += Time.deltaTime; yield return null; }
+                }
             }
             if (blackoutFadeSeconds > 0f)
                 yield return FadeBlackout(1f, 0f, blackoutFadeSeconds, fadeText: true);

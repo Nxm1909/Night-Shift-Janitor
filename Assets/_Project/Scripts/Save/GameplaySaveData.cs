@@ -68,6 +68,7 @@ public sealed class GameplayEffectSaveData
 {
     public bool captured;
     public float speedMultiplier = 1f;
+    public float interactionSpeedMultiplier; // 0 in saves made before the cola split: restore uses speedMultiplier
     public float colaRemainingSeconds;
     public bool sleepy;
     public float sleepyRemainingSeconds;

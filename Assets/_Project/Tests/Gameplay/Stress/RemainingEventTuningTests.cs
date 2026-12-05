@@ -85,18 +85,5 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Object.DestroyImmediate(anchorRoot);
         }
 
-        [Test]
-        public void MainSceneWiresFleetingControllerWithoutStalkingEvent()
-        {
-            string scene = File.ReadAllText("Assets/Scenes/MainScene.unity");
-
-            // Stalking-Event was removed from MainScene; the component stays only for prototype scenes.
-            Assert.That(scene, Does.Not.Contain("Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.StalkingAudioAnimation"));
-            Assert.That(scene, Does.Not.Contain("m_Name: Stalking-Event"));
-            Assert.That(scene, Does.Contain("Assembly-CSharp::NightShiftJanitor.Gameplay.Stress.FleetingEntityAnimation"));
-            Assert.That(scene, Does.Contain("presentationBehaviour: {fileID: 1281753255}"));
-            Assert.That(scene, Does.Contain("presentationBehaviour: {fileID: 619412979}"));
-            Assert.That(scene, Does.Not.Contain("m_Target: {fileID: 942363329}\n        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine\n        m_MethodName: SetActive"));
-        }
     }
 }

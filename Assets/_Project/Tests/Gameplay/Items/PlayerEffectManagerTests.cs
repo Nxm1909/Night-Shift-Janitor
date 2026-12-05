@@ -1,6 +1,7 @@
 using System.Collections;
 using NightShiftJanitor.Core;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -11,6 +12,8 @@ namespace NightShiftJanitor.Gameplay.Items.Editor
         [UnityTest]
         public IEnumerator ColaRefreshesDurationWithoutStackingAndRestoresBaseSpeed()
         {
+            // Run in an empty scene: MainScene's own menu and systems change time scale and effects.
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             yield return new EnterPlayMode();
 
             GameObject player = new("EffectTestPlayer");

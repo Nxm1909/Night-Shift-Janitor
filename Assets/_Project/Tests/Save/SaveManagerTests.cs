@@ -101,8 +101,8 @@ public sealed class SaveManagerTests
             MenuScreenController menu = UnityEngine.Object.FindFirstObjectByType<MenuScreenController>();
             Transform pause = menu.GetComponentsInChildren<Transform>(true).Single(item => item.name == "PausePanel");
             Button returnButton = pause.GetComponentsInChildren<Button>(true).Single(button =>
-                button.GetComponentInChildren<Text>().text == "Trở về menu" ||
-                button.GetComponentInChildren<Text>().text == "Return to Menu");
+                button.GetComponentInChildren<Text>().text == "TRỞ VỀ MENU" ||
+                button.GetComponentInChildren<Text>().text == "RETURN TO MENU");
             returnButton.onClick.Invoke();
             for (int frame = 0; frame < 3; frame++) yield return null;
             bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();

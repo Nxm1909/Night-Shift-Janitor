@@ -27,6 +27,8 @@ namespace NightShiftJanitor.Core
         [Header("Pitch Constraints")]
         [SerializeField] private float minPitchAngle = -65f;
         [SerializeField] private float maxPitchAngle = 70f;
+        [Tooltip("While a cutscene steers the body, the head may only turn this far left/right of it (a real neck turns ~70-80°).")]
+        [SerializeField, Range(0f, 180f)] private float freeLookYawLimit = 90f;
 
         [Header("Camera FOV")]
         [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
@@ -239,7 +241,7 @@ namespace NightShiftJanitor.Core
             _cameraPitch = Mathf.Clamp(_cameraPitch, minPitchAngle, maxPitchAngle);
             if (_scriptedFreeLook)
             {
-                _freeLookYaw = _freeLookHeading + Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw)+mouseX,-90f,90f);
+                _freeLookYaw = _freeLookHeading + Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw)+mouseX,-freeLookYawLimit,freeLookYawLimit);
                 ApplyScriptedFreeLook();
                 return;
             }
@@ -344,7 +346,7 @@ namespace NightShiftJanitor.Core
         {
             if(!_scriptedFreeLook||Vector3.ProjectOnPlane(direction,Vector3.up).sqrMagnitude<.001f)return;
             _freeLookHeading=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
-            _freeLookYaw=_freeLookHeading+Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw),-90f,90f);
+            _freeLookYaw=_freeLookHeading+Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw),-freeLookYawLimit,freeLookYawLimit);
         }
 
         private void LateUpdate()

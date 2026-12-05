@@ -144,7 +144,9 @@ public sealed class CampusOrientationTests
         var look=player.GetComponent<PlayerLook>();held.SetLit(true);
         foreach(float pitch in new[]{0f,40f,-30f})
         {
-            player.transform.Rotate(Vector3.up*60f);look.RestoreCameraPitch(pitch);yield return Frames(4);
+            player.transform.Rotate(Vector3.up*60f);look.RestoreCameraPitch(pitch);
+            // Main now smooths the beam and holding arm; check the settled aim after five response times.
+            yield return new WaitForSecondsRealtime(.6f);
             Assert.That(Vector3.Dot(held.BeamLight.transform.forward,look.PlayerCamera.forward),Is.GreaterThan(.98f),"The lens must face away from the hand along the view, including after a turn.");
         }
         look.RestoreCameraPitch(0f);yield return Frames(2);
@@ -240,7 +242,7 @@ public sealed class CampusOrientationTests
         Assert.That(doorTarget.IsHighlighted,Is.True,"Releasing the cart or restoring guidance must keep the completed cart step.");
     }
 
-    [UnityTest] public IEnumerator EscortCameraKeepsStandingEyeHeightAndClampsBothSides()
+    [UnityTest] public IEnumerator EscortCameraUsesAnimatedEyeSocketAndClampsBothSides()
     {
         arrival.Abort();Time.timeScale=1;
         var look=player.GetComponent<PlayerLook>();look.RestoreCameraPitch(60);look.SetScriptedFreeLook(true);look.SetScriptedLookHeading(Vector3.forward);
@@ -251,8 +253,10 @@ public sealed class CampusOrientationTests
             for(int i=0;i<5;i++){look.ProcessLook(new Vector2(side*10000,0));yield return null;}
             typeof(PlayerLook).GetMethod("LateUpdate",Private).Invoke(look,null);
             Assert.That(Mathf.DeltaAngle(0,look.PlayerCamera.eulerAngles.y),Is.EqualTo(side*90f).Within(.1f));
-            var eye=player.transform.TransformPoint((Vector3)Get(look,"_standingEyeLocalPosition"));
-            Assert.That(Vector3.Distance(look.PlayerCamera.position,eye),Is.LessThan(.01f),"Escort eye height must not drop with a lowered animation head.");
+            var holder=(Transform)Get(look,"_cameraHolder");
+            var eye=head.position+player.transform.TransformVector((Vector3)Get(look,"headEyeOffset"))+
+                holder.TransformVector((Vector3)Get(look,"_freeLookRestCameraLocalPosition"));
+            Assert.That(Vector3.Distance(look.PlayerCamera.position,eye),Is.LessThan(.01f),"Escort uses the same animated eye socket as manual movement, including when the head moves.");
             Assert.That(Mathf.Abs(Vector3.Dot(look.PlayerCamera.forward,Vector3.up)),Is.LessThan(.01f),"The escort starts looking straight ahead, rather than keeping the notebook's downward pitch.");
         }
         head.position=originalHead;animator.enabled=true;look.SetScriptedFreeLook(false);

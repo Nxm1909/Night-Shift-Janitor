@@ -101,7 +101,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 !GameplayOptions.SnatcherEnabled || shift.CurrentGameHour < startHour ||
                 nightHunt == null || !nightHunt.PlayerOnHuntFloor || nightHunt.HasBlackoutThisShift || nightHunt.IsActive ||
                 player == null || player.HasScriptedControls || mission == null || !mission.IsAccepted ||
-                classroomIntroduction != null && (classroomIntroduction.IsIntroductionPending || classroomIntroduction.IsVisible || classroomIntroduction.IsLightScareActive) ||
+                classroomIntroduction != null && (classroomIntroduction.IsIntroductionPending || classroomIntroduction.IsLightScareActive) ||
                 marceClassroom != null && marceClassroom.BlocksSmilly) return;
             _retryAt = Time.time + 2f;
             TryBegin(out _);
@@ -120,7 +120,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 stress == null || stress.CurrentLevel == StressLevel.Fainted || director == null ||
                 powerSwitches == null || powerSwitches.Length == 0 || fixtureLights == null ||
                 PlayerDialogueUI.IsInteractionActive || marceClassroom != null && marceClassroom.BlocksSmilly ||
-                classroomIntroduction != null && (classroomIntroduction.IsVisible || classroomIntroduction.IsLightScareActive) ||
+                classroomIntroduction != null && classroomIntroduction.IsLightScareActive ||
                 nightHunt != null && (nightHunt.IsActive || nightHunt.HasBlackoutThisShift))
             { reason = "The power outage cannot start in the current gameplay state."; return false; }
             foreach (var marce in FindObjectsByType<MarceLittleGame>(FindObjectsSortMode.None))

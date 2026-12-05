@@ -91,15 +91,15 @@ public sealed class LocalizationTests
         yield return null;
         Assert.That(GameLocalization.Language, Is.EqualTo(1));
         Assert.That(PlayerPrefs.GetInt(GameLocalization.PreferenceKey), Is.Zero, "Preview must not persist.");
-        Assert.That(menu.GetComponentsInChildren<Text>(true).Any(text => text.text == "Apply"), Is.True);
+        Assert.That(menu.GetComponentsInChildren<Text>(true).Any(text => text.text == "APPLY"), Is.True);
         Assert.That(items.Any(item => item.ItemName == "Broom"), Is.True);
         Assert.That(Field<TMP_Text>(shop, "txt_itemName").text, Is.EqualTo("Flashlight"));
-        Assert.That(Field<TMP_Text>(shop, "txt_itemPrice").text, Does.StartWith("Buy $"));
+        Assert.That(Field<TMP_Text>(shop, "txt_itemPrice").text, Is.EqualTo(HudStyle.Money(selectedItem.Price)));
         Assert.That(Field<TMP_Text>(summary, "stressText").text, Does.StartWith("Stress:"));
         Assert.That(GameLocalization.Text("Nhặt 3 lon nước"), Is.EqualTo("Pick up 3 cans"));
         Assert.That(GameLocalization.Text("Nhặt 3 lon nước bỏ vào thùng rác"),
             Is.EqualTo("Pick up 3 cans and put them in the trash bin"));
-        Assert.That(preview.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == "Pick up 3 cans"), Is.True);
+        Assert.That(preview.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == "Pick up 3 cans and put them in the trash bin"), Is.True);
         Assert.That(UnityEngine.Object.FindObjectsByType<LightSwitchInteract>(FindObjectsInactive.Include, FindObjectsSortMode.None)
             .Any(light => light.InteractionPrompt.Contains("Press E")), Is.True);
         Invoke(menu, "DiscardSettings");
@@ -158,7 +158,7 @@ public sealed class LocalizationTests
         Assert.That(menu, Is.Not.Null, "SampleScene must have created its startup menu.");
         // Do not capture 'language' in a closure created before EnterPlayMode: domain reload
         // cannot restore that compiler-generated closure. Keep only primitive coroutine state.
-        string expectedLabel = language == 1 ? "New Game" : "Trò chơi mới";
+        string expectedLabel = language == 1 ? "NEW GAME" : "TRÒ CHƠI MỚI";
         Assert.That(menu.GetComponentsInChildren<Text>(true).Select(text => text.text), Does.Contain(expectedLabel));
     }
 

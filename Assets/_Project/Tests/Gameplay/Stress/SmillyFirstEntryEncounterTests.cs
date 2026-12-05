@@ -6,11 +6,11 @@ using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Localization;
 using NightShiftJanitor.UI;
 using NUnit.Framework;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using TMPro;
 using UnityEngine.UI;
 
 namespace NightShiftJanitor.Gameplay.Stress.Editor
@@ -21,7 +21,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         private GameObject _character;
         private LightSwitchInteract _switch;
         private SmillyFirstEntryEncounter _encounter;
-        private AudioClip _clip;
 
         [SetUp]
         public void SetUp()
@@ -42,20 +41,15 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             switchSettings.ApplyModifiedPropertiesWithoutUndo();
 
             _encounter = _root.AddComponent<SmillyFirstEntryEncounter>();
-            _clip = AudioClip.Create("Entry test", 4410, 1, 44100, false);
             SerializedObject settings = new SerializedObject(_encounter);
             settings.FindProperty("smilly").objectReferenceValue = _character;
             settings.FindProperty("classroomSwitch").objectReferenceValue = _switch;
             settings.FindProperty("sfxSource").objectReferenceValue = _root.GetComponent<AudioSource>();
-            settings.FindProperty("entrySfx").objectReferenceValue = _clip;
             settings.ApplyModifiedPropertiesWithoutUndo();
             _root.GetComponent<AudioSource>().mute = true;
             _root.SetActive(true);
             Invoke(_switch, "Awake");
             Invoke(_encounter, "Awake");
-            // Subscribe exactly once whether Unity invoked OnEnable in this test environment or not.
-            Invoke(_encounter, "OnDisable");
-            Invoke(_encounter, "OnEnable");
         }
 
         [TearDown]
@@ -63,7 +57,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         {
             Invoke(_encounter, "OnDisable");
             Object.DestroyImmediate(_root);
-            Object.DestroyImmediate(_clip);
         }
 
         [Test]
@@ -97,49 +90,44 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void DarkFirstVisitCompletesWithoutShowingSmilly()
+        public void DarkFirstVisitIsRecordedOnceWithoutSmilly()
         {
-            Assert.That(_character.activeSelf, Is.False);
             Assert.That(_encounter.TryEnterClassroom(), Is.True);
-            Assert.That(_character.activeSelf, Is.False);
-            Assert.That(_encounter.TryEnterClassroom(), Is.False);
-            _switch.SetLights(true);
-            Assert.That(_character.activeSelf, Is.False);
-            Assert.That(_encounter.IsVisible, Is.False);
-            _switch.SetLights(false);
+            Assert.That(_encounter.HasEntered, Is.True);
+            Assert.That(_character.activeSelf, Is.False, "Smilly does not appear on the first visit.");
+            Assert.That(_switch.LightsOn, Is.False);
             Assert.That(_encounter.TryEnterClassroom(), Is.False);
         }
 
         [Test]
-        public void LitFirstVisitKeepsLightsOnWithoutShowingSmilly()
+        public void FirstVisitWithLightsOnKeepsTheLightsOn()
         {
             _switch.SetLights(true);
             Assert.That(_encounter.TryEnterClassroom(), Is.True);
             Assert.That(_switch.LightsOn, Is.True);
-            Assert.That(_encounter.HasEntered, Is.True);
-            Assert.That(_character.activeSelf, Is.False);
-            _switch.SetLights(true);
-            Assert.That(_encounter.TryEnterClassroom(), Is.False);
             Assert.That(_character.activeSelf, Is.False);
         }
 
         [Test]
-        public void SavedEncounterRestoresVisibilityAndDoesNotBecomeEligibleAgain()
+        public void SavedVisitRestoresAndOldRevealSavesKeepSmillyHidden()
         {
             _encounter.TryEnterClassroom();
-            SmillyEncounterSaveData active = JsonUtility.FromJson<SmillyEncounterSaveData>(
+            SmillyEncounterSaveData saved = JsonUtility.FromJson<SmillyEncounterSaveData>(
                 JsonUtility.ToJson(_encounter.CaptureSaveData()));
+            Assert.That(saved.visible, Is.False);
             _encounter.ResetEncounter();
-            Assert.That(_encounter.RestoreSaveData(active), Is.True);
-            Assert.That(_character.activeSelf, Is.False);
+            Assert.That(_encounter.RestoreSaveData(saved), Is.True);
+            Assert.That(_encounter.HasEntered, Is.True);
             Assert.That(_encounter.TryEnterClassroom(), Is.False);
-            _switch.SetLights(true);
-            SmillyEncounterSaveData completed = _encounter.CaptureSaveData();
+
+            var legacyReveal = new SmillyEncounterSaveData
+            {
+                encounterId = _encounter.EncounterId, hasEntered = true, visible = true, introductionSeen = true
+            };
             _encounter.ResetEncounter();
-            _switch.SetLights(false);
-            Assert.That(_encounter.RestoreSaveData(completed), Is.True);
+            Assert.That(_encounter.RestoreSaveData(legacyReveal), Is.True);
+            Assert.That(_encounter.HasEntered, Is.True);
             Assert.That(_character.activeSelf, Is.False);
-            Assert.That(_encounter.TryEnterClassroom(), Is.False);
         }
 
         [Test]
@@ -158,9 +146,18 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
     {
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        [UnityTearDown]
+        public IEnumerator LeavePlayMode()
+        {
+            Time.captureFramerate = 0;
+            if (Application.isPlaying) yield return new ExitPlayMode();
+            SessionState.SetBool("NSJ.CampusArrivalTests", false);
+        }
+
         [UnityTest]
         public IEnumerator AllThreeScareApproachesEndOnTheFaceAndRestoreTheCamera()
         {
+            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             Time.timeScale = 1f;
@@ -221,54 +218,9 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
-        public IEnumerator SwitchAfterDarkRoomTutorialTurnsOnNormallyWithoutSmilly()
-        {
-            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
-            yield return new EnterPlayMode();yield return null;
-            var bootstrapper=Object.FindAnyObjectByType<DayBootstrapper>();
-            bootstrapper.GetType().GetMethod("EnterGameplay",Private).Invoke(bootstrapper,new object[]{false});
-            Object.FindAnyObjectByType<CampusArrivalCutscene>()?.Abort();
-            Time.timeScale=1f;
-            var shift=Object.FindAnyObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.PREPARING);shift.TryStartShift();
-            Object.FindAnyObjectByType<MarceClassroomEncounter>().enabled=false;
-            Object.FindAnyObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
-            var encounter=Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
-            var run=PlayerDataManager.Instance.Data.run;run.currentDay=1;run.smillyClassroomIntroductionSeen=false;
-            encounter.ResetEncounter();Set(encounter,"_arrivalPlayed",true);Set(encounter,"_hasEntered",true);run.smillyClassroomIntroductionSeen=true;
-            var player=Get<PlayerController>(encounter,"classroomPlayer");
-            var room=encounter.GetComponent<BoxCollider>().bounds;
-            var lightSwitch=Get<LightSwitchInteract>(encounter,"classroomSwitch");lightSwitch.SetLights(false);
-            Vector3 position=lightSwitch.transform.position+lightSwitch.transform.forward*.8f+lightSwitch.transform.right*.8f;
-            position.y=room.min.y+.02f;Place(player,position);
-            var view=Get<Camera>(encounter,"classroomCamera");
-            var switchCollider=lightSwitch.GetComponentInChildren<Collider>();
-            view.transform.LookAt(switchCollider!=null?switchCollider.bounds.center:lightSwitch.transform.position);
-            Assert.That(player.GetComponent<PlayerInteraction>().CanReachSwitch(lightSwitch), Is.True,
-                $"Camera {view.transform.position}, switch {switchCollider.bounds.center}; hits: " +
-                string.Join(", ", System.Array.ConvertAll(Physics.RaycastAll(view.transform.position,
-                    (switchCollider.bounds.center-view.transform.position).normalized,
-                    Vector3.Distance(view.transform.position,switchCollider.bounds.center),
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), hit => hit.collider.name + ":" + hit.distance)));
-            // No intervening Update: the press and eligibility happen in the same frame.
-            lightSwitch.Interact(player.gameObject);
-            Assert.That(encounter.HasEntered,Is.True);
-            Assert.That(encounter.IsVisible,Is.False);
-            Assert.That(lightSwitch.LightsOn,Is.True,"The switch toggles normally after the room tutorial, without a reveal.");
-            Assert.That(run.smillyClassroomIntroductionSeen,Is.True);
-            yield return new ExitPlayMode();
-        }
-
-        [UnityTearDown]
-        public IEnumerator LeavePlayMode()
-        {
-            Time.captureFramerate = 0;
-            if (Application.isPlaying) yield return new ExitPlayMode();
-            SessionState.SetBool("NSJ.CampusArrivalTests",false);
-        }
-
-        [UnityTest]
         public IEnumerator AllDialogueRevealsProgressivelyButOnlyThoughtsPlayTypingAudio()
         {
+            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             yield return null;
@@ -350,6 +302,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [UnityTest]
         public IEnumerator NorthBIntroductionAndLightScareSupportBothEscapesAndAHit()
         {
+            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             yield return null;
@@ -432,7 +385,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(roomSwitch.LightsOn, Is.True);
             stress.SetStress(30);
             Assert.That(encounter.HasEntered, Is.True);
-            Assert.That(encounter.IsVisible, Is.False);
             Assert.That(bootstrapper.IsGameplayActive && !bootstrapper.IsGameplayPaused, Is.True);
             Assert.That(shift.CurrentPhase, Is.EqualTo(ShiftPhase.IN_PROGRESS));
             Assert.That(player.HasScriptedControls, Is.False);
@@ -458,10 +410,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(message.gameObject.activeInHierarchy, Is.True);
             Assert.That(message.color.r, Is.GreaterThan(message.color.g));
             Assert.That(roomSwitch.SwitchOn, Is.True, "The local flicker does not change the saved switch setting.");
-            // Reaching the switch is part of escaping the scare; direct calls obey the same
-            // range and gaze limits as the E interaction now.
-            Place(player, switchApproach);
-            playerView.transform.LookAt(introSwitchCollider.bounds.center);
             roomSwitch.Interact(player.gameObject);
             yield return null;
             yield return null;
@@ -567,9 +515,49 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
+        public IEnumerator SwitchAfterDarkRoomTutorialTurnsOnNormallyWithoutSmilly()
+        {
+            SessionState.SetBool("NSJ.CampusArrivalTests", true);
+            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
+            yield return new EnterPlayMode();yield return null;
+            var bootstrapper=Object.FindAnyObjectByType<DayBootstrapper>();
+            bootstrapper.GetType().GetMethod("EnterGameplay",Private).Invoke(bootstrapper,new object[]{false});
+            Object.FindAnyObjectByType<CampusArrivalCutscene>()?.Abort();
+            Time.timeScale=1f;
+            var shift=Object.FindAnyObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.PREPARING);shift.TryStartShift();
+            Object.FindAnyObjectByType<MarceClassroomEncounter>().enabled=false;
+            Object.FindAnyObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+            var encounter=Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
+            var run=PlayerDataManager.Instance.Data.run;run.currentDay=1;run.smillyClassroomIntroductionSeen=false;
+            encounter.ResetEncounter();Set(encounter,"_arrivalPlayed",true);Set(encounter,"_hasEntered",true);run.smillyClassroomIntroductionSeen=true;
+            var player=Get<PlayerController>(encounter,"classroomPlayer");
+            var room=encounter.GetComponent<BoxCollider>().bounds;
+            var lightSwitch=Get<LightSwitchInteract>(encounter,"classroomSwitch");lightSwitch.SetLights(false);
+            Vector3 position=lightSwitch.transform.position+lightSwitch.transform.forward*.8f+lightSwitch.transform.right*.8f;
+            position.y=room.min.y+.02f;Place(player,position);
+            var view=Get<Camera>(encounter,"classroomCamera");
+            var switchCollider=lightSwitch.GetComponentInChildren<Collider>();
+            view.transform.LookAt(switchCollider!=null?switchCollider.bounds.center:lightSwitch.transform.position);
+            Assert.That(player.GetComponent<PlayerInteraction>().CanReachSwitch(lightSwitch), Is.True,
+                $"Camera {view.transform.position}, switch {switchCollider.bounds.center}; hits: " +
+                string.Join(", ", System.Array.ConvertAll(Physics.RaycastAll(view.transform.position,
+                    (switchCollider.bounds.center-view.transform.position).normalized,
+                    Vector3.Distance(view.transform.position,switchCollider.bounds.center),
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), hit => hit.collider.name + ":" + hit.distance)));
+            // No intervening Update: the press and eligibility happen in the same frame.
+            lightSwitch.Interact(player.gameObject);
+            Assert.That(encounter.HasEntered,Is.True);
+            Assert.That(encounter.IsVisible,Is.False);
+            Assert.That(lightSwitch.LightsOn,Is.True,"The switch toggles normally after the room tutorial, without a reveal.");
+            Assert.That(run.smillyClassroomIntroductionSeen,Is.True);
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest]
         public IEnumerator OpeningDarkClassroomOnlyShowsThoughtsAndFacesTheSwitch()
         {
             SessionState.SetBool("NSJ.CampusArrivalTests",true);
+            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");yield return new EnterPlayMode();yield return null;
             var localization=GameLocalization.InitializeAsync();while(!localization.IsCompleted)yield return null;
             var bootstrapper=Object.FindAnyObjectByType<DayBootstrapper>();
@@ -610,8 +598,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(roomSwitch.LightsOn,Is.False,"The player still turns on the light manually.");
         }
 
-        private static bool IntroPlaying(SmillyFirstEntryEncounter encounter) =>
-            (bool)typeof(SmillyFirstEntryEncounter).GetProperty("IsIntroductionDialoguePlaying", Private).GetValue(encounter);
+        private static bool IntroPlaying(SmillyFirstEntryEncounter encounter) => Get<Coroutine>(encounter, "_introRoutine") != null;
 
         private static void Place(PlayerController player, Vector3 feet)
         {

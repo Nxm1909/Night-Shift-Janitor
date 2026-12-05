@@ -32,7 +32,10 @@ namespace NightShiftJanitor.Gameplay.Items
         [SerializeField] private bool loopSfxWhileUsing = true;
 
         [Header("Cola")]
+        [Tooltip("Walking/running speed while the cola lasts.")]
         [SerializeField, Min(0.01f)] private float colaSpeedMultiplier = 1.25f;
+        [Tooltip("Item-use speed while the cola lasts (use durations are divided by it).")]
+        [SerializeField, Min(0.01f)] private float colaInteractionMultiplier = 1.25f;
         [SerializeField, Min(0f)] private float colaDurationSeconds = 30f;
 
         [Header("Python A-Z")]
@@ -53,6 +56,7 @@ namespace NightShiftJanitor.Gameplay.Items
         public float SfxFadeOutSeconds => sfxFadeOutSeconds;
         public bool LoopSfxWhileUsing => loopSfxWhileUsing;
         public float ColaSpeedMultiplier => colaSpeedMultiplier;
+        public float ColaInteractionMultiplier => colaInteractionMultiplier;
         public float ColaDurationSeconds => colaDurationSeconds;
         public int SafeStressTarget => safeStressTarget;
         public float SleepyDurationSeconds => sleepyDurationSeconds;
@@ -80,6 +84,7 @@ namespace NightShiftJanitor.Gameplay.Items
             sfxVolume = Mathf.Clamp01(sfxVolume);
             sfxFadeOutSeconds = Mathf.Max(0f, sfxFadeOutSeconds);
             colaSpeedMultiplier = Mathf.Max(0.01f, colaSpeedMultiplier);
+            colaInteractionMultiplier = Mathf.Max(0.01f, colaInteractionMultiplier);
             colaDurationSeconds = Mathf.Max(0f, colaDurationSeconds);
             safeStressTarget = Mathf.Max(0, safeStressTarget);
             sleepyDurationSeconds = Mathf.Max(0f, sleepyDurationSeconds);

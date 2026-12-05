@@ -25,6 +25,7 @@ namespace NightShiftJanitor.UI
         [Header("Shift Pay")]
         [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
         [SerializeField, Min(0)] private int shiftWage = 150000;
+        public int ShiftWage => shiftWage;
         [Tooltip("Share of the maximum stress removed when a shift is handed in.")]
         [SerializeField, Range(0f, 1f)] private float shiftStressRelief = 0.3f;
 
@@ -39,6 +40,14 @@ namespace NightShiftJanitor.UI
 
         private void Awake()
         {
+            // The note opens only from the notebook; a scene saved while it was open must not show it on load,
+            // and task lines saved with it would duplicate the ones Open() builds.
+            if (previewPanel != null) previewPanel.SetActive(false);
+            if (objectivesHolder != null)
+                foreach (Transform stale in objectivesHolder)
+                    if (objectiveTextTemplate == null || stale != objectiveTextTemplate.transform)
+                        Destroy(stale.gameObject);
+
             if (previewPanel != null && previewPanel.TryGetComponent<Image>(out var paper))
             {
                 var paperMaterial = Resources.Load<Material>("UI/Shift Note Paper");
