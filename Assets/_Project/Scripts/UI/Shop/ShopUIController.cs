@@ -78,6 +78,7 @@ namespace NightShiftJanitor.UI
             _dialogueHud?.Dispose();_dialogueHud=null;
             ReleaseControls();
             HorrorScreens.RestoreGameplayHud(this);
+            if (_currentStation != null && ShopStation.Serving == _currentStation) ShopStation.Serving = null;
             GameLocalization.Changed -= RefreshLanguage;
             ShopStation.OnShopOpened -= HandleOpenUI;
             EconomySystem.OnMoneyChanged -= HandleMoneyChanged;
@@ -165,6 +166,7 @@ namespace NightShiftJanitor.UI
             FrameKeeper(station);
             DisplaySlotUI(station.ItemForSale);
             shopUI.SetActive(true);
+            ShopStation.Serving = station;   // the shopkeeper turns toward the player
             ResetDetailFrame();
             RefreshBalance();
             if (station.ItemForSale.Length > 0) OnUpdateDetailFrame(station.ItemForSale[0]);
@@ -216,6 +218,7 @@ namespace NightShiftJanitor.UI
             if (shopUI != null) shopUI.SetActive(false);
             HorrorScreens.RestoreGameplayHud(this);
             _dialogueHud?.Dispose();_dialogueHud=null;
+            if (ShopStation.Serving == _currentStation) ShopStation.Serving = null;
             _currentStation = null;
             ResetDetailFrame();
         }

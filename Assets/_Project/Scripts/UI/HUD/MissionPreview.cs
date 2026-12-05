@@ -224,6 +224,12 @@ namespace NightShiftJanitor.UI
         private static bool VisibleBeforeAcceptance(MissionObjectiveDefinition objective) =>
             objective.IsListedAtAcceptance;
 
+        /// <summary>Puts the note away for the end-of-day summary without handing the controls back to the player.</summary>
+        public void HideForShiftEnd()
+        {
+            if (previewPanel != null) previewPanel.SetActive(false);
+        }
+
         public void Close()
         {
             if (previewPanel != null)
@@ -260,6 +266,9 @@ namespace NightShiftJanitor.UI
             var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
             if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return;
 
+            // The task note is on a canvas above the end-of-day summary: put it away first, or it stays over the
+            // summary. Controls stay on the UI map; the day transition takes over from here.
+            HideForShiftEnd();
             // Pay and rest before the shift ends, so the end-of-day panel and the day checkpoint include both.
             PayShift();
             shiftTimeManager.EndShift();

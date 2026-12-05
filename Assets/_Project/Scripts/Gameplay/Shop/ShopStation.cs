@@ -31,7 +31,38 @@ namespace NightShiftJanitor.Gameplay
 
         public static event Action<ShopStation> OnShopOpened;
 
+        /// <summary>The station whose shop window is open (set by ShopUIController), null when none is.</summary>
+        public static ShopStation Serving { get; internal set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Serving = null;
+
+        private void Awake() => SetUpKeeperLook();
+
         private void Start() => _gameplay = FindAnyObjectByType<DayBootstrapper>();
+
+        /// <summary>
+        /// The shopkeeper follows the player with his head when they are near, like the guard, and turns a little
+        /// toward them while the shop window is open. Bones come from ProceduralCharacterBody (1 spine, 2 chest,
+        /// 3 head), else by name.
+        /// </summary>
+        private void SetUpKeeperLook()
+        {
+            Transform[] bones = TryGetComponent(out ProceduralCharacterBody body) ? body.Bones : null;
+            Transform head = Bone(bones, 3, "Head");
+            if (head == null) return;
+            if (!TryGetComponent(out NpcLookAtPlayer look)) look = gameObject.AddComponent<NpcLookAtPlayer>();
+            look.Configure(head, Bone(bones, 2, "Chest"), Bone(bones, 1, "Spine"));
+            look.Engaged = () => Serving == this;
+        }
+
+        private Transform Bone(Transform[] bones, int index, string name)
+        {
+            if (bones != null && index < bones.Length && bones[index] != null) return bones[index];
+            foreach (Transform bone in GetComponentsInChildren<Transform>(true))
+                if (string.Equals(bone.name, name, StringComparison.OrdinalIgnoreCase)) return bone;
+            return null;
+        }
 
         private void Update()
         {
