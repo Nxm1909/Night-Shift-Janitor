@@ -92,7 +92,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             (_rageVisit && (_stage == Stage.RepeatInvitation || _stage == Stage.Farewell));
         private GameObject VisitingMarce => _rageVisit && rageMarce != null ? rageMarce : normalMarce;
         private bool BlackoutStarted => blackoutEncounter != null && blackoutEncounter.HasBlackoutThisShift;
-        private bool IsPlayable => SnatcherPowerOutage.Active == null && isActiveAndEnabled && Time.timeScale > 0f &&
+        private bool IsPlayable => (shift == null || shift.CanStartEncounter(this)) && SnatcherPowerOutage.Active == null && isActiveAndEnabled && Time.timeScale > 0f &&
             shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS && !BlackoutStarted &&
             (bootstrapper == null || bootstrapper.IsGameplayActive) && stress != null &&
             stress.IsReady && stress.CurrentLevel != StressLevel.Fainted;
@@ -318,7 +318,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (look != null)
             {
                 look.FocusOn(focus, IntroductionTurnSeconds);
-                yield return new WaitForSeconds(IntroductionTurnSeconds);
+                yield return _marceCinematic.Wait(IntroductionTurnSeconds);
             }
 
             _dialogue = PlayerDialogueUI.ShowConversation(
@@ -369,6 +369,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if(_departureDoor)_departureDoor.MarceAccess=_departureDoorAccess;_departureDoor=null;IsDeparting=false;
             shift?.SetCinematicPaused(this,false);
+            _marceCinematic?.Dispose(); _marceCinematic=null;
+            shift?.EndEncounter(this);
             _conversationHud?.Dispose();_conversationHud=null;
             _controlledPlayer?.UnlockScriptedControls(this);
             _controlledPlayer = null;

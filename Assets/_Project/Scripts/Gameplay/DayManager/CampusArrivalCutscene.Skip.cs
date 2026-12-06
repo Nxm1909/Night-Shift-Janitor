@@ -83,10 +83,12 @@ namespace NightShiftJanitor.Gameplay
             {
                 guard.gameObject.SetActive(true);
                 PlaceGuard(notebookStandPoint, Quaternion.identity, true);
-                Vector3 away = Vector3.ProjectOnPlane(notebookStandPoint - notebook.transform.position, Vector3.up).normalized;
+                Vector3 away = Vector3.ProjectOnPlane(notebookStandPoint - notebook.FocusPoint, Vector3.up).normalized;
                 if (away.sqrMagnitude < .01f) away = Vector3.back;
-                PlacePlayerAtFloor(notebook.transform.position + away * 1.8f);
-                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(notebook.transform.position - player.transform.position, Vector3.up));
+                Vector3 landing = notebook.FocusPoint + away * 1.8f;
+                landing.y = notebookStandPoint.y; // The book can be mounted above the floor in the current map.
+                PlacePlayerAtFloor(landing);
+                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(notebook.FocusPoint - player.transform.position, Vector3.up));
                 FacePlayer(); look.RestoreCameraPitch(0f);
                 if (Run != null) { Run.campusArrivalSeen = true; Run.campusArrivalDay = Run.currentDay; Run.guardOrientationStep = 1; }
                 Completed = true; Stage = "AwaitNotebook"; Release();

@@ -49,6 +49,39 @@ namespace NightShiftJanitor.Gameplay
             capsule=player.GetComponent<CharacterController>();guardCapsule=guard.GetComponent<CharacterController>();
             Completed=false;LockArrivalControls();dialogueHud=PlayerDialogueUI.BeginInteraction();sequence=StartCoroutine(Play());
         }
+        private void ResolveNotebookApproach()
+        {
+            if (!notebook || !guardCapsule || entrancePath == null || entrancePath.Length == 0) return;
+            Vector3 focus = notebook.FocusPoint;
+            float floor = entrancePath[0].y;
+            float scale = guardCapsule.transform.lossyScale.y;
+            float radius = guardCapsule.radius * Mathf.Max(guardCapsule.transform.lossyScale.x, guardCapsule.transform.lossyScale.z) + .12f;
+            float height = guardCapsule.height * scale;
+            float best = float.PositiveInfinity;
+            for (int i=0;i<24;i++)
+            {
+                float angle=i*Mathf.PI/12f;
+                Vector3 candidate=focus+new Vector3(Mathf.Cos(angle),0,Mathf.Sin(angle))*2.1f;
+                candidate.y=floor;
+                if (!Physics.Raycast(candidate+Vector3.up*.6f,Vector3.down,out var ground,1.4f,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||ground.normal.y<.65f) continue;
+                candidate.y=ground.point.y;
+                bool blocked=false;
+                foreach(var hit in Physics.OverlapCapsule(candidate+Vector3.up*(radius+.3f),
+                    candidate+Vector3.up*(height-radius),radius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    if(!hit.transform.IsChildOf(guard.transform)&&!hit.transform.IsChildOf(player.transform)&&hit.bounds.max.y>candidate.y+.3f)
+                    {blocked=true;break;}
+                Vector3 eye=candidate+Vector3.up*(height*.75f);
+                Vector3 view=focus-eye;
+                foreach(var hit in Physics.RaycastAll(eye,view.normalized,view.magnitude,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    if(!hit.transform.IsChildOf(notebook.transform)&&!hit.transform.IsChildOf(guard.transform)&&
+                        !hit.transform.IsChildOf(player.transform)){blocked=true;break;}
+                if(blocked)continue;
+                float score=Vector3.Distance(candidate,guard.transform.position);
+                if(score<best){best=score;notebookStandPoint=candidate;}
+            }
+        }
         private IEnumerator Play()
         {
             Stage="EnterGate";
@@ -110,22 +143,23 @@ namespace NightShiftJanitor.Gameplay
             Stage="Escort";
             escortTrail.Clear();escortTrailCursor=1;
             dialogue=PlayerDialogueUI.ShowConversation(GuardName,(GameLocalization.Pair("Sau này đi làm, cứ tới góc này.","When you come in for work, head over to this corner."),false));
-            for(int i=0;i<escortPath.Length;i++){yield return EscortTo(escortPath[i],i>0);if(!IsPlaying)yield break;}
+            ResolveNotebookApproach();
+            yield return EscortTo(notebookStandPoint,true);if(!IsPlaying)yield break;
             guard.SetWalking(0);movement.RestoreVelocity(Vector3.zero);
             Stage="Notebook";
             yield return EscortTo(notebookStandPoint,false);if(!IsPlaying)yield break;
             guard.SetWalking(0);
-            Vector3 bookDirection=Vector3.ProjectOnPlane(notebook.transform.position-guard.transform.position,Vector3.up);
+            Vector3 bookDirection=Vector3.ProjectOnPlane(notebook.FocusPoint-guard.transform.position,Vector3.up);
             if(bookDirection.sqrMagnitude>.01f)guard.transform.rotation=Quaternion.LookRotation(bookDirection);
             // Finish within notebook interaction range regardless of the chosen view direction.
-            Vector3 fromBook=Vector3.ProjectOnPlane(player.transform.position-notebook.transform.position,Vector3.up);
+            Vector3 fromBook=Vector3.ProjectOnPlane(player.transform.position-notebook.FocusPoint,Vector3.up);
             if(fromBook.magnitude>2.2f)
             {
-                yield return WalkPlayer(notebook.transform.position+fromBook.normalized*2.2f);
+                yield return WalkPlayer(notebook.FocusPoint+fromBook.normalized*2.2f);
                 if(!IsPlaying)yield break;
             }
-            guard.SetGesture(GuardPresentation.Gesture.Point,notebook.transform.position);
-            yield return Focus(notebook.transform.position,.7f);
+            guard.SetGesture(GuardPresentation.Gesture.Point,notebook.FocusPoint);
+            yield return Focus(notebook.FocusPoint,.7f);
             dialogue=PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Bảo vệ","Guard"),(GameLocalization.Pair(
                 "Cậu đọc công việc hằng ngày ở đây.","Your daily jobs are listed here."),false),
                 (GameLocalization.Pair("Đọc xong rồi thì nói chuyện với tôi, tôi dẫn cậu đi tới chỗ thang máy.","Read it and sign in, then come talk to me. I'll show you the elevators."),false));
@@ -153,10 +187,13 @@ namespace NightShiftJanitor.Gameplay
         {
             keepGuardInFrame=false;
             float stalled=0;Vector3 previous=player.transform.position;
+            var navigation=new GuardRoutePlanner(capsule,guard.transform);
             while(Vector3.ProjectOnPlane(floorPoint-player.transform.position,Vector3.up).magnitude>.16f)
             {
-                Vector3 delta=Vector3.ProjectOnPlane(floorPoint-player.transform.position,Vector3.up);
-                player.transform.rotation=Quaternion.Slerp(player.transform.rotation,Quaternion.LookRotation(delta),Time.deltaTime*5);
+                navigation.Next(floorPoint,out var steeringPoint);
+                Vector3 delta=Vector3.ProjectOnPlane(steeringPoint-player.transform.position,Vector3.up);
+                if(delta.sqrMagnitude>.001f)
+                    player.transform.rotation=Quaternion.Slerp(player.transform.rotation,Quaternion.LookRotation(delta),Time.deltaTime*5);
                 MovePlayer(delta,Mathf.Min(walkSpeed,delta.magnitude/Mathf.Max(.001f,Time.deltaTime)));
                 if(Stage=="Evicted")FollowEvictedPlayer();
                 stalled=Vector3.Distance(previous,player.transform.position)<.001f?stalled+Time.deltaTime:0;previous=player.transform.position;
@@ -182,7 +219,7 @@ namespace NightShiftJanitor.Gameplay
                 Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).magnitude);
                 guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);
                 guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime));
-                Vector3 trailTarget=FollowEscortTrail(draggingPlayer?.95f:1.65f);
+                Vector3 trailTarget=FollowEscortTrail(draggingPlayer?.95f:2.2f);
                 Vector3 follow=(followPlayer?trailTarget:guard.transform.position-direction*1.65f)-player.transform.position;
                 if(followPlayer&&Vector3.ProjectOnPlane(follow,Vector3.up).magnitude>.12f)
                 {

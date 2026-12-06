@@ -53,6 +53,7 @@ namespace NightShiftJanitor.Gameplay
                 if(groundElevators!=null)foreach(var lift in groundElevators)if(lift)lift.Travelled+=LeftCampus;
                 subscribed=true;
             }
+            ResolveNotebookApproach();
             MigrateElevatorTutorial();
             if(Run?.currentDay>1)UpdateLaterDayGuard();
         }
@@ -261,7 +262,7 @@ namespace NightShiftJanitor.Gameplay
         {var direction=Vector3.ProjectOnPlane(player.transform.position-guard.transform.position,Vector3.up);if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.LookRotation(direction);}
         private IEnumerator StepAsideFromNotebook()
         {
-            Vector3 start=guard.transform.position,direction=Vector3.ProjectOnPlane(start-notebook.transform.position,Vector3.up).normalized;
+            Vector3 start=guard.transform.position,direction=Vector3.ProjectOnPlane(start-notebook.FocusPoint,Vector3.up).normalized;
             for(float time=0;time<1&&Vector3.ProjectOnPlane(guard.transform.position-start,Vector3.up).magnitude<.9f;time+=Time.deltaTime)
             {guard.SetWalking(walkSpeed);guardCapsule.Move((direction*walkSpeed+Vector3.down*2)*Time.deltaTime);yield return null;}
             guard.SetWalking(0);FacePlayer();

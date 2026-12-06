@@ -225,8 +225,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             Shader.SetGlobalFloat(DistortionSpeedId, distortionSpeed);
         }
 
+        private EncounterCinematic _deathCinematic;
         private void OnDisable()
         {
+            _deathCinematic?.Dispose();_deathCinematic=null;
             DeathVideoUI.Stop();
             if (_videoFall != null) { StopCoroutine(_videoFall); _videoFall = null; }
             if (stressSystem != null)
@@ -393,6 +395,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
+            _deathCinematic = new EncounterCinematic(this, FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             _faintSequenceStarted = true;
             _previousTimeScale = Time.timeScale;
             _capturedTimeScale = true;
@@ -496,7 +499,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.unscaledDeltaTime * (_deathCinematic?.SkipRequested == true ? 20f : 1f);
                 canvasGroup.alpha = Mathf.Lerp(start, target, Mathf.SmoothStep(0f, 1f, elapsed / duration));
                 yield return null;
             }
@@ -509,7 +512,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.unscaledDeltaTime * (_deathCinematic?.SkipRequested == true ? 20f : 1f);
                 yield return null;
             }
         }
@@ -551,7 +554,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float elapsed = 0f;
             while (elapsed < fallDurationSeconds)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.unscaledDeltaTime * (_deathCinematic?.SkipRequested == true ? 20f : 1f);
                 float progress = Mathf.Clamp01(elapsed / fallDurationSeconds);
                 float drop = progress * progress;
                 cameraTransform.localPosition = Vector3.Lerp(startPosition, targetPosition, drop);

@@ -605,6 +605,7 @@ public sealed class CampusOrientationTests
         Assert.That(Object.FindFirstObjectByType<MissionSystem>().IsAccepted,Is.False);
         var notebook=Object.FindFirstObjectByType<ShiftNotebook>();
         Assert.That(Vector3.ProjectOnPlane(player.transform.position-notebook.transform.position,Vector3.up).magnitude,Is.LessThan(2.2f));
+        Assert.That(player.GetComponent<CharacterController>().bounds.min.y,Is.EqualTo(arrival.EntrancePath[0].y).Within(.15f),"Skipping to an elevated notebook must place the player on the ground.");
         arrival.TickSkipHold(false,0);
         notebook.Interact(player.gameObject);
         var preview=Object.FindFirstObjectByType<MissionPreview>();
@@ -612,11 +613,37 @@ public sealed class CampusOrientationTests
         Assert.That(Object.FindFirstObjectByType<MissionSystem>().IsAccepted,Is.True);
     }
 
+    [UnityTest] public IEnumerator ElevatorEscortNavigatesCurrentMapColliders()
+    {
+        arrival.Abort();Time.timeScale=3;
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        var run=PlayerDataManager.Instance.Data.run;run.currentDay=1;run.guardOrientationStep=2;
+        var start=(Vector3)Get(arrival,"notebookStandPoint");var shape=guard.GetComponent<CharacterController>();
+        shape.enabled=false;guard.transform.position=start+Vector3.up*(shape.height*.5f-shape.center.y)*guard.transform.lossyScale.y;shape.enabled=true;
+        PlacePlayer(start+Vector3.right*1.7f);
+        var routine=(IEnumerator)typeof(CampusArrivalCutscene).GetMethod("EscortToElevator",Private).Invoke(arrival,null);
+        typeof(CampusArrivalCutscene).GetMethod("StartOrientationSequence",Private).Invoke(arrival,new object[]{routine});
+        var history=new System.Text.StringBuilder();float next=0,deadline=Time.realtimeSinceStartup+80;
+        while(arrival.Stage!="AwaitElevator"&&Time.realtimeSinceStartup<deadline)
+        {
+            if(Time.realtimeSinceStartup>=next){next=Time.realtimeSinceStartup+.5f;history.AppendLine($"{arrival.Stage}: guard={guard.transform.position}; player={player.transform.position}");}
+            PlayerDialogueUI.Current?.AdvanceDialogue();yield return null;
+        }
+        System.IO.File.WriteAllText("Logs/map-merge-review/escort-route-history.txt",history.ToString());
+        Assert.That(arrival.Stage,Is.EqualTo("AwaitElevator"),history.ToString());
+    }
     [UnityTest] public IEnumerator GuardAccompaniesPlayerToX10ThenReturnsBeforeHallwayThought()
     {
         yield return Choose("ChooseIdentity",0);yield return Until(()=>!arrival.IsPlaying,70);
         var mission=Object.FindFirstObjectByType<MissionSystem>();
-        var notebook=Object.FindFirstObjectByType<ShiftNotebook>();notebook.Interact(player.gameObject);
+        var notebook=Object.FindFirstObjectByType<ShiftNotebook>();
+        var bookVisual=notebook.GetComponentsInChildren<MeshRenderer>(true).First(r=>r.name=="Mission Notepad Visual");
+        Assert.That(Vector3.Distance(notebook.GetComponent<Collider>().bounds.center,bookVisual.bounds.center),Is.LessThan(.05f),"The notebook interaction must follow main's visible book placement.");
+        var view=player.GetComponent<PlayerLook>().PlayerCamera;
+        view.rotation=Quaternion.LookRotation(bookVisual.bounds.center-view.position);Physics.SyncTransforms();
+        Assert.That(Physics.Raycast(view.position,view.forward,out var bookHit,3.8f,LayerMask.GetMask("Interactable"),QueryTriggerInteraction.Collide),Is.True);
+        Assert.That(bookHit.collider.GetComponentInParent<ShiftNotebook>(),Is.SameAs(notebook),"The notebook must be reachable after the escort, not just through direct script calls.");
+        notebook.Interact(player.gameObject);
         Object.FindFirstObjectByType<MissionPreview>().Accept();Assert.That(mission.IsAccepted,Is.True);
         var cart=Object.FindFirstObjectByType<PushableCart>();var parked=cart.transform.position;
         Assert.That(parked.x,Is.LessThan(-500),"The tools must be staged on floor ten before orientation.");
@@ -742,6 +769,8 @@ public sealed class CampusOrientationTests
         Assert.That(arrival.IsPlaying,Is.False);Assert.That(thought,Is.True);Assert.That(run.campusArrivalDay,Is.EqualTo(2));
         Assert.That(guard.gameObject.activeSelf,Is.True);Assert.That(arrival.TryBegin(),Is.False);Assert.That(player.HasScriptedControls,Is.False);
         var security=(Transform)Get(arrival,"securityPost");Assert.That(security,Is.Not.Null);
+        Assert.That(security.name,Is.EqualTo("SM_SecurityBooth"),"Standing guard behavior must reference the new main booth.");
+        Assert.That(security.GetComponentsInChildren<Collider>().Any(c=>c.bounds.Intersects(guard.GetComponent<CharacterController>().bounds)),Is.False,"The guard must stand outside the new solid booth collider.");
         var securityBounds=security.GetComponentsInChildren<Renderer>(true).Select(r=>r.bounds).Aggregate((a,b)=>{a.Encapsulate(b);return a;});
         Assert.That(Vector3.ProjectOnPlane(guard.transform.position-securityBounds.ClosestPoint(guard.transform.position),Vector3.up).magnitude,Is.LessThan(2f));
         var near=guard.transform.position+guard.transform.forward*1.6f;near.y=arrival.EntrancePath[0].y;PlacePlayer(near);
