@@ -336,7 +336,6 @@ namespace NightShiftJanitor.Gameplay
         private void PlayWorkFloorThought()
         {
             Run.firstWorkFloorLookSeen=true;
-            if(arrivedWorkElevator)look.FocusOn(HallwayLookPoint,.55f,interruptible:true);
             PlayerDialogueUI.ShowThought(GameLocalization.Pair("Khu này có hơi ảm đạm thì phải.","This place feels a bit gloomy."),
                 GameLocalization.Pair("Thôi cứ làm cho nhanh rồi về.","Let's get the work done and head home."));
         }

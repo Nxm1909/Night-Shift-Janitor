@@ -554,7 +554,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
-        public IEnumerator OpeningDarkClassroomOnlyShowsThoughtsAndFacesTheSwitch()
+        public IEnumerator OpeningDarkClassroomShowsThoughtsWithoutLockingCamera()
         {
             SessionState.SetBool("NSJ.CampusArrivalTests",true);
             SessionState.SetBool("NSJ.CampusArrivalTests", true);
@@ -588,13 +588,13 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 var texts=Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None);
                 foreach(var text in texts){string content=text?(text.text??string.Empty):string.Empty;sawDark|=content.Contains("Sao tối thế nhỉ");sawSwitch|=content.Contains("Mình nên bật đèn lên");}
                 Assert.That(encounter.IsVisible,Is.False);Assert.That(model.activeSelf,Is.False);
+                Assert.That(player.IsScriptedLookLocked,Is.False,"The player can look around during both thoughts.");
+                Assert.That(player.GetComponent<PlayerLook>().IsFocusing,Is.False,"The tutorial does not turn the camera toward the room or switch.");
                 Assert.That(encounter.GetComponent<AudioSource>().isPlaying,Is.False);
                 yield return null;
             }
             Assert.That(IntroPlaying(encounter),Is.False);Assert.That(sawDark&&sawSwitch,Is.True);
             Assert.That(run.smillyClassroomIntroductionSeen,Is.True);Assert.That(player.HasScriptedControls,Is.False);
-            var view=player.GetComponent<PlayerLook>().PlayerCamera;var point=roomSwitch.GetComponentInChildren<Collider>().bounds.center;
-            Assert.That(Vector3.Dot(view.forward,(point-view.position).normalized),Is.GreaterThan(.97f));
             Assert.That(roomSwitch.LightsOn,Is.False,"The player still turns on the light manually.");
         }
 

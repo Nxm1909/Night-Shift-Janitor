@@ -37,11 +37,11 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => FindFirstObjectByType<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
         public void Interact(GameObject interactor) => FindFirstObjectByType<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
         public Vector3 FingerDirection => hand ? hand.TransformDirection(fingerAxis).normalized : transform.forward;
-        public void SetWalking(float speed)
+        public void SetWalking(float speed, bool allowRun = true)
         {
             if(!animator)return;
-            animator.SetFloat("Speed",speed);
-            float referenceSpeed=speed>3.6f?5.2f:2.4f;
+            animator.SetFloat("Speed",allowRun ? speed : Mathf.Min(speed,2.4f));
+            float referenceSpeed=allowRun && speed>3.6f?5.2f:2.4f;
             animator.speed=speed>.1f?Mathf.Clamp(speed/referenceSpeed,.65f,1.5f):1f;
         }
         private void Awake()

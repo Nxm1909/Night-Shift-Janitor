@@ -218,7 +218,7 @@ namespace NightShiftJanitor.Gameplay
                 if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.Slerp(guard.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5);
                 Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).magnitude);
                 guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);
-                guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime));
+                guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime),allowRun:draggingPlayer);
                 Vector3 trailTarget=FollowEscortTrail(draggingPlayer?.95f:2.2f);
                 Vector3 follow=(followPlayer?trailTarget:guard.transform.position-direction*1.65f)-player.transform.position;
                 if(followPlayer&&Vector3.ProjectOnPlane(follow,Vector3.up).magnitude>.12f)

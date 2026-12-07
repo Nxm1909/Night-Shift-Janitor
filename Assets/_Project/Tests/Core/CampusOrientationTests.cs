@@ -57,6 +57,35 @@ public sealed class CampusOrientationTests
             }
         }
     }
+    [UnityTest] public IEnumerator EscortWalkKeepsArmsRelaxedAndDoesNotSelectRun()
+    {
+        arrival.Abort();Time.timeScale=1f;guard.gameObject.SetActive(true);
+        guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+        guard.Animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+        guard.SetWalking(4f,allowRun:false);
+        yield return Until(()=>guard.Animator.GetCurrentAnimatorStateInfo(0).IsName("Walk"),3);
+        var bones=guard.GetComponentsInChildren<Transform>(true);
+        var left=bones.Single(t=>t.name=="Hand.L");var right=bones.Single(t=>t.name=="Hand.R");
+        var leftStart=left.position;float travel=0;
+        for(float elapsed=0;elapsed<1.2f;elapsed+=Time.deltaTime)
+        {
+            Assert.That(guard.Animator.GetCurrentAnimatorStateInfo(0).IsName("Run"),Is.False);
+            foreach(string side in new[]{"L","R"})
+            {
+                var upper=bones.Single(t=>t.name=="UpperArm."+side);
+                var elbow=bones.Single(t=>t.name=="Forearm."+side);
+                var hand=bones.Single(t=>t.name=="Hand."+side);
+                Assert.That(Vector3.Angle(elbow.position-upper.position,Vector3.down),Is.LessThan(25f));
+                Assert.That(hand.position.y,Is.LessThan(elbow.position.y));
+            }
+            Vector3 shoulders=bones.Single(t=>t.name=="Shoulder.R").position-bones.Single(t=>t.name=="Shoulder.L").position;
+            Assert.That(Vector3.Dot(right.position-left.position,shoulders),Is.GreaterThan(0),"The hands stay on their own sides of the torso.");
+            travel=Mathf.Max(travel,Vector3.Distance(left.position,leftStart));
+            yield return null;
+        }
+        Assert.That(travel,Is.GreaterThan(.06f),"Relaxed arms swing with the stride instead of staying rigid.");
+        guard.SetWalking(0);
+    }
     void PrepareBoarding()
     {
         arrival.Abort();var run=PlayerDataManager.Instance.Data.run;
@@ -693,6 +722,7 @@ public sealed class CampusOrientationTests
         }
         Assert.That(sawFarewell&&sawWork,Is.True,"Both requested farewell lines must play.");
         float departure=Time.realtimeSinceStartup;
+        Quaternion freeHeading=player.transform.rotation;
         yield return Until(()=>run.guardReturnedFromWork,8);
         Assert.That(Time.realtimeSinceStartup-departure,Is.LessThan(8),"The NPC bypasses the sixty-second automatic close timer.");
         Assert.That(upstairs.DoorController.IsOpen,Is.False);
@@ -703,7 +733,7 @@ public sealed class CampusOrientationTests
         Assert.That(player.HasScriptedControls,Is.False);Assert.That(Vector3.Distance(cart.transform.position,parked),Is.LessThan(.05f));
         yield return Until(()=>!player.GetComponent<PlayerLook>().IsFocusing,3);
         yield return Frames(2);
-        Assert.That(Vector3.Dot(player.GetComponent<PlayerLook>().PlayerCamera.forward,(arrival.HallwayLookPoint-player.GetComponent<PlayerLook>().PlayerCamera.position).normalized),Is.GreaterThan(.85f));
+        Assert.That(Quaternion.Angle(player.transform.rotation,freeHeading),Is.LessThan(.1f),"The hallway thought preserves the player's chosen heading.");
         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"NSJ_Accompanied_Elevator_Complete.png"));yield return Frames(2);
     }
     [UnityTest] public IEnumerator SilenceThenAnswerReturnsToPoliteRoute()
@@ -724,7 +754,8 @@ public sealed class CampusOrientationTests
         PlacePlayer(new Vector3(bounds.max.x+1.2f,upstairs.transform.position.y,bounds.center.z));
         arrival.GetType().GetMethod("Update",Private).Invoke(arrival,null);Assert.That(run.firstWorkFloorLookSeen,Is.False);
         run.guardReturnedFromWork=true;arrival.GetType().GetMethod("Update",Private).Invoke(arrival,null);
-        Assert.That(run.firstWorkFloorLookSeen,Is.True);Assert.That(player.HasScriptedControls,Is.False);yield return null;
+        Assert.That(run.firstWorkFloorLookSeen,Is.True);Assert.That(player.HasScriptedControls,Is.False);
+        Assert.That(player.GetComponent<PlayerLook>().IsFocusing,Is.False,"The hallway thought never turns the player's camera.");yield return null;
     }
     [UnityTest] public IEnumerator ElevatorTriggerDoesNotStartShiftAtCabinEdge()
     {

@@ -141480,7 +141480,7 @@ MonoBehaviour:
   - {x: 73.999985, y: -0.06400323, z: 29}
   - {x: 61, y: -0.064003, z: 26}
   notebookStandPoint: {x: 58, y: -0.064003, z: 23.3}
-  walkSpeed: 4
+  walkSpeed: 2.4
 --- !u!4 &1760110423
 Transform:
   m_ObjectHideFlags: 0

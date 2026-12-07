@@ -196,11 +196,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         private IEnumerator PlayDarkArrival()
         {
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
+            classroomPlayer.SetScriptedControlPermissions(this, allowLook: true);
             while (_entryDoor && _entryDoor.IsOpening) yield return null;
-            yield return Focus(ArrivalLookPoint(1f), .85f);
             _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair("Sao tối thế nhỉ...", "Why is it so dark in here..."));
             while (_dialogue != null && _dialogue.IsPlaying) yield return null;
-            yield return Focus(SwitchFocusPoint, .65f);
             _dialogue = PlayerDialogueUI.ShowThought(GameLocalization.Pair("Mình nên bật đèn lên.", "I should turn the lights on."));
             while (_dialogue != null && _dialogue.IsPlaying) yield return null;
             var guide = classroomSwitch.GetComponent<GuidanceTarget>();
