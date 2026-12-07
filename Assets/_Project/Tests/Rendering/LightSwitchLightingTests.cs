@@ -106,15 +106,15 @@ namespace NightShiftJanitor.Rendering.Editor
             lightSwitch.SetLights(false);
             Call(mode, "UpdateIndoorAmbient", 0.2f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
-            Assert.That(RenderSettings.ambientLight.r, Is.InRange(0.031f, 0.039f));
+            Assert.That(RenderSettings.ambientLight.r, Is.InRange(0.141f, 0.149f));
             Call(mode, "UpdateIndoorAmbient", 0.2f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
-            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.03f, 0.03f, 0.04f)));
+            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.14f, 0.14f, 0.16f)));
             Assert.That(otherLight.enabled, Is.True);
             lightSwitch.SetLights(true);
             Call(mode, "UpdateIndoorAmbient", 0.4f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
-            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.04f, 0.04f, 0.05f)));
+            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.15f, 0.15f, 0.17f)));
         }
         [Test]
         public void CeilingFixtureVisualTurnsOffEmissionWithoutDarkeningBaseColor()

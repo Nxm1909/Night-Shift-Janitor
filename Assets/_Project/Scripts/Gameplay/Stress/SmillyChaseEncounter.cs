@@ -844,6 +844,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 agent.enabled = false;
                 chaser.SetActive(false);
+                shift.EndEncounter(this);
                 return false;
             }
             agent.updateRotation = false;
@@ -1974,8 +1975,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             stress.UnlockIncreases(this);
             if (source != null) source.Stop();
-            abnormalDirector?.ReleaseExternalEncounter(this);
-            shift?.EndEncounter(this);
+            // Patrol and door checks are still part of the same hunt.
+            // Finish owns releasing both encounter reservations.
         }
 
     }
