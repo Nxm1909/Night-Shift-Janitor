@@ -24,6 +24,10 @@ public sealed class EncounterTimingTests
         SessionState.SetBool("NSJ.CampusArrivalTests", true);
         EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
         yield return new EnterPlayMode(); yield return null;
+        // Let localization finish loading before a short test can exit Play Mode.
+        var localization=NightShiftJanitor.Localization.GameLocalization.InitializeAsync();
+        while(!localization.IsCompleted)yield return null;
+        Assert.That(localization.IsCompletedSuccessfully,Is.True);
         Call(Object.FindFirstObjectByType<DayBootstrapper>(), "EnterGameplay", false);
         Object.FindFirstObjectByType<CampusArrivalCutscene>().Abort();
         Object.FindFirstObjectByType<MarceClassroomEncounter>().enabled=false;
@@ -102,6 +106,83 @@ public sealed class EncounterTimingTests
         }
     }
 
+    private SmillyChaseEncounter PrepareNightHunt()
+    {
+        var night=Object.FindFirstObjectByType<SmillyChaseEncounter>();
+        night.ResetEncounter();
+        var shift=Object.FindFirstObjectByType<ShiftTimeManager>();
+        shift.InjectConfig((ShiftConfig)Get(shift,"shiftConfig"));
+        Set(shift,"_phase",ShiftPhase.PREPARING);shift.TryStartShift();shift.DevSeekToHour(23.01f);
+        var run=PlayerDataManager.Instance.Data.run;
+        run.currentDay=1;run.theThingEscapedDay=0;run.theThingBlackoutDay=0;
+        run.theThingIntroductionComplete=false;
+        var player=Object.FindFirstObjectByType<PlayerController>();
+        var elevator=(ElevatorTeleporter)Get(night,"huntElevator");
+        var cabin=elevator.GetComponent<Collider>().bounds;
+        var body=player.GetComponent<CharacterController>();body.enabled=false;
+        player.transform.position=new Vector3(cabin.center.x,cabin.min.y,cabin.center.z);
+        body.enabled=true;Physics.SyncTransforms();
+        return night;
+    }
+
+    [UnityTest] public IEnumerator FailedNightHunterAttachmentReleasesEncounterSlot()
+    {
+        var night=PrepareNightHunt();
+        var shift=Object.FindFirstObjectByType<ShiftTimeManager>();
+        var competing=Object.FindFirstObjectByType<SnatcherPowerOutage>();
+        var originalAgent=(UnityEngine.AI.NavMeshAgent)Get(night,"agent");
+        var unavailableActor=new GameObject("Unavailable navigation actor");
+        unavailableActor.SetActive(false);
+        var unavailableAgent=unavailableActor.AddComponent<UnityEngine.AI.NavMeshAgent>();
+        unavailableAgent.agentTypeID=originalAgent.agentTypeID;
+        unavailableAgent.areaMask=originalAgent.areaMask;
+        Set(night,"agent",unavailableAgent);
+        try
+        {
+            Assert.That(shift.CanStartEncounter(night),Is.True);
+            Assert.That(Call(night,"TryStartNightHunt"),Is.False);
+            Assert.That(unavailableAgent.isOnNavMesh,Is.False);
+            Assert.That(unavailableAgent.enabled,Is.False,"The failed attachment branch must have run.");
+            Assert.That(((GameObject)Get(night,"chaser")).activeSelf,Is.False);
+            Assert.That(shift.IsEncounterRunning,Is.False,"A failed spawn must release its slot.");
+            Assert.That(night.Phase,Is.EqualTo(SmillyChaseEncounter.ChasePhase.Idle));
+            Assert.That(shift.TryAdvanceGameMinutes(5.1f),Is.True);
+            Assert.That(shift.TryBeginEncounter(competing),Is.True,"Other encounters can start after recovery.");
+        }
+        finally
+        {
+            shift.EndEncounter(competing);
+            Set(night,"agent",originalAgent);Object.Destroy(unavailableActor);
+        }
+        yield break;
+    }
+
+    [UnityTest] public IEnumerator PatrolKeepsReservationsUntilNightHuntFinishes()
+    {
+        var night=PrepareNightHunt();
+        var shift=Object.FindFirstObjectByType<ShiftTimeManager>();
+        var director=Object.FindFirstObjectByType<AbnormalEventDirector>();
+        var competing=Object.FindFirstObjectByType<SnatcherPowerOutage>();
+        Assert.That(Call(night,"TryStartNightHunt"),Is.True);
+        Assert.That(night.Phase,Is.EqualTo(SmillyChaseEncounter.ChasePhase.Patrolling));
+        Assert.That(shift.IsEncounterOwnedBy(night),Is.True,"Entering patrol must retain the hunt slot.");
+        Assert.That(director.TryReserveExternalEncounter(night),Is.True);
+        Call(night,"BeginPursuit");
+        Call(night,"BeginPatrol");
+        Assert.That(shift.IsEncounterOwnedBy(night),Is.True);
+        Assert.That(director.HasFreeEncounterSlot(competing),Is.False,"The reveal's Director reservation survives patrol.");
+        Assert.That(shift.TryBeginEncounter(competing),Is.False);
+        Assert.That(director.TryReserveExternalEncounter(competing),Is.False);
+        night.ResetEncounter();
+        Assert.That(shift.IsEncounterRunning,Is.False);
+        Assert.That(director.HasFreeEncounterSlot(competing),Is.True);
+        Assert.That(shift.TryBeginEncounter(competing),Is.False,"Finishing starts the recovery interval.");
+        Assert.That(shift.TryAdvanceGameMinutes(5.1f),Is.True);
+        Assert.That(director.TryReserveExternalEncounter(competing),Is.True);
+        director.ReleaseExternalEncounter(competing);
+        yield break;
+    }
+
     [UnityTest] public IEnumerator NotebookEscortFollowsTheMovedNoteAndCurrentObstacles()
     {
         var arrival=Object.FindFirstObjectByType<CampusArrivalCutscene>();
@@ -144,18 +225,26 @@ public sealed class EncounterTimingTests
         yield return null;yield return null;
         Assert.That(HudVisibility.IsHidden,Is.True);Assert.That(shift.IsCinematicPaused,Is.True);
         var mouse=UnityEngine.InputSystem.Mouse.current;
-        Assert.That(mouse,Is.Not.Null);
-        UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,
-            new UnityEngine.InputSystem.LowLevel.MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left));
-        yield return null;
-        UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,new UnityEngine.InputSystem.LowLevel.MouseState());
-        float deadline=Time.realtimeSinceStartup+3;
-        while(scare.IsLightScareActive&&Time.realtimeSinceStartup<deadline)
-        {Assert.That(shift.ElapsedShiftSeconds,Is.EqualTo(held).Within(.001f));yield return null;}
-        Assert.That(scare.IsLightScareActive,Is.False,"Click skips the eight-second sound and twenty-second stun.");
-        Assert.That(stress.CurrentStress,Is.EqualTo(before+25));
-        Assert.That(HudVisibility.IsHidden,Is.False);Assert.That(shift.IsCinematicPaused,Is.False);
-        Assert.That(Object.FindFirstObjectByType<PlayerController>().HasScriptedControls,Is.False);
-        Object.Destroy(clip);
+        bool addedMouse=mouse==null;
+        if(addedMouse)mouse=UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+        try
+        {
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,
+                new UnityEngine.InputSystem.LowLevel.MouseState().WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left));
+            yield return null;
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,new UnityEngine.InputSystem.LowLevel.MouseState());
+            float deadline=Time.realtimeSinceStartup+3;
+            while(scare.IsLightScareActive&&Time.realtimeSinceStartup<deadline)
+            {Assert.That(shift.ElapsedShiftSeconds,Is.EqualTo(held).Within(.001f));yield return null;}
+            Assert.That(scare.IsLightScareActive,Is.False,"Click skips the eight-second sound and twenty-second stun.");
+            Assert.That(stress.CurrentStress,Is.EqualTo(before+25));
+            Assert.That(HudVisibility.IsHidden,Is.False);Assert.That(shift.IsCinematicPaused,Is.False);
+            Assert.That(Object.FindFirstObjectByType<PlayerController>().HasScriptedControls,Is.False);
+        }
+        finally
+        {
+            if(addedMouse)UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
+            Object.Destroy(clip);
+        }
     }
 }

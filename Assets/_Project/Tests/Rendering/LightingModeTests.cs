@@ -117,7 +117,7 @@ namespace NightShiftJanitor.Rendering.Editor
                 .Invoke(mode, new object[] { default(ScriptableRenderContext), camera });
             Assert.That(sun.intensity, Is.Zero);
             Assert.That(RenderSettings.ambientMode, Is.EqualTo(AmbientMode.Flat));
-            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.04f, 0.04f, 0.05f)));
+            Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.15f, 0.15f, 0.17f)));
             Assert.That(RenderSettings.reflectionIntensity, Is.EqualTo(0.03f));
         }
     }
