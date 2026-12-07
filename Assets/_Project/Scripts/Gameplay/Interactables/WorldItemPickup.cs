@@ -36,6 +36,12 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     private bool _hasClassroomOutline;
 
+    private void OnEnable()
+    {
+        var regions=FindFirstObjectByType<RoomLightingRegions>();
+        if(regions)regions.RegisterMovingObject(PersistenceRoot);
+    }
+
     private void Start()
     {
         if (IsCleaningPickup || worldOutlineMaterial == null) return;

@@ -53,6 +53,7 @@ namespace NightShiftJanitor.Gameplay
                 if(groundElevators!=null)foreach(var lift in groundElevators)if(lift)lift.Travelled+=LeftCampus;
                 subscribed=true;
             }
+            ResolveNotebookApproach();
             MigrateElevatorTutorial();
             if(Run?.currentDay>1)UpdateLaterDayGuard();
         }
@@ -85,6 +86,7 @@ namespace NightShiftJanitor.Gameplay
             if(IsPlaying||Run?.currentDay!=1)return;
             var game=FindFirstObjectByType<DayBootstrapper>();
             if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
+            if(OrientationStep==3&&Run.guardFlashlightGiven&&Stage=="AwaitElevator")UpdateBoardingWait();
             if(OrientationStep==2&&Time.time>=nextEscortAttempt)
             {nextEscortAttempt=Time.time+5;StartOrientationSequence(EscortToElevator());}
         }
@@ -260,7 +262,7 @@ namespace NightShiftJanitor.Gameplay
         {var direction=Vector3.ProjectOnPlane(player.transform.position-guard.transform.position,Vector3.up);if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.LookRotation(direction);}
         private IEnumerator StepAsideFromNotebook()
         {
-            Vector3 start=guard.transform.position,direction=Vector3.ProjectOnPlane(start-notebook.transform.position,Vector3.up).normalized;
+            Vector3 start=guard.transform.position,direction=Vector3.ProjectOnPlane(start-notebook.FocusPoint,Vector3.up).normalized;
             for(float time=0;time<1&&Vector3.ProjectOnPlane(guard.transform.position-start,Vector3.up).magnitude<.9f;time+=Time.deltaTime)
             {guard.SetWalking(walkSpeed);guardCapsule.Move((direction*walkSpeed+Vector3.down*2)*Time.deltaTime);yield return null;}
             guard.SetWalking(0);FacePlayer();
@@ -297,6 +299,7 @@ namespace NightShiftJanitor.Gameplay
             if(OrientationStep==3)
             {
                 if(IsPlaying||!lift.IsInsideCabin(guardCapsule.bounds.center))return false;
+                boardingWaitActive=false;
                 ReleaseBoardingDoor();
             }
             return true;
@@ -325,7 +328,7 @@ namespace NightShiftJanitor.Gameplay
             if(!arrivedWorkElevator&&groundElevators!=null)
                 arrivedWorkElevator=groundElevators.Select(l=>l?l.DestinationElevator:null).Where(l=>l).OrderBy(l=>Vector3.Distance(l.transform.position,player.transform.position)).FirstOrDefault();
             if(!arrivedWorkElevator||Vector3.ProjectOnPlane(player.transform.position-arrivedWorkElevator.transform.position,Vector3.up).magnitude>120f)return false;
-            if(arrivedWorkElevator.IsInsideCabin(capsule.bounds.center)||arrivedWorkElevator.DoorController?.IsRideReserved==true)return false;
+            if(arrivedWorkElevator.IsInsideCabin(capsule.bounds.center))return false;
             if(player.HasScriptedControls||PlayerDialogueUI.Current?.IsPlaying==true)return false;
             var game=FindFirstObjectByType<DayBootstrapper>();
             return !game||(game.IsGameplayActive&&!game.IsGameplayPaused);
@@ -333,7 +336,6 @@ namespace NightShiftJanitor.Gameplay
         private void PlayWorkFloorThought()
         {
             Run.firstWorkFloorLookSeen=true;
-            if(arrivedWorkElevator)look.FocusOn(HallwayLookPoint,.55f,interruptible:true);
             PlayerDialogueUI.ShowThought(GameLocalization.Pair("Khu này có hơi ảm đạm thì phải.","This place feels a bit gloomy."),
                 GameLocalization.Pair("Thôi cứ làm cho nhanh rồi về.","Let's get the work done and head home."));
         }

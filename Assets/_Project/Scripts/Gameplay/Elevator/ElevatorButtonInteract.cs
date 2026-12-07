@@ -23,6 +23,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField] private string interactionPrompt = "[E] Sử dụng thang máy";
 
         [Header("Ride")]
+        [Tooltip("Travel duration. Ride audio plays only for this many seconds, then stops before the arrival ding and doors.")]
         [SerializeField, Min(0f)] private float rideSeconds = 10f;
         [SerializeField, Min(0f)] private float transferFadeSeconds = 0.15f;
 
@@ -41,6 +42,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private CanvasGroup _transferMask;
         private bool _didTransfer;
         private bool _npcRide;
+        private ElevatorServiceState _service;
 
         // ── IInteractable ───────────────────────────────────────────────────
 
@@ -80,22 +82,25 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 return elevator.TryTravel(passenger);
             }
 
-            if (!source.TryReserveRide()) return false;
+            _service=elevator.ServiceState;
+            if(_service&&!_service.TryReserve()){_service=null;return false;}
+            if (!source.TryReserveRide()){_service?.Release();_service=null;return false;}
             if (!destination.TryReserveRide())
             {
                 source.ReleaseRide();
+                _service?.Release();_service=null;
                 return false;
             }
             _sourceDoor = source;
             _destinationDoor = destination;
-            if (buttonPressSfx != null) RideAudio.PlayOneShot(buttonPressSfx, buttonPressVolume);
+            if (buttonPressSfx != null && buttonPressSfx != arrivalSfx) RideAudio.PlayOneShot(buttonPressSfx, buttonPressVolume);
             _ride = StartCoroutine(TravelWithDoorAnimation(passenger));
             return true;
         }
 
         private bool CanStartRide(bool requirePlayerInside = true)
         {
-            if (!isActiveAndEnabled || elevator == null || !elevator.IsReadyToTravel || _sourceDoor != null)
+            if (!isActiveAndEnabled || elevator == null || !elevator.IsReadyToTravel || _sourceDoor != null||elevator.ServiceState?.IsBusy==true)
                 return false;
             var player = PlayerInputs.Instance;
             if (requirePlayerInside && player != null && player.TryGetComponent<CharacterController>(out var body) &&
@@ -115,12 +120,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             // Transfer between two rendered black frames so the camera never shows the jump.
             yield return null;
             _didTransfer = elevator.TryTravel(passenger);
-            float openAt = Time.time + rideSeconds;
+            float duration=rideSeconds;
+            float openAt = Time.realtimeSinceStartup + duration;
             if (_didTransfer && rideMusic != null && !_npcRide)
             {
                 RideAudio.clip = rideMusic;
                 RideAudio.volume = rideMusicVolume;
-                RideAudio.loop = true;
+                RideAudio.loop = false;
                 RideAudio.Play();
             }
             yield return null;
@@ -128,7 +134,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             if (_didTransfer)
             {
-                yield return new WaitForSeconds(Mathf.Max(0f, openAt - Time.time));
+                float remaining=Mathf.Max(0f,openAt-Time.realtimeSinceStartup);
+                while(remaining>0f)
+                {
+                    if(!AudioListener.pause&&Time.timeScale>0f)remaining-=Time.unscaledDeltaTime;
+                    yield return null;
+                }
                 if (_rideAudio != null) _rideAudio.Stop();
                 if (arrivalSfx != null && !_npcRide)
                 {
@@ -198,6 +209,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void ReleaseRide()
         {
+            if(_service)_service.Release();_service=null;
             if (_sourceDoor != null) _sourceDoor.ReleaseRide();
             if (_destinationDoor != null) _destinationDoor.ReleaseRide();
             _sourceDoor = _destinationDoor = null;

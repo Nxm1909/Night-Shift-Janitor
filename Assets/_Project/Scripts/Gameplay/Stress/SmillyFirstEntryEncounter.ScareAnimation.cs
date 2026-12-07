@@ -68,14 +68,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (variant != ScareVariant.FrontRush)
             {
                 PlaceScareFace(view.position + attackDirection * (ScareFaceDistance + 0.3f), attackDirection);
-                for (float t = 0f; t < 0.16f; t += Time.deltaTime)
+                for (float t = 0f; t < 0.16f; t += (_scareCinematic?.DeltaTime ?? Time.deltaTime))
                 {
                     PoseScareHands(t / 0.16f);
                     TickRushSteps(ref nextStep);
                     yield return null;
                 }
             }
-            for (float elapsed = 0f; elapsed < seconds; elapsed += Time.deltaTime)
+            for (float elapsed = 0f; elapsed < seconds; elapsed += (_scareCinematic?.DeltaTime ?? Time.deltaTime))
             {
                 float t = Mathf.Clamp01(elapsed / seconds);
                 float pull = t * t;

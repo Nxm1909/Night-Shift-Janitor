@@ -13,6 +13,22 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private float _holdDuration = 0.5f;
         public float HoldDuration => _holdDuration;
 
+        public Vector3 FocusPoint
+        {
+            get
+            {
+                var renderers=GetComponentsInChildren<Renderer>(true);
+                if(renderers.Length==0)return transform.position;
+                Bounds bounds=renderers[0].bounds;
+                for(int i=1;i<renderers.Length;i++)bounds.Encapsulate(renderers[i].bounds);
+                return bounds.center;
+            }
+        }
+        private void Awake()
+        {
+            // Moving the visible note must not leave its interaction volume at the old spot.
+            if(TryGetComponent(out BoxCollider box))box.center=transform.InverseTransformPoint(FocusPoint);
+        }
         public void Interact(GameObject interactor)
         {
             if (missionPreview == null)

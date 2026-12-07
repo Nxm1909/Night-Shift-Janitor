@@ -187,7 +187,7 @@ namespace NightShiftJanitor.UI
             dialogue._secondLineInteractable = secondLineInteractable;
             dialogue._onSecondFocusComplete = onSecondFocusComplete;
             dialogue._onComplete = onComplete;
-            dialogue._allowAdvance = !blackout;
+            dialogue._allowAdvance = true;
             dialogue._sequence = dialogue.StartCoroutine(dialogue.Play(lines, lineSeconds, blackoutFadeSeconds,
                 onBlackoutCovered, playTypingSound, playerLines, speaker, holdLastUntil));
             return dialogue;

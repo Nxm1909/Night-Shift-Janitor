@@ -42,6 +42,33 @@ namespace NightShiftJanitor.Rendering.Editor
             Assert.That(target.IsHighlighted,Is.False);
             Assert.That(target.OutlineRenderers[0].gameObject.activeSelf,Is.False);
         }
+        [TestCase(50f,-1f)] [TestCase(-50f,1f)]
+        [TestCase(50f,1f)] [TestCase(-50f,-1f)]
+        public void ImportedDoorWithOffsetVerticesKeepsItsVisibleFace(float offset,float side)
+        {
+            var center=new Vector3(30,40,offset);
+            var mesh=new Mesh();mesh.vertices=new[]{center+new Vector3(-1,-1,0),center+new Vector3(1,-1,0),center+new Vector3(1,1,0),center+new Vector3(-1,1,0)};
+            mesh.normals=Enumerable.Repeat(Vector3.forward*side,4).ToArray();mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateBounds();
+            root.GetComponent<MeshFilter>().sharedMesh=mesh;
+            var target=root.AddComponent<GuidanceTarget>();Call(target,"Configure",GuidanceRole.Door,material,root.GetComponentsInChildren<MeshFilter>());target.SetHighlighted(true);
+            var view=new GameObject("Mask test camera").AddComponent<Camera>();view.transform.SetParent(root.transform,false);
+            view.transform.position=center+Vector3.forward*(side*3);view.transform.LookAt(center);view.aspect=1;view.nearClipPlane=.1f;view.farClipPlane=10;
+            var rt=new RenderTexture(128,128,0,RenderTextureFormat.ARGB32);rt.Create();
+            var previous=RenderTexture.active;var image=new Texture2D(128,128,TextureFormat.RGB24,false);
+            var commands=new UnityEngine.Rendering.CommandBuffer();
+            try
+            {
+                commands.SetRenderTarget(rt);commands.ClearRenderTarget(false,true,Color.black);
+                commands.SetViewport(new Rect(0,0,128,128));
+                commands.SetViewProjectionMatrices(view.worldToCameraMatrix,GL.GetGPUProjectionMatrix(view.projectionMatrix,true));
+                commands.SetGlobalVector("_WorldSpaceCameraPos",view.transform.position);
+                commands.DrawRenderer(target.OutlineRenderers[0],material,0,0);Graphics.ExecuteCommandBuffer(commands);
+                RenderTexture.active=rt;image.ReadPixels(new Rect(0,0,128,128),0,0);image.Apply();
+                Assert.That(image.GetPixels32().Count(p=>p.r>128),Is.GreaterThan(100),"Imported mesh pivots must not erase the door mask from either side.");
+            }
+            finally{commands.Dispose();RenderTexture.active=previous;rt.Release();UnityEngine.Object.DestroyImmediate(rt);UnityEngine.Object.DestroyImmediate(image);UnityEngine.Object.DestroyImmediate(mesh);}
+        }
+
         [TestCase(ObjectiveId.CollectCan)] [TestCase(ObjectiveId.CleanPuddle)]
         [TestCase(ObjectiveId.SweepTrash)] [TestCase(ObjectiveId.CleanBlood)]
         [TestCase(ObjectiveId.CleanBoard)]
