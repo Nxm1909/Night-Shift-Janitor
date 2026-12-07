@@ -1,27 +1,65 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
+/// <summary>
+/// Save slots, like most PC games: one autosave slot that the game overwrites by itself (start of the day, start of
+/// the shift, every few minutes of quiet play, "Lưu và thoát") and three slots the player saves into from the pause
+/// menu. Every write goes to a staging file first and is read back before it replaces the slot, so a failed write
+/// never damages the save that was there. Saves from the older history layout ("save_*") move into the slots once:
+/// the newest becomes the autosave, the next ones fill the empty player slots.
+/// </summary>
 public static class SaveManager
 {
-    public const int MaximumSaveCount = 3;
+    public const string AutosaveId = "autosave";
+    public const int ManualSlotCount = 3;
 
     private const string SaveIdPrefix = "save_";
+    private const string ManualSlotPrefix = "slot_";
+    private const string StagingSuffix = "_writing";
     private static ISaveService saveService = new JsonFileSaveService();
 
     public static event Action BeforeSave;
     public static event Action SaveCompleted;
+    /// <summary>After a save is written and read back, with why it was made (the HUD shows autosaves).</summary>
+    public static event Action<SaveKind> SavedAs;
     public static event Action SaveFailed;
     public static event Action LoadCompleted;
     public static event Action LoadFailed;
 
+    /// <summary>The id of player slot 1..<see cref="ManualSlotCount"/>.</summary>
+    public static string ManualSlotId(int slot) => ManualSlotPrefix + slot;
+
+    /// <summary>0 for the autosave, 1..3 for the player slots, -1 for anything else.</summary>
+    public static int SlotOf(string saveId)
+    {
+        if (saveId == AutosaveId) return 0;
+        for (int slot = 1; slot <= ManualSlotCount; slot++)
+            if (saveId == ManualSlotId(slot)) return slot;
+        return -1;
+    }
+
+    /// <summary>Writes the autosave slot.</summary>
     public static bool Save(PlayerSaveData data) => Save(data, SaveKind.Legacy);
 
-    /// <summary>
-    /// Writes a new snapshot, reads it back to make sure it can be loaded (a bad write is removed and reported as a
-    /// failure, so the previous saves stay the newest ones), keeps one suspend save at most, and trims the history.
-    /// </summary>
-    public static bool Save(PlayerSaveData data, SaveKind kind)
+    /// <summary>Writes the autosave slot (any kind but <see cref="SaveKind.Manual"/>).</summary>
+    public static bool Save(PlayerSaveData data, SaveKind kind) =>
+        WriteSlot(AutosaveId, data, kind == SaveKind.Manual ? SaveKind.Legacy : kind);
+
+    /// <summary>Writes player slot 1..3.</summary>
+    public static bool SaveToSlot(PlayerSaveData data, int slot)
+    {
+        if (slot < 1 || slot > ManualSlotCount)
+        {
+            Debug.LogError($"There is no save slot {slot}.");
+            SaveFailed?.Invoke();
+            return false;
+        }
+        return WriteSlot(ManualSlotId(slot), data, SaveKind.Manual);
+    }
+
+    private static bool WriteSlot(string saveId, PlayerSaveData data, SaveKind kind)
     {
         if (data == null)
         {
@@ -30,9 +68,11 @@ public static class SaveManager
             return false;
         }
 
+        string staging = saveId + StagingSuffix;
         try
         {
             ImportLegacySaveIfNeeded();
+            MoveHistoryIntoSlots();
             PlayerSaveData candidate = JsonUtility.FromJson<PlayerSaveData>(JsonUtility.ToJson(data));
             if (candidate == null) throw new InvalidOperationException("Save data could not be copied.");
             Normalize(candidate);
@@ -45,22 +85,18 @@ public static class SaveManager
                 data = candidate
             };
 
-            string saveId = CreateSaveId();
-            saveService.Save(saveId, JsonUtility.ToJson(snapshot, true));
-            if (!TryLoadSnapshot(saveId, out _))
-            {
-                TryDelete(saveId);
-                throw new InvalidOperationException("The written save could not be read back.");
-            }
-            if (kind == SaveKind.Suspend)
-                foreach (SaveSlotInfo slot in GetSaveSlots())
-                    if (slot.Kind == SaveKind.Suspend && slot.SaveId != saveId) TryDelete(slot.SaveId);
-            TrimHistory();
+            string json = JsonUtility.ToJson(snapshot, true);
+            saveService.Save(staging, json);
+            if (!TryLoadSnapshot(staging, out _)) throw new InvalidOperationException("The written save could not be read back.");
+            saveService.Save(saveId, json);
+            TryDelete(staging);
             SaveCompleted?.Invoke();
+            SavedAs?.Invoke(kind);
             return true;
         }
         catch (Exception exception)
         {
+            TryDelete(staging);
             Debug.LogError($"Failed to write save file: {exception.Message}");
             SaveFailed?.Invoke();
             return false;
@@ -110,7 +146,7 @@ public static class SaveManager
         }
     }
 
-    /// <summary>Removes one save (a suspend save once it has been loaded).</summary>
+    /// <summary>Removes one save.</summary>
     public static bool Delete(string saveId) => TryDelete(saveId);
 
     private static bool TryDelete(string saveId)
@@ -141,52 +177,19 @@ public static class SaveManager
         }
     }
 
+    /// <summary>The slots that hold a save, autosave first, then player slots 1..3.</summary>
     public static SaveSlotInfo[] GetSaveSlots()
     {
-        try
-        {
-            ImportLegacySaveIfNeeded();
-
-            List<SaveSlotInfo> saveSlots = new List<SaveSlotInfo>();
-
-            foreach (string saveId in saveService.ListSaveIds())
-            {
-                if (TryLoadSnapshot(saveId, out SaveSnapshot snapshot))
-                {
-                    saveSlots.Add(new SaveSlotInfo(saveId, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion, (SaveKind)snapshot.kind));
-                }
-            }
-
-            saveSlots.Sort((left, right) =>
-            {
-                int timeComparison = right.SavedAtUtcTicks.CompareTo(left.SavedAtUtcTicks);
-                return timeComparison != 0
-                    ? timeComparison
-                    : string.CompareOrdinal(right.SaveId, left.SaveId);
-            });
-
-            return saveSlots.ToArray();
-        }
-        catch (Exception exception)
-        {
-            Debug.LogError($"Failed to list save files: {exception.Message}");
-            return new SaveSlotInfo[0];
-        }
+        if (TryGetSaveSlots(out SaveSlotInfo[] slots, out string error)) return slots;
+        Debug.LogError($"Failed to list save files: {error}");
+        return new SaveSlotInfo[0];
     }
 
     public static bool TryGetSaveSlots(out SaveSlotInfo[] slots, out string error)
     {
         try
         {
-            ImportLegacySaveIfNeeded();
-            List<SaveSlotInfo> result = new List<SaveSlotInfo>();
-            foreach (string id in saveService.ListSaveIds())
-            {
-                if (TryLoadSnapshot(id, out SaveSnapshot snapshot))
-                    result.Add(new SaveSlotInfo(id, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion, (SaveKind)snapshot.kind));
-            }
-            result.Sort((left, right) => right.SavedAtUtcTicks.CompareTo(left.SavedAtUtcTicks));
-            slots = result.ToArray();
+            slots = GetSlotLayout().Where(slot => slot != null).ToArray();
             error = null;
             return true;
         }
@@ -198,6 +201,46 @@ public static class SaveManager
         }
     }
 
+    /// <summary>All four slots in screen order (autosave, 1, 2, 3); an empty or unreadable slot is null.</summary>
+    public static SaveSlotInfo[] GetSlotLayout()
+    {
+        ImportLegacySaveIfNeeded();
+        MoveHistoryIntoSlots();
+        var layout = new SaveSlotInfo[ManualSlotCount + 1];
+        for (int slot = 0; slot <= ManualSlotCount; slot++)
+        {
+            string id = slot == 0 ? AutosaveId : ManualSlotId(slot);
+            if (saveService.Exists(id) && TryLoadSnapshot(id, out SaveSnapshot snapshot))
+                layout[slot] = new SaveSlotInfo(id, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion, (SaveKind)snapshot.kind);
+        }
+        return layout;
+    }
+
+    /// <summary>
+    /// Older builds kept a history of "save_*" files. Once, the newest readable one becomes the autosave (when there
+    /// is none) and the next ones fill the empty player slots, as they are, byte for byte; the moved files are removed.
+    /// </summary>
+    private static void MoveHistoryIntoSlots()
+    {
+        var history = new List<KeyValuePair<string, long>>();
+        foreach (string id in saveService.ListSaveIds())
+        {
+            if (!id.StartsWith(SaveIdPrefix, StringComparison.Ordinal) || id.EndsWith(StagingSuffix, StringComparison.Ordinal)) continue;
+            if (TryLoadSnapshot(id, out SaveSnapshot snapshot)) history.Add(new KeyValuePair<string, long>(id, snapshot.savedAtUtcTicks));
+        }
+        if (history.Count == 0) return;
+        history.Sort((left, right) => right.Value.CompareTo(left.Value));
+        var free = new List<string>();
+        if (!saveService.Exists(AutosaveId)) free.Add(AutosaveId);
+        for (int slot = 1; slot <= ManualSlotCount; slot++)
+            if (!saveService.Exists(ManualSlotId(slot))) free.Add(ManualSlotId(slot));
+        for (int i = 0; i < history.Count && i < free.Count; i++)
+        {
+            saveService.Save(free[i], saveService.Load(history[i].Key));
+            saveService.Delete(history[i].Key);
+        }
+    }
+
     public static bool DeleteAllSaves()
     {
         try
@@ -206,6 +249,8 @@ public static class SaveManager
             {
                 saveService.Delete(saveId);
             }
+            for (int slot = 0; slot <= ManualSlotCount; slot++)
+                saveService.Delete(slot == 0 ? AutosaveId : ManualSlotId(slot));
 
             saveService.Delete(JsonFileSaveService.LegacySaveId);
             return true;
@@ -286,7 +331,6 @@ public static class SaveManager
 
             saveService.Save(CreateSaveId(), JsonUtility.ToJson(snapshot, true));
             saveService.Delete(JsonFileSaveService.LegacySaveId);
-            TrimHistory();
         }
         catch (Exception exception)
         {
@@ -417,22 +461,5 @@ public static class SaveManager
         }
 
         return Math.Max(DateTime.UtcNow.Ticks, latest + 1);
-    }
-
-    private static void TrimHistory()
-    {
-        SaveSlotInfo[] saveSlots = GetSaveSlots();
-
-        for (int index = MaximumSaveCount; index < saveSlots.Length; index++)
-        {
-            try
-            {
-                saveService.Delete(saveSlots[index].SaveId);
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError($"Failed to delete old save '{saveSlots[index].SaveId}': {exception.Message}");
-            }
-        }
     }
 }

@@ -674,15 +674,16 @@ namespace NightShiftJanitor.Save
                 error = "The save bridge is bound to a different scene.";
                 return false;
             }
-            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            // One id per object: an object with several saved parts (a blood stain that is also a task) is one owner.
+            var ids = new Dictionary<string, UnityEngine.Object>(StringComparer.Ordinal);
             foreach (MarceLittleGame encounter in FindSceneObjects<MarceLittleGame>())
-                if (string.IsNullOrWhiteSpace(encounter.EncounterId) || !ids.Add(encounter.EncounterId))
+                if (!Claim(ids, encounter.EncounterId, encounter))
                 {
                     error = "Duplicate or missing Marce encounter identity detected.";
                     return false;
                 }
             foreach (SmillyFirstEntryEncounter encounter in FindSceneObjects<SmillyFirstEntryEncounter>())
-                if (string.IsNullOrWhiteSpace(encounter.EncounterId) || !ids.Add(encounter.EncounterId))
+                if (!Claim(ids, encounter.EncounterId, encounter))
                 {
                     error = "Duplicate or missing Smilly encounter identity detected.";
                     return false;
@@ -690,55 +691,50 @@ namespace NightShiftJanitor.Save
             foreach (WorldItemPickup pickup in FindSceneObjects<WorldItemPickup>())
             {
                 if (!string.IsNullOrEmpty(pickup.RuntimeSaveId)) continue;
-                if (!ids.Add(pickup.PersistentId))
-                {
-                    error = "Duplicate persistent world identity detected.";
-                    return false;
-                }
+                if (!Claim(ids, pickup.PersistentId, pickup.PersistenceRoot)) return Duplicate(pickup.PersistentId, pickup, out error);
             }
             foreach (TaskInteractable task in FindSceneObjects<TaskInteractable>())
             {
                 string id = PersistentWorldObject.EnsureIdentity(task.gameObject).StableId;
-                if (!ids.Add(id))
-                {
-                    error = "Duplicate persistent world identity detected.";
-                    return false;
-                }
+                if (!Claim(ids, id, task.gameObject)) return Duplicate(id, task, out error);
             }
             foreach (LightSwitchInteract lightSwitch in FindSceneObjects<LightSwitchInteract>())
-            {
-                if (!ids.Add(lightSwitch.PersistentId))
-                {
-                    error = "Duplicate persistent world identity detected.";
-                    return false;
-                }
-            }
+                if (!Claim(ids, lightSwitch.PersistentId, lightSwitch.gameObject)) return Duplicate(lightSwitch.PersistentId, lightSwitch, out error);
             foreach (BleedingFloorStain stain in FindSceneObjects<BleedingFloorStain>())
-                if (!ids.Add(PersistentWorldObject.EnsureIdentity(stain.gameObject).StableId))
-                {
-                    error = "Duplicate persistent world identity detected.";
-                    return false;
-                }
+            {
+                string id = PersistentWorldObject.EnsureIdentity(stain.gameObject).StableId;
+                if (!Claim(ids, id, stain.gameObject)) return Duplicate(id, stain, out error);
+            }
             foreach (Elevator elevator in FindSceneObjects<Elevator>())
-                if (!ids.Add(elevator.PersistentId))
-                {
-                    error = "Duplicate persistent world identity detected.";
-                    return false;
-                }
+                if (!Claim(ids, elevator.PersistentId, elevator.gameObject)) return Duplicate(elevator.PersistentId, elevator, out error);
             foreach (ElevatorTeleporter teleporter in FindSceneObjects<ElevatorTeleporter>())
-                if (!ids.Add(teleporter.PersistentId))
-                {
-                    error = "Duplicate persistent world identity detected.";
-                    return false;
-                }
+                if (!Claim(ids, teleporter.PersistentId, teleporter.gameObject)) return Duplicate(teleporter.PersistentId, teleporter, out error);
             foreach (AbnormalEvent abnormalEvent in FindSceneObjects<AbnormalEvent>())
-                if (!ids.Add(abnormalEvent.StableSaveId))
+                if (!Claim(ids, abnormalEvent.StableSaveId, abnormalEvent.gameObject))
                 {
+                    Debug.LogWarning($"[Save] Two abnormal events share the save id '{abnormalEvent.StableSaveId}'.", abnormalEvent);
                     error = "Duplicate abnormal-event save identity detected.";
                     return false;
                 }
             error = null;
             return true;
+        }
+
+        /// <summary>Takes <paramref name="id"/> for <paramref name="owner"/>; false when empty or another owner has it.</summary>
+        private static bool Claim(Dictionary<string, UnityEngine.Object> ids, string id, UnityEngine.Object owner)
+        {
+            if (string.IsNullOrWhiteSpace(id)) return false;
+            if (ids.TryGetValue(id, out UnityEngine.Object existing)) return existing == owner;
+            ids[id] = owner;
+            return true;
+        }
+
+        /// <summary>Names the clash in the Console (for whoever fixes the scene); the player only sees that saving is off.</summary>
+        private static bool Duplicate(string id, Component second, out string error)
+        {
+            Debug.LogWarning($"[Save] Two objects share the save id '{id}' (one of them: {second.name}).", second);
+            error = "Duplicate persistent world identity detected.";
+            return false;
         }
 
         private ItemDataSO ResolveItem(string itemId)

@@ -105,7 +105,7 @@ public sealed class SaveManagerTests
             yield return null;
             Assert.That(bootstrapper.IsGameplayActive, Is.True, "Quitting without saving asks first.");
             Transform dialog = menu.GetComponentsInChildren<Transform>(true).Single(item => item.name == "ConfirmationDialog");
-            dialog.GetComponentsInChildren<Button>(true).Single(button => IsQuitWithoutSaving(button)).onClick.Invoke();
+            dialog.GetComponentsInChildren<Button>(true).Single(button => IsConfirmQuit(button)).onClick.Invoke();
             for (int frame = 0; frame < 3; frame++) yield return null;
             bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
             Assert.That(bootstrapper.IsGameplayActive, Is.False, "Confirming reaches the main menu.");
@@ -115,35 +115,71 @@ public sealed class SaveManagerTests
         yield return new ExitPlayMode();
     }
 
-    private static bool IsQuitWithoutSaving(Button button)
+    private static bool IsQuitWithoutSaving(Button button) => HasLabel(button, "VỀ MÀN HÌNH CHÍNH", "QUIT TO MAIN MENU");
+
+    private static bool IsConfirmQuit(Button button) => HasLabel(button, "THOÁT", "QUIT");
+
+    private static bool HasLabel(Button button, string vietnamese, string english)
     {
         string text = button.GetComponentInChildren<Text>(true)?.text?.ToUpperInvariant();
-        return text == "VỀ MENU KHÔNG LƯU" || text == "QUIT WITHOUT SAVING";
+        return text == vietnamese || text == english;
     }
 
     [Test]
-    public void Save_RecordsTheKindAndKeepsOneSuspendSave()
+    public void Save_OverwritesTheAutosaveAndRecordsTheKind()
     {
         Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.DayStart), Is.True);
-        Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.Suspend), Is.True);
-        Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.Suspend), Is.True);
+        Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.Interval), Is.True);
+        Assert.That(SaveManager.Save(CreateData(3, 0, 0), SaveKind.Suspend), Is.True);
 
-        SaveSlotInfo[] slots = SaveManager.GetSaveSlots();
-        Assert.That(slots.Count(slot => slot.Kind == SaveKind.Suspend), Is.EqualTo(1), "a new suspend save replaces the old one");
-        Assert.That(slots.Count(slot => slot.Kind == SaveKind.DayStart), Is.EqualTo(1));
-        Assert.That(SaveManager.KindOf(slots[0].SaveId), Is.EqualTo(SaveKind.Suspend), "the newest is the suspend save");
+        SaveSlotInfo autosave = SaveManager.GetSaveSlots().Single();
+        Assert.That(autosave.SaveId, Is.EqualTo(SaveManager.AutosaveId));
+        Assert.That(autosave.IsAutosave, Is.True);
+        Assert.That(autosave.Kind, Is.EqualTo(SaveKind.Suspend));
+        Assert.That(autosave.Day, Is.EqualTo(3));
+        Assert.That(saveService.ListSaveIds(), Is.EquivalentTo(new[] { SaveManager.AutosaveId }), "no staging file is left behind");
     }
 
     [Test]
-    public void DeletedSaveLeavesTheCheckpointToRetryFrom()
+    public void GetSlotLayout_AlwaysHasTheAutosaveAndThreePlayerSlots()
     {
-        SaveManager.Save(CreateData(3, 0, 0), SaveKind.ShiftStart);
-        SaveManager.Save(CreateData(3, 0, 0), SaveKind.Suspend);
-        string suspend = SaveManager.GetSaveSlots()[0].SaveId;
+        SaveSlotInfo[] empty = SaveManager.GetSlotLayout();
+        Assert.That(empty, Has.Length.EqualTo(SaveManager.ManualSlotCount + 1));
+        Assert.That(empty, Is.All.Null);
 
-        Assert.That(SaveManager.Delete(suspend), Is.True);
-        Assert.That(SaveManager.Delete(suspend), Is.False, "already gone");
-        Assert.That(SaveManager.GetSaveSlots().Single().Kind, Is.EqualTo(SaveKind.ShiftStart));
+        SaveManager.Save(CreateData(3, 0, 0), SaveKind.ShiftStart);
+        Assert.That(SaveManager.SaveToSlot(CreateData(3, 10, 20), 2), Is.True);
+
+        SaveSlotInfo[] layout = SaveManager.GetSlotLayout();
+        Assert.That(layout[0].SaveId, Is.EqualTo(SaveManager.AutosaveId));
+        Assert.That(layout[0].Kind, Is.EqualTo(SaveKind.ShiftStart));
+        Assert.That(layout[1], Is.Null);
+        Assert.That(layout[2].SaveId, Is.EqualTo(SaveManager.ManualSlotId(2)));
+        Assert.That(layout[2].Slot, Is.EqualTo(2));
+        Assert.That(layout[2].Kind, Is.EqualTo(SaveKind.Manual));
+        Assert.That(layout[3], Is.Null);
+    }
+
+    [Test]
+    public void SaveToSlot_KeepsPlayerSlotsApartFromTheAutosave()
+    {
+        for (int slot = 1; slot <= SaveManager.ManualSlotCount; slot++)
+            Assert.That(SaveManager.SaveToSlot(CreateData(slot, 0, 0), slot), Is.True);
+        SaveManager.Save(CreateData(4, 0, 0), SaveKind.DayStart);
+        SaveManager.Save(CreateData(5, 0, 0), SaveKind.Interval);
+        Assert.That(SaveManager.GetSlotLayout().Select(slot => slot.Day), Is.EqualTo(new[] { 5, 1, 2, 3 }));
+
+        Assert.That(SaveManager.SaveToSlot(CreateData(6, 0, 0), 2), Is.True, "a player slot is overwritten");
+        Assert.That(SaveManager.GetSlotLayout().Select(slot => slot.Day), Is.EqualTo(new[] { 5, 1, 6, 3 }));
+
+        LogAssert.Expect(LogType.Error, new Regex("There is no save slot 0"));
+        Assert.That(SaveManager.SaveToSlot(CreateData(7, 0, 0), 0), Is.False, "the autosave is not a player slot");
+        LogAssert.Expect(LogType.Error, new Regex("There is no save slot 4"));
+        Assert.That(SaveManager.SaveToSlot(CreateData(7, 0, 0), 4), Is.False);
+
+        Assert.That(SaveManager.Delete(SaveManager.ManualSlotId(2)), Is.True);
+        Assert.That(SaveManager.Delete(SaveManager.ManualSlotId(2)), Is.False, "already gone");
+        Assert.That(SaveManager.GetSlotLayout()[2], Is.Null);
         Assert.That(SaveManager.KindOf("missing"), Is.EqualTo(SaveKind.Legacy));
     }
 
@@ -226,16 +262,21 @@ public sealed class SaveManagerTests
     }
 
     [Test]
-    public void GetSaveSlots_SortsNewestSnapshotFirst()
+    public void GetSlotLayout_MovesOldHistoryIntoTheSlotsNewestFirst()
     {
-        saveService.AddSnapshot("save_old", CreateData(1, 0, 0), 100);
-        saveService.AddSnapshot("save_new", CreateData(2, 0, 0), 200);
+        saveService.AddSnapshot("save_day_1", CreateData(1, 0, 0), 100);
+        saveService.AddSnapshot("save_day_4", CreateData(4, 0, 0), 400);
+        saveService.AddSnapshot("save_day_2", CreateData(2, 0, 0), 200);
+        saveService.AddSnapshot("save_day_5", CreateData(5, 0, 0), 500);
+        saveService.AddSnapshot("save_day_3", CreateData(3, 0, 0), 300);
 
-        SaveSlotInfo[] saveSlots = SaveManager.GetSaveSlots();
+        SaveSlotInfo[] layout = SaveManager.GetSlotLayout();
 
-        Assert.That(saveSlots[0].SaveId, Is.EqualTo("save_new"));
-        Assert.That(saveSlots[1].SaveId, Is.EqualTo("save_old"));
-        Assert.That(saveSlots[0].SourceVersion, Is.EqualTo(PlayerSaveData.CurrentSaveVersion));
+        Assert.That(layout.Select(slot => slot.Day), Is.EqualTo(new[] { 5, 4, 3, 2 }), "the newest becomes the autosave");
+        Assert.That(layout[0].SourceVersion, Is.EqualTo(PlayerSaveData.CurrentSaveVersion));
+        Assert.That(saveService.Exists("save_day_5"), Is.False, "moved files are removed");
+        Assert.That(saveService.Exists("save_day_1"), Is.True, "a save with no free slot is never deleted");
+        Assert.That(SaveManager.GetSlotLayout().Select(slot => slot.Day), Is.EqualTo(new[] { 5, 4, 3, 2 }), "moving happens once");
     }
 
     [Test]
@@ -246,7 +287,7 @@ public sealed class SaveManagerTests
         string saveId = SaveManager.GetSaveSlots()[0].SaveId;
         string json = saveService.Load(saveId);
 
-        Assert.That(saveId, Does.Match("^save_\\d{8}_\\d{4}_[a-f0-9]{4}$"));
+        Assert.That(saveId, Is.EqualTo(SaveManager.AutosaveId));
         Assert.That(json, Does.Contain("\n"));
         Assert.That(json, Does.Contain("\"saveVersion\": 3"));
         Assert.That(SaveManager.Load(saveId).run.dailyMissionProgress, Has.Length.EqualTo(5));
@@ -264,26 +305,6 @@ public sealed class SaveManagerTests
         Assert.That(data.saveVersion, Is.EqualTo(3));
         Assert.That(data.run.currentDay, Is.EqualTo(2));
         Assert.That(data.run.dailyMissionProgress, Is.EqualTo(new[] { 0.5f, 1f, 0f, 0f, 0f }));
-    }
-
-    [Test]
-    public void Save_KeepsOnlyThreeMostRecentSnapshots()
-    {
-        SaveManager.Save(CreateData(1, 0, 0));
-        SaveManager.Save(CreateData(2, 0, 0));
-        SaveManager.Save(CreateData(3, 0, 0));
-        SaveManager.Save(CreateData(4, 0, 0));
-
-        SaveSlotInfo[] saveSlots = SaveManager.GetSaveSlots();
-        List<int> days = new List<int>();
-
-        foreach (SaveSlotInfo saveSlot in saveSlots)
-        {
-            days.Add(SaveManager.Load(saveSlot.SaveId).run.currentDay);
-        }
-
-        CollectionAssert.AreEquivalent(new[] { 2, 3, 4 }, days);
-        Assert.That(saveSlots, Has.Length.EqualTo(SaveManager.MaximumSaveCount));
     }
 
     [Test]

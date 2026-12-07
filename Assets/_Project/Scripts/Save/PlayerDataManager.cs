@@ -136,6 +136,27 @@ public sealed class PlayerDataManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Writes <paramref name="snapshot"/> into player slot 1..3. The game keeps running on its current data: the
+    /// snapshot may be a moment a few seconds ago (see DayBootstrapper.SaveToSlot), so it never replaces it.
+    /// </summary>
+    public bool TrySaveToSlot(PlayerSaveData snapshot, int slot, out string error)
+    {
+        if (snapshot == null)
+        {
+            error = "The save data is not initialized.";
+            return false;
+        }
+        if (!SaveManager.SaveToSlot(snapshot, slot))
+        {
+            error = "The save could not be written.";
+            return false;
+        }
+        HasSavedSession = true;
+        error = null;
+        return true;
+    }
+
     public bool TrySaveDayCheckpoint(int targetDay, bool completed, out string error)
     {
         if (targetDay < 1)

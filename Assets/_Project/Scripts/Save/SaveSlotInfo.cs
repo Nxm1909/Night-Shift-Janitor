@@ -13,6 +13,9 @@ public sealed class SaveSlotInfo
     public int SourceVersion { get; }
     public int Phase { get; }
     public SaveKind Kind { get; }
+    /// <summary>0 for the autosave slot, 1..3 for the player slots, -1 for a file outside the slots.</summary>
+    public int Slot => SaveManager.SlotOf(SaveId);
+    public bool IsAutosave => Slot == 0;
     public string GameTime
     {
         get

@@ -408,10 +408,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 manager.CancelPendingRestore();
                 return false;
             }
-            SaveKind kind = SaveManager.KindOf(saveId);
             manager.CompletePendingRestore();
             EnterGameplay(!manager.Data.gameplay.hasResumeState);
-            ConsumeIfSuspend(saveId, kind);
+            ResetAutosaveTimer();
             return true;
         }
 
