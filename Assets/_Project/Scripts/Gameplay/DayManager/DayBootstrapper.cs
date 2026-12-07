@@ -26,7 +26,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     /// </summary>
     [AddComponentMenu("Night Shift Janitor/TimeShift/Day Bootstrapper")]
     [DefaultExecutionOrder(-10000)]
-    public sealed class DayBootstrapper : MonoBehaviour
+    public sealed partial class DayBootstrapper : MonoBehaviour
     {
         [Header("Day Configuration")]
         [SerializeField] private DayConfigRegistry registry;
@@ -243,6 +243,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             int day = GetCurrentDay();
             InjectDay(day);
+            BeginSaveFlow();
 
             if (_startGameplayOnNextLoad)
             {
@@ -407,12 +408,15 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 manager.CancelPendingRestore();
                 return false;
             }
+            SaveKind kind = SaveManager.KindOf(saveId);
             manager.CompletePendingRestore();
             EnterGameplay(!manager.Data.gameplay.hasResumeState);
+            ConsumeIfSuspend(saveId, kind);
             return true;
         }
 
-        public bool SaveCurrent(out string error)
+        /// <param name="kind">Why the game is saved: the shift-start checkpoint, or the player's save and quit.</param>
+        public bool SaveCurrent(SaveKind kind, out string error)
         {
             PlayerDataManager manager = PlayerDataManager.Instance;
             if (manager == null)
@@ -428,7 +432,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
             PlayerSaveData candidate = manager.CreateSaveCandidate();
             if (!_saveBridge.TryCapture(candidate, out error)) return false;
-            return manager.TrySaveGame(candidate, out error);
+            return manager.TrySaveGame(candidate, kind, out error);
         }
 
         public bool CanSaveCurrent(out string reason)
@@ -543,6 +547,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnDestroy()
         {
+            EndSaveFlow();
             if (shiftTimeManager != null) shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
             if (_classroomCanOutline != null) Destroy(_classroomCanOutline);
             if (_classroomStainChromaMaterial != null) Destroy(_classroomStainChromaMaterial);

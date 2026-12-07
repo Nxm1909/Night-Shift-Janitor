@@ -71,7 +71,7 @@ public sealed class SaveManagerTests
     }
 
     [UnityTest]
-    public IEnumerator PauseReturnAfterNewGameAndDayReloadSkipsDialogAndDoesNotWriteAnotherSave()
+    public IEnumerator QuitWithoutSavingAsksFirstThenReturnsWithoutWritingASave()
     {
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
@@ -100,17 +100,58 @@ public sealed class SaveManagerTests
             string[] savesBeforeReturn = SaveManager.GetSaveSlots().Select(slot => slot.SaveId).ToArray();
             MenuScreenController menu = UnityEngine.Object.FindFirstObjectByType<MenuScreenController>();
             Transform pause = menu.GetComponentsInChildren<Transform>(true).Single(item => item.name == "PausePanel");
-            Button returnButton = pause.GetComponentsInChildren<Button>(true).Single(button =>
-                button.GetComponentInChildren<Text>().text == "TRỞ VỀ MENU" ||
-                button.GetComponentInChildren<Text>().text == "RETURN TO MENU");
+            Button returnButton = pause.GetComponentsInChildren<Button>(true).Single(button => IsQuitWithoutSaving(button));
             returnButton.onClick.Invoke();
+            yield return null;
+            Assert.That(bootstrapper.IsGameplayActive, Is.True, "Quitting without saving asks first.");
+            Transform dialog = menu.GetComponentsInChildren<Transform>(true).Single(item => item.name == "ConfirmationDialog");
+            dialog.GetComponentsInChildren<Button>(true).Single(button => IsQuitWithoutSaving(button)).onClick.Invoke();
             for (int frame = 0; frame < 3; frame++) yield return null;
             bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
-            Assert.That(bootstrapper.IsGameplayActive, Is.False, "Return must reach Main Menu instead of opening the choice dialog.");
+            Assert.That(bootstrapper.IsGameplayActive, Is.False, "Confirming reaches the main menu.");
             Assert.That(SaveManager.GetSaveSlots().Select(slot => slot.SaveId).ToArray(), Is.EqualTo(savesBeforeReturn),
-                "Direct Return must not write or prune any history entry, even when all three slots are full.");
+                "Quitting without saving must not write or prune any history entry, even when all three slots are full.");
         }
         yield return new ExitPlayMode();
+    }
+
+    private static bool IsQuitWithoutSaving(Button button)
+    {
+        string text = button.GetComponentInChildren<Text>(true)?.text?.ToUpperInvariant();
+        return text == "VỀ MENU KHÔNG LƯU" || text == "QUIT WITHOUT SAVING";
+    }
+
+    [Test]
+    public void Save_RecordsTheKindAndKeepsOneSuspendSave()
+    {
+        Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.DayStart), Is.True);
+        Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.Suspend), Is.True);
+        Assert.That(SaveManager.Save(CreateData(2, 0, 0), SaveKind.Suspend), Is.True);
+
+        SaveSlotInfo[] slots = SaveManager.GetSaveSlots();
+        Assert.That(slots.Count(slot => slot.Kind == SaveKind.Suspend), Is.EqualTo(1), "a new suspend save replaces the old one");
+        Assert.That(slots.Count(slot => slot.Kind == SaveKind.DayStart), Is.EqualTo(1));
+        Assert.That(SaveManager.KindOf(slots[0].SaveId), Is.EqualTo(SaveKind.Suspend), "the newest is the suspend save");
+    }
+
+    [Test]
+    public void DeletedSaveLeavesTheCheckpointToRetryFrom()
+    {
+        SaveManager.Save(CreateData(3, 0, 0), SaveKind.ShiftStart);
+        SaveManager.Save(CreateData(3, 0, 0), SaveKind.Suspend);
+        string suspend = SaveManager.GetSaveSlots()[0].SaveId;
+
+        Assert.That(SaveManager.Delete(suspend), Is.True);
+        Assert.That(SaveManager.Delete(suspend), Is.False, "already gone");
+        Assert.That(SaveManager.GetSaveSlots().Single().Kind, Is.EqualTo(SaveKind.ShiftStart));
+        Assert.That(SaveManager.KindOf("missing"), Is.EqualTo(SaveKind.Legacy));
+    }
+
+    [Test]
+    public void OlderSnapshotsWithoutAKindReadAsLegacy()
+    {
+        saveService.AddSnapshot("save_before_kinds", CreateData(2, 0, 0), 100);
+        Assert.That(SaveManager.GetSaveSlots().Single().Kind, Is.EqualTo(SaveKind.Legacy));
     }
 
     [Test]

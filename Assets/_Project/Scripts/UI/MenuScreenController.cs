@@ -338,7 +338,7 @@ namespace NightShiftJanitor.UI
             BindButton(FindButton("SettingsTabDisplay"), () => SelectSettingsPage(SettingsPage.Display));
             BindButton(_pauseResumeButton, Resume);
             BindButton(FindButton("PauseSettings"), () => OpenSettings(true));
-            BindButton(_saveButton, SaveCurrent);
+            BindButton(_saveButton, SaveAndQuit);
             BindButton(FindButton("PauseReturn"), ConfirmReturn);
             BindButton(FindButton("GameOverReturn"), () => _bootstrapper?.ReturnToMenu());
         }
@@ -376,11 +376,12 @@ namespace NightShiftJanitor.UI
             SetText("PauseMenu/PausePanel/Header", L("TẠM DỪNG", "PAUSED"));
             SetButtonLabel("PauseResume", L("Tiếp tục", "Resume"));
             SetButtonLabel("PauseSettings", L("Cài đặt", "Settings"));
-            SetButtonLabel("PauseSave", L("Lưu trò chơi", "Save Game"));
-            SetButtonLabel("PauseReturn", L("Trở về menu", "Return to Menu"));
+            SetButtonLabel("PauseSave", L("Lưu và về menu", "Save & Quit to Menu"));
+            SetButtonLabel("PauseReturn", L("Về menu không lưu", "Quit Without Saving"));
             SetText("GameOverMenu/GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"));
             SetText("GameOverMenu/GameOverMessage", string.Empty);
             SetButtonLabel("GameOverReturn", L("Trở về menu", "Return to Menu"));
+            RefreshRetryButton();
             RefreshGameplayToggles();
         }
 
@@ -763,13 +764,17 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < shown; i++)
             {
                 SaveSlotInfo slot = slots[i];
-                // Cassette label: "NGÀY 03 · 00:13" for a mid-shift save, "NGÀY 01 · ĐẦU CA" for a day checkpoint.
-                string title = string.Format(L("NGÀY {0:00} · {1}", "DAY {0:00} · {1}"), slot.Day,
-                    slot.HasResumeState ? slot.GameTime : L("ĐẦU CA", "SHIFT START"));
+                // Cassette label: "NGÀY 03 · ĐẦU NGÀY", "NGÀY 03 · VÀO CA 22:00" (checkpoints) or "NGÀY 03 · 00:13" (save and quit).
+                string when = !slot.HasResumeState ? L("ĐẦU NGÀY", "DAY START")
+                    : slot.Kind == SaveKind.ShiftStart ? L("VÀO CA ", "SHIFT START ") + slot.GameTime
+                    : slot.GameTime;
+                string title = string.Format(L("NGÀY {0:00} · {1}", "DAY {0:00} · {1}"), slot.Day, when);
                 string detail = string.Format(L("Lưu lúc {0:dd/MM/yyyy HH:mm}", "Saved {0:yyyy-MM-dd HH:mm}"), slot.SavedAtLocal);
                 string stats = string.Format(L("Căng thẳng {0}%", "Stress {0}%"), slot.Stress) + "\n" + HudStyle.Money(slot.Money);
                 string badge = slot.Completed ? L("ĐÃ HOÀN THÀNH", "COMPLETED") :
                     slot.SourceVersion < PlayerSaveData.CurrentSaveVersion ? L("BẢN LƯU CŨ", "OLDER SAVE") :
+                    slot.Kind == SaveKind.Suspend ? L("TẠM NGHỈ · DÙNG 1 LẦN", "SUSPENDED · ONE USE") :
+                    slot.Kind == SaveKind.ShiftStart || slot.Kind == SaveKind.DayStart ? L("TỰ ĐỘNG LƯU", "AUTOSAVE") :
                     i == 0 ? L("MỚI NHẤT", "LATEST") : string.Empty;
                 if (_view == null || _view.SaveSlotTemplate == null)
                 {
@@ -972,9 +977,9 @@ namespace NightShiftJanitor.UI
             _pauseResumeButton = AddButton(_pauseCard.transform, L("Tiếp tục", "Resume"), new Vector2(.12f, .64f), new Vector2(.88f, .75f), Vector2.zero, Vector2.zero, Resume);
             _pauseResumeButton.name = "PauseResume";
             AddButton(_pauseCard.transform, L("Cài đặt", "Settings"), new Vector2(.12f, .50f), new Vector2(.88f, .61f), Vector2.zero, Vector2.zero, () => OpenSettings(true)).name = "PauseSettings";
-            _saveButton = AddButton(_pauseCard.transform, L("Lưu trò chơi", "Save Game"), new Vector2(.12f, .36f), new Vector2(.88f, .47f), Vector2.zero, Vector2.zero, SaveCurrent);
+            _saveButton = AddButton(_pauseCard.transform, L("Lưu và về menu", "Save & Quit to Menu"), new Vector2(.12f, .36f), new Vector2(.88f, .47f), Vector2.zero, Vector2.zero, SaveAndQuit);
             _saveButton.name = "PauseSave";
-            AddButton(_pauseCard.transform, L("Trở về menu", "Return to Menu"), new Vector2(.12f, .22f), new Vector2(.88f, .33f), Vector2.zero, Vector2.zero, ConfirmReturn).name = "PauseReturn";
+            AddButton(_pauseCard.transform, L("Về menu không lưu", "Quit Without Saving"), new Vector2(.12f, .22f), new Vector2(.88f, .33f), Vector2.zero, Vector2.zero, ConfirmReturn).name = "PauseReturn";
             _availability = AddText(_pauseCard.transform, "SaveAvailability", string.Empty, 15, SecondaryText,
                 new Vector2(.1f, .07f), new Vector2(.9f, .18f), TextAnchor.MiddleCenter);
         }
@@ -1244,37 +1249,40 @@ namespace NightShiftJanitor.UI
                 }, L("Hủy", "Cancel"), null);
         }
 
+        /// <summary>
+        /// "Về menu không lưu": nothing is written, so the next session starts from the latest checkpoint (the shift
+        /// start, or the start of the day). Asks first, and offers to save and quit instead when that is possible.
+        /// </summary>
         private void ConfirmReturn()
         {
-            // Return resumes from the existing snapshot; it does not create another save.
-            if (_bootstrapper != null && PlayerDataManager.Instance != null &&
-                PlayerDataManager.Instance.HasSavedSession)
-            {
-                _bootstrapper.ReturnToMenu();
-                return;
-            }
             string reason = string.Empty;
             bool canSave = _bootstrapper != null && _bootstrapper.CanSaveCurrent(out reason);
-            string message = L("Bạn muốn trở về menu như thế nào?", "How would you like to return to the menu?");
+            string message = L("Về menu mà không lưu? Lần chơi sau sẽ bắt đầu lại từ ", "Quit without saving? Next time you will start again from ")
+                             + CheckpointName() + ".";
             if (!canSave)
                 message += "\n\n" + LocalizeRuntimeMessage(reason, L("Hiện chưa thể lưu ở trạng thái này.", "Saving is unavailable in the current state."));
             Confirm(message,
-                L("Lưu và trở về", "Save & Return"), () =>
-                {
-                    string error = null;
-                    if (_bootstrapper != null && _bootstrapper.SaveCurrent(out error))
-                        _bootstrapper.ReturnToMenu();
-                    else { ShowPause(); SetStatus(LocalizeRuntimeMessage(error, L("Chưa thể lưu lúc này.", "Save is unavailable."))); }
-                }, L("Trở về không lưu", "Return Without Saving"), () => _bootstrapper?.ReturnToMenu(),
+                L("Lưu và về menu", "Save & Quit"), SaveAndQuit,
+                L("Về menu không lưu", "Quit Without Saving"), () => _bootstrapper?.ReturnToMenu(),
                 L("Hủy", "Cancel"), ShowPause, canSave);
         }
 
-        private void SaveCurrent()
+        /// <summary>One suspend save, then the title screen. Loading it later deletes it (it is not a retry point).</summary>
+        private void SaveAndQuit()
         {
             string error = null;
-            if (_bootstrapper != null && _bootstrapper.SaveCurrent(out error))
-                SetStatus(L("Đã lưu trò chơi.", "Game saved."));
-            else SetStatus(LocalizeRuntimeMessage(error, L("Chưa thể lưu lúc này.", "Save is unavailable.")));
+            if (_bootstrapper != null && _bootstrapper.SuspendAndReturnToMenu(out error)) return;
+            ShowPause();
+            SetStatus(LocalizeRuntimeMessage(error, L("Chưa thể lưu lúc này.", "Save is unavailable.")));
+        }
+
+        /// <summary>"lúc vào ca ngày 2" / "đầu ngày 2": where a retry or the next session starts.</summary>
+        private string CheckpointName()
+        {
+            if (_bootstrapper == null || !_bootstrapper.TryGetRetryPoint(out SaveSlotInfo slot)) return L("bản lưu gần nhất", "your latest save");
+            return slot.Kind == SaveKind.ShiftStart
+                ? string.Format(L("lúc vào ca ngày {0}", "the start of the shift, day {0}"), slot.Day)
+                : string.Format(L("đầu ngày {0}", "the start of day {0}"), slot.Day);
         }
 
         private void Resume()
@@ -1336,8 +1344,9 @@ namespace NightShiftJanitor.UI
             bool canSave = _bootstrapper != null && _bootstrapper.CanSaveCurrent(out reason);
             if (_saveButton != null) _saveButton.interactable = canSave;
             if (_availability != null)
-                _availability.text = canSave ? L("Có thể lưu tại thời điểm này.", "Saving is available now.") :
-                    LocalizeRuntimeMessage(reason, L("Hiện chưa thể lưu ở trạng thái này.", "Saving is unavailable in the current state."));
+                _availability.text = canSave
+                    ? L("Bản lưu khi về menu chỉ dùng được một lần.", "The save made when you quit can be used once.")
+                    : LocalizeRuntimeMessage(reason, L("Hiện chưa thể lưu ở trạng thái này.", "Saving is unavailable in the current state."));
         }
 
         public void ShowGameOver(string hint = null)
@@ -1351,16 +1360,55 @@ namespace NightShiftJanitor.UI
             Text tip = panel.Find("GameOverMessage")?.GetComponent<Text>();
             if (tip != null) tip.text = message;
             SetPanels(_gameOverPanel);
+            Button retry = RefreshRetryButton();
 
             if (EventSystem.current != null)
             {
+                string focus = retry != null && retry.interactable ? "GameOverRetry" : "GameOverReturn";
                 foreach (Button button in _gameOverPanel.GetComponentsInChildren<Button>())
                 {
-                    if (button.name != "GameOverReturn") continue;
+                    if (button.name != focus) continue;
                     EventSystem.current.SetSelectedGameObject(button.gameObject);
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Game Over's "play again" button, made from the return button and placed above it: it loads the latest
+        /// checkpoint of the day (the shift start, else the start of the day). Hidden when there is none.
+        /// </summary>
+        private Button RefreshRetryButton()
+        {
+            if (_gameOverPanel == null) return null;
+            Button back = FindButtonIn(_gameOverPanel.transform, "GameOverReturn");
+            if (back == null) return null;
+            Button retry = FindButtonIn(_gameOverPanel.transform, "GameOverRetry");
+            if (retry == null)
+            {
+                retry = Instantiate(back, back.transform.parent, false);
+                retry.name = "GameOverRetry";
+                retry.onClick = new Button.ButtonClickedEvent();
+                // The copied hover triggers have lost their code listeners; BindButton adds fresh ones.
+                if (retry.TryGetComponent(out EventTrigger copiedTrigger)) DestroyImmediate(copiedTrigger);
+                var from = (RectTransform)back.transform;
+                var to = (RectTransform)retry.transform;
+                to.anchoredPosition = from.anchoredPosition + new Vector2(0f, from.rect.height + 18f);
+                BindButton(retry, () => _bootstrapper?.RetryFromCheckpoint());
+            }
+            bool can = _bootstrapper != null && _bootstrapper.TryGetRetryPoint(out _);
+            retry.gameObject.SetActive(can);
+            Text label = retry.GetComponentInChildren<Text>(true);
+            if (label != null)
+                label.text = L("Chơi lại từ ", "Play again from ") + CheckpointName();
+            return can ? retry : null;
+        }
+
+        private static Button FindButtonIn(Transform root, string name)
+        {
+            foreach (Button button in root.GetComponentsInChildren<Button>(true))
+                if (button.name == name) return button;
+            return null;
         }
 
         public void ShowCompletionNotice()

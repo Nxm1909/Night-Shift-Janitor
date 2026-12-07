@@ -15,7 +15,13 @@ public static class SaveManager
     public static event Action LoadCompleted;
     public static event Action LoadFailed;
 
-    public static bool Save(PlayerSaveData data)
+    public static bool Save(PlayerSaveData data) => Save(data, SaveKind.Legacy);
+
+    /// <summary>
+    /// Writes a new snapshot, reads it back to make sure it can be loaded (a bad write is removed and reported as a
+    /// failure, so the previous saves stay the newest ones), keeps one suspend save at most, and trims the history.
+    /// </summary>
+    public static bool Save(PlayerSaveData data, SaveKind kind)
     {
         if (data == null)
         {
@@ -35,10 +41,20 @@ public static class SaveManager
             {
                 savedAtUtcTicks = GetNextTimestamp(),
                 sourceVersion = PlayerSaveData.CurrentSaveVersion,
+                kind = (int)kind,
                 data = candidate
             };
 
-            saveService.Save(CreateSaveId(), JsonUtility.ToJson(snapshot, true));
+            string saveId = CreateSaveId();
+            saveService.Save(saveId, JsonUtility.ToJson(snapshot, true));
+            if (!TryLoadSnapshot(saveId, out _))
+            {
+                TryDelete(saveId);
+                throw new InvalidOperationException("The written save could not be read back.");
+            }
+            if (kind == SaveKind.Suspend)
+                foreach (SaveSlotInfo slot in GetSaveSlots())
+                    if (slot.Kind == SaveKind.Suspend && slot.SaveId != saveId) TryDelete(slot.SaveId);
             TrimHistory();
             SaveCompleted?.Invoke();
             return true;
@@ -80,6 +96,38 @@ public static class SaveManager
         }
     }
 
+    /// <summary>The kind of a save, or Legacy when it cannot be read.</summary>
+    public static SaveKind KindOf(string saveId)
+    {
+        try
+        {
+            return !string.IsNullOrWhiteSpace(saveId) && saveService.Exists(saveId) && TryLoadSnapshot(saveId, out SaveSnapshot snapshot)
+                ? (SaveKind)snapshot.kind : SaveKind.Legacy;
+        }
+        catch (Exception)
+        {
+            return SaveKind.Legacy;
+        }
+    }
+
+    /// <summary>Removes one save (a suspend save once it has been loaded).</summary>
+    public static bool Delete(string saveId) => TryDelete(saveId);
+
+    private static bool TryDelete(string saveId)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(saveId) || !saveService.Exists(saveId)) return false;
+            saveService.Delete(saveId);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.LogError($"Failed to delete save '{saveId}': {exception.Message}");
+            return false;
+        }
+    }
+
     public static bool HasSave()
     {
         try
@@ -105,7 +153,7 @@ public static class SaveManager
             {
                 if (TryLoadSnapshot(saveId, out SaveSnapshot snapshot))
                 {
-                    saveSlots.Add(new SaveSlotInfo(saveId, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion));
+                    saveSlots.Add(new SaveSlotInfo(saveId, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion, (SaveKind)snapshot.kind));
                 }
             }
 
@@ -135,7 +183,7 @@ public static class SaveManager
             foreach (string id in saveService.ListSaveIds())
             {
                 if (TryLoadSnapshot(id, out SaveSnapshot snapshot))
-                    result.Add(new SaveSlotInfo(id, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion));
+                    result.Add(new SaveSlotInfo(id, snapshot.savedAtUtcTicks, snapshot.data, snapshot.sourceVersion, (SaveKind)snapshot.kind));
             }
             result.Sort((left, right) => right.SavedAtUtcTicks.CompareTo(left.SavedAtUtcTicks));
             slots = result.ToArray();

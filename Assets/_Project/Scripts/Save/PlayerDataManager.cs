@@ -45,7 +45,7 @@ public sealed class PlayerDataManager : MonoBehaviour
     public bool TryNewGame(out string error)
     {
         PlayerSaveData candidate = new PlayerSaveData();
-        if (!SaveManager.Save(candidate))
+        if (!SaveManager.Save(candidate, SaveKind.DayStart))
         {
             error = "Could not write a new save.";
             return false;
@@ -113,7 +113,10 @@ public sealed class PlayerDataManager : MonoBehaviour
         return Clone(Data);
     }
 
-    public bool TrySaveGame(PlayerSaveData candidate, out string error)
+    public bool TrySaveGame(PlayerSaveData candidate, out string error) => TrySaveGame(candidate, SaveKind.Legacy, out error);
+
+    /// <param name="kind">Why the game is saved (see <see cref="SaveKind"/>).</param>
+    public bool TrySaveGame(PlayerSaveData candidate, SaveKind kind, out string error)
     {
         if (candidate == null)
         {
@@ -121,7 +124,7 @@ public sealed class PlayerDataManager : MonoBehaviour
             return false;
         }
 
-        if (!SaveManager.Save(candidate))
+        if (!SaveManager.Save(candidate, kind))
         {
             error = "The save could not be written.";
             return false;
@@ -153,7 +156,7 @@ public sealed class PlayerDataManager : MonoBehaviour
         candidate.stress.hasProgress = false;
         candidate.stress.cooldowns?.Clear();
 
-        if (!SaveManager.Save(candidate))
+        if (!SaveManager.Save(candidate, SaveKind.DayStart))
         {
             error = "The day checkpoint could not be written.";
             return false;
@@ -169,7 +172,7 @@ public sealed class PlayerDataManager : MonoBehaviour
     {
         HasSavedSession = false;
         ReplaceData(new PlayerSaveData());
-        SaveGame();
+        TrySaveGame(CreateSaveCandidate(), SaveKind.DayStart, out _);
     }
 
     public void ReplaceData(PlayerSaveData data)
