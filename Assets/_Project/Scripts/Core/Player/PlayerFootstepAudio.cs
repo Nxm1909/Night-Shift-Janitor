@@ -1,62 +1,62 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 namespace NightShiftJanitor.Core
 {
-    [DefaultExecutionOrder(80)]
-    [RequireComponent(typeof(PlayerController),typeof(PlayerMovement))]
+    [RequireComponent(typeof(PlayerController))]
+    [RequireComponent(typeof(PlayerMovement))]
+    [RequireComponent(typeof(PlayerInputs))]
     public sealed class PlayerFootstepAudio : MonoBehaviour
     {
         [SerializeField] private AudioSource footstepSource;
-        [SerializeField, Min(0f)] private float minimumMoveSpeed = .15f;
-        [SerializeField] private AudioClip[] footstepClips;
-        [Tooltip("Normalized left/right foot contact times sampled from the Walk clip.")]
-        [SerializeField] private Vector2 walkContactPhases = new Vector2(0f,.5f);
-        [Tooltip("Normalized left/right foot contact times sampled from the Run clip.")]
-        [SerializeField] private Vector2 runContactPhases = new Vector2(0f,.5f);
-        private PlayerController _controller;
+        [SerializeField, Min(0f)] private float minimumMoveSpeed = 0.15f;
+
+        private PlayerController _playerController;
         private PlayerMovement _movement;
-        private Animator _animator;
-        private readonly List<AnimatorClipInfo> _clips = new();
-        private float _previousPhase;
-        private bool _tracking;
-        private int _stepIndex;
-        internal int PlayedFootsteps { get; private set; }
+        private PlayerInputs _inputs;
+        private float _walkPitch;
 
         private void Awake()
         {
-            _controller=GetComponent<PlayerController>();_movement=GetComponent<PlayerMovement>();
-            _animator=GetComponentInChildren<Animator>();
-            if(!footstepSource){Debug.LogError("[PlayerFootstepAudio] Assign a dedicated AudioSource.",this);enabled=false;return;}
-            footstepSource.playOnAwake=false;footstepSource.loop=false;footstepSource.spatialBlend=0f;footstepSource.Stop();
+            _playerController = GetComponent<PlayerController>();
+            _movement = GetComponent<PlayerMovement>();
+            _inputs = GetComponent<PlayerInputs>();
+
+            if (footstepSource == null)
+            {
+                Debug.LogError("[PlayerFootstepAudio] Assign a dedicated AudioSource for footsteps.", this);
+                enabled = false;
+                return;
+            }
+
+            footstepSource.playOnAwake = false;
+            _walkPitch = footstepSource.pitch;
+            footstepSource.loop = true;
+            footstepSource.spatialBlend = 0f;
+            footstepSource.Stop();
         }
-        private void LateUpdate()
+
+        private void Update()
         {
-            var velocity=_movement.CurrentVelocity;
-            bool moving=Time.timeScale>0f&&!AudioListener.pause&&_controller.isActiveAndEnabled&&_movement.IsGrounded&&
-                new Vector2(velocity.x,velocity.z).magnitude>minimumMoveSpeed&&_animator&&_animator.isActiveAndEnabled;
-            var state=_animator?_animator.GetCurrentAnimatorStateInfo(0):default;
-            if(!moving||!state.IsName("Locomotion"))
+            Vector3 velocity = _movement.CurrentVelocity;
+            float horizontalSpeed = new Vector2(velocity.x, velocity.z).magnitude;
+            bool shouldPlay = Time.timeScale > 0f && _playerController.isActiveAndEnabled &&
+                              _movement.IsGrounded && _inputs.MoveInput.sqrMagnitude > 0.01f &&
+                              horizontalSpeed > minimumMoveSpeed && footstepSource.clip != null;
+
+            if (shouldPlay)
             {
-                _tracking=false;if(footstepSource.isPlaying)footstepSource.Stop();return;
+                footstepSource.pitch = _walkPitch * (_movement.IsSprinting ? 2f : 1f);
+                if (!footstepSource.isPlaying) footstepSource.Play();
             }
-            float phase=state.normalizedTime;
-            if(!_tracking||phase<_previousPhase||phase-_previousPhase>2f)
-            {_tracking=true;_previousPhase=phase;return;}
-            _animator.GetCurrentAnimatorClipInfo(0,_clips);
-            float strongest=-1f;bool running=false;
-            foreach(var clip in _clips)if(clip.weight>strongest)
-            {strongest=clip.weight;running=clip.clip.name.Contains("Run");}
-            Vector2 contacts=running?runContactPhases:walkContactPhases;
-            bool left=Crossed(_previousPhase,phase,contacts.x),right=Crossed(_previousPhase,phase,contacts.y);
-            _previousPhase=phase;
-            if(left||right)
+            else if (footstepSource.isPlaying)
             {
-                var clip=footstepClips!=null&&footstepClips.Length>0?footstepClips[_stepIndex++%footstepClips.Length]:footstepSource.clip;
-                if(clip){footstepSource.PlayOneShot(clip);PlayedFootsteps++;}
+                footstepSource.Stop();
             }
         }
-        private static bool Crossed(float before,float after,float contact)=>Mathf.FloorToInt(after-contact)>Mathf.FloorToInt(before-contact);
-        private void OnDisable(){_tracking=false;if(footstepSource)footstepSource.Stop();}
+
+        private void OnDisable()
+        {
+            if (footstepSource != null) footstepSource.Stop();
+        }
     }
 }

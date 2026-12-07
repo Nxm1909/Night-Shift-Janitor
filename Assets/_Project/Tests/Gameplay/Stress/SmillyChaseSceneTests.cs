@@ -57,8 +57,16 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var mission = (MissionSystem)Get(chase, "mission");
             mission.AcceptMission();
-            Assert.That(Object.FindAnyObjectByType<CartReturnZone>(), Is.Null);
-            var shiftCart = Object.FindAnyObjectByType<PushableCart>();
+            var parking = Object.FindAnyObjectByType<CartReturnZone>();
+            Assert.That(parking, Is.Not.Null);
+            var parkingBox = parking.GetComponent<BoxCollider>();
+            var parkingMarker = parking.GetComponent<LineRenderer>();
+            var shiftCart = (PushableCart)Get(parking, "cart");
+            Assert.That(parkingBox.isTrigger, Is.True);
+            var cartSize = (Vector3)typeof(PushableCart).GetProperty("BodySize", Private).GetValue(shiftCart);
+            Assert.That(parkingBox.size, Is.EqualTo(cartSize * 1.3f));
+            Assert.That(parkingMarker.sharedMaterial.shader.isSupported, Is.True);
+            Assert.That(parkingMarker.enabled, Is.False);
             var lights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffLights);
             var commonLights = mission.ObjectiveStates.Single(item => item.Defintion.ObjectiveId == ObjectiveId.TurnOffCommonAreaLights);
             var classrooms = (LightSwitchInteract[])Get(chase, "classroomSweepSwitches");
@@ -144,16 +152,20 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             foreach (var light in commonAreas) light.SetLights(false);
             yield return null;
             Assert.That(mission.AreAllObjectivesCompleted, Is.True);
+            Assert.That(parkingMarker.enabled, Is.False, "Cart parking is no longer required for signing out.");
             lastSwitch.SetLights(true);
             yield return null;
             Assert.That(commonLights.CurrentProgress, Is.EqualTo(commonAreas.Length - 1));
             Assert.That(mission.AreAllObjectivesCompleted, Is.False);
+            Assert.That(parkingMarker.enabled, Is.False);
 
             lastSwitch.SetLights(false);
             yield return null;
             Assert.That(mission.AreAllObjectivesCompleted, Is.True);
             var cartBody = shiftCart.GetComponent<Rigidbody>();
-            cartBody.position += Vector3.right * 10f;
+            Vector3 parkedPosition = cartBody.position + parkingBox.bounds.center - shiftCart.BodyCenter;
+            cartBody.position = parkedPosition + Vector3.right * (parkingBox.bounds.extents.x + 0.1f);
+            Assert.That(parking.IsCartParked, Is.False);
 
             var notebook = Object.FindAnyObjectByType<ShiftNotebook>();
             var preview = (MissionPreview)Get(notebook, "missionPreview");
@@ -547,7 +559,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
                 if (candidate.ControlledElevator == elevator) { button = candidate; break; }
             Assert.That(button, Is.Not.Null);
             Set(button, "rideSeconds", 0f);
-            Set(button, "rideMusic", null);
 
             var nightAmbience = (AudioSource)Get(chase, "_nightRevealAudio");
             Assert.That(nightAmbience.isPlaying, Is.True);

@@ -94,11 +94,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
         }
 
-        private EncounterCinematic _revealCinematic;
-        private float RevealDelta => _revealCinematic?.DeltaTime ?? Time.deltaTime;
         private IEnumerator PlayNightReveal(ClassroomHidingDoor door, Vector3[] escapeRoute, Vector3? departure, bool cutToDoor)
         {
-            _revealCinematic = new EncounterCinematic(this, shift);
             SpawnWarningNote(door);
             player.GetComponent<PlayerInteraction>()?.CancelCurrentInteraction();
             player.LockScriptedControls(this, blockInteraction: true);
@@ -114,7 +111,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             PlayerLook look = player.GetComponent<PlayerLook>();
             look?.FocusOn(ChaserBounds().center, 0.45f);
             if (source != null && scream != null) source.PlayOneShot(scream, screamVolume);
-            yield return _revealCinematic.Wait(0.45f);
+            yield return new WaitForSeconds(0.45f);
 
             look?.CancelFocus();
             look?.RestoreCameraPitch(0f);
@@ -136,7 +133,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             yield return RunBackToClassroom(door, escapeRoute, pursue: !cutToDoor);
             yield return WatchHunterLeave(door, escapeRoute[escapeRoute.Length - 1], departure);
 
-            _revealCinematic?.Dispose();_revealCinematic=null;
             _nightRevealSeen = true;
             if (Run is RunSaveData run) run.theThingIntroductionComplete = true;
             _nightRevealRoutine = null;
@@ -229,10 +225,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             SetHuntDestination(hallPoint);
             Quaternion initialFacing = player.transform.rotation;
             Quaternion doorFacing = Quaternion.LookRotation(-door.Inward);
-            for (float elapsed = 0f; elapsed < 8f; elapsed += RevealDelta)
+            for (float elapsed = 0f; elapsed < 8f; elapsed += Time.deltaTime)
             {
                 player.transform.rotation = Quaternion.Slerp(initialFacing, doorFacing, Mathf.Clamp01(elapsed / 0.65f));
-                if (_revealCinematic?.SkipRequested == true && agent.isOnNavMesh && agent.Warp(hallPoint)) break;
                 if (!agent.pathPending && Vector3.Distance(agent.nextPosition, hallPoint) <= 0.75f) break;
                 UpdateNightHunterMotion(true, 9.5f);
                 yield return null;
@@ -241,15 +236,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             player.transform.rotation = doorFacing;
             agent.isStopped = true;
             if (_chaserAnimator != null) _chaserAnimator.speed = 0f;
-            yield return _revealCinematic.Wait(2f);
+            yield return new WaitForSeconds(2f);
 
             if (departure is Vector3 exit && SetHuntDestination(exit))
             {
                 agent.isStopped = false;
                 Vector3 departureHeading = Vector3.ProjectOnPlane(exit - hallPoint, Vector3.up).normalized;
-                for (float elapsed = 0f; elapsed < 12f; elapsed += RevealDelta)
+                for (float elapsed = 0f; elapsed < 12f; elapsed += Time.deltaTime)
                 {
-                    if (_revealCinematic?.SkipRequested == true && agent.isOnNavMesh && agent.Warp(exit)) break;
                     float pastDoor = Vector3.Dot(agent.nextPosition - door.Center, departureHeading);
                     if (!_revealPeek && pastDoor >= nightRevealPeekAfterPassDistance && door.IsInside(PlayerTarget))
                     {
@@ -265,7 +259,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             _isPeeking = false;
-            if (_revealPeek) yield return _revealCinematic.Wait(0.35f);
+            if (_revealPeek) yield return new WaitForSeconds(0.35f);
             _revealPeek = false;
             ReleaseHidingSpot();
             if (door.IsInside(PlayerTarget)) HoldHidingSpot(door);
@@ -431,13 +425,13 @@ namespace NightShiftJanitor.Gameplay.Stress
             IEnumerator RunRevealLeg(Vector3 point, bool trackRunner)
             {
                 float timeBudget = Vector3.Distance(player.transform.position, point) / RevealRunSpeed + 1f;
-                for (float elapsed = 0f; elapsed < timeBudget; elapsed += RevealDelta)
+                for (float elapsed = 0f; elapsed < timeBudget; elapsed += Time.deltaTime)
                 {
                     Vector3 offset = Vector3.ProjectOnPlane(point - player.transform.position, Vector3.up);
                     if (offset.sqrMagnitude < 0.045f) yield break;
                     player.transform.rotation = Quaternion.RotateTowards(player.transform.rotation,
                         Quaternion.LookRotation(offset), Time.deltaTime * 540f);
-                    _playerBody.Move(Vector3.ClampMagnitude(offset, RevealRunSpeed * RevealDelta) +
+                    _playerBody.Move(Vector3.ClampMagnitude(offset, RevealRunSpeed * Time.deltaTime) +
                         Vector3.down * (3f * Time.deltaTime));
                     if (eyes != null)
                         eyes.localPosition = eyeHome + Vector3.up * (Mathf.Sin(Time.time * 22f) * 0.055f);
@@ -471,7 +465,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (orbit.sqrMagnitude < 0.01f) orbit = chaser.transform.forward * 7f;
             Vector3 approach = SafeRevealCamera(focus, orbit);
 
-            for (float elapsed = 0f; elapsed < 1.55f; elapsed += RevealDelta)
+            for (float elapsed = 0f; elapsed < 1.55f; elapsed += Time.deltaTime)
             {
                 float progress = Mathf.SmoothStep(0f, 1f, elapsed / 1.55f);
                 view.position = SafeRevealCamera(focus, Vector3.Lerp(start, approach, progress) - focus);
@@ -487,7 +481,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float angle = (SafeRevealCamera(focus, left) - focus).sqrMagnitude >
                 (SafeRevealCamera(focus, right) - focus).sqrMagnitude ? -80f : 80f;
 
-            for (float elapsed = 0f; elapsed < 1.65f; elapsed += RevealDelta)
+            for (float elapsed = 0f; elapsed < 1.65f; elapsed += Time.deltaTime)
             {
                 float progress = Mathf.SmoothStep(0f, 1f, elapsed / 1.65f);
                 Vector3 target = Quaternion.AngleAxis(angle * progress, Vector3.up) * orbit;
@@ -521,7 +515,6 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void CancelNightReveal()
         {
-            _revealCinematic?.Dispose();_revealCinematic=null;
             _lightCheckDialoguePending = false;
             if (_nightRevealAudio != null) _nightRevealAudio.Stop();
             if (_nightRevealHeartbeatAudio != null) _nightRevealHeartbeatAudio.Stop();

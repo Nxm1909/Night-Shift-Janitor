@@ -39,7 +39,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Quaternion _smillyHomeRotation;
         private Vector3 _smillyHomeScale;
         private Coroutine _lightScare;
-        private EncounterCinematic _scareCinematic;
         private float _untilNextScare;
         private bool _warning;
         private bool _showingScare;
@@ -112,7 +111,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             _untilNextScare -= Time.deltaTime;
             if (_untilNextScare <= 0f && classroomSwitch.LightsOn && PlayerInsideClassroom() &&
-                !classroomPlayer.HasScriptedControls && (shift == null || shift.TryBeginEncounter(this)))
+                !classroomPlayer.HasScriptedControls)
                 _lightScare = StartCoroutine(PlayLightScare());
         }
 
@@ -133,13 +132,9 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _trackingSweepRoom = sweeping;
             }
             _huntRoomTime += Time.deltaTime;
-            // This scare is a scripted phase of the current hunt, rather than a second hunt.
-            bool partOfHunt = shift != null && shift.IsEncounterOwnedBy(hunt);
             if (_huntRoomScared || _huntRoomTime < huntHideSeconds || _lightScare != null ||
-                classroomStress == null || PlayerDefeated || classroomPlayer.HasScriptedControls ||
-                shift != null && !partOfHunt && !shift.CanStartEncounter(this) ||
-                (!sweeping && !hunt.PrepareForSmillyScare())) return;
-            if (shift != null && !partOfHunt && !shift.TryBeginEncounter(this)) return;
+                classroomStress == null || PlayerDefeated ||
+                (!sweeping && !hunt.PrepareForSmillyScare()) || classroomPlayer.HasScriptedControls) return;
 
             _huntRoomScared = true;
             _huntScare = !sweeping;
@@ -230,7 +225,6 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private IEnumerator PlayCameraScare()
         {
-            _scareCinematic = new EncounterCinematic(this, shift);
             _stunned = true;
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
             _playerItems?.SetCinematicFlashlightSuppressed(true);
@@ -241,9 +235,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             // The minimum also covers scenes without a jumpscare clip. Let the actual playback
             // finish before hiding the face, including when the game's pause menu suspends audio.
-            yield return _scareCinematic.Wait(MinimumScareSeconds);
-            while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying && !_scareCinematic.SkipRequested) yield return null;
-            if (_scareCinematic.SkipRequested) sfxSource.Stop();
+            yield return new WaitForSeconds(MinimumScareSeconds);
+            while (!GameplayRunning || AudioListener.pause || sfxSource.isPlaying) yield return null;
 
             _showingScare = false;
             RestoreScarePose();
@@ -257,7 +250,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             classroomPlayer.SetScriptedControlPermissions(this, allowMovement: true);
             scareBlur?.SetScareBlur(true);
             if (tinnitusSfx != null) sfxSource.PlayOneShot(tinnitusSfx, tinnitusVolume);
-            yield return _scareCinematic.Wait(stunSeconds);
+            yield return new WaitForSeconds(stunSeconds);
         }
 
         private void CancelLightScare()
@@ -272,9 +265,6 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void FinishLightScare()
         {
-            _scareCinematic?.Dispose();
-            _scareCinematic = null;
-            shift?.EndEncounter(this);
             RestoreScarePose();
             EndScareLighting();
             _lightScare = null;

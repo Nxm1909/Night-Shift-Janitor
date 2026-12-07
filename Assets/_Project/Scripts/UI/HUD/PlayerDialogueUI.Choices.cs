@@ -40,8 +40,6 @@ namespace NightShiftJanitor.UI
         private void AcquireHud()
         {
             if(_interactionDepth++>0)return;
-            HudVisibility.Hide(this);
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this,true);
             FindAnyObjectByType<PlayerInteraction>()?.CancelCurrentInteraction();
             foreach(var hotbar in FindObjectsByType<HotbarUI>(FindObjectsInactive.Include,FindObjectsSortMode.None))
             {
@@ -55,8 +53,6 @@ namespace NightShiftJanitor.UI
         private void ReleaseHud()
         {
             if(_interactionDepth<=0||--_interactionDepth>0)return;
-            HudVisibility.Show(this);
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this,false);
             foreach(var state in _hiddenHotbars)if(state.Group)
             {state.Group.alpha=state.Alpha;state.Group.interactable=state.Interactable;state.Group.blocksRaycasts=state.Blocks;}
             _hiddenHotbars.Clear();if(_frame)_frame.rectTransform.anchoredPosition=new Vector2(0,220);

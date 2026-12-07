@@ -12,7 +12,6 @@ public sealed class GuidanceTarget : MonoBehaviour
     private Vector4 _frontSlice;
     private static readonly int FrontSlice = Shader.PropertyToID("_GuidanceFrontSlice");
     private static readonly int FlatAxis = Shader.PropertyToID("_GuidanceFlatAxis");
-    private static readonly int BoundsCenter = Shader.PropertyToID("_GuidanceBoundsCenter");
     private static readonly int FrontOnly = Shader.PropertyToID("_GuidanceFrontOnly");
     public bool IsHighlighted { get; private set; }
     public bool UsesViewFacingHighlight => role == GuidanceRole.Door || role == GuidanceRole.Elevator;
@@ -101,18 +100,15 @@ public sealed class GuidanceTarget : MonoBehaviour
         renderer.receiveShadows = false;
         Vector3 size = mesh.bounds.size;
         float largest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-        var properties = new MaterialPropertyBlock();
-        // Imported map meshes can have vertices far from their transform origin.
-        // Facing must be measured from the outlined mesh, not that unrelated pivot.
-        properties.SetVector(BoundsCenter, mesh.bounds.center);
         if (Mathf.Min(size.x, Mathf.Min(size.y, size.z)) < largest * 0.12f)
         {
             // Floor and panel meshes keep their flat face even when viewed at a shallow angle.
             Vector3 axis = size.x <= size.y && size.x <= size.z ? Vector3.right :
                 size.y <= size.z ? Vector3.up : Vector3.forward;
+            var properties = new MaterialPropertyBlock();
             properties.SetVector(FlatAxis, axis);
+            renderer.SetPropertyBlock(properties);
         }
-        renderer.SetPropertyBlock(properties);
         return renderer;
     }
 

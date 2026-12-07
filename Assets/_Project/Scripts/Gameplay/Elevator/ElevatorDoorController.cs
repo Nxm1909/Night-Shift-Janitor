@@ -63,7 +63,6 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public bool IsRideReserved { get; private set; }
 
         private readonly System.Collections.Generic.HashSet<object> _openHolds = new();
-        public bool HasAutomaticCloseHold => _openHolds.Count>0;
         public void HoldAutomaticClose(object owner, bool hold)
         {
             if (owner == null) return;

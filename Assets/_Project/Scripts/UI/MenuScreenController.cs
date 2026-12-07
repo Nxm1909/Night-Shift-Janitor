@@ -1380,14 +1380,6 @@ namespace NightShiftJanitor.UI
             Text tip = panel.Find("GameOverMessage")?.GetComponent<Text>();
             if (tip != null) tip.text = message;
             SetPanels(_gameOverPanel);
-            var returnButton = panel.Find("GameOverReturn");
-            if (returnButton != null)
-            {
-                foreach (var label in returnButton.GetComponentsInChildren<Text>(true))
-                { label.alignment = TextAnchor.MiddleCenter; label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one; label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero; }
-                foreach (var label in returnButton.GetComponentsInChildren<TMPro.TMP_Text>(true))
-                { label.alignment = TMPro.TextAlignmentOptions.Center; label.margin = Vector4.zero; label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one; label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero; }
-            }
 
             if (EventSystem.current != null)
             {

@@ -60,36 +60,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [Test]
-        public void CinematicSwitchTargetRequiresReachAimAndClearLineOfSight()
-        {
-            var player = new GameObject("Interaction player");
-            player.transform.SetParent(_root.transform);
-            var view = new GameObject("Interaction camera").transform;
-            view.SetParent(player.transform);
-            var interaction = player.AddComponent<PlayerInteraction>();
-            var settings = new SerializedObject(interaction);
-            settings.FindProperty("playerCamera").objectReferenceValue = view;
-            settings.FindProperty("interactionDistance").floatValue = 5f;
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            _switch.gameObject.AddComponent<BoxCollider>().size = Vector3.one * 0.1f;
-            _switch.transform.position = Vector3.forward * 3f;
-            Physics.SyncTransforms();
-            Assert.That(interaction.CanReachSwitch(_switch), Is.False, "Forced targets cannot extend the switch reach.");
-            _switch.transform.position = Vector3.forward;
-            Physics.SyncTransforms();
-            Assert.That(interaction.CanReachSwitch(_switch), Is.True);
-            view.rotation = Quaternion.Euler(0f, 180f, 0f);
-            Assert.That(interaction.CanReachSwitch(_switch), Is.False, "The player must face the switch.");
-            view.rotation = Quaternion.identity;
-            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            wall.transform.SetParent(_root.transform);
-            wall.transform.position = Vector3.forward * 0.5f;
-            wall.transform.localScale = new Vector3(1f, 1f, 0.1f);
-            Physics.SyncTransforms();
-            Assert.That(interaction.CanReachSwitch(_switch), Is.False, "The player cannot press through a wall.");
-        }
-
-        [Test]
         public void DarkFirstVisitIsRecordedOnceWithoutSmilly()
         {
             Assert.That(_encounter.TryEnterClassroom(), Is.True);
@@ -151,13 +121,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         {
             Time.captureFramerate = 0;
             if (Application.isPlaying) yield return new ExitPlayMode();
-            SessionState.SetBool("NSJ.CampusArrivalTests", false);
         }
 
         [UnityTest]
         public IEnumerator AllThreeScareApproachesEndOnTheFaceAndRestoreTheCamera()
         {
-            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             Time.timeScale = 1f;
@@ -220,7 +188,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [UnityTest]
         public IEnumerator AllDialogueRevealsProgressivelyButOnlyThoughtsPlayTypingAudio()
         {
-            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             yield return null;
@@ -302,7 +269,6 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         [UnityTest]
         public IEnumerator NorthBIntroductionAndLightScareSupportBothEscapesAndAHit()
         {
-            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
             yield return new EnterPlayMode();
             yield return null;
@@ -371,14 +337,23 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var feet = new Vector3(room.center.x, room.min.y + 0.02f, room.center.z);
             var outside = feet + Vector3.right * (room.extents.x + 1f);
-            Vector3 switchApproach = roomSwitch.transform.position + roomSwitch.transform.forward * 1.35f;
-            switchApproach.y = feet.y;
-            var introSwitchCollider=roomSwitch.GetComponentInChildren<Collider>();
-            run.smillyClassroomIntroductionSeen=true;
-            Set(encounter,"_hasEntered",true);Set(encounter,"_arrivalPlayed",true);
-            Place(player,feet);roomSwitch.SetLights(true);yield return null;
-            Assert.That(encounter.IsVisible,Is.False);
-            Assert.That(player.HasScriptedControls,Is.False);
+            Place(player, outside);
+            roomSwitch.SetLights(false);
+            yield return null;
+            Assert.That(encounter.HasEntered, Is.False);
+
+            Place(player, feet);
+            yield return null;
+            Assert.That(encounter.HasEntered, Is.True, "The first visit is recorded once the player is inside.");
+            Assert.That(model.activeInHierarchy, Is.False, "Smilly does not appear on the first visit.");
+            Assert.That(player.HasScriptedControls, Is.False, "The first visit never locks the player.");
+            Assert.That(Get<bool>(playerItems, "_flashlightSuppressed"), Is.False);
+            Assert.That(run.smillyClassroomIntroductionSeen, Is.True);
+            Assert.That(Get<Transform>(encounter, "_smillyHead"), Is.Not.Null);
+            Assert.That(room.Contains(model.transform.position), Is.True);
+            Assert.That(model.transform.position.y, Is.EqualTo(room.min.y).Within(0.1f));
+            Assert.That(model.transform.position.x, Is.GreaterThan(room.center.x));
+            roomSwitch.Interact(player.gameObject);
 
             Assert.That(room.Contains(player.GetComponent<CharacterController>().bounds.center), Is.True,
                 $"Player must still be in the classroom at {player.transform.position}.");
@@ -515,90 +490,71 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         }
 
         [UnityTest]
-        public IEnumerator SwitchAfterDarkRoomTutorialTurnsOnNormallyWithoutSmilly()
+        public IEnumerator DarkFirstEntryThoughtStaysUntilTheLightsAreOn()
         {
-            SessionState.SetBool("NSJ.CampusArrivalTests", true);
             EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");
-            yield return new EnterPlayMode();yield return null;
-            var bootstrapper=Object.FindAnyObjectByType<DayBootstrapper>();
-            bootstrapper.GetType().GetMethod("EnterGameplay",Private).Invoke(bootstrapper,new object[]{false});
+            yield return new EnterPlayMode();
+            yield return null;
+            var localization = GameLocalization.InitializeAsync();
+            while (!localization.IsCompleted) yield return null;
+
+            var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+            var shift = Object.FindAnyObjectByType<ShiftTimeManager>();
+            var encounter = Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
+            var guidance = Object.FindAnyObjectByType<DayGuidance>();
+            var mission = Object.FindAnyObjectByType<MissionSystem>();
+            bootstrapper.GetType().GetMethod("EnterGameplay", Private).Invoke(bootstrapper, new object[] { false });
             Object.FindAnyObjectByType<CampusArrivalCutscene>()?.Abort();
-            Time.timeScale=1f;
-            var shift=Object.FindAnyObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.PREPARING);shift.TryStartShift();
-            Object.FindAnyObjectByType<MarceClassroomEncounter>().enabled=false;
+            Time.timeScale = 1f;
+            Time.captureFramerate = 0;
+            Set(shift, "_phase", ShiftPhase.PREPARING);
+            shift.TryStartShift();
             Object.FindAnyObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
-            var encounter=Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
-            var run=PlayerDataManager.Instance.Data.run;run.currentDay=1;run.smillyClassroomIntroductionSeen=false;
-            encounter.ResetEncounter();Set(encounter,"_arrivalPlayed",true);Set(encounter,"_hasEntered",true);run.smillyClassroomIntroductionSeen=true;
-            var player=Get<PlayerController>(encounter,"classroomPlayer");
-            var room=encounter.GetComponent<BoxCollider>().bounds;
-            var lightSwitch=Get<LightSwitchInteract>(encounter,"classroomSwitch");lightSwitch.SetLights(false);
-            Vector3 position=lightSwitch.transform.position+lightSwitch.transform.forward*.8f+lightSwitch.transform.right*.8f;
-            position.y=room.min.y+.02f;Place(player,position);
-            var view=Get<Camera>(encounter,"classroomCamera");
-            var switchCollider=lightSwitch.GetComponentInChildren<Collider>();
-            view.transform.LookAt(switchCollider!=null?switchCollider.bounds.center:lightSwitch.transform.position);
-            Assert.That(player.GetComponent<PlayerInteraction>().CanReachSwitch(lightSwitch), Is.True,
-                $"Camera {view.transform.position}, switch {switchCollider.bounds.center}; hits: " +
-                string.Join(", ", System.Array.ConvertAll(Physics.RaycastAll(view.transform.position,
-                    (switchCollider.bounds.center-view.transform.position).normalized,
-                    Vector3.Distance(view.transform.position,switchCollider.bounds.center),
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), hit => hit.collider.name + ":" + hit.distance)));
-            // No intervening Update: the press and eligibility happen in the same frame.
-            lightSwitch.Interact(player.gameObject);
-            Assert.That(encounter.HasEntered,Is.True);
-            Assert.That(encounter.IsVisible,Is.False);
-            Assert.That(lightSwitch.LightsOn,Is.True,"The switch toggles normally after the room tutorial, without a reveal.");
-            Assert.That(run.smillyClassroomIntroductionSeen,Is.True);
-            yield return new ExitPlayMode();
-        }
+            Object.FindAnyObjectByType<ShiftStressProgression>().enabled = false;
+            Object.FindAnyObjectByType<MarceClassroomEncounter>().enabled = false;
 
-        [UnityTest]
-        public IEnumerator OpeningDarkClassroomShowsThoughtsWithoutLockingCamera()
-        {
-            SessionState.SetBool("NSJ.CampusArrivalTests",true);
-            SessionState.SetBool("NSJ.CampusArrivalTests", true);
-            EditorSceneManager.OpenScene("Assets/Scenes/MainScene.unity");yield return new EnterPlayMode();yield return null;
-            var localization=GameLocalization.InitializeAsync();while(!localization.IsCompleted)yield return null;
-            var bootstrapper=Object.FindAnyObjectByType<DayBootstrapper>();
-            bootstrapper.GetType().GetMethod("EnterGameplay",Private).Invoke(bootstrapper,new object[]{false});
-            Object.FindAnyObjectByType<CampusArrivalCutscene>()?.Abort();Time.timeScale=1;
-            var shift=Object.FindAnyObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.PREPARING);shift.TryStartShift();
-            Object.FindAnyObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
-            Object.FindAnyObjectByType<MarceClassroomEncounter>().enabled=false;
-            var encounter=Object.FindAnyObjectByType<SmillyFirstEntryEncounter>();
-            var run=PlayerDataManager.Instance.Data.run;run.currentDay=1;run.smillyClassroomIntroductionSeen=false;encounter.ResetEncounter();
-            var player=Object.FindAnyObjectByType<PlayerController>();
-            var roomBox=encounter.GetComponent<BoxCollider>();Assert.That(roomBox,Is.Not.Null,encounter.name+" must retain its classroom trigger.");
-            var room=roomBox.bounds;
-            var settings=new SerializedObject(encounter);
-            var roomSwitch=(LightSwitchInteract)settings.FindProperty("classroomSwitch").objectReferenceValue;roomSwitch.SetLights(false);
-            var model=(GameObject)settings.FindProperty("smilly").objectReferenceValue;
-            ClassroomHidingDoor door=null;
-            foreach(var candidate in Object.FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None))
-                if((bool)typeof(ClassroomHidingDoor).GetProperty("HasPairedLeaf",Private).GetValue(candidate)&&room.Contains(candidate.Center+candidate.Inward*.6f)){door=candidate;break;}
-            Assert.That(door,Is.Not.Null);
-            Vector3 outside=door.Center-door.Inward*1.25f;outside.y=room.min.y+.02f;Place(player,outside);
-            typeof(ClassroomHidingDoor).GetMethod("SetBothOpen",Private).Invoke(door,new object[]{false});
-            typeof(ClassroomHidingDoor).GetMethod("ToggleForPlayer",Private).Invoke(door,new object[]{player.gameObject});yield return null;
-            Assert.That(IntroPlaying(encounter),Is.True,"Opening the door starts the room tutorial before entering.");
-            bool sawDark=false,sawSwitch=false;float deadline=Time.realtimeSinceStartup+20;
-            while(IntroPlaying(encounter)&&Time.realtimeSinceStartup<deadline)
+            var run = PlayerDataManager.Instance.Data.run;
+            run.currentDay = 1;
+            run.smillyClassroomIntroductionSeen = false;
+            encounter.ResetEncounter();
+            Assert.That(mission.AcceptMission(), Is.True);
+            guidance.RestoreStage(4); // Classroom stage: the player has ridden to floor 10.
+
+            var roomSwitch = Get<LightSwitchInteract>(encounter, "classroomSwitch");
+            Assert.That(Get<LightSwitchInteract>(guidance, "classroomLightSwitch"), Is.SameAs(roomSwitch));
+            roomSwitch.SetLights(false);
+            var player = Get<PlayerController>(encounter, "classroomPlayer");
+            var room = encounter.GetComponent<BoxCollider>().bounds;
+            var feet = new Vector3(room.center.x, room.min.y + 0.02f, room.center.z);
+            Place(player, feet);
+            Vector3 away = Vector3.ProjectOnPlane(feet - roomSwitch.transform.position, Vector3.up).normalized;
+            player.transform.rotation = Quaternion.LookRotation(away);
+            PlayerDialogueUI line = null;
+            float deadline = Time.realtimeSinceStartup + 3f;
+            while (line == null && Time.realtimeSinceStartup < deadline)
             {
-                var texts=Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None);
-                foreach(var text in texts){string content=text?(text.text??string.Empty):string.Empty;sawDark|=content.Contains("Sao tối thế nhỉ");sawSwitch|=content.Contains("Mình nên bật đèn lên");}
-                Assert.That(encounter.IsVisible,Is.False);Assert.That(model.activeSelf,Is.False);
-                Assert.That(player.IsScriptedLookLocked,Is.False,"The player can look around during both thoughts.");
-                Assert.That(player.GetComponent<PlayerLook>().IsFocusing,Is.False,"The tutorial does not turn the camera toward the room or switch.");
-                Assert.That(encounter.GetComponent<AudioSource>().isPlaying,Is.False);
                 yield return null;
+                line = Get<PlayerDialogueUI>(guidance, "_classroomDialogue");
             }
-            Assert.That(IntroPlaying(encounter),Is.False);Assert.That(sawDark&&sawSwitch,Is.True);
-            Assert.That(run.smillyClassroomIntroductionSeen,Is.True);Assert.That(player.HasScriptedControls,Is.False);
-            Assert.That(roomSwitch.LightsOn,Is.False,"The player still turns on the light manually.");
-        }
+            Assert.That(line, Is.Not.Null, "Entering the dark classroom shows the line.");
+            Assert.That(guidance.Stage, Is.EqualTo(6), "The guidance now waits for the light switch.");
+            Assert.That(encounter.HasEntered, Is.True);
+            Assert.That(Get<GameObject>(encounter, "smilly").activeInHierarchy, Is.False, "No Smilly on the first visit.");
+            Assert.That(player.HasScriptedControls, Is.False, "The player keeps control during the line.");
 
-        private static bool IntroPlaying(SmillyFirstEntryEncounter encounter) => Get<Coroutine>(encounter, "_introRoutine") != null;
+            Assert.That(line.IsPlaying, Is.True);
+
+            // Well past the normal read time, the thought is still up while the room stays dark.
+            yield return new WaitForSecondsRealtime(6f);
+            Assert.That(line.IsPlaying, Is.True, "The dark-room thought stays until the lights are on.");
+            Assert.That(guidance.Stage, Is.EqualTo(6));
+            Assert.That(player.HasScriptedControls, Is.False);
+
+            roomSwitch.SetLights(true);
+            deadline = Time.realtimeSinceStartup + 1f;
+            while (line.IsPlaying && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(line.IsPlaying, Is.False, "Turning the lights on ends the thought.");
+        }
 
         private static void Place(PlayerController player, Vector3 feet)
         {

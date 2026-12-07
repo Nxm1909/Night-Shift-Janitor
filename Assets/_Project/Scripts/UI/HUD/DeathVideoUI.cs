@@ -26,8 +26,6 @@ namespace NightShiftJanitor.UI
         public static IEnumerator Play(VideoClip clip, Material greenScreen, System.Action onHandsFinished = null)
         {
             Stop();
-            int startFrame=Time.frameCount;
-            bool Skip()=>Time.frameCount>startFrame&&UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame==true;
             var root = new GameObject("Marcile Death Hands", typeof(RectTransform), typeof(Canvas));
             _activeRoot = root;
             var canvas = root.GetComponent<Canvas>();
@@ -67,11 +65,11 @@ namespace NightShiftJanitor.UI
             {
                 video.Prepare();
                 float deadline = Time.realtimeSinceStartup + 10f;
-                while (!video.isPrepared && !failed && !Skip() && Time.realtimeSinceStartup < deadline) yield return null;
+                while (!video.isPrepared && !failed && Time.realtimeSinceStartup < deadline) yield return null;
                 if (!video.isPrepared || failed) yield break;
                 video.Play();
                 deadline = Time.realtimeSinceStartup + (float)clip.length + 5f;
-                while (!ended && !failed && !Skip() && Time.realtimeSinceStartup < deadline)
+                while (!ended && !failed && Time.realtimeSinceStartup < deadline)
                 {
                     if (!handsFinished && video.time >= 8.0)
                     {

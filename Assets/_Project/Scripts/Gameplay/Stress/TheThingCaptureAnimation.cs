@@ -15,7 +15,6 @@ namespace NightShiftJanitor.Gameplay.Stress
         public static IEnumerator Play(Transform hunter, Animator animator, CharacterController body, Transform camera,
             ClassroomHidingDoor door, AudioClip strikeSfx, float strikeVolume)
         {
-            using var cinematic = new EncounterCinematic(hunter, Object.FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             Transform victim = body.transform;
             Vector3 originalPosition = victim.position;
             Vector3 originalHunterPosition = hunter.position;
@@ -65,7 +64,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool completed = false;
             try
             {
-                for (float time = 0f; time < ReachSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                for (float time = 0f; time < ReachSeconds; time += Time.unscaledDeltaTime)
                 {
                     float t = Mathf.SmoothStep(0f, 1f, time / ReachSeconds);
                     hunter.rotation = Quaternion.Slerp(originalHunterRotation, grabRotation, t);
@@ -73,7 +72,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     arm.Reach(originalPosition + Vector3.up * 1.1f, t, 19f * t, hunter.right);
                     yield return null;
                 }
-                for (float time = 0f; time < PullSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                for (float time = 0f; time < PullSeconds; time += Time.unscaledDeltaTime)
                 {
                     float t = Mathf.SmoothStep(0f, 1f, time / PullSeconds);
                     Vector3 position = Vector3.Lerp(originalPosition, lift, t);
@@ -83,7 +82,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     arm.Reach(position + Vector3.up * 1.1f, 1f, Mathf.Lerp(19f, 4f, t), hunter.right);
                     yield return null;
                 }
-                for (float time = 0f; time < TurnSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                for (float time = 0f; time < TurnSeconds; time += Time.unscaledDeltaTime)
                 {
                     float t = Mathf.SmoothStep(0f, 1f, time / TurnSeconds);
                     hunter.rotation = Quaternion.Slerp(grabRotation, throwRotation, t);
@@ -96,7 +95,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     yield return null;
                 }
                 hunter.rotation = throwRotation;
-                for (float time = 0f; time < ThrowSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                for (float time = 0f; time < ThrowSeconds; time += Time.unscaledDeltaTime)
                 {
                     float t = Mathf.Clamp01(time / ThrowSeconds);
                     Vector3 position = Vector3.Lerp(heldInFront, landing, t);
@@ -108,7 +107,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     yield return null;
                 }
                 victim.SetPositionAndRotation(landing, lyingBack);
-                for (float time = 0f; time < WindUpSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                for (float time = 0f; time < WindUpSeconds; time += Time.unscaledDeltaTime)
                 {
                     float t = Mathf.Clamp01(time / WindUpSeconds);
                     hunter.position = originalHunterPosition + step * Mathf.SmoothStep(0f, 1f, t);
@@ -119,7 +118,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
                 hunter.position = originalHunterPosition + step;
                 watch += step;
-                for (float time = 0f; time < StrikeSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                for (float time = 0f; time < StrikeSeconds; time += Time.unscaledDeltaTime)
                 {
                     float t = Mathf.Clamp01(time / StrikeSeconds);
                     arm.Reach(Vector3.Lerp(watch + Vector3.up * 0.65f, chest, t), 1f,

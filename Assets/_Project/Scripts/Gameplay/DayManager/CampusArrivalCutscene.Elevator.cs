@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Linq;
 using NightShiftJanitor.Gameplay.TimeShift;
-using NightShiftJanitor.Localization;
-using NightShiftJanitor.UI;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay
@@ -62,23 +60,14 @@ namespace NightShiftJanitor.Gameplay
             Stage="GuardBoarding";EnsureGuardPassenger();
             boardingDoor=boardingElevator.DoorController;
             boardingDoor.HoldAutomaticClose(this,true);
-            guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
-            var call=FindObjectsByType<ElevatorCallButtonInteract>(FindObjectsSortMode.None).FirstOrDefault(b=>b.ControlledDoor==boardingDoor);
-            var callShape=call?call.GetComponentInChildren<Collider>():null;
-            Vector3 pressPoint=callShape?callShape.bounds.center:boardingElevator.GetComponent<Collider>().bounds.center+boardingElevator.ExitDirection*4f;
-            pressPoint+=boardingElevator.ExitDirection*Mathf.Max(.9f,guardCapsule.radius*guard.transform.lossyScale.x+.5f);
-            pressPoint.y=boardingElevator.transform.position.y;
-            yield return EscortTo(pressPoint,false);
-            if(!IsPlaying)yield break;
-            if(call){call.Interact(guard.gameObject);while(call.IsCalling)yield return null;}
-            else yield return boardingElevator.DoorController.OpenDoorsRoutine();
-            yield return GuardSays(("Tôi dẫn cậu lên tầng","I'll take you upstairs."),
-                ("Sau này tự đi lên mà dọn đấy","Next time, head upstairs and clean on your own."));
+            guard.SetGesture(GuardPresentation.Gesture.Point,boardingElevator.DoorController.transform.position);
+            yield return boardingElevator.DoorController.OpenDoorsRoutine();
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             yield return EscortTo(GuardCabinFloor(boardingElevator),false);
             if(!IsPlaying)yield break;
             StopArrivalMotion();FacePlayer();Completed=true;
-            boardingWaitElapsed=0f;boardingWaitActive=true;
+            yield return GuardSays(("Cậu vào đi. Tự bấm bảng điều khiển trong cabin để đóng cửa và lên tầng 10 nhé.",
+                "Step inside, then press the control panel to close the doors and go to floor ten."));
             FinishInteractiveStage("AwaitElevator");
         }
         private void ReleaseBoardingDoor()
@@ -114,7 +103,6 @@ namespace NightShiftJanitor.Gameplay
                 PlaceGuard(GuardCabinFloor(boardingElevator),Quaternion.identity,true);
                 boardingDoor=boardingElevator.DoorController;
                 if(boardingDoor){boardingDoor.HoldAutomaticClose(this,true);boardingDoor.OpenDoors();}
-                boardingWaitElapsed=0f;boardingWaitActive=Run?.guardFlashlightGiven==true;
             }
         }
         private void RestoreGuardOnWorkFloor()
@@ -133,23 +121,14 @@ namespace NightShiftJanitor.Gameplay
             yield return null;
             var upstairs=arrivedWorkElevator;
             var door=upstairs.DoorController;
-            boardingDoor=door;
-            if(door)door.HoldAutomaticClose(this,true);
             while(door&&(door.IsRideReserved||!door.IsOpen))yield return null;
             Stage="AwaitPlayerExit";
             var cabin=upstairs.GetComponent<Collider>();
             while(cabin.bounds.Intersects(capsule.bounds))yield return null;
-            Stage="GuardFarewell";
-            keepGuardInFrame=false;
-            guard.SetWalking(0f);FacePlayer();
-            // The player keeps control outside. Hold the door only for these two lines,
-            // then let the NPC ride close it immediately rather than waiting for auto-close.
-            dialogue=PlayerDialogueUI.ShowConversation(GuardName,
-                (GameLocalization.Pair("Anh dẫn chú tới đây thôi","This is as far as I'll take you."),false),
-                (GameLocalization.Pair("làm việc chăm chỉ nhá","Work hard, alright?"),false));
-            while(dialogue&&dialogue.IsPlaying)yield return null;
-            while(cabin.bounds.Intersects(capsule.bounds))yield return null;
-            ReleaseBoardingDoor();
+            // Its normal player-presence monitor owns the close timer. The NPC does not
+            // count as a player and remains inside while the player is free to explore.
+            Stage="AwaitAutomaticDoorClose";
+            while(door&&(door.IsOpen||door.IsAnimating||door.IsRideReserved))yield return null;
             Stage="GuardReturning";
             bool atLobby=groundElevators.Any(e=>e&&e.IsInsideCabin(guardCapsule.bounds.center));
             if(!atLobby)
@@ -161,9 +140,7 @@ namespace NightShiftJanitor.Gameplay
                 var button=RideButton(upstairs);
                 if(!button){Debug.LogError("Guard return elevator button is missing.",this);sequence=null;yield break;}
                 while(button&&!button.TryRideWithNpc(guard.transform))yield return new WaitForSeconds(.25f);
-                // TryTravel has moved the guard downstairs once the upstairs doors are shut.
-                // His destination arrival timer must not delay the player's hallway thought.
-                while(button&&button.IsRiding&&!groundElevators.Any(e=>e&&e.IsInsideCabin(guardCapsule.bounds.center)))yield return null;
+                while(button&&button.IsRiding)yield return null;
                 if(!groundElevators.Any(e=>e&&e.IsInsideCabin(guardCapsule.bounds.center)))
                 {Debug.LogError("Guard did not reach the lobby.",this);sequence=null;yield break;}
             }
@@ -171,8 +148,6 @@ namespace NightShiftJanitor.Gameplay
             Run.guardReturnedFromWork=true;
             Completed=true;Stage="Complete";sequence=null;
             workFloorLookPending=!Run.firstWorkFloorLookSeen;
-            if(workFloorLookPending&&CanLookAroundWorkFloor())
-            {workFloorLookPending=false;PlayWorkFloorThought();}
         }
     }
 }

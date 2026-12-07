@@ -9,7 +9,6 @@ namespace NightShiftJanitor.Rendering
     {
         private const uint CeilingLayer = 1u << 7;
         private const uint ClassroomLayer = 1u << 6;
-        private const uint HallwayCeilingLayer = 1u << 4;
         private static readonly Quaternion AimUp = Quaternion.LookRotation(Vector3.up, Vector3.forward);
 
         [SerializeField] private Transform building;
@@ -37,11 +36,7 @@ namespace NightShiftJanitor.Rendering
             foreach (MeshRenderer surface in building.GetComponentsInChildren<MeshRenderer>(true))
             {
                 surface.GetSharedMaterials(materials);
-                if (materials.Contains(ceilingMaterial))
-                {
-                    surface.renderingLayerMask |= CeilingLayer;
-                    if((surface.renderingLayerMask&2u)!=0)surface.renderingLayerMask|=HallwayCeilingLayer;
-                }
+                if (materials.Contains(ceilingMaterial)) surface.renderingLayerMask |= CeilingLayer;
             }
 
             MarkClassroomSurfaces();
@@ -50,10 +45,8 @@ namespace NightShiftJanitor.Rendering
             foreach (Light source in classroomSources)
             {
                 if (source == null) continue;
-                uint sourceMask=(uint)source.GetUniversalAdditionalLightData().renderingLayers;
-                // Keep existing fill brightness, but isolate it with its source room.
                 Light fill = CreateLight(source.name + " Classroom Fill", source.transform.position + Vector3.down * 0.8f,
-                    Quaternion.identity, LightType.Point, 6.6f, sourceMask==1u?ClassroomLayer:sourceMask);
+                    Quaternion.identity, LightType.Point, 6.6f, ClassroomLayer);
                 _fills.Add((source, fill, classroomFillRatio));
                 AddClassroomBounce(source);
             }
@@ -120,7 +113,7 @@ namespace NightShiftJanitor.Rendering
                 if (source == null || source.type != LightType.Spot) continue;
 
                 Light fill = CreateLight(source.name + " Ceiling Bounce", source.transform.position, AimUp,
-                    LightType.Spot, bounceRange, (uint)source.GetUniversalAdditionalLightData().renderingLayers==2u?HallwayCeilingLayer:CeilingLayer);
+                    LightType.Spot, bounceRange, CeilingLayer);
                 fill.spotAngle = 148f;
                 fill.innerSpotAngle = 104f;
                 _fills.Add((source, fill, ratio));

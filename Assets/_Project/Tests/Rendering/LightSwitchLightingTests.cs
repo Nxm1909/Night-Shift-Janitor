@@ -16,8 +16,6 @@ namespace NightShiftJanitor.Rendering.Editor
         Material material;
         LightSwitchInteract lightSwitch;
         static readonly Color Yellow = new Color(1f, 0.89f, 0.69f);
-        static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-        static readonly int ColorId = Shader.PropertyToID("_Color");
         static readonly int Emission = Shader.PropertyToID("_EmissionColor");
         static void Set(object target, string field, object value) => target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
         static void Call(object target, string method, params object[] args) => target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, args);
@@ -115,39 +113,6 @@ namespace NightShiftJanitor.Rendering.Editor
             Call(mode, "UpdateIndoorAmbient", 0.4f);
             Call(mode, "BeforeCameraRendering", default(ScriptableRenderContext), camera);
             Assert.That(RenderSettings.ambientLight, Is.EqualTo(new Color(0.04f, 0.04f, 0.05f)));
-        }
-        [Test]
-        public void CeilingFixtureVisualTurnsOffEmissionWithoutDarkeningBaseColor()
-        {
-            var pale = new Color(0.906f, 0.906f, 0.906f, 1f);
-            material.SetColor(BaseColor, pale);
-            material.SetColor(ColorId, pale);
-            var visual = panel.gameObject.AddComponent<CeilingFixtureVisual>();
-            Set(visual, "source", source);
-            Set(visual, "owner", lightSwitch);
-            Set(visual, "surfaces", new[] { panel });
-            Call(visual, "Awake");
-
-            lightSwitch.SetLights(false);
-            Call(visual, "LateUpdate");
-            Assert.That(DisplayedEmission(), Is.EqualTo(Color.black));
-            var properties = new MaterialPropertyBlock();
-            panel.GetPropertyBlock(properties, 0);
-            Assert.That(properties.HasProperty(BaseColor), Is.False, "Off fixture must keep its authored _BaseColor so ambient and flashlights illuminate it.");
-            Assert.That(properties.HasProperty(ColorId), Is.False);
-            Assert.That(material.GetColor(BaseColor), Is.EqualTo(pale));
-
-            lightSwitch.SetLights(true);
-            Call(visual, "LateUpdate");
-            Assert.That(DisplayedEmission(), Is.EqualTo(Yellow));
-            panel.GetPropertyBlock(properties, 0);
-            Assert.That(properties.isEmpty, Is.True);
-
-            lightSwitch.SetLights(false);
-            source.enabled = true;
-            Call(visual, "LateUpdate");
-            Assert.That(source.enabled, Is.False);
-            Assert.That(DisplayedEmission(), Is.EqualTo(Color.black));
         }
     }
 }

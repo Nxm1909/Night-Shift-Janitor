@@ -203,9 +203,6 @@ public sealed class ElevatorTeleporterSaveData
 {
     public string stableId;
     public float cooldownRemainingSeconds;
-    public bool hasCabinState;
-    public bool cabinAtThisStop;
-    public float homeReturnRemainingSeconds;
 }
 
 [Serializable]

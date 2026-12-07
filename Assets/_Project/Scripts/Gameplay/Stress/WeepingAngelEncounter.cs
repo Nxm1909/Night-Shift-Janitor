@@ -24,8 +24,6 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     [SerializeField] private ScreenFader fader;
     [SerializeField] private LightSwitchInteract[] hallwayLights;
     [SerializeField] private AudioSource footsteps;
-    [Tooltip("One isolated foot strike, played at the hunt animation's left/right contacts (phases 0 and 0.5).")]
-    [SerializeField] private AudioClip footstepSfx;
     [SerializeField] private Light killFill;
     [SerializeField, Min(.01f)] private float blinkSeconds = .15f;
     [Header("Audio")]
@@ -51,8 +49,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private bool[] _lightStates;
     private bool _flashlightWasOn;
     private bool _active;
-    private bool _trackingFootsteps;
-    private int _lastFootstepHalfCycle;
+    private bool _footstepsPaused;
     private bool _warning;
     private bool _ownsControls;
     private bool _playerWasEnabled;
@@ -373,34 +370,18 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
 
     private void LateUpdate()
     {
-        if(footsteps==null)return;
-        var animator=brain!=null?brain.animator:null;
-        bool moving=_active&&!_warning&&brain!=null&&brain.IsMoving&&animator!=null&&
-            Time.timeScale>0f&&!AudioListener.pause;
-        if(!moving||!animator.isActiveAndEnabled||footstepSfx==null)
+        if (!_active || footsteps == null) return;
+        if (!_warning && brain.IsMoving && Time.timeScale > 0f && !AudioListener.pause)
         {
-            if(footsteps.isPlaying)footsteps.Stop();
-            _trackingFootsteps=false;
-            return;
+            if (_footstepsPaused) footsteps.UnPause();
+            else if (!footsteps.isPlaying) footsteps.Play();
+            _footstepsPaused = false;
         }
-        var state=animator.GetCurrentAnimatorStateInfo(0);
-        if(!state.IsName(brain.huntState))
+        else if (footsteps.isPlaying)
         {
-            if(footsteps.isPlaying)footsteps.Stop();
-            _trackingFootsteps=false;
-            return;
+            footsteps.Pause();
+            _footstepsPaused = true;
         }
-        // Both hunt blend clips share foot contacts at 0 and 0.5. Animator time
-        // already includes its speed / rage multiplier and freezes when observed.
-        int halfCycle=Mathf.FloorToInt(state.normalizedTime*2f);
-        bool strike=_trackingFootsteps&&halfCycle>_lastFootstepHalfCycle;
-        _lastFootstepHalfCycle=halfCycle;
-        _trackingFootsteps=true;
-        if(!strike)return;
-        footsteps.loop=false;
-        footsteps.clip=footstepSfx;
-        footsteps.pitch=1f;
-        footsteps.Play();
     }
 
     private void BeginKill()
@@ -422,7 +403,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         if (_interaction != null) _interaction.enabled = false;
         if (_itemUse != null) _itemUse.enabled = false;
         if (footsteps != null) footsteps.Stop();
-        _trackingFootsteps = false;
+        _footstepsPaused = false;
     }
 
     private void Blackout()
@@ -457,7 +438,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             brain.gameObject.SetActive(false);
         }
         if (footsteps != null) footsteps.Stop();
-        _trackingFootsteps = false;
+        _footstepsPaused = false;
         if (_lightStates != null)
             for (int i = 0; i < hallwayLights.Length; i++) if (hallwayLights[i] != null) hallwayLights[i].SetLights(_lightStates[i]);
         if (_flashlight != null && !_huntMode && _powerOutageOwner == null) _flashlight.SetLit(_flashlightWasOn);

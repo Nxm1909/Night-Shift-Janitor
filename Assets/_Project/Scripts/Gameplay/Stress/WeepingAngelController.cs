@@ -50,10 +50,8 @@ public class WeepingAngelController : MonoBehaviour
         awake = true;
     }
 
-    private NightShiftJanitor.Gameplay.Stress.EncounterCinematic killCinematic;
     public void ResetEncounter()
     {
-        killCinematic?.Dispose();killCinematic=null;
         StopAllCoroutines();
         encounterEnabled = false;
         paused = false;
@@ -415,11 +413,8 @@ public class WeepingAngelController : MonoBehaviour
         if (to.sqrMagnitude > 0.001f) transform.rotation = Quaternion.LookRotation(to);
     }
 
-    void OnDisable(){StopAllCoroutines();killCinematic?.Dispose();killCinematic=null;}
-
     IEnumerator Kill()
     {
-        killCinematic=new NightShiftJanitor.Gameplay.Stress.EncounterCinematic(this,FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
         state = State.Killing;
         agent.isStopped = true; agent.velocity = Vector3.zero;
         FacePlayer();
@@ -433,7 +428,7 @@ public class WeepingAngelController : MonoBehaviour
         while (t < killDuration)
         {
             if (paused || Time.timeScale <= 0f) { yield return null; continue; }
-            t += killCinematic.DeltaTime;
+            t += Time.deltaTime;
             if (!grabbed && t >= grabTime) { grabbed = true; onGrab.Invoke(); }
             if (!lifted && t >= liftTime) { lifted = true; onLift.Invoke(); }
             if (!tilted && t >= tiltTime) { tilted = true; onHeadTilt.Invoke(); }
@@ -454,7 +449,6 @@ public class WeepingAngelController : MonoBehaviour
             }
             yield return null;
         }
-        killCinematic?.Dispose();killCinematic=null;
         onFinished.Invoke();
     }
 

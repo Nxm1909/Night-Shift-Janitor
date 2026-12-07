@@ -12,9 +12,11 @@ namespace NightShiftJanitor.Rendering
         [SerializeField] private Light ceilingFill;
         [SerializeField, Min(0f)] private float ceilingFillIntensityRatio = 0.1f;
         private MaterialPropertyBlock _block;
-        private bool[][] _hasEmission;
-        private MaterialPropertyBlock[][] _originalProperties;
+        private Color[][] _baseColors;
+        private Color[][] _emissions;
         private bool? _lastOn;
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
 
         private void Awake()
@@ -22,22 +24,21 @@ namespace NightShiftJanitor.Rendering
             if (source == null) source = GetComponentInChildren<Light>(true);
             if (surfaces == null || surfaces.Length == 0) surfaces = GetComponentsInChildren<Renderer>(true);
             _block = new MaterialPropertyBlock();
-            _hasEmission = new bool[surfaces.Length][];
-            _originalProperties = new MaterialPropertyBlock[surfaces.Length][];
+            _baseColors = new Color[surfaces.Length][];
+            _emissions = new Color[surfaces.Length][];
             for (int i = 0; i < surfaces.Length; i++)
             {
                 if (surfaces[i] == null) continue;
                 var materials = surfaces[i].sharedMaterials;
-                _hasEmission[i] = new bool[materials.Length];
-                _originalProperties[i] = new MaterialPropertyBlock[materials.Length];
+                _baseColors[i] = new Color[materials.Length];
+                _emissions[i] = new Color[materials.Length];
                 for (int j = 0; j < materials.Length; j++)
                 {
                     var material = materials[j];
-                    if (material == null || !material.HasProperty(Emission)) continue;
-                    _hasEmission[i][j] = true;
-                    var original = new MaterialPropertyBlock();
-                    surfaces[i].GetPropertyBlock(original, j);
-                    _originalProperties[i][j] = original;
+                    if (material == null) continue;
+                    _baseColors[i][j] = material.HasProperty(BaseColor) ? material.GetColor(BaseColor) :
+                        material.HasProperty(ColorId) ? material.GetColor(ColorId) : Color.white;
+                    _emissions[i][j] = material.HasProperty(Emission) ? material.GetColor(Emission) : Color.black;
                 }
             }
             LateUpdate();
@@ -59,31 +60,17 @@ namespace NightShiftJanitor.Rendering
                 }
             }
             if (_lastOn == on && on) return;
-            bool wasInitialized = _lastOn.HasValue;
             _lastOn = on;
-            if (on)
-            {
-                if (!wasInitialized) return;
-                for (int i = 0; i < surfaces.Length; i++)
-                {
-                    if (surfaces[i] == null || _hasEmission[i] == null) continue;
-                    for (int j = 0; j < _hasEmission[i].Length; j++)
-                    {
-                        if (!_hasEmission[i][j]) continue;
-                        var original = _originalProperties[i][j];
-                        surfaces[i].SetPropertyBlock(original.isEmpty ? null : original, j);
-                    }
-                }
-                return;
-            }
             for (int i = 0; i < surfaces.Length; i++)
             {
-                if (surfaces[i] == null || _hasEmission[i] == null) continue;
-                for (int j = 0; j < _hasEmission[i].Length; j++)
+                if (surfaces[i] == null || _baseColors[i] == null) continue;
+                for (int j = 0; j < _baseColors[i].Length; j++)
                 {
-                    if (!_hasEmission[i][j]) continue;
                     surfaces[i].GetPropertyBlock(_block, j);
-                    _block.SetColor(Emission, Color.black);
+                    Color color = on ? _baseColors[i][j] : new Color(.025f, .025f, .025f, _baseColors[i][j].a);
+                    _block.SetColor(BaseColor, color);
+                    _block.SetColor(ColorId, color);
+                    _block.SetColor(Emission, on ? _emissions[i][j] : Color.black);
                     surfaces[i].SetPropertyBlock(_block, j);
                 }
             }

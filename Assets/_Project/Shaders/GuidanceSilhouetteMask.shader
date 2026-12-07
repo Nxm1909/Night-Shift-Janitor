@@ -4,7 +4,6 @@ Shader "NightShiftJanitor/GuidanceSilhouetteMask"
  {
   [HideInInspector] _GuidanceFrontSlice("Front slice", Vector) = (0,0,0,0)
   [HideInInspector] _GuidanceFlatAxis("Flat axis", Vector) = (0,0,0,0)
-  [HideInInspector] _GuidanceBoundsCenter("Mesh bounds center", Vector) = (0,0,0,0)
   [HideInInspector] _GuidanceFrontOnly("View-facing surface only", Float) = 0
  }
  SubShader
@@ -21,7 +20,6 @@ Shader "NightShiftJanitor/GuidanceSilhouetteMask"
    CBUFFER_START(UnityPerMaterial)
    float4 _GuidanceFrontSlice;
    float4 _GuidanceFlatAxis;
-   float4 _GuidanceBoundsCenter;
    float _GuidanceFrontOnly;
    CBUFFER_END
    struct Attributes { float4 positionOS:POSITION; float3 normalOS:NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -41,7 +39,7 @@ Shader "NightShiftJanitor/GuidanceSilhouetteMask"
     output.positionWS=TransformObjectToWorld(input.positionOS.xyz);
     output.positionCS=TransformWorldToHClip(output.positionWS);
     output.normalOS=input.normalOS;
-    float3 viewOS=TransformWorldToObject(GetCameraPositionWS())-_GuidanceBoundsCenter.xyz;
+    float3 viewOS=TransformWorldToObject(GetCameraPositionWS());
     float3 axis=_GuidanceFlatAxis.xyz;
     if (dot(axis, axis) < 0.5)
     {

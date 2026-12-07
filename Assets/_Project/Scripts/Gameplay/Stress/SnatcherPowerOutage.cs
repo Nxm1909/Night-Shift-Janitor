@@ -32,18 +32,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private GuidanceTarget cabinetGuidance;
         [Header("Once Per Shift")]
         [SerializeField] private bool automatic = true;
-        [SerializeField, Range(18f, 30f)] private float startHour = 20.5f;
-        [SerializeField, Range(18f, 30f)] private float latestStartHour = 21f;
-        [SerializeField, Min(0f)] private float maximumEventGameMinutes = 30f;
-        public float ScheduledStartHour
-        {
-            get
-            {
-                int seed = PlayerDataManager.Instance?.Data?.run?.canScheduleSeed ?? 0;
-                var random = new System.Random(unchecked(seed * 397 ^ CurrentDay * 7919));
-                return Mathf.Lerp(startHour, Mathf.Max(startHour, latestStartHour), (float)random.NextDouble());
-            }
-        }
+        [SerializeField, Range(18f, 30f)] private float startHour = 20f;
         [Header("Repair Hunt")]
         [SerializeField, Range(.1f, 1f), Tooltip("Snatcher speed during this outage only; normal/night hunts keep their own speed.")]
         private float repairHuntSpeedMultiplier = .55f;
@@ -109,7 +98,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
             if (!automatic || !GameplayRunning || CompletedDay == CurrentDay || Time.time < _retryAt ||
-                !GameplayOptions.SnatcherEnabled || shift.CurrentGameHour < ScheduledStartHour ||
+                !GameplayOptions.SnatcherEnabled || shift.CurrentGameHour < startHour ||
                 nightHunt == null || !nightHunt.PlayerOnHuntFloor || nightHunt.HasBlackoutThisShift || nightHunt.IsActive ||
                 player == null || player.HasScriptedControls || mission == null || !mission.IsAccepted ||
                 classroomIntroduction != null && (classroomIntroduction.IsIntroductionPending || classroomIntroduction.IsLightScareActive) ||
@@ -117,10 +106,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             _retryAt = Time.time + 2f;
             TryBegin(out _);
         }
-
-        public bool HasPendingScheduledOutage => isActiveAndEnabled && automatic && !IsRunning &&
-            GameplayOptions.SnatcherEnabled && CompletedDay != CurrentDay && shift != null &&
-            shift.CurrentPhase == ShiftPhase.IN_PROGRESS && shift.CurrentGameHour >= ScheduledStartHour;
 
         public float EffectiveImpactTime => appearanceSfx != null
             ? Mathf.Clamp(breakerImpactSeconds, 0f, Mathf.Max(0f, appearanceSfx.length - .01f)) : 0f;
@@ -142,12 +127,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (marce.IsCloudAbnormalActive) { reason = "Marce's encounter is active."; return false; }
             if (!HasRestroomPath(out _))
             { reason = "The restroom spawn must have a complete NavMesh path to the player."; return false; }
-            foreach (var lightSwitch in powerSwitches)
-                if (lightSwitch != null && lightSwitch.IsSmillyBlackout)
-                { reason = "A classroom light scare is still active."; return false; }
             if (!director.TryReserveExternalEncounter(this, out reason)) return false;
-            shift.BeginEventTimeBudget(this, maximumEventGameMinutes);
-            HudVisibility.HideClock(this);
             Active = this;
             _activeDay = CurrentDay;
             _stage = Stage.AppearanceCue;
@@ -316,8 +296,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             mission?.SetPowerOutageActive(false);
             _stage = Stage.Idle;
             if (Active == this) Active = null;
-            shift?.EndEventTimeBudget(this);
-            HudVisibility.ShowClock(this);
             director?.ReleaseExternalEncounter(this);
             _lastObjective = null;
             hud?.SetPowerOutageObjective(null);
