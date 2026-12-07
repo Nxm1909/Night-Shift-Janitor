@@ -144,6 +144,37 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             Assert.That(PlayerDialogueUI.Current.IsChoosing,Is.False);Assert.That(InventorySystem.Instance.GetComponent<PlayerController>().HasScriptedControls,Is.False);
             Assert.That(Object.FindFirstObjectByType<ShiftTimeManager>().IsCinematicPaused,Is.False);Assert.That(Object.FindFirstObjectByType<HotbarUI>().GetComponent<CanvasGroup>().alpha,Is.EqualTo(1));
         }
+        [UnityTest] public IEnumerator FirstHumbiePickupCanBeReturnedWithoutChangingSlots()
+        {
+            var marce=PrepareInvitation();Call(marce,"RemoveMarce");
+            PlayerDataManager.Instance.Data.run.marceIntroductionComplete=false;
+            Set(marce,"_stage",System.Enum.ToObject(Get(marce,"_stage").GetType(),0));
+            var inventory=InventorySystem.Instance;var player=inventory.GetComponent<PlayerController>();
+            marce.Interact(player.gameObject);
+            float deadline=Time.realtimeSinceStartup+15;
+            while(marce.BlocksSave&&Time.realtimeSinceStartup<deadline)
+            {if(PlayerDialogueUI.Current)PlayerDialogueUI.Current.Clear();yield return null;}
+            Assert.That(marce.BlocksSave,Is.False,"Introduction finished");
+            var humbie=(ItemDataSO)Get(marce,"humbie");
+            Assert.That(inventory.ActiveItemData,Is.EqualTo(humbie),"Pickup leaves Humbie equipped");
+            var actor=(GameObject)Get(marce,"_marce");Assert.That(actor,Is.Not.Null);
+            yield return new WaitForSecondsRealtime(.3f);
+            var lighting=Object.FindFirstObjectByType<RoomLightingRegions>();
+            foreach(var surface in actor.GetComponentsInChildren<Renderer>())
+                Assert.That(surface.renderingLayerMask&lighting.MaskAt(surface.bounds.center)&~1u,Is.Not.Zero,
+                    $"Dynamically spawned Marce receives her room's lights: {surface.name}");
+            var body=actor.GetComponent<BoxCollider>();Physics.SyncTransforms();
+            var camera=player.GetComponentInChildren<Camera>();
+            var ray=new Ray(camera.transform.position,(body.bounds.center-camera.transform.position).normalized);
+            var interaction=player.GetComponent<PlayerInteraction>();
+            var resolved=Call(interaction,"ResolveInteractable",ray);
+            Assert.That(resolved,Is.SameAs(marce),$"Ray target={resolved}; distance={Vector3.Distance(ray.origin,body.bounds.center)}; prompt={marce.InteractionPrompt}");
+            Assert.That(marce.InteractionPrompt,Does.Contain("Humbie"));
+            marce.Interact(player.gameObject);
+            Assert.That(inventory.ContainsItem(humbie),Is.False,"Return works immediately, without any slot change");
+            marce.enabled=false;yield return null;
+        }
+
         static MarceClassroomEncounter PrepareInvitation()
         {
             var marce=Object.FindFirstObjectByType<MarceClassroomEncounter>();var zone=(BoxCollider)Get(marce,"classroomZone");

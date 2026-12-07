@@ -24,6 +24,12 @@ namespace NightShiftJanitor.EditorTools
         static Object Resolve(string id)=>GlobalObjectId.TryParse(id,out var key)?GlobalObjectId.GlobalObjectIdentifierToObjectSlow(key):null;
         static void Log(params object[] fields)=>File.AppendAllText(Journal,string.Join("\t",fields)+"\n");
         static string Path(Transform t)=>t.parent?Path(t.parent)+"/"+t.name:t.name;
+        static bool IsArchitecture(string name)
+        {
+            string label=name.ToLowerInvariant();
+            if(new[]{"cubicle","pull","handle","far_up_post","far_down_post","return_post","step","handrail","desk","fan","switch","decor_","led","fixture"}.Any(label.Contains))return false;
+            return new[]{"wall","door_leaf","header","sill","fixed_glass","moving_frame","frameassembly","facade","dado","plaster","seal","closure","boundary","spandrel","front_left","window_band","wc_north","lintel","jamb","mullion","partition"}.Any(label.Contains);
+        }
         static void NameLayer(int index,string name)
         {
             var tag=new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
@@ -46,6 +52,21 @@ namespace NightShiftJanitor.EditorTools
                 if(name=="Restroom")roof=new Bounds(new Vector3(-618.2f,9.38f,-254.3f),new Vector3(16f,.16f,19f));
                 else roof=bounds.OrderBy(b=>Vector2.Distance(new Vector2(b.center.x,b.center.z),new Vector2(center.x,center.z))).First();
                 var room=new Bounds(new Vector3(roof.center.x,6.87f,roof.center.z),new Vector3(roof.size.x,5.1f,roof.size.z));
+                // These ceiling bounds include the passage between the classroom and
+                // toilets. Classify that passage as Hallway, using the actual walls.
+                string boundaryName=name=="East_Upper"?"East_Upper_north_closure":
+                    name=="Restroom"?"V5_WC_closed_inner_boundary":null;
+                if(boundaryName!=null)
+                {
+                    var boundary=building.GetComponentsInChildren<Collider>(true).FirstOrDefault(c=>c.name==boundaryName);
+                    if(boundary)
+                    {
+                        Vector3 min=room.min,max=room.max;
+                        if(name=="East_Upper")min.z=Mathf.Max(min.z,boundary.bounds.center.z);
+                        else max.z=Mathf.Min(max.z,boundary.bounds.center.z);
+                        room.SetMinMax(min,max);
+                    }
+                }
                 result.Add(new RoomLightingRegions.Region{name=name,bounds=room,mask=1u<<(8+Array.IndexOf(Names,name))});
             }
             return result.ToArray();
@@ -87,20 +108,15 @@ namespace NightShiftJanitor.EditorTools
                 if(!surface.TryGetComponent<MeshFilter>(out var filter)||!filter.sharedMesh)continue;
                 var hit=regions.Where(z=>{var candidate=z.bounds;candidate.Expand(1.4f);return candidate.Intersects(surface.bounds);}).ToArray();
                 uint old=surface.renderingLayerMask;
-                string label=surface.name.ToLowerInvariant();var size=surface.bounds.size;
-                bool needsSplit=surface.bounds.max.y>=4.2f&&(size.x>5f||size.z>5f||
-                    size.y>2f&&Mathf.Max(size.x,size.z)>1.2f&&(label.Contains("glass")||label.Contains("door_leaf")));
-                if(hit.Length>0&&!needsSplit)
-                {
-                    var centerZone=regions.FirstOrDefault(z=>z.bounds.Contains(surface.bounds.center));
-                    uint target=centerZone.mask!=0?centerZone.mask:2u;
-                    Log("Renderer",Id(surface),old,Id(filter.sharedMesh),Path(surface.transform));
-                    Undo.RecordObject(surface,"Prioritize local lighting for small props");surface.renderingLayerMask=old|target;renderersChanged++;continue;
-                }
                 if(hit.Length==0){if(!trial){Log("Renderer",Id(surface),old,Id(filter.sharedMesh));Undo.RecordObject(surface,"Hallway rendering layer");surface.renderingLayerMask=old|2u;renderersChanged++;}continue;}
-                // Small objects wholly inside one room need no new mesh or draw call.
-                var whole=hit.FirstOrDefault(z=>z.bounds.Contains(surface.bounds.min)&&z.bounds.Contains(surface.bounds.max));
-                if(whole.mask!=0){Log("Renderer",Id(surface),old,Id(filter.sharedMesh));Undo.RecordObject(surface,"Room rendering layer");surface.renderingLayerMask=old|whole.mask;renderersChanged++;continue;}
+                if(!IsArchitecture(surface.name))
+                {
+                    var zone=regions.FirstOrDefault(z=>z.bounds.Contains(surface.bounds.center));
+                    Log("Renderer",Id(surface),old,Id(filter.sharedMesh),Path(surface.transform));
+                    Undo.RecordObject(surface,"Local prop lighting");surface.renderingLayerMask=old|(zone.mask!=0?zone.mask:2u);renderersChanged++;continue;
+                }
+                // Even a short header or sill has a room face and a corridor face.
+                // Bounds / object size cannot identify the side receiving the light.
                 var groups=Split(filter.sharedMesh,surface.transform,hit);
                 if(groups.Count==1){uint mask=groups.Keys.First();Log("Renderer",Id(surface),old,Id(filter.sharedMesh));Undo.RecordObject(surface,"Room rendering layer");surface.renderingLayerMask=old|mask;renderersChanged++;continue;}
                 if(groups.Count==0)continue;
@@ -131,6 +147,98 @@ namespace NightShiftJanitor.EditorTools
             return $"{regions.Length} room(s), {lightsChanged} lights, {renderersChanged} renderers, {split} shared meshes split. No range/color/intensity edits.";
         }
         static void Store(Mesh mesh){if(!File.Exists(Archive))AssetDatabase.CreateAsset(mesh,Archive);else AssetDatabase.AddObjectToAsset(mesh,Archive);}
+
+        public static string RepairSmallBoundaryReceivers(string roomName=null)
+        {
+            if(EditorApplication.isPlaying)throw new Exception("Exit Play Mode first.");
+            var building=GameObject.Find("tenth_floor_psx_textured_v5").transform;
+            var regions=Regions(building);uint managed=3u;foreach(var zone in regions)managed|=zone.mask;
+            var journal=new List<string>{"object\told_mask\tnew_mask\told_mesh\tnew_mesh"};
+            int repaired=0,parts=0;
+            foreach(var surface in building.GetComponentsInChildren<MeshRenderer>(true).ToArray())
+            {
+                if(surface.name.StartsWith("Lighting Region ")||!surface.TryGetComponent(out MeshFilter filter)||
+                    !filter.sharedMesh||AssetDatabase.GetAssetPath(filter.sharedMesh)==Archive)continue;
+                // Already-split roots and light diffusers keep their authored bindings.
+                if(surface.GetComponentsInChildren<MeshRenderer>(true).Any(r=>r!=surface&&r.name.StartsWith("Lighting Region ")))continue;
+                if(surface.bounds.max.y<4.2f||surface.bounds.size.y<.2f)continue;
+                if(!IsArchitecture(surface.name))continue;
+                var hit=regions.Where(z=>{var b=z.bounds;b.Expand(1.4f);return b.Intersects(surface.bounds);}).ToArray();
+                if(roomName!=null&&!hit.Any(z=>z.name==roomName))continue;
+                var groups=Split(filter.sharedMesh,surface.transform,hit);
+                if(groups.Count==0)continue;
+                string oldMesh=Id(filter.sharedMesh);uint oldMask=surface.renderingLayerMask;
+                if(groups.Count==1)
+                {
+                    uint expected=(oldMask&~managed)|1u|groups.Keys.First();
+                    if(surface.renderingLayerMask==expected)continue;
+                    Undo.RecordObject(surface,"Room rendering layer");
+                    surface.renderingLayerMask=expected;
+                    EditorUtility.SetDirty(surface);
+                    journal.Add($"{Path(surface.transform)}\t{oldMask}\t{surface.renderingLayerMask}\t{oldMesh}\t{oldMesh}");
+                    repaired++;
+                    continue;
+                }
+                bool first=true;
+                foreach(var entry in groups.OrderBy(e=>e.Key))
+                {
+                    MeshRenderer target=surface;
+                    if(!first)
+                    {
+                        var child=new GameObject("Lighting Region "+entry.Key);child.transform.SetParent(surface.transform,false);child.layer=surface.gameObject.layer;
+                        child.AddComponent<MeshFilter>();target=child.AddComponent<MeshRenderer>();EditorUtility.CopySerialized(surface,target);
+                        GameObjectUtility.SetStaticEditorFlags(child,GameObjectUtility.GetStaticEditorFlags(surface.gameObject));
+                    }
+                    var mesh=entry.Value.Build(surface.name+" Layer "+entry.Key);Store(mesh);
+                    target.GetComponent<MeshFilter>().sharedMesh=mesh;
+                    target.renderingLayerMask=(oldMask&~managed)|1u|entry.Key;
+                    EditorUtility.SetDirty(target);EditorUtility.SetDirty(target.GetComponent<MeshFilter>());
+                    journal.Add($"{Path(target.transform)}\t{oldMask}\t{target.renderingLayerMask}\t{oldMesh}\t{Id(mesh)}");
+                    first=false;parts++;
+                }
+                repaired++;
+            }
+            Directory.CreateDirectory("Logs/door-wall-lighting");
+            File.WriteAllLines("Logs/door-wall-lighting/receivers-"+(roomName??"all")+".tsv",journal);
+            AssetDatabase.SaveAssets();EditorSceneManager.MarkSceneDirty(building.gameObject.scene);EditorSceneManager.SaveScene(building.gameObject.scene);
+            return $"Repaired {repaired} shared receiver(s), {parts} parts. Light components / materials unchanged.";
+        }
+
+        public static string PruneUnusedArchiveMeshes()
+        {
+            if(EditorApplication.isPlaying)throw new Exception("Exit Play Mode first.");
+            if(!File.Exists(Archive))return "Archive missing.";
+            var referenced=new HashSet<Object>();
+            foreach(var mf in Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include,FindObjectsSortMode.None))
+                if(mf&&mf.sharedMesh&&AssetDatabase.GetAssetPath(mf.sharedMesh)==Archive)referenced.Add(mf.sharedMesh);
+            foreach(var mc in Object.FindObjectsByType<MeshCollider>(FindObjectsInactive.Include,FindObjectsSortMode.None))
+                if(mc&&mc.sharedMesh&&AssetDatabase.GetAssetPath(mc.sharedMesh)==Archive)referenced.Add(mc.sharedMesh);
+            foreach(string guid in AssetDatabase.FindAssets("t:Prefab"))
+            {
+                string path=AssetDatabase.GUIDToAssetPath(guid);
+                foreach(var dep in AssetDatabase.GetDependencies(path,true))
+                    if(dep==Archive)
+                    {
+                        var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                        if(!prefab)continue;
+                        foreach(var mf in prefab.GetComponentsInChildren<MeshFilter>(true))if(mf&&mf.sharedMesh)referenced.Add(mf.sharedMesh);
+                        foreach(var mc in prefab.GetComponentsInChildren<MeshCollider>(true))if(mc&&mc.sharedMesh)referenced.Add(mc.sharedMesh);
+                    }
+            }
+            var all=AssetDatabase.LoadAllAssetsAtPath(Archive);
+            int pruned=0,kept=0;
+            bool mainAssetReferenced=true;
+            foreach(var asset in all)
+            {
+                if(asset is not Mesh)continue;
+                if(referenced.Contains(asset)){kept++;continue;}
+                if(AssetDatabase.IsMainAsset(asset)){mainAssetReferenced=false;kept++;continue;}
+                Object.DestroyImmediate(asset,true);
+                pruned++;
+            }
+            if(pruned>0)AssetDatabase.SaveAssets();
+            return $"Pruned {pruned} unused archive mesh(es), kept {kept} (mainAssetReferenced={mainAssetReferenced}).";
+        }
         [MenuItem("Tools/Night Shift Janitor/Lighting/Restore Before Layer Setup")]
         public static void Restore()
         {

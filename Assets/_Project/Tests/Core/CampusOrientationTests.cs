@@ -308,6 +308,61 @@ public sealed class CampusOrientationTests
         yield return null;
     }
 
+    [UnityTest] public IEnumerator CartStaysHiddenUntilArrivalCabinDoorsFinishOpening()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var run=PlayerDataManager.Instance.Data.run;run.guardOrientationStep=4;run.firstWorkCartPushed=false;
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        Set(Object.FindFirstObjectByType<ShiftTimeManager>(),"_phase",ShiftPhase.IN_PROGRESS);
+        var guidance=Object.FindFirstObjectByType<DayGuidance>();guidance.RestoreStage(4);
+        var cabin=((ElevatorTeleporter)Get(guidance,"elevator")).DestinationElevator;
+        var doors=cabin.DoorController;
+        PlacePlayer(cabin.GetComponent<Collider>().bounds.center-Vector3.up);
+        Assert.That(cabin.IsInsideCabin(player.GetComponent<CharacterController>().bounds.center),Is.True);
+        Set(doors,"<IsOpen>k__BackingField",false);Set(doors,"<IsAnimating>k__BackingField",false);
+        yield return new WaitForSecondsRealtime(.3f);
+        var cart=(PushableCart)Get(guidance,"cart");var target=cart.GetComponent<GuidanceTarget>();
+        Assert.That(target.IsHighlighted,Is.False,"Do not reveal the cart through the closed arrival doors.");
+        Set(doors,"<IsOpen>k__BackingField",true);Set(doors,"<IsAnimating>k__BackingField",true);
+        yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(target.IsHighlighted,Is.False,"Wait until opening has finished.");
+        Set(doors,"<IsAnimating>k__BackingField",false);
+        yield return new WaitForSecondsRealtime(.3f);
+        Assert.That(target.IsHighlighted,Is.True,"Show the work cart once the player can see out of the cabin.");
+    }
+
+    [UnityTest] public IEnumerator SnatcherFootstepsFollowAnimationContactsAndStopWhenFrozen()
+    {
+        arrival.Abort();Time.timeScale=1;
+        Set(Object.FindFirstObjectByType<ShiftTimeManager>(),"_phase",ShiftPhase.IN_PROGRESS);
+        Object.FindFirstObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+        var encounter=Object.FindFirstObjectByType<WeepingAngelEncounter>();
+        var brain=(WeepingAngelController)Get(encounter,"brain");
+        Assert.That(encounter.TrySpawnForHunt(new Vector3(-604.5f,4.43f,-241.5f),null,out var reason,false),Is.True,reason);
+        brain.enabled=false;
+        Set(brain,"state",System.Enum.Parse(Get(brain,"state").GetType(),"Hunting"));
+        var agent=brain.GetComponent<UnityEngine.AI.NavMeshAgent>();
+        var audio=(AudioSource)Get(encounter,"footsteps");var clip=(AudioClip)Get(encounter,"footstepSfx");
+        Assert.That(clip.length,Is.LessThan(.4f),"A single strike replaces the walking loop.");
+        var late=encounter.GetType().GetMethod("LateUpdate",Private);
+        agent.isStopped=false;agent.velocity=Vector3.forward;
+        yield return null;
+        Assert.That(brain.IsMoving,Is.True,"Allow a navigation update before checking foot contacts.");
+        brain.animator.speed=0;audio.Stop();audio.clip=null;
+        foreach(float phase in new[]{.2f,.49f,.51f,.9f,1.01f})
+        {
+            agent.isStopped=false;agent.velocity=Vector3.forward;
+            brain.animator.Play(brain.huntState,0,phase);brain.animator.Update(0);
+            late.Invoke(encounter,null);
+            bool strike=phase==.51f||phase==1.01f;
+            Assert.That(audio.clip,strike?Is.SameAs(clip):Is.Null,$"Foot contact phase {phase}, actual={brain.animator.GetCurrentAnimatorStateInfo(0).normalizedTime}, moving={brain.IsMoving}, tracking={Get(encounter,"_trackingFootsteps")}");
+            if(strike){Assert.That(audio.loop,Is.False);audio.Stop();audio.clip=null;}
+        }
+        brain.SetPaused(true);late.Invoke(encounter,null);
+        Assert.That(audio.isPlaying,Is.False);Assert.That(Get(encounter,"_trackingFootsteps"),Is.False);
+        yield return null;
+    }
+
     [UnityTest] public IEnumerator CartHighlightsBeforeTheClassroomDoorUntilPushed()
     {
         arrival.Abort();Time.timeScale=1;
@@ -320,9 +375,261 @@ public sealed class CampusOrientationTests
         var cartTarget=cart.GetComponent<GuidanceTarget>();var doorTarget=(GuidanceTarget)Get(guidance,"_doorTarget");
         Assert.That(cartTarget.IsHighlighted,Is.True,$"stage={guidance.Stage}, accepted={Object.FindFirstObjectByType<MissionSystem>().IsAccepted}, complete={Object.FindFirstObjectByType<MissionSystem>().AreAllObjectivesCompleted}, active={cartTarget.isActiveAndEnabled}, should={guidance.GetType().GetMethod("ShouldHighlight",Private).Invoke(guidance,new object[]{cartTarget,cartTarget})}, smilly={((SmillyFirstEntryEncounter)Get(guidance,"classroomSmilly")).IsVisible}");Assert.That(doorTarget.IsHighlighted,Is.False);
         cart.Interact(player.gameObject);yield return new WaitForSecondsRealtime(.3f);
-        Assert.That(run.firstWorkCartPushed,Is.True);Assert.That(cartTarget.IsHighlighted,Is.False);Assert.That(doorTarget.IsHighlighted,Is.True);
+        Assert.That(run.firstWorkCartPushed,Is.True);Assert.That(cartTarget.IsHighlighted,Is.False);
+        Assert.That(doorTarget.IsHighlighted,Is.False,"Wait one second after the first push before highlighting the door.");
+        yield return new WaitForSecondsRealtime(.9f);
+        Assert.That(doorTarget.IsHighlighted,Is.True);
         cart.Release();guidance.RestoreStage(4);yield return new WaitForSecondsRealtime(.3f);
         Assert.That(doorTarget.IsHighlighted,Is.True,"Releasing the cart or restoring guidance must keep the completed cart step.");
+    }
+
+    [UnityTest] public IEnumerator CartPushedBeforeHallwayDialogueKeepsDoorHighlightAcrossCabinsAndRestore()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var run=PlayerDataManager.Instance.Data.run;
+        run.guardOrientationStep=4;run.guardReturnedFromWork=false;run.firstWorkFloorLookSeen=false;run.firstWorkCartPushed=false;
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        var shift=Object.FindFirstObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.PREPARING);
+        var guidance=Object.FindFirstObjectByType<DayGuidance>();guidance.RestoreStage(2);
+        var sourceCabin=((ElevatorTeleporter)Get(guidance,"elevator")).DoorController;
+        Set(sourceCabin,"<IsRideReserved>k__BackingField",true);
+        var cart=Object.FindFirstObjectByType<PushableCart>();PlacePlayer(cart.transform.position+Vector3.left*2f);
+        cart.Interact(player.gameObject);cart.Release();
+        Assert.That(run.firstWorkCartPushed,Is.True,"Record the push even before shift start / dialogue and without the configured cabin's Travelled callback.");
+        PlayerDialogueUI.ShowThought("Khu này có hơi ảm đạm thì phải.");
+        yield return new WaitForSecondsRealtime(.4f);
+        var doorTarget=(GuidanceTarget)Get(guidance,"_doorTarget");
+        Assert.That(guidance.Stage,Is.EqualTo(4));Assert.That(doorTarget.IsHighlighted,Is.False);
+        cart.Interact(player.gameObject);cart.Release();guidance.RestoreStage(2);
+        yield return new WaitForSecondsRealtime(.4f);
+        Assert.That(doorTarget.IsHighlighted,Is.False,"No door highlight before the original one-second deadline.");
+        yield return new WaitForSecondsRealtime(.4f);
+        Assert.That(doorTarget.IsHighlighted,Is.True,"The first push starts the timer: no movement, floor trigger, completed dialogue, or shift start required; another push must not restart it.");
+        Assert.That(cart.GetComponent<GuidanceTarget>().IsHighlighted,Is.False);
+        guidance.RestoreStage(2);run.firstWorkFloorLookSeen=true;PlayerDialogueUI.Current.Clear();
+        yield return new WaitForSecondsRealtime(.4f);
+        Assert.That(doorTarget.IsHighlighted,Is.True,"A restored legacy stage and completed dialogue must not lose the door highlight.");
+    }
+
+    [UnityTest] public IEnumerator WorkFloorArrivalThroughAnotherCabinStillHighlightsCartFirst()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var run=PlayerDataManager.Instance.Data.run;run.guardOrientationStep=4;run.firstWorkFloorLookSeen=false;run.firstWorkCartPushed=false;
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        Set(Object.FindFirstObjectByType<ShiftTimeManager>(),"_phase",ShiftPhase.IN_PROGRESS);
+        var guidance=Object.FindFirstObjectByType<DayGuidance>();guidance.RestoreStage(2);
+        var cart=Object.FindFirstObjectByType<PushableCart>();PlacePlayer(cart.transform.position+Vector3.left*2f);
+        yield return new WaitForSecondsRealtime(.4f);
+        Assert.That(guidance.Stage,Is.EqualTo(4));Assert.That(cart.GetComponent<GuidanceTarget>().IsHighlighted,Is.True);
+        Assert.That(((GuidanceTarget)Get(guidance,"_doorTarget")).IsHighlighted,Is.False);
+    }
+
+    [UnityTest] public IEnumerator RestroomHallLightsIlluminateHallwayWithRoomLightsOff()
+    {
+        arrival.Abort();Time.timeScale=1;
+        Object.FindFirstObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+        Object.FindFirstObjectByType<SmillyFirstEntryEncounter>().enabled=false;
+        Object.FindFirstObjectByType<MarceClassroomEncounter>().enabled=false;
+        var clock=Object.FindFirstObjectByType<ShiftTimeManager>();clock.DevPaused=true;
+        PlacePlayer(new Vector3(-610.9f,4.43f,-243f));player.transform.rotation=Quaternion.LookRotation(Vector3.left);
+        var look=player.GetComponent<PlayerLook>();look.CancelFocus();look.RestoreCameraPitch(0);
+        player.LockScriptedControls(clock,true);LightingModeController.NotifyTeleported(player.transform);
+        var regions=Object.FindFirstObjectByType<RoomLightingRegions>();
+        Assert.That(regions.MaskAt(new Vector3(-618f,5f,-243f)),Is.EqualTo(3u),"The passage belongs to Hallway, rather than either neighbouring room.");
+        Assert.That(regions.MaskAt(new Vector3(-618f,5f,-237f)),Is.EqualTo(8193u));
+        Assert.That(regions.MaskAt(new Vector3(-618f,5f,-249f)),Is.EqualTo(1048577u));
+        var lights=Object.FindObjectsByType<Light>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+        var states=lights.Select(l=>l.enabled).ToArray();var hall=lights.Where(l=>l.name.StartsWith("Restroom Hall Light")).ToArray();
+        Assert.That(hall.Length,Is.EqualTo(2));
+        var mode=Object.FindFirstObjectByType<LightingModeController>();mode.enabled=false;
+        var camera=look.PlayerCamera.GetComponent<Camera>();var previous=camera.targetTexture;
+        var rt=new RenderTexture(800,450,24,RenderTextureFormat.ARGB32);rt.Create();camera.targetTexture=rt;
+        var oldActive=RenderTexture.active;var texture=new Texture2D(800,450,TextureFormat.RGB24,false);
+        try
+        {
+            foreach(var light in lights)light.enabled=hall.Contains(light);
+            yield return Frames(5);
+            double lit=Capture("wc-hall-on");
+            foreach(var light in hall)light.enabled=false;
+            yield return Frames(4);
+            double dark=Capture("wc-hall-off");
+            System.IO.File.WriteAllText("Logs/restroom-guidance-checks/render-comparison.txt",$"On={lit:F4}, Off={dark:F4}");
+            Assert.That(lit,Is.GreaterThan(dark+2),"The existing hall lights must visibly illuminate the passage with every classroom / toilet light off.");
+        }
+        finally
+        {
+            for(int i=0;i<lights.Length;i++)if(lights[i])lights[i].enabled=states[i];
+            mode.enabled=true;player.UnlockScriptedControls(clock);camera.targetTexture=previous;RenderTexture.active=oldActive;
+            rt.Release();Object.Destroy(rt);Object.Destroy(texture);
+        }
+        double Capture(string name)
+        {
+            camera.Render();RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,800,450),0,0);texture.Apply();
+            System.IO.File.WriteAllBytes("Logs/restroom-guidance-checks/"+name+".png",texture.EncodeToPNG());
+            double sum=0;int count=0;for(int x=200;x<600;x++)for(int y=40;y<170;y++){var c=texture.GetPixel(x,y);sum+=(c.r+c.g+c.b)/3;count++;}
+            return sum/count*255;
+        }
+    }
+
+    [UnityTest] public IEnumerator NorthBOffPanelReceivesThePlayersHeldFlashlight()
+    {
+        arrival.Abort();Time.timeScale=1;
+        Object.FindFirstObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+        Object.FindFirstObjectByType<SmillyFirstEntryEncounter>().enabled=false;
+        var shift=Object.FindFirstObjectByType<ShiftTimeManager>();shift.DevPaused=true;
+        PlacePlayer(new Vector3(-596.53f,4.43f,-244.1f));
+        player.LockScriptedControls(shift,true);
+        var look=player.GetComponent<PlayerLook>();look.FocusOn(new Vector3(-596.53f,9.30f,-242.24f),.01f);
+        var inventory=InventorySystem.Instance;
+        Assert.That(inventory.TryAddItemToHand(AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Settings/Items/UsableItems/FlashLight.asset")),Is.True);
+        var held=inventory.ActiveHeldVisual.GetComponentInChildren<NightShiftJanitor.Gameplay.Items.FlashlightHeldVisual>();
+        LightingModeController.NotifyTeleported(player.transform);
+        foreach(var sw in Object.FindObjectsByType<LightSwitchInteract>(FindObjectsSortMode.None))sw.SetLights(false);
+        yield return new WaitForSecondsRealtime(.5f);
+        var camera=look.PlayerCamera.GetComponent<Camera>();var previous=camera.targetTexture;
+        var rt=new RenderTexture(600,400,24,RenderTextureFormat.ARGB32);rt.Create();camera.targetTexture=rt;
+        var old=RenderTexture.active;var texture=new Texture2D(600,400,TextureFormat.RGB24,false);
+        System.IO.Directory.CreateDirectory("Logs/door-wall-lighting");
+        var rows=new System.Collections.Generic.List<string>();double dark=0,lit=0,ceilingLit=0;
+        try
+        {
+            held.SetLit(false);yield return Frames(4);dark=CaptureHeldPanel("off");
+            held.SetLit(true);yield return Frames(12);lit=CaptureHeldPanel("on");
+            ceilingLit=SampleAt(new Vector3(-596.53f,9.32f,-241.55f));
+            held.BeamLight.shadows=LightShadows.None;yield return Frames(5);CaptureHeldPanel("without-shadows");
+            rows.Add($"beam={held.BeamLight.transform.position}, direction={held.BeamLight.transform.forward}, intensity={held.BeamLight.intensity}, layer={held.BeamLight.GetUniversalAdditionalLightData().renderingLayers}, ceilingLit={ceilingLit:F3}");
+            System.IO.File.WriteAllLines("Logs/door-wall-lighting/north-b-held-flashlight.txt",rows);
+            Assert.That(dark,Is.GreaterThan(10),"The off ceiling panel must receive indoor ambient light instead of turning black.");
+            Assert.That(lit,Is.GreaterThan(dark+100),"The actual held flashlight illuminates the unlit panel immediately before North_B.");
+            Assert.That(ceilingLit,Is.GreaterThan(150),"The ceiling reference point must lie inside the lit flashlight beam.");
+            Assert.That(lit,Is.GreaterThan(ceilingLit*.65),"The off ceiling panel must not be darkened relative to the surrounding ceiling.");
+        }
+        finally{player.UnlockScriptedControls(shift);camera.targetTexture=previous;RenderTexture.active=old;Object.Destroy(rt);Object.Destroy(texture);}
+        double CaptureHeldPanel(string name)
+        {
+            camera.Render();RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,600,400),0,0);texture.Apply();
+            System.IO.File.WriteAllBytes("Logs/door-wall-lighting/north-b-held-"+name+".png",texture.EncodeToPNG());
+            Vector3 p=camera.WorldToViewportPoint(new Vector3(-596.53f,9.30f,-242.24f));
+            double value=SampleViewport(p);rows.Add($"{name}: mean={value:F3}, viewport={p}");return value;
+        }
+        double SampleAt(Vector3 worldPos)=>SampleViewport(camera.WorldToViewportPoint(worldPos));
+        double SampleViewport(Vector3 p)
+        {
+            int x0=Mathf.RoundToInt(p.x*600),y0=Mathf.RoundToInt(p.y*400);double sum=0;int count=0;
+            for(int x=x0-5;x<x0+5;x++)for(int y=y0-5;y<y0+5;y++)if(x>=0&&x<600&&y>=0&&y<400){var c=texture.GetPixel(x,y);sum+=(c.r+c.g+c.b)/3;count++;}
+            return sum/Mathf.Max(1,count)*255;
+        }
+    }
+
+    [UnityTest] public IEnumerator SharedDoorWallsAndOffPanelsReceiveLightFromVisibleSide()
+    {
+        arrival.Abort();Time.timeScale=1;
+        Object.FindFirstObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+        Object.FindFirstObjectByType<SmillyFirstEntryEncounter>().enabled=false;
+        PlacePlayer(new Vector3(-604.84f,4.44f,-221.8f));LightingModeController.NotifyTeleported(player.transform);
+        yield return Frames(4);
+        var mode=Object.FindFirstObjectByType<LightingModeController>();mode.enabled=false;
+        foreach(var sw in Object.FindObjectsByType<LightSwitchInteract>(FindObjectsSortMode.None))sw.SetLights(false);
+        foreach(var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))l.enabled=false;
+        foreach(var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            if(r.name.StartsWith("Cubicle_front_door")||r.name.StartsWith("Cubicle_metal_frame"))
+                Assert.That(r.renderingLayerMask&(2u|1048576u),Is.EqualTo(1048576u),r.name);
+        var root=new GameObject("Temporary receiver light probe");var camera=root.AddComponent<Camera>();
+        camera.CopyFrom(player.GetComponentInChildren<Camera>());camera.enabled=false;
+        var lamp=root.AddComponent<Light>();lamp.type=LightType.Spot;lamp.range=12;lamp.intensity=5;lamp.spotAngle=90;
+        lamp.shadows=LightShadows.None;lamp.GetUniversalAdditionalLightData().renderingLayers=2u;
+        var rt=new RenderTexture(600,400,24,RenderTextureFormat.ARGB32);rt.Create();camera.targetTexture=rt;
+        var old=RenderTexture.active;var texture=new Texture2D(600,400,TextureFormat.RGB24,false);
+        System.IO.Directory.CreateDirectory("Logs/door-wall-lighting");
+        const string phase="verified";
+        var results=new System.Collections.Generic.List<string>();
+        try
+        {
+            double outer=0,inner=0,sillOutside=0,sillInside=0,eastGlassOutside=0,eastGlassInside=0,panel=0;
+            foreach(var item in new[]{
+                ("outside",new Vector3(-594.5f,6.5f,-241.7f),new Vector3(-594.5f,8.95f,-245.59f),2u),
+                ("inside",new Vector3(-594.5f,6.5f,-250.5f),new Vector3(-594.5f,8.95f,-245.97f),131072u),
+                ("sill-outside",new Vector3(-598.1f,5.4f,-242.5f),new Vector3(-598.1f,5.07f,-245.60f),2u),
+                ("sill-inside",new Vector3(-598.1f,5.4f,-249.5f),new Vector3(-598.1f,5.07f,-245.96f),131072u),
+                ("east-upper-glass-outside",new Vector3(-608.0f,7.2f,-222.22f),new Vector3(-610.22f,7.2f,-222.22f),2u),
+                ("east-upper-glass-inside",new Vector3(-613.0f,7.2f,-222.22f),new Vector3(-610.32f,7.2f,-222.22f),8192u),
+                ("off-panel",new Vector3(-596.53f,6.3f,-244.1f),new Vector3(-596.53f,9.28f,-242.24f),2u)})
+            {
+                root.transform.SetPositionAndRotation(item.Item2,Quaternion.LookRotation(item.Item3-item.Item2));
+                lamp.GetUniversalAdditionalLightData().renderingLayers=item.Item4;
+                lamp.enabled=false;yield return Frames(3);double dark=CaptureReceiver(item.Item1+"-dark");
+                lamp.enabled=true;yield return Frames(3);double lit=CaptureReceiver(item.Item1+"-lit");
+                double delta=lit-dark;
+                results.Add($"{item.Item1}: dark={dark:F3}, lit={lit:F3}, delta={delta:F3}");
+                switch(item.Item1)
+                {
+                    case "outside": outer=delta; break;
+                    case "inside": inner=delta; break;
+                    case "sill-outside": sillOutside=delta; break;
+                    case "sill-inside": sillInside=delta; break;
+                    case "east-upper-glass-outside": eastGlassOutside=delta; break;
+                    case "east-upper-glass-inside": eastGlassInside=delta; break;
+                    case "off-panel": panel=delta; break;
+                }
+            }
+            System.IO.File.WriteAllLines("Logs/door-wall-lighting/"+phase+"-render.txt",results);
+            Assert.That(outer,Is.GreaterThan(5),"The outer header receives Hallway lighting.");
+            Assert.That(inner,Is.GreaterThan(5),"The inner header receives classroom lighting.");
+            Assert.That(sillOutside,Is.GreaterThan(5),"The outer sill receives Hallway lighting.");
+            Assert.That(sillInside,Is.GreaterThan(5),"The inner sill receives classroom lighting.");
+            Assert.That(eastGlassOutside,Is.GreaterThan(5),"East_Upper outer fixed glass receives Hallway lighting.");
+            Assert.That(eastGlassInside,Is.GreaterThan(5),"East_Upper inner fixed glass receives classroom lighting.");
+            Assert.That(panel,Is.GreaterThan(5),"An unlit diffuser still receives a flashlight; only its emission is off.");
+        }
+        finally{camera.targetTexture=null;RenderTexture.active=old;Object.Destroy(rt);Object.Destroy(texture);Object.Destroy(root);}
+        double CaptureReceiver(string name)
+        {
+            camera.Render();RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,600,400),0,0);texture.Apply();
+            System.IO.File.WriteAllBytes("Logs/door-wall-lighting/"+phase+"-"+name+".png",texture.EncodeToPNG());
+            double sum=0;for(int x=294;x<306;x++)for(int y=194;y<206;y++){var c=texture.GetPixel(x,y);sum+=(c.r+c.g+c.b)/3;}
+            return sum/144*255;
+        }
+    }
+
+    [UnityTest] public IEnumerator NorthBDoorOutlineActuallyRendersAfterCartPush()
+    {
+        arrival.Abort();Time.timeScale=1;
+        var run=PlayerDataManager.Instance.Data.run;run.guardOrientationStep=4;run.guardReturnedFromWork=false;run.firstWorkFloorLookSeen=false;run.firstWorkCartPushed=false;
+        Object.FindFirstObjectByType<MissionSystem>().AcceptMission();
+        var shift=Object.FindFirstObjectByType<ShiftTimeManager>();Set(shift,"_phase",ShiftPhase.IN_PROGRESS);shift.DevPaused=true;
+        Object.FindFirstObjectByType<AbnormalEventDirector>().SetGameplayPaused(true);
+        var guidance=Object.FindFirstObjectByType<DayGuidance>();guidance.RestoreStage(4);
+        var cart=Object.FindFirstObjectByType<PushableCart>();PlacePlayer(cart.transform.position+Vector3.left*2f);
+        cart.Interact(player.gameObject);cart.Release();
+        PlacePlayer(new Vector3(-604.5f,4.43f,-241.5f));
+        var look=player.GetComponent<PlayerLook>();look.CancelFocus();look.RestoreCameraPitch(0f);
+        player.transform.rotation=Quaternion.LookRotation(new Vector3(.65f,0,-.75f));player.LockScriptedControls(shift,true);
+        LightingModeController.NotifyTeleported(player.transform);
+        yield return new WaitForSecondsRealtime(1.2f);
+        var target=(GuidanceTarget)Get(guidance,"_doorTarget");var door=(ClassroomHidingDoor)Get(guidance,"_classroomDoor");
+        var rows=new System.Text.StringBuilder();rows.AppendLine($"stage={guidance.Stage},cart={run.firstWorkCartPushed},highlight={target.IsHighlighted},target={target.name},pos={target.transform.position},outlines={target.OutlineRenderers.Count}");
+        foreach(var d in Object.FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None))
+            if((bool)d.GetType().GetMethod("BelongsToRoomAt",Private).Invoke(d,new object[]{new Vector3(-580.53f,6.87f,-253.535f)}))
+                rows.AppendLine($"NorthB door {d.name} at {d.transform.position}");
+        foreach(var r in target.OutlineRenderers)
+        {
+            var mesh=r.GetComponent<MeshFilter>().sharedMesh;var block=new MaterialPropertyBlock();r.GetPropertyBlock(block);
+            rows.AppendLine($"outline {r.transform.parent.name}: enabled={r.enabled},active={r.gameObject.activeInHierarchy},bounds={r.bounds},meshBounds={mesh.bounds},verts={mesh.vertexCount},axis={block.GetVector("_GuidanceFlatAxis")},front={block.GetFloat("_GuidanceFrontOnly")}");
+        }
+        System.IO.File.WriteAllText("Logs/north-b-highlight-checks/render-state.txt",rows.ToString());
+        Assert.That(target.IsHighlighted,Is.True);
+        var camera=look.PlayerCamera.GetComponent<Camera>();var previous=camera.targetTexture;var active=RenderTexture.active;
+        var rt=new RenderTexture(900,500,24,RenderTextureFormat.ARGB32);rt.Create();camera.targetTexture=rt;
+        var texture=new Texture2D(900,500,TextureFormat.RGB24,false);
+        try
+        {
+            yield return Frames(5);camera.Render();RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,900,500),0,0);texture.Apply();
+            System.IO.File.WriteAllBytes("Logs/north-b-highlight-checks/north-b-door.png",texture.EncodeToPNG());
+            int cyan=texture.GetPixels().Count(c=>c.g>.5f&&c.b>.35f&&c.g>c.r*1.5f&&c.b>c.r*1.3f);
+            System.IO.File.AppendAllText("Logs/north-b-highlight-checks/render-state.txt","cyanPixels="+cyan);
+            Assert.That(cyan,Is.GreaterThan(50),"The North_B doorway must have a visible cyan outline from the player's corridor view, not only IsHighlighted=true.");
+        }
+        finally{camera.targetTexture=previous;RenderTexture.active=active;rt.Release();Object.Destroy(rt);Object.Destroy(texture);player.UnlockScriptedControls(shift);}
     }
 
     [UnityTest] public IEnumerator EscortCameraUsesAnimatedEyeSocketAndClampsBothSides()

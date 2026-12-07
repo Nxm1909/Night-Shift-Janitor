@@ -327,7 +327,9 @@ namespace NightShiftJanitor.Gameplay.Stress
                     "Marce: I'm Marce. Can I have Humbie back, please?"), IsPlayer: false));
             while (_dialogue != null && _dialogue.IsPlaying) yield return null;
             _dialogue = null;
-            ReleasePlayer();
+            // Giving Humbie back is the next step of this same encounter. Do not
+            // start the inter-encounter recovery window between these two steps.
+            ReleasePlayer(finishEncounter:false);
             _conversation = null;
         }
 
@@ -365,12 +367,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             _conversation = null;
         }
 
-        private void ReleasePlayer()
+        private void ReleasePlayer(bool finishEncounter=true)
         {
             if(_departureDoor)_departureDoor.MarceAccess=_departureDoorAccess;_departureDoor=null;IsDeparting=false;
             shift?.SetCinematicPaused(this,false);
             _marceCinematic?.Dispose(); _marceCinematic=null;
-            shift?.EndEncounter(this);
+            if(finishEncounter)shift?.EndEncounter(this);
             _conversationHud?.Dispose();_conversationHud=null;
             _controlledPlayer?.UnlockScriptedControls(this);
             _controlledPlayer = null;
@@ -694,6 +696,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Bounds bounds = renderer.bounds;
                 _marce.transform.position += Vector3.up * (_marcePosition.y - bounds.min.y);
             }
+            FindFirstObjectByType<RoomLightingRegions>()?.RegisterMovingObject(_marce);
             if (playGreeting) PlayMarceSound(spawnGreetingSfx);
             if (_stage == Stage.Haunt) return;
             _marce.layer = LayerMask.NameToLayer("Interactable");
