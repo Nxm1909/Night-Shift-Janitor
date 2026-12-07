@@ -42,7 +42,12 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Active.Clear();
 
-    private void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
+    private void OnEnable()
+    {
+        if (!Active.Contains(this)) Active.Add(this);
+        var regions=FindFirstObjectByType<RoomLightingRegions>();
+        if(regions)regions.RegisterMovingObject(PersistenceRoot);
+    }
     private void OnDisable() => Active.Remove(this);
 
     /// <summary>

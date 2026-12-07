@@ -21,6 +21,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [Header("Destination")]
         [Tooltip("The ElevatorTeleporter inside the receiving elevator. Link A to B and B to A.")]
         [SerializeField] private ElevatorTeleporter destinationElevator;
+        [SerializeField] private ElevatorServiceState serviceState;
 
         [Tooltip("Matching reference point on both cabin floors. Passenger offsets are measured in world units.")]
         [SerializeField] private Transform cabinAnchor;
@@ -52,6 +53,17 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         /// <summary>The paired elevator at the other end of this trip.</summary>
         public ElevatorTeleporter DestinationElevator => destinationElevator;
+        public ElevatorServiceState ServiceState => serviceState;
+        internal bool HasActorsInCabin
+        {
+            get
+            {
+                Physics.SyncTransforms();
+                foreach(var shape in FindCabinOverlaps(GetComponent<Collider>(),QueryTriggerInteraction.Ignore))
+                    if(shape&&shape.GetComponentInParent<CharacterController>())return true;
+                return false;
+            }
+        }
         public Vector3 ExitDirection
         {
             get
@@ -89,7 +101,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public bool CanTravel => IsReadyToTravel && HasOccupants();
 
         internal bool IsReadyToTravel => isActiveAndEnabled && destinationElevator != null &&
-            destinationElevator != this && destinationElevator.isActiveAndEnabled && Time.time >= blockedUntil;
+            destinationElevator != this && destinationElevator.isActiveAndEnabled && Time.time >= blockedUntil &&
+            (!serviceState||serviceState.IsAt(this));
 
         public int OccupantCount
         {
@@ -107,19 +120,23 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (data == null) return;
             data.stableId = PersistentId;
             data.cooldownRemainingSeconds = Mathf.Max(0f, blockedUntil - Time.time);
+            data.hasCabinState=serviceState!=null;data.cabinAtThisStop=serviceState&&serviceState.IsAt(this);
+            data.homeReturnRemainingSeconds=serviceState?serviceState.ReturnRemainingSeconds:0f;
         }
 
         public bool CanRestoreSaveData(ElevatorTeleporterSaveData data)
         {
             return data != null && data.stableId == PersistentId &&
                    !float.IsNaN(data.cooldownRemainingSeconds) && !float.IsInfinity(data.cooldownRemainingSeconds) &&
-                   data.cooldownRemainingSeconds >= 0f;
+                   data.cooldownRemainingSeconds >= 0f && !float.IsNaN(data.homeReturnRemainingSeconds)&&
+                   !float.IsInfinity(data.homeReturnRemainingSeconds)&&data.homeReturnRemainingSeconds>=0f;
         }
 
         public bool RestoreSaveData(ElevatorTeleporterSaveData data)
         {
             if (!CanRestoreSaveData(data)) return false;
             blockedUntil = Time.time + data.cooldownRemainingSeconds;
+            if(serviceState&&data.hasCabinState)serviceState.RestoreLocation(data.cabinAtThisStop?this:destinationElevator,data.homeReturnRemainingSeconds);
             return true;
         }
 
@@ -188,7 +205,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         /// </summary>
         public bool TryTravel() => TryTravel(null);
 
-        internal bool TryTravel(Transform requestedPassenger)
+        internal bool TryRelocateUnattended()
+        {
+            RefreshOccupants();
+            foreach(var passenger in occupantColliders.Keys)if(passenger&&passenger.GetComponent<PlayerController>())return false;
+            return TryTravel(null,false,true);
+        }
+
+        internal bool TryTravel(Transform requestedPassenger,bool notifyStory=true,bool allowEmpty=false)
         {
             if (!isActiveAndEnabled) return false;
             if (destinationElevator == null || destinationElevator == this)
@@ -207,7 +231,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (requestedPassenger != null && !ContainsPassenger(requestedPassenger)) return false;
 
             List<Transform> passengers = BuildPassengerSnapshot();
-            if (passengers.Count == 0)
+            if (passengers.Count == 0&&!allowEmpty)
             {
                 return false;
             }
@@ -215,7 +239,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             // Checked after the cheap validations so it has no side effects on a failed trip.
             Transform playerPassenger = passengers.Find(passenger => passenger != null &&
                 passenger.GetComponent<PlayerController>() != null);
-            if(playerPassenger!=null&&!TryAuthorizePlayerRide(playerPassenger))return false;
+            if(notifyStory&&playerPassenger!=null&&!TryAuthorizePlayerRide(playerPassenger))return false;
 
             float cooldownEnd = Time.time + travelCooldown;
             blockedUntil = cooldownEnd;
@@ -241,11 +265,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             Physics.SyncTransforms();
             occupantColliders.Clear();
             colliderRoots.Clear();
-            if (chaseGate != null && playerPassenger != null)
+            if(serviceState)serviceState.RecordArrival(destinationElevator);
+            if (notifyStory && chaseGate != null && playerPassenger != null)
                 chaseGate.NotifyEscaped();
-            if (playerPassenger != null)
+            if (notifyStory && playerPassenger != null)
                 destinationElevator.PlayerArrived?.Invoke();
-            Travelled?.Invoke();
+            if(notifyStory)Travelled?.Invoke();
             return true;
         }
 

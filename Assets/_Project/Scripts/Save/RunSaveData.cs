@@ -11,6 +11,7 @@ public class RunSaveData
     public bool guardAccompaniedToWork;
     public bool guardReturnedFromWork;
     public bool firstWorkFloorLookSeen;
+    public bool firstWorkCartPushed;
     public bool smillyClassroomVisited;
     public bool smillyClassroomIntroductionSeen;
     public bool smillyChaseCompleted;

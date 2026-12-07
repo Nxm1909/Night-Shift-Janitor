@@ -14,6 +14,7 @@ namespace NightShiftJanitor.Gameplay.Stress
     public sealed partial class MarceClassroomEncounter
     {
         private IDisposable _conversationHud;
+        private EncounterCinematic _marceCinematic;
         private ClassroomHidingDoor _departureDoor;
         private bool _departureDoorAccess;
         private Transform _lookHead, _lookNeck;
@@ -67,7 +68,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool BlocksSave=>_conversation!=null||IsDeparting;
         private void BeginMarceConversation(PlayerController player)
         {
-            if(_controlledPlayer!=player)ReleasePlayer();
+            if(_controlledPlayer!=null&&_controlledPlayer!=player)ReleasePlayer();
+            shift?.TryBeginEncounter(this);
+            _marceCinematic ??= new EncounterCinematic(this, shift);
             _controlledPlayer=player;_controlledPlayer?.LockScriptedControls(this,true);
             if(spawnAudio&&searchCallSfx&&spawnAudio.clip==searchCallSfx)spawnAudio.Stop();
             _conversationHud??=PlayerDialogueUI.BeginInteraction();
@@ -129,7 +132,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if(!TryBuildExit(out var points,out var door))
             {
                 Debug.LogWarning("[Marce] No safe exit path; fading this visit without moving through geometry.",this);
-                NightShiftJanitor.Utilities.ModelFadeOut.Hide(_marce,.6f);yield return new WaitForSeconds(.65f);
+                NightShiftJanitor.Utilities.ModelFadeOut.Hide(_marce,.6f);yield return _marceCinematic.Wait(.65f);
             }
             else
             {
@@ -146,7 +149,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     {
                         if(Time.deltaTime<=0){yield return null;continue;}
                         Vector3 before=_marce.transform.position;
-                        _marce.transform.position=Vector3.MoveTowards(before,target,1.9f*Time.deltaTime);
+                        _marce.transform.position=Vector3.MoveTowards(before,target,1.9f*(_marceCinematic?.DeltaTime ?? Time.deltaTime));
                         Vector3 direction=Vector3.ProjectOnPlane(target-before,Vector3.up);
                         if(direction.sqrMagnitude>.001f)_marce.transform.rotation=Quaternion.RotateTowards(_marce.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*240);
                         walk.Travelled(Vector3.Distance(before,_marce.transform.position));FaceMarce(Time.deltaTime);yield return null;
@@ -162,7 +165,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if(door)door.MarceAccess=access;
                 _departureDoor=null;
                 if(_marce)NightShiftJanitor.Utilities.ModelFadeOut.Hide(_marce,.6f);
-                float fade=.65f;while(fade>0){FaceMarce(Time.deltaTime);fade-=Time.deltaTime;yield return null;}
+                float fade=.65f;while(fade>0){FaceMarce(Time.deltaTime);fade-=(_marceCinematic?.DeltaTime ?? Time.deltaTime);yield return null;}
             }
             RemoveMarce();finished=true;
             }

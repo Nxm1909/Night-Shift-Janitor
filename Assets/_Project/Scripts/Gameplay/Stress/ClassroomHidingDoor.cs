@@ -11,6 +11,9 @@ namespace NightShiftJanitor.Gameplay.Stress
     // X10 imports each door leaf, pane and crossbar as separate sibling meshes.
     public sealed class ClassroomHidingDoor : MonoBehaviour, IInteractable
     {
+        internal static event System.Action<ClassroomHidingDoor> PlayerOpened;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetDoorEvents()=>PlayerOpened=null;
         private SmillyChaseEncounter _hunt;
         [SerializeField] private Transform _hinge;
         private Quaternion _closed;
@@ -39,7 +42,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         internal void ToggleForPlayer(GameObject interactor)
         {
             if (IsOpening || interactor == null || !interactor.TryGetComponent<CharacterController>(out _)) return;
-            StartCoroutine(SwingBoth(!IsOpen, IsOpen ? 0.55f : 0.65f));
+            bool opening=!IsOpen;
+            StartCoroutine(SwingBoth(opening, IsOpen ? 0.55f : 0.65f));
+            if(opening)PlayerOpened?.Invoke(this);
         }
 
         private void RotateLeaf(Quaternion rotation)

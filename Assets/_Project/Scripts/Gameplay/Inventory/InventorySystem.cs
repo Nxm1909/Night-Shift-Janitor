@@ -7,6 +7,7 @@ using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Inventory
 {
+    [DefaultExecutionOrder(-30)]
     public class InventorySystem : MonoBehaviour
     {
         public static InventorySystem Instance { get; private set; }
@@ -41,6 +42,16 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
         public GameObject ActiveHeldVisual => activeItemOnHand;
         public int ActiveSlotIndex => activeSlotIndex;
+
+        private void LateUpdate()
+        {
+            if(!attachToCharacterHand||!handPivot||!playerCamera||!activeItemOnHand)return;
+            // Item prefabs use Y-up/Z-forward. The animated wrist socket has its own
+            // rolled axes; inherit its position while keeping a stable item grip frame.
+            Vector3 forward=Vector3.ProjectOnPlane(playerCamera.forward,Vector3.up);
+            if(forward.sqrMagnitude<.001f)forward=Vector3.ProjectOnPlane(transform.forward,Vector3.up);
+            handPivot.rotation=Quaternion.LookRotation(forward.normalized,Vector3.up);
+        }
 
         public bool ContainsItem(ItemDataSO item) => item != null && slots != null &&
             Array.Exists(slots, slot => !slot.IsEmpty && slot.itemData == item);

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using NightShiftJanitor.Gameplay.Stress;
 
 namespace NightShiftJanitor.Gameplay.TimeShift
 {
@@ -28,6 +29,44 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public bool IsCinematicPaused=>_cinematicPauses.Count>0;
         public void SetCinematicPaused(Object owner,bool paused)
         {if(owner==null)return;if(paused)_cinematicPauses.Add(owner);else _cinematicPauses.Remove(owner);}
+        [Header("Encounter Timing")]
+        [SerializeField, Min(0f), Tooltip("Minimum in-game minutes between major encounters.")]
+        private float encounterRecoveryGameMinutes = 5f;
+        private Object _encounterOwner, _timeBudgetOwner;
+        private float _nextEncounterHour, _timeBudgetRemaining;
+        private AbnormalEventDirector _encounterDirector;
+        public bool IsEncounterRunning => _encounterOwner != null;
+        public bool IsEncounterOwnedBy(Object owner) => owner != null && _encounterOwner == owner;
+        public float RemainingEventGameMinutes => _timeBudgetOwner ? _timeBudgetRemaining : float.PositiveInfinity;
+        public bool CanStartEncounter(Object owner) => owner != null && (_encounterOwner == owner ||
+            (_encounterOwner == null && !IsCinematicPaused && CurrentGameHour >= _nextEncounterHour &&
+             (_encounterDirector == null || _encounterDirector.HasFreeEncounterSlot(owner))));
+        public bool TryBeginEncounter(Object owner)
+        {
+            if (!CanStartEncounter(owner)) return false;
+            _encounterOwner = owner;
+            return true;
+        }
+        public void EndEncounter(Object owner)
+        {
+            if (owner == null || _encounterOwner != owner) return;
+            _encounterOwner = null;
+            _nextEncounterHour = CurrentGameHour + encounterRecoveryGameMinutes / 60f;
+        }
+        public void BeginEventTimeBudget(Object owner, float maximumGameMinutes)
+        {
+            if (!owner || _timeBudgetOwner == owner || !IsFinite(maximumGameMinutes)) return;
+            _timeBudgetOwner = owner;
+            _timeBudgetRemaining = Mathf.Max(0f, maximumGameMinutes);
+        }
+        public void EndEventTimeBudget(Object owner)
+        { if (_timeBudgetOwner == owner) { _timeBudgetOwner = null; _timeBudgetRemaining = 0f; } }
+        private void ConsumeEventTime(float elapsedSeconds)
+        {
+            if (_timeBudgetOwner && _clock != null)
+                _timeBudgetRemaining = Mathf.Max(0f, _timeBudgetRemaining - elapsedSeconds *
+                    (ShiftEndHour - ShiftStartHour) * 60f / _clock.Duration);
+        }
 
         public ShiftPhase CurrentPhase { get { return _phase; } }
 
@@ -127,13 +166,18 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 minutes <= 0f || shiftMinutes <= 0f)
                 return false;
 
+            if (_timeBudgetOwner) minutes = Mathf.Min(minutes, _timeBudgetRemaining);
+            if (minutes <= 0f) return false;
+            float before = _clock.Elapsed;
             _clock.Seek(_clock.Elapsed / _clock.Duration + minutes / shiftMinutes);
+            ConsumeEventTime(_clock.Elapsed - before);
             BroadcastProgress(isTimeSkip: true);
             return true;
         }
 
         private void Awake()
         {
+            _encounterDirector = FindFirstObjectByType<AbnormalEventDirector>();
             if (shiftConfig == null)
             {
                 Debug.LogError("[ShiftTimeManager] ShiftConfig is not assigned.", this);
@@ -236,7 +280,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 return;
             }
 
-            _clock.UpdateTime(Time.deltaTime * _devTimeScale);
+            float delta = Time.deltaTime * _devTimeScale;
+            if (_timeBudgetOwner)
+                delta = Mathf.Min(delta, _timeBudgetRemaining * _clock.Duration /
+                    Mathf.Max(.001f, (ShiftEndHour - ShiftStartHour) * 60f));
+            float before = _clock.Elapsed;
+            _clock.UpdateTime(delta);
+            ConsumeEventTime(_clock.Elapsed - before);
             BroadcastProgress();
 
             if (!continueAfterEnd && _clock.IsFinished())
@@ -257,6 +307,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 Debug.LogWarning("[ShiftTimeManager] InjectConfig received a null config — keeping current.", this);
                 return;
             }
+            _encounterOwner = _timeBudgetOwner = null;
+            _nextEncounterHour = _timeBudgetRemaining = 0f;
             shiftConfig = config;
             _clock = new GameClock(shiftConfig.ShiftDuration, continueAfterEnd);
             Debug.Log($"[ShiftTimeManager] Config injected: {config.name}");

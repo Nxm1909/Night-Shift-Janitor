@@ -179,7 +179,7 @@ namespace NightShiftJanitor.Save
         private bool ElevatorRideInProgress()
         {
             foreach (ElevatorTeleporter teleporter in _teleporters.Values)
-                if (teleporter != null && teleporter.DoorController?.IsRideReserved == true) return true;
+                if (teleporter != null && (teleporter.DoorController?.IsRideReserved == true||teleporter.ServiceState?.IsBusy==true)) return true;
             return false;
         }
 
@@ -277,12 +277,15 @@ namespace NightShiftJanitor.Save
             }
             if (gameplay.player.hidingInClassroom)
                 FindAnyObjectByType<SmillyChaseEncounter>()?.RestoreHidingSpot();
+            foreach(var saved in gameplay.world.teleporters)
+                if(!saved.hasCabinState&&_teleporters.TryGetValue(saved.stableId,out var stop))stop.ServiceState?.InferLegacyOccupiedStop();
             error = null;
             return true;
         }
 
         public void ResetForNewGame()
         {
+            foreach(var service in FindObjectsByType<ElevatorServiceState>(FindObjectsSortMode.None))service.ResetToHome();
             FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(0);
             _progressRecordingSuppressed = true;
             RunSaveData newGameRun = PlayerDataManager.Instance?.Data?.run;
@@ -347,7 +350,7 @@ namespace NightShiftJanitor.Save
             data.snatcherPowerOutageCompletedDay = FindAnyObjectByType<SnatcherPowerOutage>()?.CompletedDay ?? 0;
             var cart = FindFirstObjectByType<PushableCart>();
             data.cartCaptured = cart != null;
-            data.cartLayoutVersion = 2;
+            data.cartLayoutVersion = 3;
             if (cart != null) { data.cartPosition = cart.transform.position; data.cartRotation = cart.transform.rotation; }
             var guidance = FindFirstObjectByType<DayGuidance>();
             data.guidanceStage = guidance != null ? guidance.Stage : 1;
@@ -507,8 +510,9 @@ namespace NightShiftJanitor.Save
             var cart = FindFirstObjectByType<PushableCart>();
             // Old saves put the cart at the campus entrance or the unused floor copy.
             // Keep the authored staging on the playable floor when importing them.
-            bool legacyCampusCart = data.cartLayoutVersion < 2 && cart != null &&
-                cart.transform.position.x < -500f && (data.cartPosition.x > -500f || data.cartPosition.x < -630f);
+            bool legacyCampusCart = data.cartLayoutVersion < 3 && cart != null &&
+                cart.transform.position.x < -500f && (data.cartPosition.x > -500f || data.cartPosition.x < -630f ||
+                    Vector3.Distance(data.cartPosition,new Vector3(-600.5f,4.43f,-201.3f))<.5f);
             if (data.cartCaptured && cart != null && !legacyCampusCart)
             {
                 cart.Release();

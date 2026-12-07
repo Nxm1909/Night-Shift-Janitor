@@ -294,6 +294,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 !OnlyLightsRemain(mission.ObjectiveStates))) return false;
             if (!NavMesh.SamplePosition(_spawnPosition, out var spawn, 3f, NavMesh.AllAreas)) return false;
             if (abnormalDirector != null && !abnormalDirector.TryReserveExternalEncounter(this)) return false;
+            if (!shift.TryBeginEncounter(this)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
             _chaserRenderers = chaser.GetComponentsInChildren<Renderer>();
@@ -622,6 +623,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
             if (chaser != null) chaser.SetActive(false);
             abnormalDirector?.ReleaseExternalEncounter(this);
+            shift?.EndEncounter(this);
         }
 
         public void ResetEncounter()
@@ -811,9 +813,22 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!ShouldPlayNightReveal) SpawnWarningNote();
         }
 
+        private MarceClassroomEncounter _pendingMarce;
+        private SnatcherPowerOutage _scheduledOutage;
+        private bool AnotherMajorEncounterPending()
+        {
+            if (!_scheduledOutage) _scheduledOutage=FindFirstObjectByType<SnatcherPowerOutage>();
+            if (_scheduledOutage && _scheduledOutage.HasPendingScheduledOutage) return true;
+            if (!_pendingMarce) _pendingMarce=FindFirstObjectByType<MarceClassroomEncounter>();
+            if (_pendingMarce && _pendingMarce.BlocksSmilly) return true;
+            if (requiredLights != null)
+                foreach(var lightSwitch in requiredLights)
+                    if(lightSwitch != null && lightSwitch.IsSmillyBlackout) return true;
+            return false;
+        }
         private bool TryStartNightHunt()
         {
-            if (SnatcherPowerOutage.Active != null) return false;
+            if (SnatcherPowerOutage.Active != null || AnotherMajorEncounterPending() || !shift.CanStartEncounter(this)) return false;
             var run = Run;
             if (_phase != ChasePhase.Idle || !GameplayRunning || !IsPlayerInHuntArea ||
                 shift.CurrentGameHour < huntStartHour ||
@@ -821,6 +836,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _hunterVisual == null || !NavMesh.SamplePosition(_spawnPosition, out var spawn, 5f, HuntFilter))
                 return false;
 
+            if (!shift.TryBeginEncounter(this)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
             agent.enabled = true;
@@ -828,6 +844,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 agent.enabled = false;
                 chaser.SetActive(false);
+                shift.EndEncounter(this);
                 return false;
             }
             agent.updateRotation = false;
@@ -1244,6 +1261,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             var run = Run;
             if (_powerCutDay == day || run?.theThingBlackoutDay == day) return;
+            if (AnotherMajorEncounterPending() || !shift.TryBeginEncounter(this)) return;
 
             _powerCutDay = day;
             if (run != null) run.theThingBlackoutDay = day;
@@ -1957,7 +1975,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             stress.UnlockIncreases(this);
             if (source != null) source.Stop();
-            abnormalDirector?.ReleaseExternalEncounter(this);
+            // Patrol and door checks are still part of the same hunt.
+            // Finish owns releasing both encounter reservations.
         }
 
     }

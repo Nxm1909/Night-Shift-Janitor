@@ -199,11 +199,13 @@ namespace NightShiftJanitor.UI
     public static class HudVisibility
     {
         private static readonly HashSet<object> Owners = new HashSet<object>();
+        private static readonly HashSet<object> ClockOwners = new HashSet<object>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOwners()
         {
             Owners.Clear();
+            ClockOwners.Clear();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
         }
@@ -211,10 +213,13 @@ namespace NightShiftJanitor.UI
         // A reload (e.g. "return to menu" while paused) starts with a visible HUD and no stale requests.
         private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
-            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single) Owners.Clear();
+            if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single) { Owners.Clear(); ClockOwners.Clear(); }
         }
 
         public static bool IsHidden => Owners.Count > 0;
+        public static bool IsClockHidden => IsHidden || ClockOwners.Count > 0;
+        public static void HideClock(object owner) { if (owner != null && ClockOwners.Add(owner)) Apply(); }
+        public static void ShowClock(object owner) { if (owner != null && ClockOwners.Remove(owner)) Apply(); }
 
         public static void Hide(object owner)
         {
@@ -228,9 +233,9 @@ namespace NightShiftJanitor.UI
 
         private static void Apply()
         {
-            bool visible = Owners.Count == 0;
             foreach (string name in new[] { "HUD", "TimerUI" })
             {
+                bool visible = !IsHidden && (name != "TimerUI" || ClockOwners.Count == 0);
                 GameObject hud = GameObject.Find(name);
                 if (hud == null || !hud.TryGetComponent(out Canvas _)) continue;
                 if (!hud.TryGetComponent(out CanvasGroup group)) group = hud.AddComponent<CanvasGroup>();
