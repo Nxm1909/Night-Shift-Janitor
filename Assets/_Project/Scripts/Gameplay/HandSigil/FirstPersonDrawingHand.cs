@@ -1,18 +1,20 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace NightShiftJanitor.Gameplay.HandSigil
 {
     /// <summary>
-    /// While the hand-sigil panel is open, a copy of the player's own right arm (the character model, sleeve and hand,
-    /// nothing else) is held up in front of the camera and draws in the air: its finger tips follow a screen point (the
-    /// pen), so the ink and sparkles the panel draws sit at the hand. While the pen is down the wrist presses forward a
-    /// little. The copy has no Animator and lives outside the player, so nothing else poses or hides it; it glows a
-    /// little by itself so it reads in a dark room. The real body is hidden meanwhile (it would show a second right arm
-    /// or the held item). Runs on unscaled time (the game is paused) and after every camera script.
+    /// The player's drawing hand on the hand-sigil drawing area. A copy of the character's own right arm (arm, sleeve and
+    /// hand, nothing else) is posed far below the level, seen by a camera of its own and rendered into
+    /// <see cref="Texture"/> (transparent around the arm), which the panel shows over the drawing area, under the ink.
+    /// The camera's view is the drawing area: the arm comes in from the bottom right and its index finger tip sits on
+    /// the pen point (<see cref="Drive"/>, 0..1 on the area), so the hand follows the webcam hand (or the mouse) along
+    /// the stroke. Pen down: thumb and index pinch and the wrist presses forward. The copy has no Animator or scripts
+    /// and nothing else in the game sees it (not the player camera, not the sigil close-up). The real body is hidden
+    /// meanwhile, so the game view behind the panel never shows a second right arm. Runs on unscaled time.
     /// </summary>
-    [DefaultExecutionOrder(10000)]
     public sealed class FirstPersonDrawingHand : MonoBehaviour
     {
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -22,74 +24,125 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
 
-        [Tooltip("Where the drawing shoulder sits in the view: right, up, forward of the camera, in metres.")]
-        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.21f, -0.26f, -0.06f);
-        [Tooltip("Distance of the drawing plane in front of the camera, as a fraction of the arm's length.")]
-        [SerializeField, Range(0.5f, 1f)] private float reachFraction = 0.8f;
-        [Tooltip("Hand length (wrist to finger tips) as a fraction of the forearm.")]
-        [SerializeField, Range(0.4f, 1.2f)] private float handFraction = 0.72f;
-        [SerializeField, Min(0.01f)] private float raiseSeconds = 0.22f;
-        [SerializeField, Min(0.005f)] private float followTime = 0.035f;
+        /// <summary>Far below every level, so no game camera or light ever meets the arm copy.</summary>
+        static readonly Vector3 RigPosition = new Vector3(0f, -4000f, 0f);
+        /// <summary>An unnamed layer: the arm camera draws only this.</summary>
+        const int ArmLayer = 30;
+
+        // Thumb, index, middle, ring, little: proximal, intermediate, distal.
+        static readonly HumanBodyBones[][] FingerBones =
+        {
+            new[] { HumanBodyBones.RightThumbProximal, HumanBodyBones.RightThumbIntermediate, HumanBodyBones.RightThumbDistal },
+            new[] { HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexIntermediate, HumanBodyBones.RightIndexDistal },
+            new[] { HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleIntermediate, HumanBodyBones.RightMiddleDistal },
+            new[] { HumanBodyBones.RightRingProximal, HumanBodyBones.RightRingIntermediate, HumanBodyBones.RightRingDistal },
+            new[] { HumanBodyBones.RightLittleProximal, HumanBodyBones.RightLittleIntermediate, HumanBodyBones.RightLittleDistal },
+        };
+        // Curl per joint, in degrees: pointing (pen up) and pinching (pen down). The index stays almost straight.
+        static readonly float[] CurlUp = { 10f, 6f, 46f, 58f, 64f };
+        static readonly float[] CurlDown = { 26f, 22f, 54f, 64f, 70f };
+        static readonly float[] JointWeight = { 1f, 0.9f, 0.6f };
+
+        [Tooltip("Vertical field of view of the arm camera (the drawing area).")]
+        [SerializeField, Range(25f, 60f)] private float fieldOfView = 40f;
+        [Tooltip("Distance of the drawing plane in front of the eye, in arm lengths.")]
+        [SerializeField, Range(0.4f, 1f)] private float planeDepth = 0.62f;
+        [Tooltip("The drawing shoulder relative to the eye, in arm lengths: right, up, forward.")]
+        [SerializeField] private Vector3 shoulderOffset = new Vector3(0.26f, -0.38f, -0.12f);
+        [SerializeField, Min(0.01f)] private float raiseSeconds = 0.25f;
         [Tooltip("Self-light of the arm copy (fraction of its own colour), so it reads in the dark.")]
-        [SerializeField, Range(0f, 1f)] private float selfLight = 0.4f;
+        [SerializeField, Range(0f, 1f)] private float selfLight = 0.3f;
+        [SerializeField, Min(0f)] private float lightIntensity = 2.5f;
 
         private Animator _source;
-        private Camera _view;
-        private GameObject _holder;
+        private GameObject _holder, _rig;
+        private Camera _camera;
+        private Light _light;
+        private RenderTexture _texture;
         private Transform _root, _upper, _lower, _hand;
         private Quaternion _upperRest, _lowerRest, _handRest;
+        private Transform[][] _fingers;
+        private Quaternion[][] _fingerRest;
         private float _upperLength, _lowerLength;
         private readonly List<SkinnedMeshRenderer> _skins = new List<SkinnedMeshRenderer>();
         private readonly List<Material> _materials = new List<Material>();
         private readonly List<Renderer> _hiddenBody = new List<Renderer>();
 
-        private bool _active, _hasTarget, _pinching, _hasTip;
-        private Vector2 _screen;
+        private bool _active, _pinching;
+        private Vector2 _point = new Vector2(0.62f, 0.38f);
         private float _raise, _press;
-        private Vector3 _tip;
+        private Vector2 _tipMiss;
 
         public bool Ready => _holder != null && _upper != null && _lower != null && _hand != null && _skins.Count > 0;
-        /// <summary>The arm copy is shown (between <see cref="Begin"/> and <see cref="End"/>).</summary>
-        public bool Showing => _active && Ready && _holder.activeSelf;
+        /// <summary>The arm is drawn into <see cref="Texture"/> (between <see cref="Begin"/> and <see cref="End"/>).</summary>
+        public bool Showing => _active && Ready && _texture != null;
+        /// <summary>The arm over a transparent background, the size set with <see cref="SetOutputSize"/>.</summary>
+        public Texture Texture => _texture;
+        /// <summary>
+        /// Pen point minus where the index finger tip really is on the texture (0..1 units; zero while the arm is still
+        /// rising). The panel shifts the picture by it, so the finger tip lands exactly on the pen.
+        /// </summary>
+        public Vector2 TipMiss => _tipMiss;
 
-        /// <summary>Shows a copy of the right arm of <paramref name="body"/> in front of <paramref name="view"/>.</summary>
-        public bool Begin(Animator body, Camera view)
+        /// <summary>Starts drawing a copy of the right arm of <paramref name="body"/>.</summary>
+        public bool Begin(Animator body)
         {
-            if (body == null || !body.isHuman || view == null) return false;
+            if (body == null || !body.isHuman) return false;
             if (_source != body || _holder == null) Build(body);
             if (!Ready) return false;
-            _view = view;
+            EnsureRig();
+            if (_texture == null) SetOutputSize(960, 720);
             _active = true;
-            _hasTarget = _hasTip = false;
             _raise = _press = 0f;
-            SetLayer(VisibleLayer(view));
             HideBody(body, true);
             _holder.SetActive(true);
+            _rig.SetActive(true);
+            _camera.enabled = true;
             Pose();
             return true;
         }
 
-        /// <summary>Removes the arm copy and shows the real body again.</summary>
+        /// <summary>Stops drawing the arm and shows the real body again.</summary>
         public void End()
         {
             _active = false;
-            _hasTarget = false;
+            if (_camera != null) _camera.enabled = false;
+            if (_rig != null) _rig.SetActive(false);
             if (_holder != null) _holder.SetActive(false);
             HideBody(_source, false);
         }
 
-        /// <param name="screenPoint">Pen in screen pixels, or null to hold the hand in the middle of the view.</param>
-        /// <param name="pinching">The pen is down (thumb and index pinched).</param>
-        public void Drive(Vector2? screenPoint, bool pinching)
+        /// <summary>Size of the texture in pixels; the drawing area's on-screen size keeps the arm sharp.</summary>
+        public void SetOutputSize(int width, int height)
         {
-            _hasTarget = screenPoint.HasValue;
-            if (screenPoint.HasValue) _screen = screenPoint.Value;
-            _pinching = pinching;
+            width = Mathf.Clamp(width, 64, 2048);
+            height = Mathf.Clamp(height, 64, 2048);
+            if (_texture != null && Mathf.Abs(_texture.width - width) < 8 && Mathf.Abs(_texture.height - height) < 8) return;
+            EnsureRig();
+            _camera.targetTexture = null;
+            if (_texture != null)
+            {
+                _texture.Release();
+                Destroy(_texture);
+            }
+            _texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32)
+            {
+                name = "HandSigilDrawingArm",
+                hideFlags = HideFlags.DontSave,
+                antiAliasing = 4,
+            };
+            _texture.Create();
+            _camera.targetTexture = _texture;
+            _camera.aspect = width / (float)height;
         }
 
-        private void LateUpdate()
+        /// <param name="point">The pen on the drawing area, 0..1 from the bottom left.</param>
+        /// <param name="pinching">The pen is down (thumb and index pinched).</param>
+        public void Drive(Vector2 point, bool pinching)
         {
-            if (_active && Ready && _view != null) Pose();
+            _point = new Vector2(Mathf.Clamp01(point.x), Mathf.Clamp01(point.y));
+            _pinching = pinching;
+            if (_active && Ready) Pose();
         }
 
         private void OnDisable()
@@ -101,6 +154,51 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         {
             End();
             DestroyCopy();
+            if (_texture != null)
+            {
+                _texture.Release();
+                Destroy(_texture);
+            }
+            if (_rig != null) Destroy(_rig);
+            _texture = null;
+            _rig = null;
+        }
+
+        // ── the camera ────────────────────────────────────────────────────────
+
+        private void EnsureRig()
+        {
+            if (_rig != null) return;
+            _rig = new GameObject("HandSigilArmCamera") { hideFlags = HideFlags.DontSave };
+            _rig.SetActive(false);
+            _rig.transform.SetPositionAndRotation(RigPosition, Quaternion.identity);
+            _camera = _rig.AddComponent<Camera>();
+            _camera.enabled = false;
+            _camera.fieldOfView = fieldOfView;
+            _camera.nearClipPlane = 0.01f;
+            _camera.farClipPlane = 10f;
+            _camera.cullingMask = 1 << ArmLayer;
+            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.backgroundColor = new Color(0f, 0f, 0f, 0f);   // transparent around the arm
+            _camera.allowHDR = false;
+            _camera.allowMSAA = true;
+            _camera.depth = -60f;
+            _camera.useOcclusionCulling = false;
+            var data = _camera.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = false;                      // keeps the alpha
+            data.antialiasing = AntialiasingMode.None;
+            data.renderShadows = false;
+            data.volumeLayerMask = 0;                               // no game volume (VHS, fog) on the arm
+            data.volumeTrigger = _rig.transform;
+
+            var lightObject = new GameObject("HandSigilArmLight") { hideFlags = HideFlags.DontSave };
+            lightObject.transform.SetParent(_rig.transform, false);
+            _light = lightObject.AddComponent<Light>();
+            _light.type = LightType.Point;
+            _light.color = new Color(1f, 0.93f, 0.84f);
+            _light.intensity = lightIntensity;
+            _light.shadows = LightShadows.None;
+            _light.cullingMask = 1 << ArmLayer;
         }
 
         // ── the copy ──────────────────────────────────────────────────────────
@@ -115,8 +213,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         {
             DestroyCopy();
             _source = body;
-            _holder = new GameObject("HandSigilDrawingArm");
+            _holder = new GameObject("HandSigilDrawingArm") { hideFlags = HideFlags.DontSave };
             _holder.SetActive(false);
+            _holder.transform.position = RigPosition;
             GameObject copy = Instantiate(body.gameObject, _holder.transform, false);
             copy.name = body.gameObject.name + " (drawing arm)";
             _root = copy.transform;
@@ -164,16 +263,41 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 skin.shadowCastingMode = ShadowCastingMode.Off;
                 skin.receiveShadows = false;
                 skin.allowOcclusionWhenDynamic = false;
+                skin.lightProbeUsage = LightProbeUsage.Off;
+                skin.reflectionProbeUsage = ReflectionProbeUsage.Off;
                 Material[] materials = skin.materials;   // copies, owned by this arm only
                 foreach (Material material in materials) SelfLight(material);
                 _materials.AddRange(materials);
             }
+            foreach (Transform t in _root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = ArmLayer;
 
             _upperRest = _upper.localRotation;
             _lowerRest = _lower.localRotation;
             _handRest = _hand.localRotation;
             _upperLength = Vector3.Distance(_upper.position, _lower.position);
             _lowerLength = Vector3.Distance(_lower.position, _hand.position);
+            CollectFingers(body);
+        }
+
+        /// <summary>The finger chains, when the rig has them (index, middle and little are needed to find the palm).</summary>
+        private void CollectFingers(Animator body)
+        {
+            _fingers = new Transform[FingerBones.Length][];
+            _fingerRest = new Quaternion[FingerBones.Length][];
+            for (int i = 0; i < FingerBones.Length; i++)
+            {
+                var chain = new Transform[3];
+                bool whole = true;
+                for (int j = 0; j < 3; j++)
+                {
+                    chain[j] = Twin(body, FingerBones[i][j]);
+                    whole &= chain[j] != null && chain[j].IsChildOf(_hand);
+                }
+                if (!whole) continue;
+                _fingers[i] = chain;
+                _fingerRest[i] = new[] { chain[0].localRotation, chain[1].localRotation, chain[2].localRotation };
+            }
+            if (_fingers[1] == null || _fingers[2] == null || _fingers[4] == null) _fingers = null;
         }
 
         /// <summary>The copy's transform at the same place in the hierarchy as the body's humanoid bone.</summary>
@@ -223,7 +347,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 }
         }
 
-        /// <summary>Adds a little of the material's own colour as emission, so the arm is visible without light.</summary>
+        /// <summary>Adds a little of the material's own colour as emission, so the arm never reads as a black shape.</summary>
         private void SelfLight(Material material)
         {
             if (material == null || selfLight <= 0f || !material.HasProperty(EmissionColorId)) return;
@@ -246,23 +370,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             if (_holder != null) Destroy(_holder);
             _holder = null;
             _root = _upper = _lower = _hand = null;
+            _fingers = null;
+            _fingerRest = null;
             _source = null;
-        }
-
-        /// <summary>A layer the player camera draws (Default when it can).</summary>
-        private static int VisibleLayer(Camera view)
-        {
-            int mask = view.cullingMask;
-            if ((mask & 1) != 0) return 0;
-            for (int layer = 1; layer < 32; layer++)
-                if ((mask & (1 << layer)) != 0 && LayerMask.LayerToName(layer) != "UI") return layer;
-            return 0;
-        }
-
-        private void SetLayer(int layer)
-        {
-            if (_root == null) return;
-            foreach (Transform t in _root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
         }
 
         /// <summary>Hides (or shows again) the real body and what it holds; lights such as the flashlight stay on.</summary>
@@ -288,47 +398,81 @@ namespace NightShiftJanitor.Gameplay.HandSigil
 
         private void Pose()
         {
-            Transform view = _view.transform;
+            Transform eye = _camera.transform;
             float dt = Time.unscaledDeltaTime;
             _raise = Mathf.MoveTowards(_raise, 1f, dt / raiseSeconds);
             _press = Mathf.MoveTowards(_press, _pinching ? 1f : 0f, dt / 0.08f);
 
-            // The copy faces where the camera looks, its right shoulder at a fixed place below and right of the eyes.
+            float reach = _upperLength + _lowerLength;
+            _camera.fieldOfView = fieldOfView;
+            _camera.farClipPlane = Mathf.Max(1f, reach * 4f);
+            _light.range = reach * 3f;
+            _light.transform.localPosition = new Vector3(-0.25f, 0.45f, 0.1f) * reach;
+
+            // The copy faces where the arm camera looks, its right shoulder below and right of the eye.
             _upper.localRotation = _upperRest;
             _lower.localRotation = _lowerRest;
             _hand.localRotation = _handRest;
-            _root.rotation = view.rotation;
-            Vector3 shoulder = view.position + view.right * shoulderOffset.x + view.up * shoulderOffset.y + view.forward * shoulderOffset.z;
+            _root.rotation = eye.rotation;
+            Vector3 shoulder = eye.position + eye.rotation * (shoulderOffset * reach);
             _root.position += shoulder - _upper.position;
 
-            float reach = _upperLength + _lowerLength;
-            Vector2 screen = _hasTarget ? _screen : new Vector2(_view.pixelWidth * 0.62f, _view.pixelHeight * 0.4f);
-            Vector3 goal = PlanePoint(screen, reach * reachFraction) + view.forward * (0.025f * _press);   // press into the air
-            Vector3 lowered = shoulder + view.forward * (reach * 0.35f) - view.up * (reach * 0.45f);
+            // The finger tip on the pen, on the drawing plane; it rises from below when the panel opens.
+            Vector3 goal = _camera.ViewportToWorldPoint(new Vector3(_point.x, _point.y, planeDepth * reach))
+                           + eye.forward * (0.03f * reach * _press);   // presses into the air
+            Vector3 lowered = shoulder + eye.forward * (reach * 0.35f) - eye.up * (reach * 0.5f);
             goal = Vector3.Lerp(lowered, goal, Mathf.SmoothStep(0f, 1f, _raise));
-            _tip = _hasTip ? Vector3.Lerp(_tip, goal, 1f - Mathf.Exp(-dt / followTime)) : goal;
-            _hasTip = true;
 
-            // Finger tips on the pen: the wrist sits one hand length back along the forearm (two passes, as the
-            // forearm direction depends on where the wrist goes).
-            float handLength = _lowerLength * handFraction;
-            Vector3 along = (_tip - _upper.position).normalized;
-            for (int pass = 0; pass < 2; pass++)
+            // The wrist goes where the finger tip lands on the goal: solve, measure the tip, move the wrist by the miss.
+            Vector3 wrist = goal - (goal - shoulder).normalized * (_lowerLength * 0.8f);
+            for (int pass = 0; pass < 4; pass++)
             {
-                SolveTwoBoneArm(_tip - along * handLength, view);
-                Vector3 forearm = _hand.position - _lower.position;
-                if (forearm.sqrMagnitude > 1e-8f) along = forearm.normalized;
+                _upper.localRotation = _upperRest;
+                _lower.localRotation = _lowerRest;
+                SolveTwoBoneArm(wrist, eye);
+                PoseHand(eye);
+                wrist += goal - FingerTip();
             }
-            // Pen down: the wrist bends a little, as if pressing the pinched fingers forward.
-            if (_press > 0f) _hand.rotation = Quaternion.AngleAxis(14f * _press, view.right) * _hand.rotation;
+            Vector3 tip = _camera.WorldToViewportPoint(FingerTip());
+            _tipMiss = (_point - new Vector2(tip.x, tip.y)) * (_raise >= 1f ? 1f : 0f);
         }
 
-        /// <summary>A point on the plane <paramref name="distance"/> in front of the camera, under the screen point.</summary>
-        private Vector3 PlanePoint(Vector2 screen, float distance)
+        /// <summary>The hand in line with the forearm, the wrist bent forward a little while the pen is down, the fingers curled.</summary>
+        private void PoseHand(Transform eye)
         {
-            Ray ray = _view.ScreenPointToRay(screen);
-            float along = Mathf.Max(0.2f, Vector3.Dot(ray.direction, _view.transform.forward));
-            return ray.GetPoint(distance / along);
+            _hand.localRotation = _handRest;
+            if (_press > 0f) _hand.rotation = Quaternion.AngleAxis(14f * _press, eye.right) * _hand.rotation;
+            if (_fingers == null) return;
+
+            // Palm normal of a right hand: fingers x (little -> index), so each finger curls about its own side axis.
+            for (int i = 0; i < _fingers.Length; i++)
+                if (_fingers[i] != null)
+                    for (int j = 0; j < 3; j++) _fingers[i][j].localRotation = _fingerRest[i][j];
+            Vector3 along = _fingers[2][0].position - _hand.position;
+            Vector3 across = _fingers[1][0].position - _fingers[4][0].position;
+            Vector3 palm = Vector3.Cross(along, across);
+            if (palm.sqrMagnitude < 1e-10f) return;
+            palm.Normalize();
+            for (int i = 0; i < _fingers.Length; i++)
+            {
+                Transform[] chain = _fingers[i];
+                if (chain == null) continue;
+                Vector3 axis = Vector3.Cross(chain[1].position - chain[0].position, palm);
+                if (axis.sqrMagnitude < 1e-10f) continue;
+                axis.Normalize();
+                float curl = Mathf.Lerp(CurlUp[i], CurlDown[i], _press);
+                for (int j = 0; j < 3; j++)   // one world axis, so each joint adds to the bend of the one before
+                    chain[j].rotation = Quaternion.AngleAxis(curl * JointWeight[j], axis) * chain[j].rotation;
+            }
+        }
+
+        /// <summary>The index finger tip (one more distal length past the last joint), or the end of the hand.</summary>
+        private Vector3 FingerTip()
+        {
+            Transform[] index = _fingers != null ? _fingers[1] : null;
+            if (index != null) return index[2].position + (index[2].position - index[1].position) * 0.85f;
+            Vector3 forearm = _hand.position - _lower.position;
+            return _hand.position + forearm.normalized * (_lowerLength * 0.7f);
         }
 
         /// <summary>Shoulder and elbow so the wrist reaches <paramref name="target"/>; the elbow bends down and outward.</summary>

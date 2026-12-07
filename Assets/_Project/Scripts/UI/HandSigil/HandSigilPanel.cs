@@ -14,8 +14,9 @@ namespace NightShiftJanitor.UI
 {
     /// <summary>
     /// Hand-sigil view, built in code. Left column: a live close-up of the sigil on the wall (top) and the mirrored
-    /// webcam with the 21-joint hand skeleton (bottom). Right: the game itself, where the player's first-person hand
-    /// (<see cref="FirstPersonDrawingHand"/>) draws the strokes in the air, with the ink and sparkles at its finger tip.
+    /// webcam with the 21-joint hand skeleton (bottom). Right: the drawing area over the game, where the player's own
+    /// arm and hand (<see cref="FirstPersonDrawingHand"/>, rendered on its own) reach in from the bottom right and the
+    /// index finger tip follows the pen, under the ink, so the hand never hides a stroke.
     /// Webcam pen (<see cref="SigilPenGesture"/>): raise the index finger to confirm, then pinch thumb + index to draw;
     /// opening them lifts the pen at once (ink is kept only once an analysed frame confirms the pinch, so lifting leaves
     /// no tail). Fist held = submit, open hand held = clear. The mouse works too (hold to draw on the right, buttons /
@@ -43,7 +44,7 @@ namespace NightShiftJanitor.UI
 
         private HandSigilWall _wall;
         private GameObject _root;
-        private RawImage _zoomImage, _video;
+        private RawImage _zoomImage, _video, _armImage;
         private GameObject _cameraArea;
         private AspectRatioFitter _videoFitter, _canvasFitter;
         private SoftLineLayer _bones, _joints, _ink;
@@ -99,7 +100,7 @@ namespace NightShiftJanitor.UI
             Camera view = PlayerView();
             _zoom.Begin(wall.transform, wall.Size, view);
             _zoomImage.texture = _zoom.Texture != null ? _zoom.Texture : wall.Current.cardTexture;
-            if (drawingHand != null && (PlayerLook.Instance == null || !drawingHand.Begin(PlayerLook.Instance.BodyAnimator, view)))
+            if (drawingHand != null && (PlayerLook.Instance == null || !drawingHand.Begin(PlayerLook.Instance.BodyAnimator)))
                 Debug.LogWarning("[Hand sigil] No humanoid first-person body with a right arm: the drawing arm is not shown.", this);
             ResetDrawing();
             _feedback.text = string.Empty;
@@ -162,7 +163,8 @@ namespace NightShiftJanitor.UI
             if (_closeAt >= 0f)
             {
                 UpdateSparkles(now);
-                if (drawingHand != null) drawingHand.Drive(CanvasToScreen(ArmRestPoint), false);
+                if (drawingHand != null) drawingHand.Drive(ArmRestPoint, false);
+                ShowArm();
                 if (now >= _closeAt) Close();
                 return;
             }
@@ -178,6 +180,7 @@ namespace NightShiftJanitor.UI
             UpdateSparkles(now);
             UpdateCursor(now);
             DriveArm();
+            ShowArm();
             if (_feedback.text.Length > 0 && now > _feedbackUntil) _feedback.text = string.Empty;
         }
 
@@ -292,9 +295,6 @@ namespace NightShiftJanitor.UI
             return new Vector2(rect.xMin + normalised.x * rect.width, rect.yMin + normalised.y * rect.height);
         }
 
-        private Vector2 CanvasToScreen(Vector2 normalised) =>
-            RectTransformUtility.WorldToScreenPoint(null, _canvasRect.TransformPoint(CanvasLocal(normalised)));
-
         static readonly int[] PalmLoop = { 0, 5, 9, 13, 17, 0 };
 
         /// <summary>Keeps the line textures matched to their images' aspect and size.</summary>
@@ -349,15 +349,35 @@ namespace NightShiftJanitor.UI
         }
 
         /// <summary>
-        /// The player's own arm stays raised in the game view while the panel is open: its finger tip follows the pen
-        /// (thumb and index pinched while drawing) and waits at <see cref="ArmRestPoint"/> when there is no pen.
+        /// The player's arm stays raised over the drawing area while the panel is open: its index finger tip follows the
+        /// pen (the webcam hand, or the mouse), pinched with the thumb while drawing, and waits at
+        /// <see cref="ArmRestPoint"/> when there is no hand.
         /// </summary>
         private void DriveArm()
         {
             if (drawingHand == null) return;
-            if (_mousePen) drawingHand.Drive(CanvasToScreen(_mousePoint), true);
-            else if (HandTracked) drawingHand.Drive(CanvasToScreen(ToCanvas(tracker.PenPoint)), _handPen);
-            else drawingHand.Drive(CanvasToScreen(ArmRestPoint), false);
+            if (_mousePen) drawingHand.Drive(_mousePoint, true);
+            else if (HandTracked) drawingHand.Drive(ToCanvas(tracker.PenPoint), _handPen);
+            else drawingHand.Drive(ArmRestPoint, false);
+        }
+
+        /// <summary>
+        /// The arm picture covers the drawing area (its camera sees exactly the area), shifted by the little the finger
+        /// tip misses the pen. It sits under the ink, the sparkles and the cursor.
+        /// </summary>
+        private void ShowArm()
+        {
+            bool show = drawingHand != null && drawingHand.Showing;
+            _armImage.enabled = show;
+            if (!show) return;
+            Rect rect = _canvasRect.rect;
+            float scale = _root.GetComponent<Canvas>().scaleFactor;
+            drawingHand.SetOutputSize(Mathf.RoundToInt(rect.width * scale), Mathf.RoundToInt(rect.height * scale));
+            _armImage.texture = drawingHand.Texture;
+            Vector2 miss = drawingHand.TipMiss;
+            miss = new Vector2(Mathf.Clamp(miss.x, -0.15f, 0.15f) * rect.width, Mathf.Clamp(miss.y, -0.15f, 0.15f) * rect.height);
+            _armImage.rectTransform.offsetMin = miss;
+            _armImage.rectTransform.offsetMax = miss;
         }
 
         /// <summary>Where the idle finger waits on the drawing area (0..1): a little right of and below the centre.</summary>
@@ -672,6 +692,9 @@ namespace NightShiftJanitor.UI
             _canvasFitter = _canvasRect.gameObject.AddComponent<AspectRatioFitter>();
             _canvasFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             _canvasFitter.aspectRatio = 4f / 3f;
+            // The player's arm first, so the ink, the sparkles and the cursor are always drawn over the hand.
+            _armImage = RawImageIn("DrawingArm", _canvasRect, Vector2.zero, Vector2.one);
+            _armImage.enabled = false;
             _ink = Polyline("Ink", _canvasRect, 22f, 6f, new Color(1f, 0.74f, 0.42f, 0.5f), new Color(1f, 0.97f, 0.9f, 1f));
             var touch = _ink.Image;
             touch.raycastTarget = true;
