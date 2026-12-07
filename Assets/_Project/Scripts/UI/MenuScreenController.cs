@@ -72,14 +72,10 @@ namespace NightShiftJanitor.UI
         private float _draftVolume;
         private float _draftBrightness;
         private float _committedBrightness;
-        // Gameplay switches (Controls page): webcam eye detection and the Snatcher.
-        private bool _draftWebcamBlink = true;
-        private bool _committedWebcamBlink = true;
+        // Gameplay switch (Gameplay page): the Snatcher.
         private bool _draftSnatcher = true;
         private bool _committedSnatcher = true;
-        private Button _webcamBlinkToggle;
         private Button _snatcherToggle;
-        private Text _webcamBlinkLabel;
         private Text _snatcherLabel;
         private Slider _brightnessSlider;
         private readonly List<Canvas> _settingsHiddenHUD = new();
@@ -390,25 +386,21 @@ namespace NightShiftJanitor.UI
 
         // ── Gameplay switches (Settings > Controls) ─────────────────────────────
 
-        /// <summary>Older MenuScreenView prefabs lack these rows; add them under the mouse sensitivity row.</summary>
+        /// <summary>Older MenuScreenView prefabs lack this row; add it under the mouse sensitivity row.</summary>
         private void EnsureGameplayToggles()
         {
             Transform page = _settingsPages[0] != null ? _settingsPages[0].transform : null;
             if (page == null) return;
-            _webcamBlinkToggle = page.Find("WebcamBlinkToggle")?.GetComponent<Button>();
             _snatcherToggle = page.Find("SnatcherToggle")?.GetComponent<Button>();
-            _webcamBlinkLabel = page.Find("WebcamBlinkLabel")?.GetComponent<Text>();
             _snatcherLabel = page.Find("SnatcherLabel")?.GetComponent<Text>();
-            if (_webcamBlinkToggle == null || _snatcherToggle == null || _webcamBlinkLabel == null || _snatcherLabel == null)
+            if (_snatcherToggle == null || _snatcherLabel == null)
             {
-                // AddButton already wired the click sound; only the actions are missing.
+                // AddButton already wired the click sound; only the action is missing.
                 BuildGameplayToggles(page);
-                _webcamBlinkToggle.onClick.AddListener(ToggleWebcamBlink);
                 _snatcherToggle.onClick.AddListener(ToggleSnatcher);
             }
             else
             {
-                BindButton(_webcamBlinkToggle, ToggleWebcamBlink);
                 BindButton(_snatcherToggle, ToggleSnatcher);
             }
             RefreshGameplayToggles();
@@ -416,25 +408,19 @@ namespace NightShiftJanitor.UI
 
         private void BuildGameplayToggles(Transform page)
         {
-            foreach (string stale in new[] { "WebcamBlinkToggle", "SnatcherToggle", "WebcamBlinkLabel", "SnatcherLabel" })
+            foreach (string stale in new[] { "SnatcherToggle", "SnatcherLabel" })
             {
                 Transform old = page.Find(stale);
                 if (old != null) Destroy(old.gameObject);
             }
-            _webcamBlinkLabel = AddText(page, "WebcamBlinkLabel", string.Empty, 26, SecondaryText,
-                new Vector2(0, .13f), new Vector2(.64f, .25f), TextAnchor.MiddleLeft);
-            _webcamBlinkToggle = AddButton(page, string.Empty, new Vector2(.68f, .135f), new Vector2(.98f, .245f),
-                Vector2.zero, Vector2.zero, null);
-            _webcamBlinkToggle.name = "WebcamBlinkToggle";
             _snatcherLabel = AddText(page, "SnatcherLabel", string.Empty, 26, SecondaryText,
                 new Vector2(0, 0), new Vector2(.64f, .12f), TextAnchor.MiddleLeft);
             _snatcherToggle = AddButton(page, string.Empty, new Vector2(.68f, .005f), new Vector2(.98f, .115f),
                 Vector2.zero, Vector2.zero, null);
             _snatcherToggle.name = "SnatcherToggle";
-            foreach (Button toggle in new[] { _webcamBlinkToggle, _snatcherToggle })
+            Text label = _snatcherToggle.GetComponentInChildren<Text>(true);
+            if (label != null)
             {
-                Text label = toggle.GetComponentInChildren<Text>(true);
-                if (label == null) continue;
                 label.alignment = TextAnchor.MiddleCenter;
                 label.fontSize = 40;
             }
@@ -442,13 +428,9 @@ namespace NightShiftJanitor.UI
 
         private void RefreshGameplayToggles()
         {
-            bool webcam = _settingsEditing ? _draftWebcamBlink : NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled;
             bool snatcher = _settingsEditing ? _draftSnatcher : NightShiftJanitor.Gameplay.GameplayOptions.SnatcherEnabled;
-            if (_webcamBlinkLabel != null)
-                _webcamBlinkLabel.text = L("Nhận diện nhắm mắt (webcam)", "Webcam eye detection");
             if (_snatcherLabel != null)
                 _snatcherLabel.text = L("Snatcher đi săn", "Snatcher hunts");
-            SetToggleLabel(_webcamBlinkToggle, webcam);
             SetToggleLabel(_snatcherToggle, snatcher);
         }
 
@@ -456,13 +438,6 @@ namespace NightShiftJanitor.UI
         {
             Text label = toggle != null ? toggle.GetComponentInChildren<Text>(true) : null;
             if (label != null) label.text = on ? L("BẬT", "ON") : L("TẮT", "OFF");
-        }
-
-        private void ToggleWebcamBlink()
-        {
-            _settingsEditing = true;
-            _draftWebcamBlink = !_draftWebcamBlink;
-            RefreshGameplayToggles();
         }
 
         private void ToggleSnatcher()
@@ -1083,7 +1058,6 @@ namespace NightShiftJanitor.UI
             _draftVolume = _committedVolume;
             _draftBrightness = _committedBrightness;
             _draftLanguage = _committedLanguage;
-            _committedWebcamBlink = _draftWebcamBlink = NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled;
             _committedSnatcher = _draftSnatcher = NightShiftJanitor.Gameplay.GameplayOptions.SnatcherEnabled;
             RefreshGameplayToggles();
             _previousWidth = Screen.width;
@@ -1131,7 +1105,7 @@ namespace NightShiftJanitor.UI
                    Mathf.Abs(_draftVhs - _committedVhs) > .01f ||
                    Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
                    Mathf.Abs(_draftVolume - _committedVolume) > .1f || _draftLanguage != _committedLanguage ||
-                   _draftWebcamBlink != _committedWebcamBlink || _draftSnatcher != _committedSnatcher ||
+                   _draftSnatcher != _committedSnatcher ||
                    (_resolutions.Count > 0 && _draftResolution >= 0 && _draftResolution < _resolutions.Count &&
                     (_resolutions[_draftResolution].width != _previousWidth || _resolutions[_draftResolution].height != _previousHeight));
         }
@@ -1144,7 +1118,6 @@ namespace NightShiftJanitor.UI
             _draftCurvature = _committedCurvature;
             _draftVhs = _committedVhs;
             _draftLanguage = _committedLanguage;
-            _draftWebcamBlink = _committedWebcamBlink;
             _draftSnatcher = _committedSnatcher;
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
@@ -1220,9 +1193,8 @@ namespace NightShiftJanitor.UI
                 PlayerPrefs.SetInt("NSJ.Settings.ResolutionWidth", _resolutions[_draftResolution].width);
                 PlayerPrefs.SetInt("NSJ.Settings.ResolutionHeight", _resolutions[_draftResolution].height);
             }
-            NightShiftJanitor.Gameplay.GameplayOptions.Apply(_draftWebcamBlink, _draftSnatcher);
+            NightShiftJanitor.Gameplay.GameplayOptions.Apply(_draftSnatcher);
             PlayerPrefs.Save();
-            _committedWebcamBlink = _draftWebcamBlink;
             _committedSnatcher = _draftSnatcher;
             _committedSensitivity = _draftSensitivity;
             _committedVolume = _draftVolume;
@@ -1245,7 +1217,6 @@ namespace NightShiftJanitor.UI
             _draftBrightness = 50f;
             _draftCurvature = DisplayCurvature.Default;
             _draftVhs = DisplayVhs.DefaultStrength;
-            _draftWebcamBlink = true;
             _draftSnatcher = true;
             DisplayBrightness.Set(50f);
             DisplayCurvature.Set(_draftCurvature);

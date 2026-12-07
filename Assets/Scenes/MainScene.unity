@@ -2447,20 +2447,6 @@ MonoBehaviour:
   effects: {fileID: 35779181}
   stressSystem: {fileID: 1568236650}
   itemUseAudioSource: {fileID: 35779182}
-  nearVisibilityLight: {fileID: 1283367080}
-  nearVisibilityBounceLight: {fileID: 1846154554}
-  flashlightOnVisibilityRange: 2.7
-  flashlightOffVisibilityRange: 1
-  flashlightOnVisibilityIntensity: 2.9
-  flashlightOffVisibilityIntensity: 0.65
-  flashlightOnVisibilitySpotAngle: 75
-  flashlightOffVisibilitySpotAngle: 70
-  flashlightOnVisibilityInnerSpotAngle: 25
-  flashlightOffVisibilityInnerSpotAngle: 55
-  flashlightOnBounceRange: 1.5
-  flashlightOffBounceRange: 1
-  flashlightOnBounceIntensity: 0.35
-  flashlightOffBounceIntensity: 0.12
 --- !u!114 &35779181
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3364,7 +3350,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 55000599}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -3710,8 +3696,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 70656792}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -10.5387, y: 2.697, z: -131.653}
+  m_LocalRotation: {x: -0, y: -0.7071067, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: -11.037696, y: 2.697, z: -131.153}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -9730,9 +9716,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.UI.HandSigilPanel
   tracker: {fileID: 151357225}
   bootstrapper: {fileID: 2116133371}
+  drawingHand: {fileID: 0}
   submitHoldSeconds: 1
   clearHoldSeconds: 1.5
-  ghostAlpha: 0
+  drawGain: 1.15
   sortingOrder: 95
 --- !u!114 &151357225
 MonoBehaviour:
@@ -9756,6 +9743,13 @@ MonoBehaviour:
   startTimeoutSeconds: 12
   minCutoff: 1.2
   beta: 0.6
+  autoLevels: 1
+  autoLevelsStrength: 1
+  maxSampleTaps: 3
+  palmScoreThreshold: 0.4
+  presenceThreshold: 0.5
+  trackingPresenceThreshold: 0.3
+  lostGraceSeconds: 0.2
 --- !u!1 &157187533
 GameObject:
   m_ObjectHideFlags: 0
@@ -37333,7 +37327,7 @@ Transform:
   m_GameObject: {fileID: 562702081}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 1, z: -0.00000005960465, w: 0}
-  m_LocalPosition: {x: -39.969, y: 5.63, z: -195.713}
+  m_LocalPosition: {x: -39.969, y: 4.0101547, z: -195.71701}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -46621,18 +46615,6 @@ MonoBehaviour:
   dayProgressFeedKey: iot-cloud-night-shift-janitor.day-progress
   campaignProgressFeedKey: iot-cloud-night-shift-janitor.campaign-progress
   progressPublishIntervalSeconds: 1
-  publishBlinkMetrics: 1
-  blinkRateFeedKey: iot-cloud-night-shift-janitor.blink-rate
-  perclosFeedKey: iot-cloud-night-shift-janitor.perclos
-  blinkCountFeedKey: iot-cloud-night-shift-janitor.blink-count
-  longClosuresFeedKey: iot-cloud-night-shift-janitor.long-closures
-  blinkCameraStatusFeedKey: iot-cloud-night-shift-janitor.blink-cam-status
-  eyesClosedFeedKey: iot-cloud-night-shift-janitor.eyes-closed
-  eyeClosuresPerMinute: 15
-  heldClosureSeconds: 0.4
-  blinkPublishSpacingSeconds: 0.25
-  blinkStatisticMinIntervalSeconds: 4
-  reservedGamePublishesPerMinute: 10
   connectTimeoutMilliseconds: 10000
   reconnectInitialSeconds: 5
   reconnectMaxSeconds: 60
@@ -54520,8 +54502,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 951466624}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 52.563, y: 1.103, z: -46.74}
+  m_LocalRotation: {x: -0, y: -0.7071067, z: -0, w: 0.7071068}
+  m_LocalPosition: {x: 52.649998, y: 1.103, z: -46.74}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -75734,8 +75716,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1412464781}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -597.124, y: 5.749984, z: -261.548}
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
+  m_LocalPosition: {x: -597.124, y: 5.749984, z: -261.552}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -95300,7 +95282,7 @@ Transform:
   m_GameObject: {fileID: 1771453518}
   serializedVersion: 2
   m_LocalRotation: {x: -0.00000017881396, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 41.18, y: 1.09, z: -52.615}
+  m_LocalPosition: {x: 42.18, y: 1.09, z: -52.72069}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

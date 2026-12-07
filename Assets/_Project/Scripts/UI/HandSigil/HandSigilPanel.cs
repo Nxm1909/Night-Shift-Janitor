@@ -44,6 +44,7 @@ namespace NightShiftJanitor.UI
         private HandSigilWall _wall;
         private GameObject _root;
         private RawImage _zoomImage, _video;
+        private GameObject _cameraArea;
         private AspectRatioFitter _videoFitter, _canvasFitter;
         private SoftLineLayer _bones, _joints, _ink;
         private bool _inkRedraw = true;
@@ -98,7 +99,8 @@ namespace NightShiftJanitor.UI
             Camera view = PlayerView();
             _zoom.Begin(wall.transform, wall.Size, view);
             _zoomImage.texture = _zoom.Texture != null ? _zoom.Texture : wall.Current.cardTexture;
-            if (drawingHand != null && PlayerLook.Instance != null) drawingHand.Begin(PlayerLook.Instance.BodyAnimator, view);
+            if (drawingHand != null && (PlayerLook.Instance == null || !drawingHand.Begin(PlayerLook.Instance.BodyAnimator, view)))
+                Debug.LogWarning("[Hand sigil] No humanoid first-person body with a right arm: the drawing arm is not shown.", this);
             ResetDrawing();
             _feedback.text = string.Empty;
             _closeAt = -1f;
@@ -160,7 +162,7 @@ namespace NightShiftJanitor.UI
             if (_closeAt >= 0f)
             {
                 UpdateSparkles(now);
-                if (drawingHand != null) drawingHand.Drive(null, false);
+                if (drawingHand != null) drawingHand.Drive(CanvasToScreen(ArmRestPoint), false);
                 if (now >= _closeAt) Close();
                 return;
             }
@@ -184,23 +186,17 @@ namespace NightShiftJanitor.UI
 
         private void UpdateVideo()
         {
+            // The webcam box only appears once the camera sends pictures (nothing while it starts or when it fails).
             bool live = tracker != null && tracker.HasFrame && !tracker.Failed;
+            if (_cameraArea.activeSelf != live) _cameraArea.SetActive(live);
             _video.texture = live ? tracker.Video : null;
-            _video.color = live ? Color.white : new Color(0.06f, 0.07f, 0.08f, 1f);
             if (live && tracker.Video.height > 0)
             {
                 float aspect = tracker.Video.width / (float)tracker.Video.height;
                 _videoFitter.aspectRatio = aspect;
                 _canvasFitter.aspectRatio = aspect;
             }
-            if (tracker == null || tracker.Failed)
-                _status.text = GameLocalization.Pair("Không mở được camera", "No camera");
-            else if (!tracker.HasFrame)
-                _status.text = GameLocalization.Pair("Đang bật camera…", "Starting the camera…");
-            else if (!tracker.HandFound)
-                _status.text = GameLocalization.Pair("Giơ một bàn tay lên", "Hold a hand up");
-            else
-                _status.text = string.Empty;
+            _status.text = live && !tracker.HandFound ? GameLocalization.Pair("Giơ một bàn tay lên", "Hold a hand up") : string.Empty;
 
             _penHint.text = _mousePen ? string.Empty
                 : tracker == null || tracker.Failed ? GameLocalization.Pair("Giữ chuột trái để vẽ", "Hold the left mouse button to draw")
@@ -352,14 +348,20 @@ namespace NightShiftJanitor.UI
             _armRing.color = HudStyle.BloodLine;
         }
 
-        /// <summary>The player's own hand follows the pen in the game view.</summary>
+        /// <summary>
+        /// The player's own arm stays raised in the game view while the panel is open: its finger tip follows the pen
+        /// (thumb and index pinched while drawing) and waits at <see cref="ArmRestPoint"/> when there is no pen.
+        /// </summary>
         private void DriveArm()
         {
             if (drawingHand == null) return;
             if (_mousePen) drawingHand.Drive(CanvasToScreen(_mousePoint), true);
             else if (HandTracked) drawingHand.Drive(CanvasToScreen(ToCanvas(tracker.PenPoint)), _handPen);
-            else drawingHand.Drive(null, false);
+            else drawingHand.Drive(CanvasToScreen(ArmRestPoint), false);
         }
+
+        /// <summary>Where the idle finger waits on the drawing area (0..1): a little right of and below the centre.</summary>
+        static readonly Vector2 ArmRestPoint = new Vector2(0.62f, 0.38f);
 
         // ── drawing ───────────────────────────────────────────────────────────
 
@@ -609,18 +611,20 @@ namespace NightShiftJanitor.UI
             TopLeft(subtitle, new Vector2(76f, -128f), new Vector2(760f, 36f));
             subtitle.color = HorrorScreens.MenuDim;
 
-            // The sigil close-up, a photo taped onto the shift note.
-            RectTransform note = HorrorScreens.Note(root, "SigilNote", 340f);
-            TopLeft(note, new Vector2(74f, -180f), note.sizeDelta);
+            // The sigil close-up, a photo taped onto the shift note. The title sits a little lower than on the shift
+            // note, clear of the binder rings.
+            const float noteWidth = 380f;
+            RectTransform note = HorrorScreens.Note(root, "SigilNote", noteWidth);
+            TopLeft(note, new Vector2(74f, -172f), note.sizeDelta);
             note.localRotation = Quaternion.Euler(0f, 0f, 1.4f);
-            var rows = new List<HorrorScreens.NoteRow>();
-            for (int i = 0; i < 10; i++) rows.Add(HorrorScreens.NoteRow.Gap);
-            rows.Add(new HorrorScreens.NoteRow(GameLocalization.Pair("Vẽ lại bằng tay →", "Copy it by hand →"), null));
-            HorrorScreens.FillNote(note, GameLocalization.Pair("Ký hiệu trên tường", "The wall sigil"), rows, 26f, 20f);
+            HorrorScreens.FillNote(note, GameLocalization.Pair("Ký hiệu trên tường", "The wall sigil"),
+                new List<HorrorScreens.NoteRow>(), 28f, 20f);
+            if (note.Find("NoteText_Title") is RectTransform noteTitle)
+                noteTitle.anchoredPosition += new Vector2(0f, -32f * noteWidth / 512f);
             var photo = Panel("SigilPhoto", note, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Color(0.93f, 0.91f, 0.86f, 1f));
             photo.pivot = new Vector2(0.5f, 1f);
-            photo.anchoredPosition = new Vector2(0f, -128f);
-            photo.sizeDelta = new Vector2(264f, 264f);
+            photo.anchoredPosition = new Vector2(0f, -150f);
+            photo.sizeDelta = new Vector2(296f, 296f);
             photo.localRotation = Quaternion.Euler(0f, 0f, -3f);
             var tape = Panel("Tape", photo, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Color(0.95f, 0.92f, 0.78f, 0.75f));
             tape.sizeDelta = new Vector2(96f, 24f);
@@ -629,9 +633,11 @@ namespace NightShiftJanitor.UI
             _zoomImage = RawImageIn("SigilZoom", photo, new Vector2(0.035f, 0.035f), new Vector2(0.965f, 0.965f));
             tape.SetAsLastSibling();
 
-            // The mirrored webcam with the hand skeleton, under the note.
+            // The mirrored webcam with the hand skeleton, under the note; hidden until the camera sends pictures.
             var cameraArea = Panel("CameraArea", root, Vector2.zero, Vector2.zero, Color.clear);
-            TopLeft(cameraArea, new Vector2(74f, -716f), new Vector2(340f, 255f));
+            TopLeft(cameraArea, new Vector2(74f, -766f), new Vector2(340f, 222f));
+            _cameraArea = cameraArea.gameObject;
+            _cameraArea.SetActive(false);
             var videoFrame = Panel("CameraFrame", cameraArea, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0.6f));
             _videoFitter = videoFrame.gameObject.AddComponent<AspectRatioFitter>();
             _videoFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;

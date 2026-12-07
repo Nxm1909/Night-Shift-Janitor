@@ -7,9 +7,9 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay.HandSigil
 {
     /// <summary>
-    /// PC webcam hands for the wall sigil. Frames come from the blink bridge (DL/BlinkDetection/blink_bridge.py), which
-    /// already owns the camera: while active this asks for frames through the shared memory "NSJ_HandFrames" (Unity's
-    /// WebCamTexture only gets black frames from the OBS Virtual Camera). Each new frame runs the AR hand pipeline
+    /// PC webcam hands for the wall sigil. Frames come from the camera bridge (DL/GestureRecognition/camera_bridge.py,
+    /// started by <see cref="CameraBridgeLauncher"/> while active); this asks for frames through the shared memory
+    /// "NSJ_HandFrames" (Unity's WebCamTexture only gets black frames from the OBS Virtual Camera). Each new frame runs the AR hand pipeline
     /// (BlazeHand -> gesture MLP -> GestureStateMachine), on the GPU when compute shaders are available.
     /// Runs on unscaled time: the game is paused while the sigil panel is open.
     /// </summary>
@@ -107,10 +107,10 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 _memory = MemoryMappedFile.CreateOrOpen(SharedMemoryName, Capacity);
                 _view = _memory.CreateViewAccessor();
                 Request();
-                if (!BlinkBridgeLauncher.IsRunning)
+                if (!CameraBridgeLauncher.IsRunning)
                 {
-                    BlinkBridgeLauncher.Start(true);
-                    _startedBridge = BlinkBridgeLauncher.IsRunning;
+                    CameraBridgeLauncher.Start();
+                    _startedBridge = CameraBridgeLauncher.IsRunning;
                 }
             }
             catch (Exception e)
@@ -127,7 +127,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             HasFrame = false;
             _pipeline?.Reset();
             CloseMemory();
-            if (_startedBridge) BlinkBridgeLauncher.Stop();
+            if (_startedBridge) CameraBridgeLauncher.Stop();
             _startedBridge = false;
             Status = "off";
         }
@@ -161,7 +161,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             }
             else if (!HasFrame && Time.unscaledTime - _startedAt > startTimeoutSeconds)
             {
-                Fail(BlinkBridgeLauncher.IsRunning ? "no camera frames" : "camera bridge not running");
+                Fail(CameraBridgeLauncher.IsRunning ? "no camera frames" : "camera bridge not running");
                 return;
             }
             UpdateView();

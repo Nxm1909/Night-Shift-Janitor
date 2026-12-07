@@ -28,16 +28,4 @@ namespace NightShiftJanitor.Core
             return Quaternion.SlerpUnclamped(axis, rotation, SoftLimit(angle, limit, knee) / angle);
         }
     }
-
-    /// <summary>
-    /// A script that poses the right arm itself (the hand-sigil drawing hand) sets this weight; the held-item arm aim and
-    /// sway fade out by it, so the two never fight over the same bones.
-    /// </summary>
-    public static class ArmPoseOverride
-    {
-        public static float RightArmWeight { get; set; }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => RightArmWeight = 0f;
-    }
 }

@@ -47,6 +47,7 @@ namespace NightShiftJanitor.Gameplay
         private Texture2D _sharp;
         private Transform _viewer;
         private ArQrSpot _spot;
+        private bool _placed;   // placed for this shift (hidden until then)
 
         public string AreaId => areaId;
         public string Group => group;
@@ -92,7 +93,16 @@ namespace NightShiftJanitor.Gameplay
             if (wasShown) Show();
         }
 
-        private void Start() => Relocate();
+        /// <summary>
+        /// The code is placed once per shift, when it starts (OnPhaseChanged): before that the save and today's seed may
+        /// not be loaded yet, so a placement made here would move a moment later. Until then it is hidden.
+        /// </summary>
+        private void Start()
+        {
+            var shift = FindFirstObjectByType<ShiftTimeManager>();
+            if (shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS) Relocate();
+            else ApplyRewardLock();
+        }
 
         private void OnDisable()
         {
@@ -133,7 +143,10 @@ namespace NightShiftJanitor.Gameplay
 
         // ── placement ─────────────────────────────────────────────────────────
 
-        /// <summary>Moves the code to a random ArQrSpot of its group (never the same spot twice in a row).</summary>
+        /// <summary>
+        /// Moves the code to today's ArQrSpot of its group: picked from the run's seed and the day (the same after
+        /// reloading a save), never the spot of the day before.
+        /// </summary>
         public bool Relocate()
         {
             var spots = FindObjectsByType<ArQrSpot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
@@ -143,15 +156,29 @@ namespace NightShiftJanitor.Gameplay
                 Debug.LogWarning($"[AR QR] No ArQrSpot for group '{group}'.", this);
                 return false;
             }
-            if (spots.Count > 1) spots.Remove(_spot);
-            PlaceAt(spots[Random.Range(0, spots.Count)]);
+            var run = PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data?.run : null;
+            int day = run != null ? Mathf.Max(1, run.currentDay) : 1;
+            int seed = run?.canScheduleSeed ?? 0;
+            int index = SpotIndex(seed, day, spots.Count);
+            if (spots.Count > 1 && day > 1 && index == SpotIndex(seed, day - 1, spots.Count)) index = (index + 1) % spots.Count;
+            if (_placed && spots[index] == _spot) return true;   // already there today
+            PlaceAt(spots[index]);
             return true;
+        }
+
+        /// <summary>Today's spot of a group: the same for a run and day, different between groups.</summary>
+        private int SpotIndex(int seed, int day, int count)
+        {
+            int groupHash = 0;
+            foreach (char c in group ?? string.Empty) groupHash = unchecked(groupHash * 31 + c);
+            return new System.Random(unchecked(seed * 31 + day * 7919 + groupHash)).Next(count);
         }
 
         public void PlaceAt(ArQrSpot spot)
         {
             if (_shown == this) Hide();
             _spot = spot;
+            _placed = true;
             areaId = spot.areaId;
             var zone = catalog != null ? catalog.Find(spot.areaId) : null;
             areaName = zone != null ? zone.displayName : spot.areaId;
@@ -167,11 +194,12 @@ namespace NightShiftJanitor.Gameplay
 
         /// <summary>
         /// After today's AR reward is paid (ArSyncHost, one per day) every code disappears until the next shift, so the
-        /// minigame cannot be replayed for money: no decal and nothing to interact with.
+        /// minigame cannot be replayed for money: no decal and nothing to interact with. Before the shift starts the code
+        /// is not placed yet and stays hidden too.
         /// </summary>
         private void ApplyRewardLock()
         {
-            bool hidden = ArSyncHost.CodesHiddenToday;
+            bool hidden = !_placed || ArSyncHost.CodesHiddenToday;
             if (codeSurface != null) codeSurface.enabled = !hidden;
             foreach (var trigger in GetComponents<Collider>()) trigger.enabled = !hidden;
             if (hidden && _shown == this) Hide();

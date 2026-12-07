@@ -50,7 +50,6 @@ namespace NightShiftJanitor.Gameplay.Items
         private Transform _holdingArm;
         private Transform _holdingForearm;
         private Transform _holdingHand;
-        private bool _holdingRight;
         private NightShiftJanitor.Core.Animation.PlayerAnimationPresenter _animationPresenter;
         private readonly System.Collections.Generic.List<SkinnedMeshRenderer> _armSkinsWithFreshBounds = new();
         private float _armAimPitch;
@@ -78,7 +77,6 @@ namespace NightShiftJanitor.Gameplay.Items
                 if (right || left)
                 {
                     _holdingArm = right ? rightArm : leftArm;
-                    _holdingRight = right;
                     _holdingForearm = body.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
                     _holdingHand = body.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
                     KeepArmSkinsVisible(body);
@@ -235,10 +233,6 @@ namespace NightShiftJanitor.Gameplay.Items
                 _hasArmAimPitch = true;
                 return;
             }
-            // The hand-sigil drawing hand poses this arm itself: fade the aim out by its weight.
-            float scriptedWeight = _holdingRight ? Mathf.Clamp01(ArmPoseOverride.RightArmWeight) : 0f;
-            if (scriptedWeight >= 0.999f) return;
-
             Transform body = _playerLook.transform;
             float viewPitch = PitchOf(_aimCamera.transform.forward, body.up);
             _armAimPitch = _hasArmAimPitch
@@ -246,7 +240,7 @@ namespace NightShiftJanitor.Gameplay.Items
                 : viewPitch;
             _hasArmAimPitch = true;
 
-            float pitch = Mathf.Clamp(_armAimPitch, -maxArmPitch, maxArmPitch) * (1f - scriptedWeight);
+            float pitch = Mathf.Clamp(_armAimPitch, -maxArmPitch, maxArmPitch);
             if (Mathf.Abs(pitch) < 0.01f) return;
 
             Quaternion swing = Quaternion.AngleAxis(pitch, body.right);

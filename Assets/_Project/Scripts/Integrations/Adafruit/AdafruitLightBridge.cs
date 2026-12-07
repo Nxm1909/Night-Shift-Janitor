@@ -119,32 +119,6 @@ namespace NightShiftJanitor.Integrations.Adafruit
         [SerializeField] private string campaignProgressFeedKey = "iot-cloud-night-shift-janitor.campaign-progress";
         [SerializeField, Min(1f)] private float progressPublishIntervalSeconds = 1f;
 
-        [Header("Webcam blink metrics (deep learning eye-state model)")]
-        [Tooltip("During a shift, publish the player's blink statistics from PlayerBlinkInput (webcam blink detector).")]
-        [SerializeField] private bool publishBlinkMetrics = true;
-        [SerializeField] private string blinkRateFeedKey = "iot-cloud-night-shift-janitor.blink-rate";
-        [SerializeField] private string perclosFeedKey = "iot-cloud-night-shift-janitor.perclos";
-        [SerializeField] private string blinkCountFeedKey = "iot-cloud-night-shift-janitor.blink-count";
-        [SerializeField] private string longClosuresFeedKey = "iot-cloud-night-shift-janitor.long-closures";
-        [SerializeField] private string blinkCameraStatusFeedKey = "iot-cloud-night-shift-janitor.blink-cam-status";
-        [Tooltip("Live eye state from the webcam model: 1 while the eyes are closed, 0 when open. Sent on every change "
-                 + "(a blink costs 2 data points), as long as the rate budget allows.")]
-        [SerializeField] private string eyesClosedFeedKey = "iot-cloud-night-shift-janitor.eyes-closed";
-        [Tooltip("Most ordinary blinks per minute sent to the eyes-closed feed (each costs 2 data points). Further blinks "
-                 + "still count in blink-count. A held closure (longer than Held Closure Seconds) is not limited by this.")]
-        [SerializeField, Range(0, 30)] private int eyeClosuresPerMinute = 15;
-        [Tooltip("A closure that has lasted this long is a held closure (the Snatcher moves): it is sent as soon as the "
-                 + "rate budget has room, even when the blinks per minute above are used up.")]
-        [SerializeField, Min(0.1f)] private float heldClosureSeconds = 0.4f;
-        [Tooltip("Shortest gap before a blink-data publish (QoS 0). Game feeds keep Publish Spacing Seconds.")]
-        [SerializeField, Min(0.1f)] private float blinkPublishSpacingSeconds = 0.25f;
-        [Tooltip("Shortest time between two updates of the same statistic (blink rate, PERCLOS, counts). "
-                 + "A value that did not change is not sent again.")]
-        [SerializeField, Min(1f)] private float blinkStatisticMinIntervalSeconds = 4f;
-        [Tooltip("Data points per minute always kept free for light switches, progress and encounter states, "
-                 + "so blink data never delays them.")]
-        [SerializeField, Range(0, 40)] private int reservedGamePublishesPerMinute = 10;
-
         [Header("Connection")]
         [SerializeField, Min(1000)] private int connectTimeoutMilliseconds = 10000;
         [SerializeField, Min(1f)] private float reconnectInitialSeconds = 5f;
@@ -309,7 +283,6 @@ namespace NightShiftJanitor.Integrations.Adafruit
             QueueSmillyStateIfChanged();
             QueueMarceStateIfChanged();
             QueueAngelStateIfChanged();
-            QueueBlinkMetricsIfDue();
 
             if (_workerShouldRun && cloudEnabled && (_worker == null || !_worker.IsAlive))
             {
@@ -465,9 +438,6 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _dayProgressVersion++;
             _campaignProgressVersion++;
             Interlocked.Increment(ref _sessionGeneration);
-            // Blink statistics are per shift; republish the camera status and the eye state for the new session.
-            PlayerBlinkInput.ResetSessionStatistics();
-            ResetBlinkPublishing();
 
             if (_networkConnected)
             {
@@ -1024,176 +994,15 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
         private long _serverThrottleUntilUtcTicks;
 
-        private const int BlinkMetricBindingIndex = -1;   // publish-only feeds: no echo tracking, no completion bookkeeping
         private const float PublishBudgetShare = 0.9f;     // part of the account rate the bridge allows itself
-        private const double CameraStatusMinIntervalSeconds = 5d;
-        private const double StatisticCheckIntervalSeconds = 0.25d;
-        // Priority when the budget runs low: held closures (the Snatcher moves) may use the last 4 points, an ordinary
-        // blink must leave those 4 free (two held closures), statistics must leave 6 free (one more blink).
-        private const int HeldClosureReserve = 4;
-        private const int EyeStateHeadroom = 6;
-        internal const int NoEyeStateChange = -2;
-
         private int _publishCapOverride;                   // > 0 after a throttle notice: lowered budget for this run
-        private int _publishedEyeState = -1;               // what the eyes-closed feed shows: -1 unknown, 0 open, 1 closed
-        private double _eyesClosedSince = -1d;             // when the webcam model last saw the eyes close (-1 = open)
-        private readonly Queue<double> _eyeClosurePublishTimes = new Queue<double>();
-        private readonly Queue<double> _blinkPublishTimes = new Queue<double>();   // every blink-data publish queued in the last 60 s
-        private readonly Dictionary<string, string> _lastStatisticPayload = new Dictionary<string, string>(StringComparer.Ordinal);
-        private readonly Dictionary<string, double> _lastStatisticTime = new Dictionary<string, double>(StringComparer.Ordinal);
-        private double _nextStatisticCheckTime;
-        private readonly ConcurrentDictionary<ushort, byte> _fireAndForgetIds = new ConcurrentDictionary<ushort, byte>();
-        private volatile float _workerBlinkSpacingSeconds = 0.25f;
 
-        private void ResetBlinkPublishing()
-        {
-            _publishedEyeState = -1;
-            _eyesClosedSince = -1d;
-            _eyeClosurePublishTimes.Clear();
-            _blinkPublishTimes.Clear();
-            _lastStatisticPayload.Clear();
-            _lastStatisticTime.Clear();
-            _nextStatisticCheckTime = 0d;
-        }
-
-        /// <summary>Data points per minute the whole bridge allows itself (worker limiter and blink budget).</summary>
+        /// <summary>Data points per minute the whole bridge allows itself (worker limiter).</summary>
         private int PublishBudgetPerMinute()
         {
             int budget = Mathf.Max(1, Mathf.FloorToInt(accountDataPointsPerMinute * PublishBudgetShare));
             int lowered = Volatile.Read(ref _publishCapOverride);
             return lowered > 0 ? Mathf.Min(budget, lowered) : budget;
-        }
-
-        private static int PublishesInLastMinute()
-        {
-            lock (PublishLimiterLock)
-            {
-                long now = Stopwatch.GetTimestamp();
-                long minuteTicks = 60L * Stopwatch.Frequency;
-                while (PublishTicks.Count > 0 && now - PublishTicks.Peek() >= minuteTicks)
-                    PublishTicks.Dequeue();
-                return PublishTicks.Count;
-            }
-        }
-
-        /// <summary>
-        /// Data points blink data may still use this minute. The game's own feeds (switches, progress, encounters) always
-        /// keep reservedForGame; they only take blink room when they use more than that.
-        /// </summary>
-        /// <param name="allLastMinute">All publishes sent or queued in the last 60 s.</param>
-        /// <param name="blinkLastMinute">The blink-data publishes among them.</param>
-        internal static int BlinkPublishAllowance(int budgetPerMinute, int reservedForGame, int allLastMinute, int blinkLastMinute)
-        {
-            int game = Math.Max(0, allLastMinute - blinkLastMinute);
-            return budgetPerMinute - Math.Max(reservedForGame, game) - blinkLastMinute;
-        }
-
-        /// <summary>
-        /// Value to send to the eyes-closed feed now (0 or 1), or NoEyeStateChange.
-        /// A closure costs two data points (closed, then open again), so it is only started when both fit; reopening
-        /// after a sent closure is always sent, so the dashboard never stays on "closed". An ordinary blink that starts
-        /// and ends while there is no room is skipped (it still counts in blink-count); a held closure ignores the
-        /// blinks-per-minute limit, may use the last points an ordinary blink must leave free, and is sent as soon as
-        /// the rate budget has room.
-        /// </summary>
-        internal static int NextEyeState(int published, bool webcamConnected, bool eyesClosed, int allowance,
-            int closuresSentLastMinute, int maxClosuresPerMinute, bool heldClosure)
-        {
-            if (!webcamConnected) return published == 1 ? 0 : NoEyeStateChange;   // no webcam: only clear a shown closure
-            int desired = eyesClosed ? 1 : 0;
-            if (desired == published) return NoEyeStateChange;
-            if (desired == 1)
-            {
-                if (heldClosure) return allowance >= 2 ? 1 : NoEyeStateChange;
-                return allowance >= 2 + HeldClosureReserve && closuresSentLastMinute < maxClosuresPerMinute ? 1 : NoEyeStateChange;
-            }
-            if (published == -1 && allowance < 1) return NoEyeStateChange;          // first value of the session can wait
-            return 0;
-        }
-
-        private void QueueBlinkMetricsIfDue()
-        {
-            if (!publishBlinkMetrics || !_gameplaySessionActive || !_sessionReady || !_networkConnected) return;
-            double now = Time.realtimeSinceStartupAsDouble;
-            if (now < _serverThrottleUntil) return;
-            while (_blinkPublishTimes.Count > 0 && now - _blinkPublishTimes.Peek() >= 60d) _blinkPublishTimes.Dequeue();
-            int allowance = BlinkPublishAllowance(PublishBudgetPerMinute(), reservedGamePublishesPerMinute,
-                PublishesInLastMinute() + _networkCommands.Count, _blinkPublishTimes.Count);
-
-            // 1. Live eye state first: it is the value people watch and it changes in a fraction of a second.
-            bool webcamClosed = PlayerBlinkInput.WebcamConnected && PlayerBlinkInput.WebcamEyesClosed;
-            if (!webcamClosed) _eyesClosedSince = -1d;
-            else if (_eyesClosedSince < 0d) _eyesClosedSince = now;
-            if (IsValidFeedKey(eyesClosedFeedKey))
-            {
-                while (_eyeClosurePublishTimes.Count > 0 && now - _eyeClosurePublishTimes.Peek() >= 60d)
-                    _eyeClosurePublishTimes.Dequeue();
-                bool held = webcamClosed && now - _eyesClosedSince >= heldClosureSeconds;
-                int next = NextEyeState(_publishedEyeState, PlayerBlinkInput.WebcamConnected, webcamClosed,
-                    allowance, _eyeClosurePublishTimes.Count, eyeClosuresPerMinute, held);
-                if (next != NoEyeStateChange)
-                {
-                    if (next == 1 && !held) _eyeClosurePublishTimes.Enqueue(now);   // held closures are not limited per minute
-                    _publishedEyeState = next;
-                    QueueBlinkMetric(eyesClosedFeedKey, next == 1 ? "1" : "0");
-                    return;
-                }
-            }
-
-            // 2. Statistics, one at a time and only when nothing is waiting, so an eye-state change is never queued
-            //    behind them, and never into the last few points kept for the eye state. The one that changed and has
-            //    waited longest goes first.
-            if (_networkCommands.Count > 0 || allowance <= EyeStateHeadroom || now < _nextStatisticCheckTime) return;
-            _nextStatisticCheckTime = now + StatisticCheckIntervalSeconds;
-            string key = null, payload = null;
-            double oldest = double.MaxValue;
-            ConsiderStatistic(blinkCameraStatusFeedKey, PlayerBlinkInput.CameraStatus, CameraStatusMinIntervalSeconds, now,
-                ref key, ref payload, ref oldest, priority: true);
-            if (key == null && PlayerBlinkInput.WebcamConnected)   // no webcam data: do not publish misleading zeros
-            {
-                CultureInfo invariant = CultureInfo.InvariantCulture;
-                double interval = Math.Max(1d, blinkStatisticMinIntervalSeconds);
-                ConsiderStatistic(blinkCountFeedKey, PlayerBlinkInput.SessionBlinkCount.ToString(invariant), interval, now,
-                    ref key, ref payload, ref oldest, false);
-                ConsiderStatistic(longClosuresFeedKey, PlayerBlinkInput.SessionLongClosures.ToString(invariant), interval, now,
-                    ref key, ref payload, ref oldest, false);
-                ConsiderStatistic(blinkRateFeedKey, PlayerBlinkInput.BlinkRatePerMinute.ToString("0.#", invariant), interval, now,
-                    ref key, ref payload, ref oldest, false);
-                ConsiderStatistic(perclosFeedKey, PlayerBlinkInput.PerclosPercent.ToString("0.#", invariant), interval, now,
-                    ref key, ref payload, ref oldest, false);
-            }
-            if (key == null) return;
-            _lastStatisticPayload[key] = payload;
-            _lastStatisticTime[key] = now;
-            QueueBlinkMetric(key, payload);
-        }
-
-        private void ConsiderStatistic(string feedKey, string value, double minInterval, double now,
-            ref string bestKey, ref string bestPayload, ref double bestTime, bool priority)
-        {
-            if (!IsValidFeedKey(feedKey) || string.IsNullOrEmpty(value)) return;
-            if (_lastStatisticPayload.TryGetValue(feedKey, out string last) && last == value) return;
-            double sent = _lastStatisticTime.TryGetValue(feedKey, out double t) ? t : double.MinValue;
-            if (now - sent < minInterval) return;
-            if (!priority && sent >= bestTime) return;
-            bestKey = feedKey;
-            bestPayload = value;
-            bestTime = priority ? double.MinValue : sent;
-        }
-
-        private void QueueBlinkMetric(string feedKey, string payload)
-        {
-            if (!IsValidFeedKey(feedKey) || string.IsNullOrEmpty(payload)) return;
-            _blinkPublishTimes.Enqueue(Time.realtimeSinceStartupAsDouble);
-            _networkCommands.Enqueue(new NetworkCommand
-            {
-                Kind = CommandKind.PublishMessage,
-                SessionGeneration = _sessionGeneration,
-                BindingIndex = BlinkMetricBindingIndex,
-                Topic = BuildFeedTopic(_username, feedKey),
-                Payload = payload
-            });
-            _workerWake.Set();
         }
 
         private void QueueLocalPublicationsForVersion(NetworkCommand command, MqttClient client, int workerToken,
@@ -1247,20 +1056,13 @@ namespace NightShiftJanitor.Integrations.Adafruit
             bool success = false;
             try
             {
-                bool blinkData = command.BindingIndex == BlinkMetricBindingIndex;
                 if (command.SessionGeneration == Volatile.Read(ref _sessionGeneration) &&
                     connectionToken == Volatile.Read(ref _activeConnectionGeneration) &&
-                    WaitForPublishSlot(command.SessionGeneration, workerToken,
-                        blinkData ? Math.Min(spacingSeconds, _workerBlinkSpacingSeconds) : spacingSeconds, maxPerMinute))
+                    WaitForPublishSlot(command.SessionGeneration, workerToken, spacingSeconds, maxPerMinute))
                 {
-                    if (command.BindingIndex == BlinkMetricBindingIndex)
-                        success = PublishWithoutAcknowledgement(client, command.Topic, command.Payload);
-                    else
-                    {
-                        if (command.BindingIndex >= 2 && TryParseStatePayload(command.Payload, out bool state))
-                            RegisterExpectedEcho(command.Topic, state);
-                        success = PublishWithAcknowledgement(client, command.Topic, command.Payload, timeoutMilliseconds, workerToken);
-                    }
+                    if (command.BindingIndex >= 2 && TryParseStatePayload(command.Payload, out bool state))
+                        RegisterExpectedEcho(command.Topic, state);
+                    success = PublishWithAcknowledgement(client, command.Topic, command.Payload, timeoutMilliseconds, workerToken);
                 }
             }
             finally
@@ -1375,7 +1177,6 @@ namespace NightShiftJanitor.Integrations.Adafruit
             float initialBackoff = Mathf.Max(1f, reconnectInitialSeconds);
             float maximumBackoff = Mathf.Max(initialBackoff, reconnectMaxSeconds);
             float spacing = Mathf.Max(0.1f, publishSpacingSeconds);
-            _workerBlinkSpacingSeconds = Mathf.Max(0.1f, Mathf.Min(spacing, blinkPublishSpacingSeconds));
             int maxPerMinute = PublishBudgetPerMinute();   // all publishes; switches keep their own maxStatePublishesPerMinute
             string[] feedKeys = new string[bindings.Count];
             for (int i = 0; i < bindings.Count; i++) feedKeys[i] = bindings[i].FeedKey;
@@ -1519,7 +1320,6 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private void OnMqttPublishAcknowledged(int workerToken, int connectionToken, MqttMsgPublishedEventArgs args)
         {
             if (!IsWorkerCurrent(workerToken) || connectionToken != Volatile.Read(ref _activeConnectionGeneration)) return;
-            if (_fireAndForgetIds.TryRemove(args.MessageId, out _)) return;   // QoS 0 blink data: nobody waits for it
             Interlocked.Exchange(ref _publishAckSucceeded, args.IsPublished ? 1 : 0);
             Interlocked.Exchange(ref _publishAckId, args.MessageId);
             try { _acknowledgementWake.Set(); }
@@ -1533,18 +1333,6 @@ namespace NightShiftJanitor.Integrations.Adafruit
             Interlocked.Exchange(ref _subscribeAckId, args.MessageId);
             try { _acknowledgementWake.Set(); }
             catch (ObjectDisposedException) { }
-        }
-
-        /// <summary>
-        /// QoS 0 for blink data: it is replaced within seconds, so it does not wait for a PUBACK round trip and the next
-        /// value is not held up. The TLS/TCP connection still delivers it in order.
-        /// </summary>
-        private bool PublishWithoutAcknowledgement(MqttClient client, string topic, string payload)
-        {
-            if (_fireAndForgetIds.Count > 64) _fireAndForgetIds.Clear();
-            ushort messageId = client.Publish(topic, Encoding.UTF8.GetBytes(payload), MqttMsgBase.QOS_LEVEL_AT_MOST_ONCE, false);
-            _fireAndForgetIds[messageId] = 0;
-            return true;
         }
 
         private bool PublishWithAcknowledgement(MqttClient client, string topic, string payload,

@@ -119,12 +119,9 @@ namespace NightShiftJanitor.UI
             AddSettingsRow(display, 5, "GraphicsLabel", display.Find("Slider"), pitch: displayPitch);
 
             Transform gameplayPage = _settingsPages[gameplay].transform;
-            _webcamBlinkLabel.transform.SetParent(gameplayPage, false);
-            _webcamBlinkToggle.transform.SetParent(gameplayPage, false);
             _snatcherLabel.transform.SetParent(gameplayPage, false);
             _snatcherToggle.transform.SetParent(gameplayPage, false);
-            AddSettingsRow(gameplayPage, 0, _webcamBlinkLabel.name, _webcamBlinkToggle.transform);
-            AddSettingsRow(gameplayPage, 1, _snatcherLabel.name, _snatcherToggle.transform);
+            AddSettingsRow(gameplayPage, 0, _snatcherLabel.name, _snatcherToggle.transform);
         }
 
         private (Slider, Text) AddDisplaySlider(Transform page, int row, float pitch, string name,

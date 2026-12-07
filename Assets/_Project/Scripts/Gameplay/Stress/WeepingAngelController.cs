@@ -24,7 +24,7 @@ public class WeepingAngelController : MonoBehaviour
     [Header("Visibility")]
     public LayerMask occluders = ~0;
     [Range(0f, 0.3f)] public float viewportMargin = 0.08f;
-    [Tooltip("Drive from your blink / eyes-closed / lights-out system.")]
+    [Tooltip("Set by an eyes-closed / lights-out system: while true the player sees nothing.")]
     public bool playerEyesClosed;
     public Light observationLight;
     [Tooltip("Within this distance the player can make out its shape without any light: looking at it is enough.")]
@@ -85,7 +85,7 @@ public class WeepingAngelController : MonoBehaviour
 
     [Header("Movement (unobserved)")]
     public float huntSpeed = 9f;
-    [Tooltip("m/s^2. It needs huntSpeed / huntAcceleration seconds to reach full speed, so a short blink moves it "
+    [Tooltip("m/s^2. It needs huntSpeed / huntAcceleration seconds to reach full speed, so a quick glance away moves it "
              + "less than a long look away. 999 = the old instant start.")]
     public float huntAcceleration = 40f;
     [Tooltip("Degrees per second the body turns toward its movement direction (was an instant snap).")]
@@ -96,11 +96,11 @@ public class WeepingAngelController : MonoBehaviour
     [Range(0.2f, 1f)] public float huntAnimMinSpeed = 0.55f;
     [Tooltip("Seconds between path updates; also updated when the player moves more than 0.3 m.")]
     public float repathInterval = 0.1f;
-    [Tooltip("Seen again after moving less than this (a one-frame flicker of the beam or of the blink detector): "
+    [Tooltip("Seen again after moving less than this (a one-frame flicker of the beam): "
              + "keep the same pose and facing instead of jumping to a new pose.")]
     public float minRepositionDistance = 0.35f;
     [Tooltip("Lit again while the player could already see it moving (in view, outside the beam): blend into the pose "
-             + "and turn to face the player over this time. A reveal after a blink or a look away always cuts. 0 = always cut.")]
+             + "and turn to face the player over this time. A reveal after a look away always cuts. 0 = always cut.")]
     public float freezeBlendTime = 0.12f;
 
     [Header("Menace: calm stalk far away -> feral stalk up close")]
@@ -458,7 +458,7 @@ public class WeepingAngelController : MonoBehaviour
     /// </summary>
     public bool IsObserved()
     {
-        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera) return false;
+        if (playerEyesClosed || !playerCamera) return false;
         GeometryUtility.CalculateFrustumPlanes(playerCamera, planes);
         Vector3 cam = playerCamera.transform.position;
         if (sightPoints == null || sightPoints.Length == 0) return PointSeen(transform.position + Vector3.up * 1.2f, cam);
@@ -469,7 +469,7 @@ public class WeepingAngelController : MonoBehaviour
     /// <summary>True when the player could see it right now, lit or not: eyes open, in view, not behind a wall.</summary>
     public bool InPlayerView()
     {
-        if (playerEyesClosed || PlayerBlinkInput.EyesClosed || !playerCamera) return false;
+        if (playerEyesClosed || !playerCamera) return false;
         Vector3 cam = playerCamera.transform.position;
         if (sightPoints == null || sightPoints.Length == 0)
         {
