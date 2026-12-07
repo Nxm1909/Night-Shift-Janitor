@@ -11,7 +11,7 @@ namespace NightShiftJanitor.Rendering
 {
     /// <summary>
     /// Crisp screen-space outlines drawn after post-processing (so fog and darkness never hide them), three kinds:
-    /// - blackout: small carried items in view while the breaker is down, warm, softly pulsing, with a faint fill
+    /// - in the dark: small carried items in view that no lamp lights (or the breaker is down), warm, softly pulsing, with a faint fill
     ///   (<see cref="InteractionHighlight.InDarkness"/>);
     /// - hover: whatever the [E] prompt acts on, so the player sees which object they are about to take or use
     ///   (<see cref="InteractionHighlight.Hovered"/>);
