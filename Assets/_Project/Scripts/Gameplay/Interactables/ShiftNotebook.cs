@@ -37,6 +37,7 @@ namespace NightShiftJanitor.Gameplay
                 return;
             }
 
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NotebookOpen, ignorePause: true);
             // Handing in the shift goes straight to the end-of-shift note.
             if (missionPreview.TryEndShiftFromNotebook()) return;
             missionPreview.Open();

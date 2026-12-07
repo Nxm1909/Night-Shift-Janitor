@@ -1,6 +1,8 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using NightShiftJanitor.Core;
+using NightShiftJanitor.Audio;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.Gameplay.TimeShift;
@@ -28,8 +30,10 @@ public sealed class EncounterTimingTests
         var localization=NightShiftJanitor.Localization.GameLocalization.InitializeAsync();
         while(!localization.IsCompleted)yield return null;
         Assert.That(localization.IsCompletedSuccessfully,Is.True);
+        var run = PlayerDataManager.Instance.Data.run;
+        run.campusArrivalSeen = true;
+        run.campusArrivalDay = run.currentDay;
         Call(Object.FindFirstObjectByType<DayBootstrapper>(), "EnterGameplay", false);
-        Object.FindFirstObjectByType<CampusArrivalCutscene>().Abort();
         Object.FindFirstObjectByType<MarceClassroomEncounter>().enabled=false;
         Object.FindFirstObjectByType<SmillyFirstEntryEncounter>().enabled=false;
         Set(Object.FindFirstObjectByType<SnatcherPowerOutage>(),"automatic",false);
@@ -41,6 +45,32 @@ public sealed class EncounterTimingTests
         Time.timeScale=1; Time.captureFramerate=0;
         if(Application.isPlaying) yield return new ExitPlayMode();
         SessionState.SetBool("NSJ.CampusArrivalTests",false);
+    }
+
+    [UnityTest] public IEnumerator ElevatorCloseAudioStartsWithItsAnimation()
+    {
+        var door = Object.FindFirstObjectByType<ElevatorDoorController>();
+        Assert.That(door, Is.Not.Null);
+        Time.captureFramerate = 30;
+        yield return door.OpenDoorsRoutine();
+        var animator = (Animator)Get(door, "doorAnimator");
+        var gameSfx = Object.FindFirstObjectByType<GameSfx>();
+        var sources = (List<AudioSource>)Get(gameSfx, "_spatial");
+        foreach (var source in sources) source.Stop();
+
+        int cues = 0;
+        bool playedDuringClose = false;
+        door.DoorClosing += () =>
+        {
+            cues++;
+            playedDuringClose = door.IsAnimating && animator.GetCurrentAnimatorStateInfo(0).IsName("DoorClosing") &&
+                animator.GetCurrentAnimatorStateInfo(0).normalizedTime < .1f &&
+                sources.Exists(source => source.isPlaying && source.transform.position == door.transform.position);
+        };
+        yield return door.CloseDoorsRoutine();
+        Assert.That(cues, Is.EqualTo(1));
+        Assert.That(playedDuringClose, Is.True);
+        Assert.That(door.IsOpen, Is.False);
     }
 
     [UnityTest] public IEnumerator ClockBudgetHudAndEncounterQueueSurviveNestedCutscenes()

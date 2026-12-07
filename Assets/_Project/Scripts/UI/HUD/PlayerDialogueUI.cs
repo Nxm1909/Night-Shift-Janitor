@@ -335,6 +335,9 @@ namespace NightShiftJanitor.UI
                 _lineStartedFrame = Time.frameCount;
                 UpdateLocalizedLine();
                 _group.alpha = 1;
+                bool npcLine = playerLines != null ? !playerLines[i] : !_currentIsThought && _speakerText.gameObject.activeSelf;
+                if (npcLine && !string.IsNullOrWhiteSpace(_currentLine))
+                    NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NpcMurmur, ignorePause: true);
                 yield return RevealLine();
                 if (holdLastUntil != null && i == lines.Length - 1)
                     while (!holdLastUntil()) yield return null;   // a held thought ignores skip presses

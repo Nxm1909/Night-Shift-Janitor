@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GuidanceRole { Note, Cart, Elevator, ElevatorButton, Door, Objective, Flashlight, ElevatorCallButton }
+public enum GuidanceRole { Note, Cart, Elevator, ElevatorButton, Door, Objective, Flashlight, ElevatorCallButton, PowerCheck }
 public sealed class GuidanceTarget : MonoBehaviour
 {
     [SerializeField] private GuidanceRole role;

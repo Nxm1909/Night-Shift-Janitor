@@ -29,6 +29,25 @@ namespace NightShiftJanitor.Gameplay
         private Transform chest;
         // The arm of the person being led by the hand: it reaches forward to meet the guard's grip.
         private Transform partnerBody, partnerUpper, partnerForearm, partnerHand;
+        [Header("Footsteps")]
+        [Tooltip("The same step recordings as the player's, played in turn (left, right).")]
+        [SerializeField] private AudioClip[] footstepClips = System.Array.Empty<AudioClip>();
+        [SerializeField, Range(0f, 1f)] private float footstepVolume = 1f;
+        [Tooltip("A grown man: the player's steps played a touch lower.")]
+        [SerializeField, Range(.8f, 1.1f)] private float footstepPitch = .94f;
+        [Tooltip("Normalized left/right heel-strike times of the Walk clip.")]
+        [SerializeField] private Vector2 walkContactPhases = new Vector2(0f, .5f);
+        [Tooltip("Normalized left/right foot-landing times of the Run clip.")]
+        [SerializeField] private Vector2 runContactPhases = new Vector2(.45f, .94f);
+        [SerializeField, Min(1f)] private float footstepMaxDistance = 22f;
+        private AudioSource footstepSource;
+        private Vector3 lastStepPosition;
+        private float previousStepPhase;
+        private int previousStepState;
+        private bool trackingSteps;
+        private int lastStepClip = -1;
+        private static readonly int WalkState = Animator.StringToHash("Base Layer.Walk"), RunState = Animator.StringToHash("Base Layer.Run");
+        internal int PlayedFootsteps { get; private set; }
         [Header("Leading by the hand")]
         [SerializeField, Range(0f, 45f)] private float grabChestTwist = 22f;
         [SerializeField, Range(0f, 20f)] private float grabForwardLean = 7f;
@@ -101,6 +120,7 @@ namespace NightShiftJanitor.Gameplay
         }
         private void LateUpdate()
         {
+            UpdateFootsteps();
             UpdateHeadLook();
             if(!upperArm||!forearm||!hand||Time.deltaTime<=0)return;
             reachWeight=Mathf.MoveTowards(reachWeight,gesture==Gesture.None?0:1,Time.deltaTime*5);
@@ -159,6 +179,51 @@ namespace NightShiftJanitor.Gameplay
             target=grip;
             return grip;
         }
+        /// <summary>
+        /// Same scheme as the player's steps: a sound when a foot lands in the Walk/Run clip (so it stays in time with
+        /// the legs at any playback speed: escorting, dragging, running), the recordings played in turn. In 3D at the guard.
+        /// </summary>
+        private void UpdateFootsteps()
+        {
+            Vector3 position=transform.position;
+            float moved=Vector3.ProjectOnPlane(position-lastStepPosition,Vector3.up).magnitude;
+            lastStepPosition=position;
+            bool canPlay=animator&&animator.isActiveAndEnabled&&Time.deltaTime>0f&&!AudioListener.pause;
+            var state=canPlay?animator.GetCurrentAnimatorStateInfo(0):default;
+            int stateHash=canPlay?state.fullPathHash:0;
+            // Walking in place (no ground covered) or a teleport (placing the guard) is not a step.
+            float speed=canPlay?moved/Time.deltaTime:0f;
+            if(!canPlay||(stateHash!=WalkState&&stateHash!=RunState)||speed<.15f||moved>2f)
+            {trackingSteps=false;return;}
+            float phase=state.normalizedTime;
+            if(!trackingSteps||stateHash!=previousStepState||phase<previousStepPhase||phase-previousStepPhase>2f)
+            {trackingSteps=true;previousStepState=stateHash;previousStepPhase=phase;return;}
+            Vector2 contacts=stateHash==RunState?runContactPhases:walkContactPhases;
+            bool landed=Crossed(previousStepPhase,phase,contacts.x)||Crossed(previousStepPhase,phase,contacts.y);
+            previousStepPhase=phase;
+            if(landed)PlayFootstep(stateHash==RunState);
+        }
+        private void PlayFootstep(bool running)
+        {
+            var set=footstepClips;
+            if(set==null||set.Length==0)return;
+            if(!footstepSource)
+            {
+                footstepSource=gameObject.AddComponent<AudioSource>();
+                footstepSource.playOnAwake=false;footstepSource.loop=false;footstepSource.dopplerLevel=0f;
+                // Fully 3D, but a soft logarithmic falloff: clear next to the player, still audible across the yard.
+                footstepSource.spatialBlend=1f;footstepSource.spread=40f;
+                footstepSource.rolloffMode=AudioRolloffMode.Logarithmic;footstepSource.minDistance=2.5f;
+                footstepSource.maxDistance=footstepMaxDistance;
+            }
+            int pick=(lastStepClip+1)%set.Length;
+            lastStepClip=pick;
+            if(!set[pick])return;
+            footstepSource.pitch=footstepPitch;
+            footstepSource.PlayOneShot(set[pick],footstepVolume*(running?1f:.85f));
+            PlayedFootsteps++;
+        }
+        private static bool Crossed(float before,float after,float contact)=>Mathf.FloorToInt(after-contact)>Mathf.FloorToInt(before-contact);
         private void UpdateHeadLook()
         {
             if(!head||Time.deltaTime<=0)return;

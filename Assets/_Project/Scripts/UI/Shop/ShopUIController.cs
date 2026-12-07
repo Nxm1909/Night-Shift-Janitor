@@ -96,10 +96,16 @@ namespace NightShiftJanitor.UI
                 newSlot.gameObject.SetActive(true);
 
                 //Init slot trong ui
-                newSlot.SetUp(item, OnUpdateDetailFrame);
+                newSlot.SetUp(item, OnSlotPicked);
                 _slots.Add(newSlot);
             }
         }
+        private void OnSlotPicked(BuyableItemDataSO item)
+        {
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.ShopSelect, ignorePause: true);
+            OnUpdateDetailFrame(item);
+        }
+
         private void OnUpdateDetailFrame(BuyableItemDataSO selectedItem)
         {
             _isDetailFrameEnabled = true;

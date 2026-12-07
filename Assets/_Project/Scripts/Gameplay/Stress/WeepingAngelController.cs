@@ -1,11 +1,16 @@
-// Weeping-Angel brain for the Snatcher. Moves ONLY while not observed; when observed its body is frozen
-// at its current movement frame, while its head keeps turning to follow the player.
+// Weeping-Angel brain for the Snatcher (SCP-173 / "quantum locked" rules). It moves ONLY while nobody sees it, and
+// while seen nothing about it moves at all: not the body, not the animation, not the head. Seen means: the player's
+// eyes are open, some part of it is on screen, no wall is in between, and it can be made out (close by, in the
+// flashlight beam or under any lamp that is on). Its head turns toward the player only while unseen, so each glance
+// back finds it already staring.
 // Works with the Snatcher_WeepingAngel.controller produced by SnatcherAnimJsonImporter (state names = clip names).
 using System.Collections;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Events;
 
+// After PlayerLook (20) has turned the camera this frame: the last check uses the view that is about to be drawn.
+[DefaultExecutionOrder(100)]
 [RequireComponent(typeof(NavMeshAgent))]
 public class WeepingAngelController : MonoBehaviour
 {
@@ -33,6 +38,10 @@ public class WeepingAngelController : MonoBehaviour
     [Range(0.1f, 1.5f)] public float beamRangeFactor = 1f;
     [Tooltip("Scales the light's cone: 1.25 also counts the dimmer edge just outside the spot.")]
     [Range(0.5f, 2f)] public float beamConeScale = 1.25f;
+    [Tooltip("Any lamp that is on (corridor, classroom, emergency light) also reveals it, at any distance.")]
+    public bool sceneLightsReveal = true;
+    [Tooltip("Share of a lamp's range in which it is bright enough to make the Snatcher out.")]
+    [Range(0.1f, 1f)] public float sceneLightRangeFactor = 0.75f;
     public UnityEvent onFinished = new UnityEvent();
     public bool IsKilling => state == State.Killing;
     public bool IsHunting => state == State.Hunting;
@@ -158,11 +167,14 @@ public class WeepingAngelController : MonoBehaviour
     public float liftTime = 0.5f, tiltTime = 1.15f, untiltTime = 1.95f, biteTime = 2.4f;
     [Tooltip("Player eye relative to the grip (neck) point: up / back toward the player. Values for a 2.4x scaled Snatcher.")]
     public float eyeAboveNeck = 0.13f, eyeBehindNeck = 0.1f;
+    [Tooltip("During the kill the view never comes closer than this to the mouth, nor to the axis of the body " +
+             "(feet to head), so the camera never ends up inside the model.")]
+    public float mouthClearance = 0.8f, bodyClearance = 0.55f;
     [Tooltip("Fade to black this long after the bite lands.")]
     public float blackoutDelay = 0.04f;
 
-    [Header("Head follows the player while frozen")]
-    [Tooltip("Off = the old behaviour: the head snaps toward the player once per freeze and then stays still.")]
+    [Header("Head turns toward the player while unseen (it never moves while seen)")]
+    [Tooltip("Off = the head keeps its animated pose.")]
     public bool headFollowsPlayer = true;
     [Range(0f, 1f)] public float headLookWeight = 0.85f;
     [Tooltip("Largest turn left / right from the frozen pose, in degrees.")]
@@ -195,7 +207,11 @@ public class WeepingAngelController : MonoBehaviour
     Transform[] lookChain = new Transform[0];      // neck ... head (head last)
     Quaternion[] lookPosed = new Quaternion[0];
     Transform[] bodyBones = new Transform[0];
+    Transform[] boneSamples = new Transform[0];   // spread over the whole body: a hand or the head peeking out counts
     Plane[] planes = new Plane[6];
+    Vector3 frameStartPosition;
+    Light[] sceneLights = new Light[0];
+    float nextLightScan;
 
     void Awake()
     {
@@ -211,6 +227,9 @@ public class WeepingAngelController : MonoBehaviour
         if (bones.Count == 0) foreach (var t in animator.GetComponentsInChildren<Transform>(true)) bones.Add(t);
         bodyBones = new Transform[bones.Count];
         bones.CopyTo(bodyBones);
+        int sampleCount = Mathf.Min(16, bodyBones.Length);
+        boneSamples = new Transform[sampleCount];
+        for (int i = 0; i < sampleCount; i++) boneSamples[i] = bodyBones[i * bodyBones.Length / sampleCount];
         if (animator.runtimeAnimatorController)
             foreach (var clip in animator.runtimeAnimatorController.animationClips)
                 if (clip && clip.name == huntState && clip.length > 0.01f) huntClipLength = clip.length;
@@ -241,18 +260,14 @@ public class WeepingAngelController : MonoBehaviour
     void Update()
     {
         if (!encounterEnabled || paused || Time.timeScale <= 0f || state == State.Killing || !player || !agent.enabled || !agent.isOnNavMesh) return;
+        frameStartPosition = transform.position;
         bool seen = IsObserved();
         float dist = Vector3.Distance(Flat(transform.position), Flat(player.position));
 
         if (seen)
         {
             if (state == State.Dormant && !awake) { awake = true; onFirstSeen.Invoke(); }
-            if (state == State.Hunting)
-            {
-                agent.isStopped = true; agent.velocity = Vector3.zero;
-                FreezeCurrentMotion();
-                onRepositioned.Invoke();
-            }
+            if (state == State.Hunting) FreezeSeen(false);
             return;
         }
 
@@ -261,7 +276,6 @@ public class WeepingAngelController : MonoBehaviour
         {
             bool resumeFrozenMotion = state == State.Frozen;
             state = State.Hunting;
-                headDelta = Quaternion.identity;
             nextRepathAt = 0f;
             animator.speed = huntAnimMinSpeed;
             if (!resumeFrozenMotion)
@@ -298,12 +312,29 @@ public class WeepingAngelController : MonoBehaviour
         if (!holdCatch && dist <= catchDistance && ClearLine(playerCamera.transform.position, transform.position + Vector3.up)) StartCoroutine(Kill());
     }
 
+    /// <summary>
+    /// Seen: stop dead on this exact frame. A sighting found only now, after the camera turned this frame, also
+    /// undoes this frame's step, so the player never catches it in motion.
+    /// </summary>
+    void FreezeSeen(bool undoThisFrame)
+    {
+        agent.isStopped = true; agent.velocity = Vector3.zero;
+        if (undoThisFrame && (transform.position - frameStartPosition).sqrMagnitude > 0.000001f) agent.Warp(frameStartPosition);
+        agent.ResetPath();
+        FreezeCurrentMotion();
+        onRepositioned.Invoke();
+    }
+
     void LateUpdate()
     {
-        if (state != State.Frozen || !headBone) return;
-        if (headFollowsPlayer && playerCamera && !paused && Time.deltaTime > 0f)
+        if (state == State.Hunting && encounterEnabled && !paused && Time.timeScale > 0f && agent.enabled && agent.isOnNavMesh &&
+            IsObserved())
+            FreezeSeen(true);
+        if ((state != State.Frozen && state != State.Hunting) || !headBone) return;
+        // Quantum locked: while seen the head keeps exactly the turn it had when it was caught.
+        if (state == State.Hunting && headFollowsPlayer && playerCamera && !paused && Time.deltaTime > 0f)
         {
-            // The animator (speed 0) has just rewritten the frozen pose, so the bones are back at the pose here.
+            // The animator has just written this frame's pose, so the bones are back at the animated pose here.
             Quaternion target = HeadLookDelta();
             Quaternion eased = Quaternion.Slerp(headDelta, target, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, headSmoothTime)));
             headDelta = Quaternion.RotateTowards(headDelta, eased, headTurnSpeed * Time.deltaTime);
@@ -325,8 +356,7 @@ public class WeepingAngelController : MonoBehaviour
     {
         state = State.Frozen;
         animator.speed = 0f;
-        headDelta = Quaternion.identity;
-        headYawSide = 0f;
+        // The head keeps its current turn: resetting it here would move it in front of the player.
     }
 
     void FreezeOn(string st)
@@ -449,6 +479,7 @@ public class WeepingAngelController : MonoBehaviour
                     cam.position = Vector3.Lerp(cam.position, eye, 30f * Time.deltaTime);
                 }
                 Vector3 mouth = headBone.TransformPoint(mouthLocal);   // stare into the mouth, never at the skull
+                cam.position = KeepOutside(cam.position, mouth);
                 var look = Quaternion.LookRotation(mouth - cam.position);
                 cam.rotation = Quaternion.Slerp(cam.rotation, look, 25f * Time.deltaTime);
             }
@@ -458,17 +489,44 @@ public class WeepingAngelController : MonoBehaviour
         onFinished.Invoke();
     }
 
+    /// <summary>The view pushed out of the Snatcher: clear of its mouth and of its body's feet-to-head axis.</summary>
+    Vector3 KeepOutside(Vector3 eye, Vector3 mouth)
+    {
+        Vector3 fromMouth = eye - mouth;
+        if (fromMouth.sqrMagnitude < mouthClearance * mouthClearance)
+        {
+            if (fromMouth.sqrMagnitude < .0001f) fromMouth = -transform.forward;
+            eye = mouth + fromMouth.normalized * mouthClearance;
+        }
+        Vector3 feet = transform.position, top = headBone.position;
+        Vector3 axis = top - feet;
+        float along = Mathf.Clamp01(Vector3.Dot(eye - feet, axis) / Mathf.Max(.0001f, axis.sqrMagnitude));
+        Vector3 closest = feet + axis * along;
+        Vector3 away = Vector3.ProjectOnPlane(eye - closest, Vector3.up);
+        if (away.sqrMagnitude < bodyClearance * bodyClearance)
+        {
+            if (away.sqrMagnitude < .0001f) away = Vector3.ProjectOnPlane(player.position - feet, Vector3.up);
+            if (away.sqrMagnitude < .0001f) away = transform.forward;
+            eye += away.normalized * (bodyClearance - away.magnitude);
+        }
+        return eye;
+    }
+
     /// <summary>
-    /// Seen = eyes open, in the camera view, not behind a wall, and either close enough to make out without light
-    /// (dimSightDistance) or lit by the observation light (its full range, a slightly wider cone).
+    /// Seen = eyes open, some part of the body in the camera view and not behind a wall, and that part can be made
+    /// out: close enough without light (dimSightDistance), in the observation light (its full range, a slightly wider
+    /// cone) or under a lamp that is on.
     /// </summary>
     public bool IsObserved()
     {
         if (playerEyesClosed || !playerCamera) return false;
-        GeometryUtility.CalculateFrustumPlanes(playerCamera, planes);
         Vector3 cam = playerCamera.transform.position;
-        if (sightPoints == null || sightPoints.Length == 0) return PointSeen(transform.position + Vector3.up * 1.2f, cam);
-        foreach (var p in sightPoints) if (p && PointSeen(p.position, cam)) return true;
+        if (sightPoints == null || sightPoints.Length == 0)
+        {
+            if (PointSeen(transform.position + Vector3.up * 1.2f, cam)) return true;
+        }
+        else foreach (var p in sightPoints) if (p && PointSeen(p.position, cam)) return true;
+        foreach (var bone in boneSamples) if (bone && PointSeen(bone.position, cam)) return true;
         return false;
     }
 
@@ -496,7 +554,29 @@ public class WeepingAngelController : MonoBehaviour
     {
         if (!InViewport(p) || !ClearLine(cam, p)) return false;
         if ((p - cam).sqrMagnitude <= dimSightDistance * dimSightDistance) return true;
-        return LitByObservationLight(p);
+        return LitByObservationLight(p) || LitBySceneLight(p);
+    }
+
+    bool LitBySceneLight(Vector3 p)
+    {
+        if (!sceneLightsReveal) return false;
+        if (Time.unscaledTime >= nextLightScan)
+        {
+            sceneLights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            nextLightScan = Time.unscaledTime + 1f;
+        }
+        foreach (var lamp in sceneLights)
+        {
+            if (!lamp || !lamp.enabled || !lamp.gameObject.activeInHierarchy || lamp.intensity <= 0.05f ||
+                lamp == observationLight || lamp.type == LightType.Directional || lamp.transform.IsChildOf(transform) ||
+                (player && lamp.transform.IsChildOf(player))) continue;
+            Vector3 beam = p - lamp.transform.position;
+            float range = lamp.range * sceneLightRangeFactor;
+            if (beam.sqrMagnitude > range * range) continue;
+            if (lamp.type == LightType.Spot && Vector3.Angle(lamp.transform.forward, beam) > lamp.spotAngle * 0.5f) continue;
+            if (ClearLine(lamp.transform.position, p)) return true;
+        }
+        return false;
     }
 
     bool LitByObservationLight(Vector3 p)

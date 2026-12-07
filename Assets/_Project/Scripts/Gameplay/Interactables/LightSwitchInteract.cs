@@ -121,6 +121,27 @@ namespace NightShiftJanitor.Gameplay
             _controlledLights.Count > 0 && _controlledLights.TrueForAll(light =>
                 light != null && room.Contains(light.transform.position));
 
+        internal bool TryGetFogBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool hasLight = false;
+            foreach (Light light in _controlledLights)
+            {
+                if (light == null || light.type == LightType.Directional) continue;
+                if (hasLight) bounds.Encapsulate(light.transform.position);
+                else
+                {
+                    bounds = new Bounds(light.transform.position, Vector3.zero);
+                    hasLight = true;
+                }
+            }
+            if (!hasLight) return false;
+            Vector3 extents = bounds.extents;
+            bounds.extents = new Vector3(Mathf.Max(1.8f, extents.x + 1.55f),
+                extents.y + 3.5f, Mathf.Max(1.8f, extents.z + 1.55f));
+            return true;
+        }
+
         // The fixture flickers locally without changing the saved switch setting or publishing flicker pulses.
         internal void SetSmillyBlackout(bool dark)
         {

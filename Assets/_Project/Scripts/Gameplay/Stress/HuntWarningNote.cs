@@ -323,6 +323,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (look == null || look.PlayerCamera == null) return;
 
             _inspecting = true;
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NotePickup);
             _waitForRelease = true;
             _restPosition = transform.position;
             _restRotation = transform.rotation;
@@ -407,7 +408,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             if (Time.timeScale <= 0f) return;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) _yaw += 180f;
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) { _yaw += 180f; NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NoteFlip); }
             Vector2 look = PlayerInputs.Instance != null ? PlayerInputs.Instance.LookInput : Vector2.zero;
             _yaw -= look.x * RotateDegreesPerUnit;
             _pitch = Mathf.Clamp(_pitch + look.y * RotateDegreesPerUnit, -80f, 80f);
@@ -423,6 +424,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!_inspecting) return;
             _inspecting = false;
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NoteFlip, .8f);
             ShowHint(false);
             SetReadingLight(null, false);
             if (_move != null) StopCoroutine(_move);

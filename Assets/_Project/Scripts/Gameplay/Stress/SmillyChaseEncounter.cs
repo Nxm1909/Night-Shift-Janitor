@@ -761,7 +761,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             foreach (var roof in roofs) ClassroomHidingDoor.Install(this, roof, verticalScale, _blackoutDoorOutline);
             foreach (var door in authoredDoors) door.BindAuthoredDoor(this, _blackoutDoorOutline);
             _classroomDoors = System.Array.FindAll(huntMap.GetComponentsInChildren<ClassroomHidingDoor>(),
-                door => door.IsPrimaryLeaf);
+                door => door.IsPrimaryLeaf && !door.IsLocked);
             Physics.SyncTransforms();
             _huntCabinCenter = cabin.center;
             Vector3 cabinMin = cabin.min;

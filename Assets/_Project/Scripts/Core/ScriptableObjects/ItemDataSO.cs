@@ -32,6 +32,7 @@ namespace NightShiftJanitor.Core
 
         [Tooltip("Prefab khi hiển thị trên tay nhân vật")]
         [SerializeField] private GameObject heldPrefab;
+        [SerializeField] private AudioClip pickupSfx;
 
         [Header("--- Sử dụng ---")]
         [FormerlySerializedAs("useSettings")]
@@ -45,6 +46,7 @@ namespace NightShiftJanitor.Core
         public Sprite Icon => icon;
         public GameObject HeldPrefab => heldPrefab;
         public GameObject WorldPrefab => worldPrefab;
+        public AudioClip PickupSfx => pickupSfx;
         public bool IsDropable => isDropable;
         public ItemUseSettings UseSettings
         {

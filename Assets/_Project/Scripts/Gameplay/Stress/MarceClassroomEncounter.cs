@@ -269,6 +269,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                         PlayerDialogueUI.ShowThought(GameLocalization.Pair("Túi đồ đầy rồi.", "My inventory is full."));
                         return;
                     }
+                    NightShiftJanitor.Audio.GameSfx.PlayPickup(humbie.PickupSfx, deskBear.transform.position);
                     _stage = Stage.CarryingBear;
                     deskBear.SetActive(false);
                     classroomSmilly?.YieldToMarce();

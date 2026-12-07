@@ -118,6 +118,11 @@ public sealed class DayGuidance : MonoBehaviour
         return target;
     }
 
+    internal void PreparePowerCheckOutline(LightSwitchInteract lightSwitch)
+    {
+        Guide(lightSwitch.gameObject, GuidanceRole.PowerCheck);
+    }
+
     private void ResolveClassroomDoor()
     {
         if (_classroomDoor != null || classroomDoors == null || classroomLightSwitch == null || elevator == null)

@@ -24,9 +24,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private SleepyBlurController scareBlur;
         [SerializeField] private SmillyChaseEncounter hunt;
         [SerializeField] private Vector2 scareInterval = new(30f, 65f);
-        [SerializeField, Min(0.1f)] private float warningSeconds = 8f;
+        [SerializeField, Min(0.1f)] private float warningSeconds = 20f;
         [SerializeField, Min(0.1f)] private float stunSeconds = 3f;
-        [SerializeField, Min(0.1f)] private float huntHideSeconds = 20f;
+        [SerializeField, Min(0.1f)] private float huntHideSeconds = 28f;
         [SerializeField, Range(1f, 1.5f)] private float scareFramingScale = 1.2f;
         [SerializeField] private AudioClip jumpscareSfx;
         [SerializeField] private AudioClip tinnitusSfx;
@@ -176,6 +176,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             classroomSwitch.SetSmillyBlackout(true);
+            NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.LightsDie, classroomSwitch.transform.position);
             _warning = true;
             ShowLightScareThought();
             bool escaped = false;
@@ -184,7 +185,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 if (!PlayerInsideClassroom()) escaped = true;
                 _warning = !escaped;
-                remaining -= Time.deltaTime;
+                if (GameplayRunning) remaining -= Time.deltaTime;
                 yield return null;
             }
             _warning = false;

@@ -147,8 +147,11 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
         // A flashlight dropped while on comes back lit (read before its beam is hidden).
         DroppedFlashlightLight droppedBeam = GetComponentInParent<DroppedFlashlightLight>();
         _wasLit = droppedBeam != null && droppedBeam.IsLit;
-        if (itemData.ItemType == ItemType.Trash && interactor != null && interactor.TryGetComponent<PlayerInteraction>(out var interaction))
+        if (itemData.PickupSfx != null)
+            NightShiftJanitor.Audio.GameSfx.PlayPickup(itemData.PickupSfx, PersistenceRoot.transform.position);
+        else if (itemData.ItemType == ItemType.Trash && interactor != null && interactor.TryGetComponent<PlayerInteraction>(out var interaction))
             interaction.PlayTrashPickupSound(PersistenceRoot.transform.position);
+        else NightShiftJanitor.Audio.GameSfx.Play(IsCleaningPickup ? NightShiftJanitor.Audio.SfxId.ToolPickup : NightShiftJanitor.Audio.SfxId.ItemPickup);
         SetHiddenInWorld(true);
     }
 

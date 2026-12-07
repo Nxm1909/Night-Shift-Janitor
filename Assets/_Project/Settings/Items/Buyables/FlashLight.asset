@@ -20,5 +20,6 @@ MonoBehaviour:
   isDropable: 1
   worldPrefab: {fileID: 3443860581222683043, guid: 1f786cdf3dcee724f9577a1df9d60b03, type: 3}
   heldPrefab: {fileID: 7982088635980495012, guid: ae2f55797e84ac340a81046ba84fb7e0, type: 3}
+  pickupSfx: {fileID: 8300000, guid: 70534b513db3ce6af47c3a839e4ca8ba, type: 3}
   price: 120000
   description: "\u0110\xE8n bin"

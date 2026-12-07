@@ -487,10 +487,12 @@ namespace NightShiftJanitor.UI
             if (!ok)
             {
                 EraseStrokes();
+                NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.SigilFail, ignorePause: true);
                 ShowFeedback(GameLocalization.Pair("Sai ký hiệu… thử lại", "Wrong sigil… try again"), HudStyle.BloodLine, 1.6f);
                 return;
             }
             string reward = _wall.RewardText();
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.SigilSuccess, ignorePause: true);
             _wall.Solve();
             foreach (var stroke in _strokes)
                 for (int i = 0; i < stroke.Count; i += 3) Emit(stroke[i], 1);

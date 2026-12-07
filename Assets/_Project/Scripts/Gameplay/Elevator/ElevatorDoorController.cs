@@ -86,6 +86,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         /// <summary>Raised after the close animation finishes.</summary>
         public event Action DoorClosed;
+        /// <summary>Raised when the animator begins moving the doors shut.</summary>
+        public event Action DoorClosing;
 
         // ── Internal state ──────────────────────────────────────────────────
         private Coroutine _activeAnimation;
@@ -195,6 +197,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             while (!IsInState(targetStateHash) && Time.time < deadline)
                 yield return null;
+
+            if (targetStateHash == ClosingState && IsInState(targetStateHash))
+                DoorClosing?.Invoke();
 
             while (IsInState(targetStateHash) &&
                    doorAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f &&

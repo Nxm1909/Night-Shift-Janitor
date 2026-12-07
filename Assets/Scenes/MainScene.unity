@@ -2827,6 +2827,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -577.94995, y: 6.8625, z: -175.26001}
     m_Extent: {x: 13.220001, y: 2.4375, z: 7.760002}
@@ -4771,6 +4772,7 @@ MonoBehaviour:
   inward: {x: -1, y: -0, z: -0}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 1
   _roomRoofBounds:
     m_Center: {x: -618.185, y: 6.8625, z: -190.045}
     m_Extent: {x: 7.914978, y: 2.4375, z: 10.1150055}
@@ -10355,9 +10357,9 @@ RectTransform:
   - {fileID: 74482346}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 724, y: -75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &117743446
@@ -10623,6 +10625,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -10862,6 +10865,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -13740,7 +13744,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   eventAudioSource: {fileID: 157187536}
-  activationSfx: {fileID: 0}
+  activationSfx: {fileID: 8300000, guid: f7f3ef160b9348c498970dd3359c0eac, type: 3}
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
@@ -17128,6 +17132,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -36363,6 +36368,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -175.26001}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.760002}
@@ -36385,6 +36391,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -175.26001}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.760002}
@@ -36450,12 +36457,12 @@ MonoBehaviour:
   scareBlur: {fileID: 35779179}
   hunt: {fileID: 2077709690}
   scareInterval: {x: 30, y: 60}
-  warningSeconds: 8
+  warningSeconds: 20
   stunSeconds: 3
-  huntHideSeconds: 20
+  huntHideSeconds: 28
   scareFramingScale: 1.2
   jumpscareSfx: {fileID: 8300000, guid: a1135d1d83c52c14bbbba8fedced912f, type: 3}
-  tinnitusSfx: {fileID: 8300000, guid: ccd22af2861c47d689dc86af6eb9be0d, type: 3}
+  tinnitusSfx: {fileID: 8300000, guid: 4f4ff2547be629c4bae8fc0aa3cf3848, type: 3}
   tinnitusVolume: 0.3
   scareLightIntensity: 1.2
   scareLightColor: {r: 1, g: 0.96, b: 0.9, a: 1}
@@ -36463,7 +36470,7 @@ MonoBehaviour:
   rushStartDistance: 4.8
   grabTurnSeconds: 0.28
   scareFieldOfView: 48
-  rushFootstepSfx: {fileID: 8300000, guid: 109f18eeaf344dc792d041eab13a87b1, type: 3}
+  rushFootstepSfx: {fileID: 8300000, guid: b61c78ca162c9ae49836d55276ef0306, type: 3}
   rushFootstepPitch: 1.65
   rushStepsPerSecond: 13
   rushFootstepVolume: 0.85
@@ -36811,6 +36818,7 @@ MonoBehaviour:
   inward: {x: -1, y: -0, z: -0}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 1
   _roomRoofBounds:
     m_Center: {x: -618.185, y: 6.8625, z: -190.045}
     m_Extent: {x: 7.914978, y: 2.4375, z: 10.1150055}
@@ -40650,6 +40658,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -175.26001}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.760002}
@@ -51993,6 +52002,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -545.605, y: 6.8625, z: -253.535}
     m_Extent: {x: 15.834991, y: 2.4375, z: 7.7649918}
@@ -56523,6 +56533,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: -0.45
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -591.135, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.015015, y: 2.4375, z: 7.665001}
@@ -57156,15 +57167,15 @@ MonoBehaviour:
     marcePosition: {x: -561.092, y: 4.425, z: -229.99}
     equipmentPosition: {x: -561.092, y: 4.445, z: -233.99}
     equipmentYaw: -90
-  searchCallSfx: {fileID: 0}
+  searchCallSfx: {fileID: 8300000, guid: 6e5743f2cbc68a042acc49d6928138e2, type: 3}
   searchCallInterval: 8
   deskBear: {fileID: 890612556}
   humbie: {fileID: 11400000, guid: 3ad410069dd9a6e4d98b760899af5dee, type: 2}
   normalMarce: {fileID: 1446750488804683595, guid: 46c18f2ef33ef554e9505496022fb3dd, type: 3}
   rageMarce: {fileID: 7583295149588773824, guid: 20dab4ea54c8c8c4fae5b8b4825baaf8, type: 3}
   chuckleSfx: {fileID: 8300000, guid: 4a59130387863814994dd3a6ed586b5a, type: 3}
-  spawnGreetingSfx: {fileID: 8300000, guid: d74d92f5a7b14338a36801e63d9163da, type: 3}
-  ignoredSfx: {fileID: 8300000, guid: 4508ac07579d57b4a9e9913566ddd308, type: 3}
+  spawnGreetingSfx: {fileID: 8300000, guid: fe07fd51f6cbb1c449c18139cb4295c4, type: 3}
+  ignoredSfx: {fileID: 8300000, guid: 860ea7262be5df84b8c09f6feb15a9cb, type: 3}
   spawnAudio: {fileID: 1416007622}
   shift: {fileID: 942546432}
   bootstrapper: {fileID: 2116133371}
@@ -58233,9 +58244,9 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   eventAudioSource: {fileID: 543639821}
-  activationSfx: {fileID: 0}
+  activationSfx: {fileID: 8300000, guid: 37a9fb067adef944c9a7ec0acdc03f04, type: 3}
   sfxVolume: 1
-  loopSfxWhileActive: 0
+  loopSfxWhileActive: 1
   sfxFadeOutSeconds: 0.25
   requirePosition: 0
   activationAnchor: {fileID: 0}
@@ -60583,7 +60594,7 @@ MonoBehaviour:
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
   rideSeconds: 5
   transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 0}
+  buttonPressSfx: {fileID: 8300000, guid: ec9040238ae72e14db0bf2febe95c57c, type: 3}
   buttonPressVolume: 1
   rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
   rideMusicVolume: 0.8
@@ -62904,6 +62915,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -573.67, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.940002, y: 2.4375, z: 7.665001}
@@ -63016,6 +63028,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -577.94995, y: 6.8625, z: -175.26001}
     m_Extent: {x: 13.220001, y: 2.4375, z: 7.760002}
@@ -63218,6 +63231,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -64725,7 +64739,7 @@ MonoBehaviour:
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
   rideSeconds: 10
   transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 0}
+  buttonPressSfx: {fileID: 8300000, guid: ec9040238ae72e14db0bf2febe95c57c, type: 3}
   buttonPressVolume: 1
   rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
   rideMusicVolume: 0.79999995
@@ -66148,7 +66162,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   eventAudioSource: {fileID: 649741471}
-  activationSfx: {fileID: 0}
+  activationSfx: {fileID: 8300000, guid: 438f1cf1fa7b1c446b416db2a0ea95dc, type: 3}
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
@@ -68568,6 +68582,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -577.94995, y: 6.8625, z: -175.26001}
     m_Extent: {x: 13.220001, y: 2.4375, z: 7.760002}
@@ -69570,6 +69585,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -71177,7 +71193,7 @@ MonoBehaviour:
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
   rideSeconds: 10
   transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 0}
+  buttonPressSfx: {fileID: 8300000, guid: ec9040238ae72e14db0bf2febe95c57c, type: 3}
   buttonPressVolume: 1
   rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
   rideMusicVolume: 0.79999995
@@ -71422,6 +71438,231 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 719425067}
   m_Mesh: {fileID: -2283240413879804149, guid: 4f78917618a44d54cb99cdaeeb00a9aa, type: 2}
+--- !u!1 &719566642
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 719566644}
+  - component: {fileID: 719566643}
+  m_Layer: 0
+  m_Name: Game SFX
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &719566643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719566642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 80f1800f4d32bd34f83b85cc1ea98bc0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Audio.GameSfx
+  entries:
+  - id: 0
+    clips:
+    - {fileID: 8300000, guid: 24ef72add70d6ed4ab440b5ea2feb74c, type: 3}
+    volume: 0.6
+    pitchJitter: 0.04
+  - id: 1
+    clips:
+    - {fileID: 8300000, guid: b3809cfbd7794bd468a26a71443addf6, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 2
+    clips:
+    - {fileID: 8300000, guid: 15cfe4805bbcc734086471ff389240ed, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  - id: 3
+    clips:
+    - {fileID: 8300000, guid: 6d06c3253eb6e864ca160d0410f76ad4, type: 3}
+    volume: 0.45
+    pitchJitter: 0.04
+  - id: 4
+    clips:
+    - {fileID: 8300000, guid: 15ea27123a3ba8345978e046c31d1cc8, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  - id: 5
+    clips:
+    - {fileID: 8300000, guid: b48d5772de99e9c4e8441ac1b4757c6e, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 6
+    clips:
+    - {fileID: 8300000, guid: cd55283e8fe35ba498615279d66ae056, type: 3}
+    volume: 0.6
+    pitchJitter: 0.04
+  - id: 7
+    clips:
+    - {fileID: 8300000, guid: 8f0c8a3504b8d3b4291c579c57c035bf, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 8
+    clips:
+    - {fileID: 8300000, guid: 208024862e3d4d040841a891ae64e1ca, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 9
+    clips:
+    - {fileID: 8300000, guid: eae58e6b65c9d1c42b149745cf39ff35, type: 3}
+    - {fileID: 8300000, guid: 3ed4c9578ae2df647a25569538e12282, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 10
+    clips:
+    - {fileID: 8300000, guid: afe3a980c9a19704da30b35f26969970, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 11
+    clips:
+    - {fileID: 8300000, guid: 73286b91c32f18c41bd36cf0db850237, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 12
+    clips:
+    - {fileID: 8300000, guid: 6080e728b1eb2b345a63c38987dab25d, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 13
+    clips:
+    - {fileID: 8300000, guid: 8cbcddccb4e54a34ea49c613fffcbeb8, type: 3}
+    volume: 0.6
+    pitchJitter: 0.04
+  - id: 14
+    clips:
+    - {fileID: 8300000, guid: 774d2d52d27f74248afb4bf22c0583d3, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  - id: 15
+    clips:
+    - {fileID: 8300000, guid: 333b4eaad6d1cd74986345e645b2cf37, type: 3}
+    volume: 0.8
+    pitchJitter: 0
+  - id: 16
+    clips:
+    - {fileID: 8300000, guid: 5aa2a62a0769ecc4093b37e82176f176, type: 3}
+    volume: 0.95
+    pitchJitter: 0
+  - id: 17
+    clips:
+    - {fileID: 8300000, guid: 630e339332acd51438e1c5c76cfa892a, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  - id: 18
+    clips:
+    - {fileID: 8300000, guid: fbad7bdba120d3243ace4eca046bb33a, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  - id: 19
+    clips:
+    - {fileID: 8300000, guid: 3aa0a279577c5ce4783157329bf619b4, type: 3}
+    volume: 0.9
+    pitchJitter: 0
+  - id: 20
+    clips:
+    - {fileID: 8300000, guid: 4fb120c71b5d69149b9c7b53ace2eda9, type: 3}
+    volume: 0.6
+    pitchJitter: 0.04
+  - id: 21
+    clips:
+    - {fileID: 8300000, guid: 144563ea9bbeed34d9adbd1b1b444a8f, type: 3}
+    volume: 0.9
+    pitchJitter: 0.04
+  - id: 22
+    clips:
+    - {fileID: 8300000, guid: bae4cbbd9996e674293931147155d7e6, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 23
+    clips:
+    - {fileID: 8300000, guid: 0e2f7a2b356dacd4dab8374efca733de, type: 3}
+    volume: 0.6
+    pitchJitter: 0.04
+  - id: 24
+    clips:
+    - {fileID: 8300000, guid: 94b842d77c6740b4b9f69f1be5554ccc, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  - id: 25
+    clips:
+    - {fileID: 8300000, guid: a7c6800341c830a4bbdca594b5651592, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 26
+    clips:
+    - {fileID: 8300000, guid: a944d7ebb8a0e8b47ae68313aad59453, type: 3}
+    volume: 0.55
+    pitchJitter: 0.04
+  - id: 27
+    clips:
+    - {fileID: 8300000, guid: 4656ea2439d0bad4392c86c5d8f60475, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 28
+    clips:
+    - {fileID: 8300000, guid: 4d0176c9d38f58b4ab8cdc343160a935, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 29
+    clips:
+    - {fileID: 8300000, guid: 4b7c72d7d6f44de2a0ef4c118ab41fae, type: 3}
+    volume: 0.7
+    pitchJitter: 0.04
+  - id: 30
+    clips:
+    - {fileID: 8300000, guid: 6d511f5adc17281fea3669f93af159e8, type: 3}
+    volume: 0.5
+    pitchJitter: 0.04
+  - id: 31
+    clips:
+    - {fileID: 8300000, guid: de810448f65beffd781629534059971e, type: 3}
+    volume: 0.5
+    pitchJitter: 0.04
+  - id: 32
+    clips:
+    - {fileID: 8300000, guid: c832cfb849408e64ab85439de941664e, type: 3}
+    volume: 0.55
+    pitchJitter: 0.03
+  - id: 33
+    clips:
+    - {fileID: 8300000, guid: fc9466c84f396444fbbd12b559d82245, type: 3}
+    volume: 0.6
+    pitchJitter: 0.02
+  - id: 34
+    clips:
+    - {fileID: 8300000, guid: 182555876c8d42699ba07ab3193a9830, type: 3}
+    volume: 0.8
+    pitchJitter: 0.04
+  minDistance: 1.5
+  maxDistance: 18
+  settleSeconds: 2.5
+  exhaustedCooldown: 12
+--- !u!4 &719566644
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 719566642}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &724978320
 GameObject:
   m_ObjectHideFlags: 0
@@ -73144,7 +73385,7 @@ MonoBehaviour:
   dayText: {fileID: 983078171}
   stressText: {fileID: 1583968880}
   moneyText: {fileID: 751589617}
-  transitionSfx: {fileID: 8300000, guid: 5c73136ee3f3a404187ac8d2faa366b9, type: 3}
+  transitionSfx: {fileID: 8300000, guid: 56b24d32708d7b248b4e4a0003ad6896, type: 3}
   transitionVolume: 0.8
 --- !u!1 &747583132
 GameObject:
@@ -73448,10 +73689,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 747323328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 960, y: -655}
-  m_SizeDelta: {x: 1920, y: 100}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &751589617
 MonoBehaviour:
@@ -73797,6 +74038,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -591.135, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.015015, y: 2.4375, z: 7.665001}
@@ -74066,6 +74308,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -545.605, y: 6.8625, z: -253.535}
     m_Extent: {x: 15.834991, y: 2.4375, z: 7.7649918}
@@ -75649,6 +75892,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0.45
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -573.67, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.940002, y: 2.4375, z: 7.665001}
@@ -77891,6 +78135,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -580.53, y: 6.8625, z: -253.535}
     m_Extent: {x: 18.620026, y: 2.4375, z: 7.7649918}
@@ -78921,6 +79166,8 @@ MonoBehaviour:
   dimSightDistance: 10
   beamRangeFactor: 1
   beamConeScale: 1.25
+  sceneLightsReveal: 1
+  sceneLightRangeFactor: 0.75
   onFinished:
     m_PersistentCalls:
       m_Calls: []
@@ -78970,6 +79217,8 @@ MonoBehaviour:
   biteTime: 2.4
   eyeAboveNeck: 0.16
   eyeBehindNeck: 0.15
+  mouthClearance: 0.8
+  bodyClearance: 0.55
   blackoutDelay: 0.65
   headFollowsPlayer: 1
   headLookWeight: 0.85
@@ -82397,7 +82646,7 @@ MonoBehaviour:
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
   rideSeconds: 5
   transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 0}
+  buttonPressSfx: {fileID: 8300000, guid: ec9040238ae72e14db0bf2febe95c57c, type: 3}
   buttonPressVolume: 1
   rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
   rideMusicVolume: 0.8
@@ -82857,7 +83106,7 @@ MonoBehaviour:
   spawnScream: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
   spawnScreamVolume: 1
   fallbackScreamPitch: 1.75
-  killSfx: {fileID: 0}
+  killSfx: {fileID: 8300000, guid: 5aae54c47f8c0294d83987357d5ec4d5, type: 3}
   killSfxVolume: 1
   stuckRelocateSeconds: 3
   relocateDistance: {x: 9, y: 18}
@@ -87632,10 +87881,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 747323328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 960, y: -425}
-  m_SizeDelta: {x: 1920, y: 100}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &983078171
 MonoBehaviour:
@@ -88898,7 +89147,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   eventAudioSource: {fileID: 996656047}
-  activationSfx: {fileID: 0}
+  activationSfx: {fileID: 8300000, guid: 313b18cc07a2b3248864fa7a180a5d88, type: 3}
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
@@ -90458,6 +90707,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -580.53, y: 6.8625, z: -253.535}
     m_Extent: {x: 18.620026, y: 2.4375, z: 7.7649918}
@@ -91603,6 +91853,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -93988,6 +94239,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: -0.45
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -591.135, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.015015, y: 2.4375, z: 7.665001}
@@ -94306,6 +94558,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -231.04501}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.665001}
@@ -97830,6 +98083,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -100586,6 +100840,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -580.53, y: 6.8625, z: -253.535}
     m_Extent: {x: 18.620026, y: 2.4375, z: 7.7649918}
@@ -103541,7 +103796,7 @@ MonoBehaviour:
   maximumEventGameMinutes: 30
   repairHuntSpeedMultiplier: 0.55
   appearanceSource: {fileID: 1183480292}
-  appearanceSfx: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
+  appearanceSfx: {fileID: 0}
   breakerImpactSeconds: 1.42
 --- !u!1 &1187541518
 GameObject:
@@ -114537,7 +114792,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   eventAudioSource: {fileID: 1318000726}
-  activationSfx: {fileID: 0}
+  activationSfx: {fileID: 8300000, guid: eed59e9490af75245acc125e645dcd72, type: 3}
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
@@ -115086,6 +115341,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -231.04501}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.665001}
@@ -116157,9 +116413,9 @@ RectTransform:
   - {fileID: 1596520838}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 562, y: -75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1343933661
@@ -116686,6 +116942,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -545.605, y: 6.8625, z: -253.535}
     m_Extent: {x: 15.834991, y: 2.4375, z: 7.7649918}
@@ -120933,6 +121190,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -121424,6 +121682,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -121886,6 +122145,7 @@ MonoBehaviour:
   inward: {x: -1, y: -0, z: -0}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 1
   _roomRoofBounds:
     m_Center: {x: -618.185, y: 6.8625, z: -211.05}
     m_Extent: {x: 7.914978, y: 2.4375, z: 10.270004}
@@ -122470,9 +122730,9 @@ RectTransform:
   - {fileID: 1063749897}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 76, y: -75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1430010071
@@ -122729,6 +122989,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -127748,6 +128009,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -580.53, y: 6.8625, z: -253.535}
     m_Extent: {x: 18.620026, y: 2.4375, z: 7.7649918}
@@ -130012,6 +130274,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: -0.45
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -133211,6 +133474,7 @@ MonoBehaviour:
   inward: {x: -1, y: -0, z: -0}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 1
   _roomRoofBounds:
     m_Center: {x: -618.185, y: 6.8625, z: -233.35501}
     m_Extent: {x: 7.914978, y: 2.4375, z: 11.445}
@@ -133933,10 +134197,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 747323328}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 960, y: -540}
-  m_SizeDelta: {x: 1920, y: 100}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1583968880
 MonoBehaviour:
@@ -134363,6 +134627,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -231.04501}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.665001}
@@ -137598,6 +137863,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -231.04501}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.665001}
@@ -141154,6 +141420,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -144849,6 +145116,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -573.67, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.940002, y: 2.4375, z: 7.665001}
@@ -146132,6 +146400,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -146901,6 +147170,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: -0.8
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -573.67, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.940002, y: 2.4375, z: 7.665001}
@@ -148312,6 +148582,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -175.26001}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.760002}
@@ -153124,6 +153395,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -577.94995, y: 6.8625, z: -175.26001}
     m_Extent: {x: 13.220001, y: 2.4375, z: 7.760002}
@@ -154113,6 +154385,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -156573,6 +156846,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -547, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.22998, y: 2.4375, z: 7.5699997}
@@ -159465,6 +159739,7 @@ MonoBehaviour:
   inward: {x: -1, y: -0, z: -0}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 1
   _roomRoofBounds:
     m_Center: {x: -618.185, y: 6.8625, z: -211.05}
     m_Extent: {x: 7.914978, y: 2.4375, z: 10.270004}
@@ -159835,7 +160110,7 @@ MonoBehaviour:
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
   rideSeconds: 5
   transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 0}
+  buttonPressSfx: {fileID: 8300000, guid: ec9040238ae72e14db0bf2febe95c57c, type: 3}
   buttonPressVolume: 1
   rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
   rideMusicVolume: 0.8
@@ -161177,6 +161452,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -581.94, y: 6.8625, z: -198.81}
     m_Extent: {x: 17.210022, y: 2.4375, z: 7.5699997}
@@ -165647,9 +165923,9 @@ RectTransform:
   - {fileID: 1018575685}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 400, y: -75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1990453663
@@ -165964,9 +166240,9 @@ RectTransform:
   - {fileID: 2060372355}
   m_Father: {fileID: 93853172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 238, y: -75}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1998649279
@@ -168138,6 +168414,7 @@ GameObject:
   - component: {fileID: 2040738177}
   - component: {fileID: 2040738178}
   - component: {fileID: 2040738179}
+  - component: {fileID: 2040738180}
   m_Layer: 0
   m_Name: Bleeding-Event
   m_TagString: Untagged
@@ -168236,8 +168513,8 @@ MonoBehaviour:
   onDeactivated:
     m_PersistentCalls:
       m_Calls: []
-  eventAudioSource: {fileID: 0}
-  activationSfx: {fileID: 0}
+  eventAudioSource: {fileID: 2040738180}
+  activationSfx: {fileID: 8300000, guid: d846ecd85c3bd184990b88f08781a001, type: 3}
   sfxVolume: 1
   loopSfxWhileActive: 0
   sfxFadeOutSeconds: 0.25
@@ -168275,6 +168552,103 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Save.PersistentWorldObject
   _stableId: s:Assets/Scenes/MainScene.unity/3:Events /4:Bleeding-Event
+--- !u!82 &2040738180
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040738175}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 0
+  MinDistance: 2
+  MaxDistance: 16
+  Pan2D: 0
+  rolloffMode: 1
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &2042486121
 GameObject:
   m_ObjectHideFlags: 0
@@ -169301,7 +169675,7 @@ MonoBehaviour:
   interactionPrompt: "[E] S\u1EED d\u1EE5ng thang m\xE1y"
   rideSeconds: 5
   transferFadeSeconds: 0.15
-  buttonPressSfx: {fileID: 0}
+  buttonPressSfx: {fileID: 8300000, guid: ec9040238ae72e14db0bf2febe95c57c, type: 3}
   buttonPressVolume: 1
   rideMusic: {fileID: 8300000, guid: 1339a89f91c08ef4bb2f743171bc4617, type: 3}
   rideMusicVolume: 0.8
@@ -171051,7 +171425,7 @@ MonoBehaviour:
   stress: {fileID: 1568236650}
   abnormalDirector: {fileID: 1345436553}
   source: {fileID: 2077709689}
-  scream: {fileID: 8300000, guid: 531fc67c35fb48cf81c01e50f4f0a949, type: 3}
+  scream: {fileID: 8300000, guid: 3a3785867da44a343800ac9ce0447a59, type: 3}
   chaseMusicSource: {fileID: 2077709689}
   chaseMusic: {fileID: 8300000, guid: 8910da033cc2436459f17ad786723256, type: 3}
   navigationData: {fileID: 0}
@@ -171071,8 +171445,8 @@ MonoBehaviour:
   closeAwarenessRadius: 5
   noiseSearchSeconds: 1.4
   sightScreamSeconds: 0.85
-  breakerSfx: {fileID: 8300000, guid: e8e348ba4f4e42047b56eab15b72700e, type: 3}
-  captureSfx: {fileID: 8300000, guid: fb06b7a3b52d30b4ca81b9c5077f733b, type: 3}
+  breakerSfx: {fileID: 0}
+  captureSfx: {fileID: 8300000, guid: 1713729e2cd1f2d4dbf351d94805244c, type: 3}
   regularDoorSfx: {fileID: 8300000, guid: 4b7c72d7d6f44de2a0ef4c118ab41fae, type: 3}
   regularDoorVolume: 0.7
   hideDoorOpenSfx: {fileID: 8300000, guid: b33ee934863b42688c0fa1110292aed1, type: 3}
@@ -171082,7 +171456,7 @@ MonoBehaviour:
   lockedDoorVolume: 0.7
   doorBreakSfx: {fileID: 8300000, guid: 6fee887614744040b86102faae767cbe, type: 3}
   doorBreakVolume: 0.8
-  hunterFootsteps: {fileID: 8300000, guid: 109f18eeaf344dc792d041eab13a87b1, type: 3}
+  hunterFootsteps: {fileID: 8300000, guid: 376d4546fc00a7f47bae999070f23207, type: 3}
   hunterFootstepVolume: 0.8
   hunterFootstepMinDistance: 2
   hunterFootstepMaxDistance: 20
@@ -172073,6 +172447,7 @@ MonoBehaviour:
   inward: {x: 0, y: 0, z: 1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -591.135, y: 6.8625, z: -231.04501}
     m_Extent: {x: 8.015015, y: 2.4375, z: 7.665001}
@@ -174260,6 +174635,7 @@ MonoBehaviour:
   inward: {x: -1, y: -0, z: -0}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 1
   _roomRoofBounds:
     m_Center: {x: -618.185, y: 6.8625, z: -233.35501}
     m_Extent: {x: 7.914978, y: 2.4375, z: 11.445}
@@ -174543,6 +174919,7 @@ MonoBehaviour:
   inward: {x: -0, y: -0, z: -1}
   transitOffset: 0
   transitDepth: 0
+  lockedForShift: 0
   _roomRoofBounds:
     m_Center: {x: -545.605, y: 6.8625, z: -253.535}
     m_Extent: {x: 15.834991, y: 2.4375, z: 7.7649918}
@@ -177354,11 +177731,9 @@ MonoBehaviour:
   distortionAmplitude: 0.012
   distortionSpeed: 0.7
   stressVisionFadeSeconds: 0.8
-  blinkCloseSeconds: 0.18
-  blinkHoldSeconds: 0.5
-  blinkOpenSeconds: 0.3
   fallDurationSeconds: 0.8
-  faceDownPitch: 85
+  faintDizzySeconds: 1.4
+  faintLyingSeconds: 1.1
   finalFadeSeconds: 0.45
 --- !u!1 &3100000200
 GameObject:
@@ -178334,9 +178709,9 @@ MonoBehaviour:
   repeatInterval: {x: 20, y: 35}
   effectDuration: {x: 3, y: 6}
   laughter: {fileID: 8300000, guid: 1774ab515c702fa4e8b08eaae0957091, type: 3}
-  whispers: {fileID: 8300000, guid: f32f67774d68a7140b8cb29ba765f5c8, type: 3}
+  whispers: {fileID: 8300000, guid: 8071d30e0aac42d4491fb85f49917edb, type: 3}
   knocks: {fileID: 8300000, guid: ef07ee4cd45ee504f916867f729d61f6, type: 3}
-  footsteps: {fileID: 8300000, guid: 70e6df27f3684694eb9bb0ebc9240717, type: 3}
+  footsteps: {fileID: 8300000, guid: 27cbe938e8e8c934a9afae504d753f07, type: 3}
   writingFont: {fileID: 11400000, guid: 57546e6269ccaab4d92765833ace3d1e, type: 2}
   soundVolume: 0.55
 --- !u!1 &3100000900
@@ -182175,6 +182550,14 @@ MonoBehaviour:
   headMaximumYaw: 70
   headMaximumPitch: 30
   headTurnSpeed: 160
+  footstepClips:
+  - {fileID: 8300000, guid: 6a388bb2467d8d846bc01ede89970281, type: 3}
+  - {fileID: 8300000, guid: 2cb02b5af4eb5764ca7cadd2ef95dffa, type: 3}
+  footstepVolume: 1
+  footstepPitch: 0.94
+  walkContactPhases: {x: 0, y: 0.5}
+  runContactPhases: {x: 0.45, y: 0.94}
+  footstepMaxDistance: 22
   grabChestTwist: 22
   grabForwardLean: 7
 --- !u!143 &7893280501885424404
@@ -182591,3 +182974,4 @@ SceneRoots:
   - {fileID: 230680466}
   - {fileID: 1670574338}
   - {fileID: 5861077260558797426}
+  - {fileID: 719566644}

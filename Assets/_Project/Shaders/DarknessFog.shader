@@ -29,10 +29,16 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
+            #define MAX_FOG_ZONES 24
             CBUFFER_START(UnityPerMaterial)
                 float4 _FogColor;
                 float _FogStart, _FogEnd, _FogCurve, _FogStrength, _FogBands, _DitherHeight;
                 float _LitLow, _LitHigh, _LitKeep;
+                float4 _InteriorMin, _InteriorMax, _DarkDistances;
+                float _CameraDarkness, _BreakerCut;
+                int _ZoneCount;
+                float4 _ZoneCenters[MAX_FOG_ZONES];
+                float4 _ZoneExtents[MAX_FOG_ZONES];
             CBUFFER_END
 
             // 4x4 Bayer matrix, values in [0, 1).
@@ -47,7 +53,6 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half4 source = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, input.texcoord, _BlitMipLevel);
-                if (_FogStrength <= 0.0) return source;
                 float depth = SampleSceneDepth(input.texcoord);
                 #if UNITY_REVERSED_Z
                     if (depth <= 0.00001) return source;   // sky through a window keeps its own look
@@ -56,8 +61,22 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                     depth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, depth);
                 #endif
                 float3 world = ComputeWorldSpacePosition(input.texcoord, depth, UNITY_MATRIX_I_VP);
+                if (any(world < _InteriorMin.xyz) || any(world > _InteriorMax.xyz)) return source;
+                float coverage = 0.0;
+                float darkCoverage = 0.0;
+                for (int i = 0; i < _ZoneCount; ++i)
+                {
+                    float3 offset = abs(world - _ZoneCenters[i].xyz) - _ZoneExtents[i].xyz;
+                    float edge = max(max(offset.x, offset.y), offset.z);
+                    float weight = 1.0 - smoothstep(-0.55, 0.55, edge);
+                    coverage = max(coverage, weight);
+                    darkCoverage = max(darkCoverage, weight * _ZoneCenters[i].w);
+                }
+                float darkness = max(_BreakerCut, saturate(_CameraDarkness * (1.0 - coverage) + darkCoverage));
+                float start = lerp(_FogStart, _DarkDistances.x, darkness);
+                float end = lerp(_FogEnd, _DarkDistances.y, darkness);
                 float distanceToSurface = distance(world, GetCameraPositionWS());
-                float fog = saturate((distanceToSurface - _FogStart) / max(0.01, _FogEnd - _FogStart));
+                float fog = saturate((distanceToSurface - start) / max(0.01, end - start));
                 fog = pow(fog, max(0.1, _FogCurve));
 
                 // Layered: snap to a few bands, with an ordered dither on the low-resolution grid between them.
@@ -71,7 +90,7 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                 // Light reaching a surface keeps it out of the darkness (the far lamp, the flashlight's spot).
                 float luminance = dot(source.rgb, float3(0.2126, 0.7152, 0.0722));
                 float lit = smoothstep(_LitLow, max(_LitLow + 0.001, _LitHigh), luminance) * saturate(_LitKeep);
-                fog *= saturate(_FogStrength) * (1.0 - lit);
+                fog *= lerp(saturate(_FogStrength), 1.0, darkness) * (1.0 - lit);
                 return half4(lerp(source.rgb, _FogColor.rgb, fog), source.a);
             }
             ENDHLSL

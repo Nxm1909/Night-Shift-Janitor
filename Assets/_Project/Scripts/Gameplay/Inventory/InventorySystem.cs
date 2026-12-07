@@ -305,10 +305,14 @@ namespace NightShiftJanitor.Gameplay.Inventory
             }
 
             //Nếu như nhấn lại slot đang active thì set inactive không thì set slotIndex
+            ItemDataSO previouslyHeld = ActiveItemOnHand;
             activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
 
             //Spawn held item on hand
             HandleHeldItem();
+            if (Time.timeScale > 0f && previouslyHeld != ActiveItemOnHand)
+                NightShiftJanitor.Audio.GameSfx.Play(ActiveItemOnHand != null
+                    ? NightShiftJanitor.Audio.SfxId.ItemEquip : NightShiftJanitor.Audio.SfxId.ItemStow);
 
             //Fire event
             OnActiveSlotChanged?.Invoke(activeSlotIndex);
@@ -321,14 +325,12 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Destroy current item on hand
             if (activeItemOnHand != null)
             {
-                Destroy(activeItemOnHand);
+                if (Application.isPlaying) Destroy(activeItemOnHand);
+                else DestroyImmediate(activeItemOnHand);
                 activeItemOnHand = null;
             }
             if (activeSlotIndex == -1 || slots[activeSlotIndex].IsEmpty == true)
             {
-                Destroy(activeItemOnHand);
-                activeItemOnHand = null;
-                ActiveItemOnHand = null;
                 return;
             }
 
@@ -431,6 +433,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
                 else Debug.LogWarning($"Dropped item prefab '{spawned.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawned);
                 DroppedFlashlightLight.Attach(spawned, heldBeam);
+                NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.ItemDrop, spawnPos);
             }
 
             return RemoveItem(slotIndex, amount);

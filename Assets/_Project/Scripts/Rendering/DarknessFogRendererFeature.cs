@@ -1,4 +1,5 @@
 using NightShiftJanitor.Core;
+using NightShiftJanitor.Gameplay;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
@@ -6,10 +7,8 @@ namespace NightShiftJanitor.Rendering
 {
     /// <summary>
     /// Indoor darkness fog (Hidden/NightShiftJanitor/DarknessFog): distance sinks into near-black in a few dithered
-    /// bands, the PSX-horror way of limiting sight instead of lowering the lights. How thick it is follows
-    /// <see cref="LightingModeController.IndoorDarkness"/>: with the nearby lamps off or the breaker down it closes in
-    /// a few metres away; in a lit corridor only the far end fades. Lit surfaces (a far lamp, the flashlight's spot)
-    /// stay visible. One full-screen pass on the gameplay camera, indoors only; nothing at all outdoors or in menus.
+    /// bands. Darkness follows each visible surface's lighting zone, so a switched-off corridor still fades into
+    /// black when viewed from a lit room. Bright surfaces retain the flashlight and the glow of active lights.
     /// </summary>
     public sealed class DarknessFogRendererFeature : FullScreenPassRendererFeature
     {
@@ -41,6 +40,17 @@ namespace NightShiftJanitor.Rendering
         private static readonly int LitLowId = Shader.PropertyToID("_LitLow");
         private static readonly int LitHighId = Shader.PropertyToID("_LitHigh");
         private static readonly int LitKeepId = Shader.PropertyToID("_LitKeep");
+        private const int MaxZones = 24; // Matches MAX_FOG_ZONES in DarknessFog.shader.
+        private readonly Vector4[] zoneCenters = new Vector4[MaxZones];
+        private readonly Vector4[] zoneExtents = new Vector4[MaxZones];
+        private static readonly int ZoneCountId = Shader.PropertyToID("_ZoneCount");
+        private static readonly int ZoneCentersId = Shader.PropertyToID("_ZoneCenters");
+        private static readonly int ZoneExtentsId = Shader.PropertyToID("_ZoneExtents");
+        private static readonly int InteriorMinId = Shader.PropertyToID("_InteriorMin");
+        private static readonly int InteriorMaxId = Shader.PropertyToID("_InteriorMax");
+        private static readonly int DarknessId = Shader.PropertyToID("_CameraDarkness");
+        private static readonly int BreakerId = Shader.PropertyToID("_BreakerCut");
+        private static readonly int DarkDistancesId = Shader.PropertyToID("_DarkDistances");
 
         public override void Create()
         {
@@ -59,16 +69,20 @@ namespace NightShiftJanitor.Rendering
             if (passMaterial == null || renderingData.cameraData.renderType == CameraRenderType.Overlay ||
                 camera == null || camera != LightingModeController.FogCamera)
                 return;
-            float darkness = Mathf.Clamp01(LightingModeController.IndoorDarkness);
-            float strength = Mathf.Lerp(litStrength, 1f, darkness);
-            if (strength <= 0.001f) return;
-
+            Bounds bounds = LightingModeController.FogWorldBounds;
+            passMaterial.SetVector(InteriorMinId, bounds.min);
+            passMaterial.SetVector(InteriorMaxId, bounds.max);
+            passMaterial.SetFloat(DarknessId, Mathf.Clamp01(LightingModeController.IndoorDarkness));
+            passMaterial.SetFloat(BreakerId, LightSwitchInteract.AnyBreakerCut ? 1f : 0f);
+            passMaterial.SetVector(DarkDistancesId, new Vector4(darkClearDistance, Mathf.Max(darkClearDistance + .1f, darkFullDistance), 0f, 0f));
+            passMaterial.SetInt(ZoneCountId, LightingModeController.CopyFogZones(zoneCenters, zoneExtents));
+            passMaterial.SetVectorArray(ZoneCentersId, zoneCenters);
+            passMaterial.SetVectorArray(ZoneExtentsId, zoneExtents);
             passMaterial.SetColor(ColorId, darknessColor);
-            float start = Mathf.Lerp(litClearDistance, darkClearDistance, darkness);
-            passMaterial.SetFloat(StartId, start);
-            passMaterial.SetFloat(EndId, Mathf.Max(start + 0.1f, Mathf.Lerp(litFullDistance, darkFullDistance, darkness)));
+            passMaterial.SetFloat(StartId, litClearDistance);
+            passMaterial.SetFloat(EndId, Mathf.Max(litClearDistance + .1f, litFullDistance));
             passMaterial.SetFloat(CurveId, falloffCurve);
-            passMaterial.SetFloat(StrengthId, strength);
+            passMaterial.SetFloat(StrengthId, litStrength);
             passMaterial.SetFloat(BandsId, bands);
             passMaterial.SetFloat(DitherHeightId, ditherGridHeight);
             passMaterial.SetFloat(LitLowId, litProtectionFrom);
