@@ -37,6 +37,8 @@ namespace NightShiftJanitor.Gameplay
                 return;
             }
 
+            // Handing in the shift goes straight to the end-of-shift note.
+            if (missionPreview.TryEndShiftFromNotebook()) return;
             missionPreview.Open();
         }
     }

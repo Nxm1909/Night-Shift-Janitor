@@ -54,6 +54,40 @@ namespace NightShiftJanitor.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        public const string DarknessFogMaterialPath = "Assets/_Project/Materials/ShaderMat/DarknessFog.mat";
+
+        /// <summary>The indoor darkness fog (DarknessFogRendererFeature) on every gameplay renderer.</summary>
+        [MenuItem("Tools/Night Shift Janitor/Rendering/Install Darkness Fog")]
+        public static void InstallDarknessFog()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("Install rendering assets outside Play mode.");
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/_Project/Shaders/DarknessFog.shader");
+            if (shader == null || ShaderUtil.ShaderHasError(shader))
+                throw new InvalidOperationException("DarknessFog shader is missing or has compilation errors.");
+            EnsureFolder("Assets/_Project/Materials/ShaderMat");
+            Material material = GetMaterial(DarknessFogMaterialPath, shader);
+            foreach (string path in RendererPaths)
+            {
+                UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+                if (renderer == null) throw new InvalidOperationException("Missing renderer: " + path);
+                Undo.RecordObject(renderer, "Install darkness fog");
+                InstallFeature<DarknessFogRendererFeature>(renderer, material, "Darkness Fog");
+                SerializedObject serialized = new SerializedObject(renderer);
+                SerializedProperty map = serialized.FindProperty("m_RendererFeatureMap");
+                map.arraySize = renderer.rendererFeatures.Count;
+                for (int i = 0; i < renderer.rendererFeatures.Count; i++)
+                {
+                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(renderer.rendererFeatures[i], out string _, out long id);
+                    map.GetArrayElementAtIndex(i).longValue = id;
+                }
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                renderer.SetDirty();
+                EditorUtility.SetDirty(renderer);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         private static void InstallFeature<T>(UniversalRendererData renderer, Material material, string name)
             where T : FullScreenPassRendererFeature
         {

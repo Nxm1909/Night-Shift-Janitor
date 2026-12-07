@@ -349,6 +349,10 @@ public class PlayerInteraction : MonoBehaviour
     {
         if (ReferenceEquals(interactable, heldItemUseController) || interactable is not Component component || component == null)
             return null;
+        // Floor dirt cleaned with the broom or the mop (litter, puddles, blood) is found by looking, never outlined.
+        if (component is NightShiftJanitor.Gameplay.TaskInteractable task && task.Objective is ObjectiveId.SweepTrash or
+                ObjectiveId.CleanPuddle or ObjectiveId.CleanBlood)
+            return null;
         return component.transform.IsChildOf(transform) ? null : component;
     }
 

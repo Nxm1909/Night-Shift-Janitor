@@ -75,11 +75,6 @@ namespace NightShiftJanitor.UI
         private float _draftVolume;
         private float _draftBrightness;
         private float _committedBrightness;
-        // Gameplay switch (Gameplay page): the Snatcher.
-        private bool _draftSnatcher = true;
-        private bool _committedSnatcher = true;
-        private Button _snatcherToggle;
-        private Text _snatcherLabel;
         private Slider _brightnessSlider;
         private readonly List<Canvas> _settingsHiddenHUD = new();
         private readonly List<bool> _settingsHUDStates = new();
@@ -126,6 +121,8 @@ namespace NightShiftJanitor.UI
         public void Initialize(DayBootstrapper bootstrapper)
         {
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(PlayerPrefs.GetInt("NSJ.Settings.Language", 0));
+            // "Snatcher hunts" is no longer a player setting: an old saved OFF must not keep it out of the game.
+            PlayerPrefs.DeleteKey(NightShiftJanitor.Gameplay.GameplayOptions.SnatcherKey);
             NightShiftJanitor.Localization.GameLocalization.Changed += RefreshLanguage;
             _bootstrapper = bootstrapper;
             AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100f) / 100f);
@@ -286,7 +283,6 @@ namespace NightShiftJanitor.UI
 
             BindStaticButtons();
             BindSettingsControls();
-            EnsureGameplayToggles();
             LayoutSettings();
             LayoutMainMenuButtons();
             RefreshLocalizedTexts();
@@ -376,8 +372,7 @@ namespace NightShiftJanitor.UI
             SetText("SettingsPanel/AudioPage/SoundLabel", L("Âm lượng tổng", "Master volume"));
             SetText("SettingsPanel/DisplayPage/DisplaySection", L("MÀN HÌNH", "SCREEN"));
             SetText("SettingsPanel/DisplayPage/ResolutionLabel", L("Độ phân giải", "Resolution"));
-            SetText("SettingsPanel/DisplayPage/LanguageLabel", L("Ngôn ngữ", "Language"));
-            SetText("SettingsPanel/DisplayPage/GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"));
+            SetText("SettingsPanel/GameplayPage/LanguageLabel", L("Ngôn ngữ", "Language"));
             SetText("SettingsPanel/DisplayPage/BrightnessLabel", L("\u0110\u1ed9 s\u00e1ng", "Brightness"));
             SetText("SettingsPanel/AudioPage/AudioNote", L("MỨC ÂM LƯỢNG ĐƯỢC LƯU KHI ÁP DỤNG", "VOLUME IS SAVED WHEN APPLIED"));
             SetButtonLabel("SettingsDefaults", L("Mặc định", "Defaults"));
@@ -393,70 +388,7 @@ namespace NightShiftJanitor.UI
             SetText("GameOverMenu/GameOverMessage", string.Empty);
             SetButtonLabel("GameOverReturn", L("Về màn hình chính", "Quit to Main Menu"));
             RefreshRetryButton();
-            RefreshGameplayToggles();
-        }
-
-        // ── Gameplay switches (Settings > Controls) ─────────────────────────────
-
-        /// <summary>Older MenuScreenView prefabs lack this row; add it under the mouse sensitivity row.</summary>
-        private void EnsureGameplayToggles()
-        {
-            Transform page = _settingsPages[0] != null ? _settingsPages[0].transform : null;
-            if (page == null) return;
-            _snatcherToggle = page.Find("SnatcherToggle")?.GetComponent<Button>();
-            _snatcherLabel = page.Find("SnatcherLabel")?.GetComponent<Text>();
-            if (_snatcherToggle == null || _snatcherLabel == null)
-            {
-                // AddButton already wired the click sound; only the action is missing.
-                BuildGameplayToggles(page);
-                _snatcherToggle.onClick.AddListener(ToggleSnatcher);
-            }
-            else
-            {
-                BindButton(_snatcherToggle, ToggleSnatcher);
-            }
-            RefreshGameplayToggles();
-        }
-
-        private void BuildGameplayToggles(Transform page)
-        {
-            foreach (string stale in new[] { "SnatcherToggle", "SnatcherLabel" })
-            {
-                Transform old = page.Find(stale);
-                if (old != null) Destroy(old.gameObject);
-            }
-            _snatcherLabel = AddText(page, "SnatcherLabel", string.Empty, 26, SecondaryText,
-                new Vector2(0, 0), new Vector2(.64f, .12f), TextAnchor.MiddleLeft);
-            _snatcherToggle = AddButton(page, string.Empty, new Vector2(.68f, .005f), new Vector2(.98f, .115f),
-                Vector2.zero, Vector2.zero, null);
-            _snatcherToggle.name = "SnatcherToggle";
-            Text label = _snatcherToggle.GetComponentInChildren<Text>(true);
-            if (label != null)
-            {
-                label.alignment = TextAnchor.MiddleCenter;
-                label.fontSize = 40;
-            }
-        }
-
-        private void RefreshGameplayToggles()
-        {
-            bool snatcher = _settingsEditing ? _draftSnatcher : NightShiftJanitor.Gameplay.GameplayOptions.SnatcherEnabled;
-            if (_snatcherLabel != null)
-                _snatcherLabel.text = L("Snatcher đi săn", "Snatcher hunts");
-            SetToggleLabel(_snatcherToggle, snatcher);
-        }
-
-        private void SetToggleLabel(Button toggle, bool on)
-        {
-            Text label = toggle != null ? toggle.GetComponentInChildren<Text>(true) : null;
-            if (label != null) label.text = on ? L("BẬT", "ON") : L("TẮT", "OFF");
-        }
-
-        private void ToggleSnatcher()
-        {
-            _settingsEditing = true;
-            _draftSnatcher = !_draftSnatcher;
-            RefreshGameplayToggles();
+            RefreshSettingsOptions();
         }
 
         private void SetText(string path, string value)
@@ -928,7 +860,6 @@ namespace NightShiftJanitor.UI
             });
             AddText(_settingsPages[0].transform, "SensitivityRange", "0.01 – 10", 22, SecondaryText,
                 new Vector2(0, .27f), new Vector2(.82f, .40f), TextAnchor.MiddleLeft);
-            BuildGameplayToggles(_settingsPages[0].transform);
 
             AddText(_settingsPages[1].transform, "AudioSection", L("MIXER", "MIXER"), 30, PrimaryText,
                 new Vector2(0, .80f), new Vector2(1, .98f), TextAnchor.MiddleLeft);
@@ -1114,8 +1045,8 @@ namespace NightShiftJanitor.UI
             _draftVolume = _committedVolume;
             _draftBrightness = _committedBrightness;
             _draftLanguage = _committedLanguage;
-            _committedSnatcher = _draftSnatcher = NightShiftJanitor.Gameplay.GameplayOptions.SnatcherEnabled;
-            RefreshGameplayToggles();
+            LoadSettingsOptions();
+            RefreshSettingsOptions();
             _previousWidth = Screen.width;
             _previousHeight = Screen.height;
             if (_resolutionDropdown != null)
@@ -1161,7 +1092,7 @@ namespace NightShiftJanitor.UI
                    Mathf.Abs(_draftVhs - _committedVhs) > .01f ||
                    Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
                    Mathf.Abs(_draftVolume - _committedVolume) > .1f || _draftLanguage != _committedLanguage ||
-                   _draftSnatcher != _committedSnatcher ||
+                   SettingsOptionsDirty() ||
                    (_resolutions.Count > 0 && _draftResolution >= 0 && _draftResolution < _resolutions.Count &&
                     (_resolutions[_draftResolution].width != _previousWidth || _resolutions[_draftResolution].height != _previousHeight));
         }
@@ -1174,7 +1105,7 @@ namespace NightShiftJanitor.UI
             _draftCurvature = _committedCurvature;
             _draftVhs = _committedVhs;
             _draftLanguage = _committedLanguage;
-            _draftSnatcher = _committedSnatcher;
+            DiscardSettingsOptions();
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
             AudioListener.volume = _committedVolume / 100f;
@@ -1273,9 +1204,8 @@ namespace NightShiftJanitor.UI
                 PlayerPrefs.SetInt("NSJ.Settings.ResolutionWidth", _resolutions[_draftResolution].width);
                 PlayerPrefs.SetInt("NSJ.Settings.ResolutionHeight", _resolutions[_draftResolution].height);
             }
-            NightShiftJanitor.Gameplay.GameplayOptions.Apply(_draftSnatcher);
+            CommitSettingsOptions();
             PlayerPrefs.Save();
-            _committedSnatcher = _draftSnatcher;
             _committedSensitivity = _draftSensitivity;
             _committedVolume = _draftVolume;
             _committedBrightness = _draftBrightness;
@@ -1297,7 +1227,7 @@ namespace NightShiftJanitor.UI
             _draftBrightness = 50f;
             _draftCurvature = DisplayCurvature.Default;
             _draftVhs = DisplayVhs.DefaultStrength;
-            _draftSnatcher = true;
+            ResetSettingsOptions();
             DisplayBrightness.Set(50f);
             DisplayCurvature.Set(_draftCurvature);
             DisplayVhs.Strength = _draftVhs;
@@ -1498,6 +1428,7 @@ namespace NightShiftJanitor.UI
         private void HandleCancel()
         {
             if (FindAnyObjectByType<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
+            if (ControlsTutorialCard.IsOpen) return;
             if (_dialog != null && _dialog.activeSelf)
             {
                 Button cancel = _dialog.GetComponent<DialogCancel>().button;

@@ -442,7 +442,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             {
                 _block.SetTexture(BaseMap, _current.decalTexture);
                 _block.SetTexture(MainTex, _current.decalTexture);
-                _block.SetTexture(EmissionMap, _current.decalTexture);   // the ink glows faintly in the dark
+                // HandSigil.mat keeps emission off: the faint grey ink is found by looking (or with the flashlight),
+                // never by a glow. The map is still set so a material that does glow shows the right symbol.
+                _block.SetTexture(EmissionMap, _current.decalTexture);
             }
             decal.SetPropertyBlock(_block);
         }

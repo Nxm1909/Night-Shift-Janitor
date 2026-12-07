@@ -21,6 +21,8 @@ namespace NightShiftJanitor.UI
         [SerializeField, Range(0f, 1f)] private float thoughtVolume = 0.3f;
         [FormerlySerializedAs("thoughtPlaybackSpeed")]
         [SerializeField, Range(0.5f, 3f)] private float dialoguePlaybackSpeed = 1.25f;
+        /// <summary>Typing speed with the player's text-speed preference (Settings > Gameplay).</summary>
+        private float PlaybackSpeed => dialoguePlaybackSpeed * GameSettings.TextSpeedMultiplier;
 
         private static PlayerDialogueUI _gameplayDialogue;
         private RectTransform _canvasRect;
@@ -75,7 +77,7 @@ namespace NightShiftJanitor.UI
             ResizeFrame();
             if (_thoughtAudio.isPlaying)
             {
-                _thoughtAudio.pitch = dialoguePlaybackSpeed;
+                _thoughtAudio.pitch = PlaybackSpeed;
                 _thoughtAudio.volume = thoughtVolume;
             }
         }
@@ -360,7 +362,7 @@ namespace NightShiftJanitor.UI
             bool hasAudio = _playTypingSound && _beatSamples is { Length: > 0 };
             if (hasAudio)
             {
-                _thoughtAudio.pitch = dialoguePlaybackSpeed;
+                _thoughtAudio.pitch = PlaybackSpeed;
                 _thoughtAudio.volume = thoughtVolume;
                 _thoughtAudio.Play();
             }
@@ -408,7 +410,7 @@ namespace NightShiftJanitor.UI
                 }
                 else
                 {
-                    pendingCharacters += Time.unscaledDeltaTime * dialoguePlaybackSpeed / BaseCharacterSeconds;
+                    pendingCharacters += Time.unscaledDeltaTime * PlaybackSpeed / BaseCharacterSeconds;
                     beats = Mathf.FloorToInt(pendingCharacters);
                     pendingCharacters -= beats;
                 }

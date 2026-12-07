@@ -234,7 +234,8 @@ namespace NightShiftJanitor.Core
                 mouseX *= mouseSensXPushingRatio;
             }
 
-            if (invertY)
+            // Settings > Controls can invert the mouse on top of the authored default.
+            if (invertY != GameSettings.InvertY)
             {
                 _cameraPitch += mouseY;
             }
@@ -379,7 +380,7 @@ namespace NightShiftJanitor.Core
             bool grounded = _movement.IsGrounded;
             Vector3 velocity = transform.InverseTransformDirection(_movement.CurrentVelocity);
             bool controlsUnavailable = _controller != null && (!_controller.isActiveAndEnabled || _controller.HasScriptedControls);
-            if (locomotionMotion <= 0f || _scriptedView || IsFocusing || controlsUnavailable)
+            if (locomotionMotion <= 0f || !GameSettings.CameraBob || _scriptedView || IsFocusing || controlsUnavailable)
             {
                 _stepWeight = 0f;
                 _sprintMotion = 0f;

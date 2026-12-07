@@ -45,6 +45,7 @@ public sealed class DayGuidance : MonoBehaviour
     // one-second gameplay timer; RestoreStage and releasing the cart preserve it.
     private float _firstCartDoorReadyAt = float.NegativeInfinity;
     private ElevatorTeleporter[] _elevators;
+    private bool _handInGuided;
 
     public int Stage => _stage;
 
@@ -187,8 +188,16 @@ public sealed class DayGuidance : MonoBehaviour
         ResolveClassroomDoor();
         RefreshWorldProgress();
 
+        // The shift can be handed in (every task done, or The Thing escaped): the notebook was used to accept the
+        // shift, so mark it as not yet used again and outline it until the player hands the shift in there.
+        bool handIn = CanHandInShift;
+        if (handIn && !_handInGuided)
+            foreach (var target in GuidanceTarget.Targets)
+                if (target != null && target.Role == GuidanceRole.Note) target.ResetInteraction();
+        _handInGuided = handIn;
+
         GuidanceTarget selected = null;
-        if (mission != null && mission.IsAccepted && !mission.AreAllObjectivesCompleted)
+        if (!handIn && mission != null && mission.IsAccepted && !mission.AreAllObjectivesCompleted)
             selected = SelectTarget();
 
         foreach (var target in GuidanceTarget.Targets)
@@ -295,6 +304,10 @@ public sealed class DayGuidance : MonoBehaviour
         return true;
     }
 
+    private bool CanHandInShift => mission != null && mission.IsAccepted && shift != null &&
+        shift.CurrentPhase == ShiftPhase.IN_PROGRESS &&
+        (mission.AreAllObjectivesCompleted || CartReturnZone.EscapedTheThingToday);
+
     private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
     {
         if (target == null || target.IsCleaningTarget) return false;
@@ -306,6 +319,7 @@ public sealed class DayGuidance : MonoBehaviour
         if(_stage<ClassroomStage&&orientation?.currentDay==1&&orientation.guardOrientationStep==1)
             return mission!=null&&!mission.IsAccepted&&target.Role==GuidanceRole.Note&&target.IsAvailable;
         if(_stage<ClassroomStage&&orientation?.currentDay==1&&orientation.guardOrientationStep==2)return false;
+        if (CanHandInShift) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (mission == null || mission.AreAllObjectivesCompleted) return false;
         if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (selected != null) return target == selected;

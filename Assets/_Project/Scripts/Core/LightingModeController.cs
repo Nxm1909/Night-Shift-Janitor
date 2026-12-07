@@ -38,6 +38,14 @@ namespace NightShiftJanitor.Core
         private Color CurrentIndoorAmbient => ambientBlend >= 1f ? indoorAmbient : ambientBlend <= 0f ? indoorAmbientOff : Color.Lerp(indoorAmbientOff, indoorAmbient, ambientBlend);
         public bool IsIndoors => initialized && indoors;
 
+        /// <summary>
+        /// For the darkness fog: 0 outdoors or next to a lit lamp, 1 with the nearby lamps off (switched off, the
+        /// breaker down). Eases with the indoor ambient so the fog closes in as the room goes dark.
+        /// </summary>
+        public static float IndoorDarkness => instance && instance.IsIndoors ? 1f - instance.ambientBlend : 0f;
+        /// <summary>The camera the darkness fog draws on: the gameplay camera while indoors, otherwise none.</summary>
+        public static Camera FogCamera => instance && instance.IsIndoors ? instance.gameplayCamera : null;
+
         private void OnEnable()
         {
             instance = this;

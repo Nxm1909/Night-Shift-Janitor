@@ -2,6 +2,8 @@ using System.Collections;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
+using NightShiftJanitor.Save;
 using NightShiftJanitor.UI;
 using UnityEngine;
 
@@ -175,6 +177,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             classroomSwitch.SetSmillyBlackout(true);
             _warning = true;
+            ShowLightScareThought();
             bool escaped = false;
             float remaining = warningSeconds;
             while (remaining > 0f && classroomSwitch.IsSmillyBlackout)
@@ -185,9 +188,31 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield return null;
             }
             _warning = false;
+            if (!classroomSwitch.IsSmillyBlackout) _scareThought?.Clear();
 
             if (!escaped && CanPlayClassroomScare()) yield return PlayCameraScare();
             FinishLightScare();
+        }
+
+        private PlayerDialogueUI _scareThought;
+
+        /// <summary>
+        /// The player's own thoughts when the lights go out by themselves: a start, then what to do. The first time in a
+        /// run they puzzle over it; afterwards they recognise it.
+        /// </summary>
+        private void ShowLightScareThought()
+        {
+            RunSaveData run = PlayerDataManager.Instance?.Data?.run;
+            bool first = run == null || !run.smillyLightScareSeen;
+            if (run != null) run.smillyLightScareSeen = true;
+            _scareThought?.Clear();
+            _scareThought = first
+                ? PlayerDialogueUI.ShowThought("!!!",
+                    GameLocalization.Pair("Đèn sao lại tự tắt vậy nhỉ?", "Why did the lights go off by themselves?"),
+                    GameLocalization.Pair("Có lẽ mình nên bật đèn lên", "Maybe I should turn the lights back on"))
+                : PlayerDialogueUI.ShowThought("!!!",
+                    GameLocalization.Pair("Lại tự tắt đèn!? .... mình nên sớm bật đèn lên",
+                        "The lights went off again!? .... I'd better turn them back on soon"));
         }
 
         private bool CanPlayClassroomScare() => !PlayerDefeated && !classroomPlayer.HasScriptedControls &&

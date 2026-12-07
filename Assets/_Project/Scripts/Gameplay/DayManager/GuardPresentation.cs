@@ -26,6 +26,12 @@ namespace NightShiftJanitor.Gameplay
         private Transform contactUpper, contactForearm, contactHand;
         private Transform leftUpper, leftForearm, leftHand, rightUpper, rightForearm, rightHand;
         private float armSide = 1f;
+        private Transform chest;
+        // The arm of the person being led by the hand: it reaches forward to meet the guard's grip.
+        private Transform partnerBody, partnerUpper, partnerForearm, partnerHand;
+        [Header("Leading by the hand")]
+        [SerializeField, Range(0f, 45f)] private float grabChestTwist = 22f;
+        [SerializeField, Range(0f, 20f)] private float grabForwardLean = 7f;
         public Animator Animator => animator;
         public Vector3 FacePosition => head ? head.position : transform.position+Vector3.up*2.7f;
         public Vector3 HandPosition => hand ? hand.position : transform.position;
@@ -57,8 +63,19 @@ namespace NightShiftJanitor.Gameplay
                     case "UpperArm.R": rightUpper=bone;break;
                     case "Forearm.R": rightForearm=bone;break;
                     case "Hand.R": rightHand=bone;break;
+                    case "Chest": chest=bone;break;
                 }
             }
+        }
+        /// <summary>
+        /// The other person's arm (upper arm, forearm, hand) while the guard leads them by the hand: both arms reach
+        /// toward a grip between the two shoulders instead of the guard's arm stretching for a wrist hanging out of reach.
+        /// Pass null to let go.
+        /// </summary>
+        public void SetGrabPartner(Transform body, Transform upper, Transform lower, Transform end)
+        {
+            bool valid=body&&upper&&lower&&end;
+            partnerBody=valid?body:null;partnerUpper=valid?upper:null;partnerForearm=valid?lower:null;partnerHand=valid?end:null;
         }
         public void SetGesture(Gesture value, Vector3 point)
         {
@@ -70,7 +87,10 @@ namespace NightShiftJanitor.Gameplay
                 bool right=Vector3.Dot(point-transform.position,transform.right)>=0f;
                 if((pointing||value==Gesture.Grab)&&leftUpper&&leftForearm&&leftHand&&rightUpper&&rightForearm&&rightHand)
                 {
-                    upperArm=right?rightUpper:leftUpper;forearm=right?rightForearm:leftForearm;hand=right?rightHand:leftHand;
+                    // Pick the arm by where its shoulder actually is: the rig's .L/.R names are mirrored.
+                    bool rightBoneOnRight=Vector3.Dot(rightUpper.position-leftUpper.position,transform.right)>=0f;
+                    bool useRightBone=right==rightBoneOnRight;
+                    upperArm=useRightBone?rightUpper:leftUpper;forearm=useRightBone?rightForearm:leftForearm;hand=useRightBone?rightHand:leftHand;
                     armSide=right?1f:-1f;
                 }
                 else {upperArm=contactUpper;forearm=contactForearm;hand=contactHand;armSide=upperArm&&Vector3.Dot(upperArm.position-transform.position,transform.right)<0?-1f:1f;}
@@ -87,6 +107,7 @@ namespace NightShiftJanitor.Gameplay
             if(reachWeight<=0)return;
             Quaternion a=upperArm.rotation,b=forearm.rotation,h=hand.rotation;
             Vector3 goal=target;
+            if(gesture==Gesture.Grab&&partnerUpper)goal=LeadByHand();
             float length=Vector3.Distance(upperArm.position,forearm.position)+Vector3.Distance(forearm.position,hand.position);
             if(gesture==Gesture.Point)goal=upperArm.position+(target-upperArm.position).normalized*length*.97f;
             SolveArm(upperArm,forearm,hand,goal,transform.right*(armSide*.5f)-Vector3.up);
@@ -95,6 +116,48 @@ namespace NightShiftJanitor.Gameplay
             upperArm.rotation=Quaternion.Slerp(a,solvedA,reachWeight);
             forearm.rotation=Quaternion.Slerp(b,solvedB,reachWeight);
             hand.rotation=Quaternion.Slerp(h,solvedHand,reachWeight);
+        }
+        /// <summary>
+        /// Pulling someone along: the chest turns toward the gripping arm and leans into the walk, so that shoulder sits
+        /// back; then the grip is placed between the two shoulders, split by arm length, a little below them, and the
+        /// partner's arm reaches it (elbow down and out). Returns the guard's hand goal.
+        /// </summary>
+        private Vector3 LeadByHand()
+        {
+            if(chest)
+            {
+                Quaternion turn=Quaternion.AngleAxis(armSide*grabChestTwist*reachWeight,transform.up)*
+                    Quaternion.AngleAxis(grabForwardLean*reachWeight,transform.right);
+                chest.rotation=turn*chest.rotation;
+            }
+            Vector3 guardShoulder=upperArm.position,partnerShoulder=partnerUpper.position;
+            float guardArm=Vector3.Distance(upperArm.position,forearm.position)+Vector3.Distance(forearm.position,hand.position);
+            float partnerArm=Vector3.Distance(partnerUpper.position,partnerForearm.position)+Vector3.Distance(partnerForearm.position,partnerHand.position);
+            Vector3 between=partnerShoulder-guardShoulder;
+            float span=between.magnitude;
+            if(span<.001f||guardArm+partnerArm<.001f)return target;
+            // The lowest point both hands reach with the arms nearly straight: the guard's arm angles back and down,
+            // the partner's forward and down, the grip at hip height between them (never a handshake at shoulder level).
+            float r1=guardArm*.92f,r2=partnerArm*.92f;
+            Vector3 axis=between/span;
+            Vector3 grip;
+            if(span>=r1+r2||span<=Mathf.Abs(r1-r2))grip=guardShoulder+between*(guardArm/(guardArm+partnerArm));
+            else
+            {
+                float along=(span*span+r1*r1-r2*r2)/(2f*span);
+                float radius=Mathf.Sqrt(Mathf.Max(0f,r1*r1-along*along));
+                Vector3 down=Vector3.ProjectOnPlane(-transform.up,axis);
+                if(down.sqrMagnitude<.0001f)down=Vector3.ProjectOnPlane(-transform.forward,axis);
+                grip=guardShoulder+axis*along+down.normalized*radius;
+            }
+            Quaternion pa=partnerUpper.rotation,pb=partnerForearm.rotation,ph=partnerHand.rotation;
+            float side=Vector3.Dot(partnerShoulder-partnerBody.position,partnerBody.right)>=0f?1f:-1f;
+            SolveArm(partnerUpper,partnerForearm,partnerHand,grip,partnerBody.right*(side*.6f)-Vector3.up);
+            partnerUpper.rotation=Quaternion.Slerp(pa,partnerUpper.rotation,reachWeight);
+            partnerForearm.rotation=Quaternion.Slerp(pb,partnerForearm.rotation,reachWeight);
+            partnerHand.rotation=Quaternion.Slerp(ph,partnerHand.rotation,reachWeight);
+            target=grip;
+            return grip;
         }
         private void UpdateHeadLook()
         {

@@ -34,7 +34,7 @@ namespace NightShiftJanitor.UI
         private Material notebookInkMaterial;
         private static readonly Color32 PaperLettering = new Color32(34, 28, 17, 255);
 
-        private bool CanEndShift => CartReturnZone.EscapedTheThingToday ||
+        public bool CanEndShift => CartReturnZone.EscapedTheThingToday ||
             (missionSystem != null && missionSystem.AreAllObjectivesCompleted);
         public bool IsOpen => previewPanel != null && previewPanel.activeSelf;
 
@@ -258,6 +258,21 @@ namespace NightShiftJanitor.UI
             bool canEndShift = CanEndShift;
             if (acceptButton != null) acceptButton.gameObject.SetActive(!canEndShift);
             if (endShiftButton != null) endShiftButton.gameObject.SetActive(canEndShift);
+        }
+
+        /// <summary>
+        /// Used from the notebook once the shift can be handed in: go straight to the end-of-shift note instead of
+        /// opening the task note first. False while the shift cannot end yet (the task note opens instead).
+        /// </summary>
+        public bool TryEndShiftFromNotebook()
+        {
+            if (!CanEndShift) return false;
+            var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
+            if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return false;
+            // The same state as pressing "end shift" on the open note: UI controls for the summary that follows.
+            PlayerInputs.Instance?.SwitchUIActionMap();
+            EndShift();
+            return true;
         }
 
         private void EndShift()

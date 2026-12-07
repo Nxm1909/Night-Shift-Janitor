@@ -805,6 +805,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             glow.intensity = 38f;
             glow.range = 22f;
             glow.shadows = LightShadows.Soft;
+            // A point light fills six shadow maps. A light made in code gets the High tier (six 1024 maps), more than
+            // the whole 2048 additional-light atlas holds, so URP shrank every shadow and warned each time the number
+            // of shadowed lights changed. The tier has no setter: write the serialized field.
+            JsonUtility.FromJsonOverwrite("{\"m_AdditionalLightsShadowResolutionTier\":" +
+                UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow + "}",
+                UnityEngine.Rendering.Universal.LightExtensions.GetUniversalAdditionalLightData(glow));
 
             // The classroom doors are installed above (before the hunt navigation is built).
             // The Snatcher borrows The Thing's scream (pitched up) and kill sound when it has none of its own.
