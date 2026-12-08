@@ -1,11 +1,17 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace NightShiftJanitor.UI
 {
-    /// <summary>Creates menu-only flicker, light-only scares, and temporary visual character reveals in the live title-camera view.</summary>
+    /// <summary>
+    /// Creates menu-only flicker, light-only scares, and glimpses of the game's monsters in the live title-camera view.
+    /// A monster is never shown whole or for long: it peeks in from a frame edge or from behind the door, and is only
+    /// there in the bright frames of a light stutter, under a second in total, so the player never gets a clear look.
+    /// </summary>
     [DisallowMultipleComponent]
     public sealed class MenuAtmosphereController : MonoBehaviour
     {
@@ -25,10 +31,27 @@ namespace NightShiftJanitor.UI
         {
             new(31f, 32f), new(37f, 38f), new(42f, 44f), new(92f, 94f), new(111f, 112f)
         };
-        [SerializeField] private Vector2 actorHoldSeconds = new Vector2(2f, 3.5f);
+        [Tooltip("Total seconds a monster is on screen during one glimpse (split over the bright flicker frames). Capped at 1 s.")]
+        [SerializeField] private Vector2 actorVisibleSeconds = new Vector2(0.35f, 0.8f);
         [SerializeField] private Vector2Int actorFlickerPulses = new Vector2Int(2, 4);
+        private const float MaxActorVisibleSeconds = 1f;
         [Tooltip("Music time where the title track cuts to silence (measured at 116.00 s); the menu flickers off here until the loop restarts.")]
         [SerializeField, Min(0f)] private float screenOffStartSeconds = 116f;
+
+        [Header("Low-key lighting")]
+        [Tooltip("The one room light left on (index in Menu Room Lights; -1 keeps them all). One light and deep shadows, " +
+                 "as horror games light a scene, instead of darkening the picture with an overlay.")]
+        [SerializeField] private int litRoomLightIndex = 1;
+        [Tooltip("Intensity of the lit room light, as a share of the scene's.")]
+        [SerializeField, Range(0.1f, 1f)] private float litRoomLightScale = 0.7f;
+        [Tooltip("Slow, uneven wavering of the lit room light, as a share of its intensity: a failing tube.")]
+        [SerializeField, Range(0f, 0.3f)] private float roomLightWaver = 0.12f;
+        [Tooltip("Flat ambient light on the title screen: low, so what the lamp misses falls into darkness.")]
+        [SerializeField] private Color menuAmbientColor = new Color(0.047f, 0.053f, 0.062f);
+        [Tooltip("Cold, washed-out grade for the title screen.")]
+        [SerializeField, Range(-100f, 0f)] private float menuSaturation = -40f;
+        [SerializeField, Range(-50f, 50f)] private float menuContrast = 12f;
+        [SerializeField] private Color menuColorFilter = new Color(0.86f, 0.93f, 1f);
 
         [Header("Snatcher")]
         [SerializeField] private GameObject snatcherVisual;
@@ -40,6 +63,8 @@ namespace NightShiftJanitor.UI
         [Tooltip("World rotation around the Y axis, in degrees.")]
         [SerializeField] private float snatcherDoorYaw = 45.249f;
         [SerializeField] private string snatcherPose = "WA_Pose_01_Lurk";
+        [Tooltip("World offset from the door position that tucks the Snatcher behind the door frame, so only part of it shows.")]
+        [SerializeField] private Vector3 snatcherPeekOffset = new Vector3(-0.4f, 0f, 0.043f);
 
         [Header("Smilly ceiling reveal")]
         [SerializeField] private GameObject smillyVisual;
@@ -48,12 +73,18 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Vector3 smillyCeilingEuler = new Vector3(3.62f, 180f, 180f);
         [SerializeField] private Vector3 smillyCameraPosition = new Vector3(-0.658f, 2.402f, 3.189f);
         [SerializeField, Min(0.1f)] private float smillyCeilingScale = 1.5f;
+        [Tooltip("Lift (camera up, metres) that tucks Smilly into the ceiling so only part of its face hangs into view.")]
+        [SerializeField] private Vector2 smillyPeekLift = new Vector2(0.4f, 0.55f);
 
         [Header("Marce floor reveal")]
         [SerializeField] private GameObject marceNormalVisual;
         [SerializeField] private GameObject marceRageVisual;
-        [SerializeField] private Vector2 marceViewportX = new Vector2(0.66f, 0.82f);
-        [SerializeField] private Vector2 marceDepth = new Vector2(7.2f, 8f);
+        [Tooltip("Distance from the camera at which Marce peeks in from the right edge of the frame.")]
+        [SerializeField] private Vector2 marcePeekDepth = new Vector2(3.5f, 4.5f);
+        [Tooltip("Share of Marce's head left in view when she peeks in from the right edge.")]
+        [SerializeField] private Vector2 marcePeekFraction = new Vector2(0.5f, 0.65f);
+        [Tooltip("Share of Marce's (enraged) head that rises over the bottom edge: the top of it, down to the eyes.")]
+        [SerializeField] private Vector2 marceRagePeekFraction = new Vector2(0.3f, 0.38f);
         [SerializeField] private Vector2 marceRageFaceViewport = new Vector2(0.185f, 0.15f);
         [SerializeField, Min(0.5f)] private float marceRageDepth = 1.85f;
 
@@ -71,6 +102,15 @@ namespace NightShiftJanitor.UI
         private Color _fadeBaseColor;
         private bool _screenOff;
         private bool[] _roomLightStates;
+        private float[] _roomLightIntensities;
+        private LightShadows[] _roomLightShadows;
+        private bool _ambientSaved;
+        private AmbientMode _savedAmbientMode;
+        private Color _savedAmbientLight;
+        private float _savedAmbientIntensity;
+        private SphericalHarmonicsL2 _savedAmbientProbe;
+        private Volume _gradeVolume;
+        private VolumeProfile _gradeProfile;
 
         public void SetMenuVisible(bool visible, Image fadeSurface = null)
         {
@@ -104,16 +144,27 @@ namespace NightShiftJanitor.UI
             if (menuRoomLights != null)
             {
                 _roomLightStates = new bool[menuRoomLights.Length];
+                _roomLightIntensities = new float[menuRoomLights.Length];
+                _roomLightShadows = new LightShadows[menuRoomLights.Length];
                 for (int i = 0; i < menuRoomLights.Length; i++)
+                {
                     _roomLightStates[i] = menuRoomLights[i] != null && menuRoomLights[i].enabled;
+                    _roomLightIntensities[i] = menuRoomLights[i] != null ? menuRoomLights[i].intensity : 0f;
+                    _roomLightShadows[i] = menuRoomLights[i] != null ? menuRoomLights[i].shadows : LightShadows.None;
+                    // The lamp casts shadows, so the furniture and the door frame throw darkness of their own.
+                    if (menuRoomLights[i] != null && IsLitRoomLight(i)) menuRoomLights[i].shadows = LightShadows.Soft;
+                }
             }
+            BeginLowKeyLighting();
             SetRoomLights(true);
             _routine = StartCoroutine(AtmosphereLoop());
         }
 
         private void Update()
         {
-            if (!_menuVisible || menuCamera == null || cameraSwayDegrees <= 0f) return;
+            if (!_menuVisible) return;
+            UpdateRoomLightLevel();
+            if (menuCamera == null || cameraSwayDegrees <= 0f) return;
 
             float time = Time.unscaledTime;
             menuCamera.transform.localPosition = _cameraStartLocalPosition +
@@ -124,11 +175,96 @@ namespace NightShiftJanitor.UI
                 0f);
         }
 
+        /// <summary>Dims the room lights and lets them waver slowly and unevenly, like tubes about to fail.</summary>
+        private void UpdateRoomLightLevel()
+        {
+            if (menuRoomLights == null || _roomLightIntensities == null) return;
+            float time = Time.unscaledTime;
+            for (int i = 0; i < menuRoomLights.Length && i < _roomLightIntensities.Length; i++)
+            {
+                Light lightSource = menuRoomLights[i];
+                if (lightSource == null || !IsLitRoomLight(i)) continue;
+                float slow = Mathf.PerlinNoise(time * 0.35f, i * 7.3f) - 0.5f;
+                float shiver = Mathf.PerlinNoise(time * 3.1f, i * 3.7f + 11f) - 0.5f;
+                float waver = 1f + roomLightWaver * (slow * 1.6f + shiver * 0.4f);
+                lightSource.intensity = _roomLightIntensities[i] * litRoomLightScale * Mathf.Max(0f, waver);
+            }
+        }
+
+        private bool IsLitRoomLight(int index) => litRoomLightIndex < 0 || index == litRoomLightIndex ||
+            menuRoomLights == null || litRoomLightIndex >= menuRoomLights.Length;
+
+        /// <summary>Low ambient light and a cold, washed-out grade while the title screen shows (both undone on leaving).</summary>
+        private void BeginLowKeyLighting()
+        {
+            ApplyMenuAmbient();
+
+            if (_gradeVolume == null)
+            {
+                _gradeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                _gradeProfile.hideFlags = HideFlags.DontSave;
+                // Only these settings: the player's brightness (post exposure, DisplayBrightness) stays as set.
+                ColorAdjustments grade = _gradeProfile.Add<ColorAdjustments>(false);
+                grade.saturation.Override(menuSaturation);
+                grade.contrast.Override(menuContrast);
+                grade.colorFilter.Override(menuColorFilter);
+                var volumeObject = new GameObject("MenuAtmosphereGrade") { hideFlags = HideFlags.DontSave };
+                _gradeVolume = volumeObject.AddComponent<Volume>();
+                _gradeVolume.isGlobal = true;
+                // Above DisplayBrightness (100), whose colour adjustments would otherwise reset these.
+                _gradeVolume.priority = 110f;
+                _gradeVolume.sharedProfile = _gradeProfile;
+            }
+        }
+
+        /// <summary>
+        /// Flat, dim ambient written straight into the probe, every frame the menu shows: the sky renderer sets its own
+        /// ambient when the day is injected, and a scaled skybox probe would be rebuilt asynchronously (a wrong colour
+        /// for a moment). Whatever another system last wrote is kept and put back when the menu closes.
+        /// </summary>
+        private void ApplyMenuAmbient()
+        {
+            if (_ambientSaved && RenderSettings.ambientMode == AmbientMode.Flat && RenderSettings.ambientLight == menuAmbientColor &&
+                Mathf.Approximately(RenderSettings.ambientIntensity, 1f)) return;
+            _savedAmbientMode = RenderSettings.ambientMode;
+            _savedAmbientLight = RenderSettings.ambientLight;
+            _savedAmbientIntensity = RenderSettings.ambientIntensity;
+            _savedAmbientProbe = RenderSettings.ambientProbe;
+            _ambientSaved = true;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = menuAmbientColor;
+            RenderSettings.ambientIntensity = 1f;
+            var probe = new SphericalHarmonicsL2();
+            probe.AddAmbientLight(menuAmbientColor.linear);
+            RenderSettings.ambientProbe = probe;
+        }
+
+        private void LateUpdate()
+        {
+            if (_menuVisible && _ambientSaved) ApplyMenuAmbient();   // only after BeginLowKeyLighting
+        }
+
+        private void EndLowKeyLighting()
+        {
+            if (_ambientSaved)
+            {
+                RenderSettings.ambientMode = _savedAmbientMode;
+                RenderSettings.ambientLight = _savedAmbientLight;
+                RenderSettings.ambientIntensity = _savedAmbientIntensity;
+                RenderSettings.ambientProbe = _savedAmbientProbe;
+                _ambientSaved = false;
+            }
+            if (_gradeVolume != null) Destroy(_gradeVolume.gameObject);
+            _gradeVolume = null;
+            if (_gradeProfile != null) Destroy(_gradeProfile);
+            _gradeProfile = null;
+        }
+
         private void SetRoomLights(bool on)
         {
             if (menuRoomLights == null) return;
-            foreach (Light lightSource in menuRoomLights)
-                if (lightSource != null) lightSource.enabled = on;
+            for (int i = 0; i < menuRoomLights.Length; i++)
+                if (menuRoomLights[i] != null) menuRoomLights[i].enabled = on && IsLitRoomLight(i);
         }
 
         private IEnumerator AtmosphereLoop()
@@ -182,37 +318,78 @@ namespace NightShiftJanitor.UI
             if (!_menuVisible)
             {
                 _actorRoutine = null;
-                yield return null;
                 yield break;
             }
 
             SpawnActor(kind);
+            if (_actorRoot == null)
+            {
+                _actorRoutine = null;
+                yield break;
+            }
 
-            // Keep one selected actor visible through the flicker, then leave it visible for a few seconds.
-            SetFlickerDark(false);
-            yield return new WaitForSecondsRealtime(Random.Range(0.12f, 0.2f));
+            // The lights stutter; the monster is only there in the bright frames, under a second in total.
+            SetActorVisible(false);
+            SetFlickerDark(true);
+            yield return new WaitForSecondsRealtime(Random.Range(0.06f, 0.12f));
 
+            float visibleMin = Mathf.Clamp(Mathf.Min(actorVisibleSeconds.x, actorVisibleSeconds.y), 0.05f, MaxActorVisibleSeconds);
+            float visibleMax = Mathf.Clamp(Mathf.Max(actorVisibleSeconds.x, actorVisibleSeconds.y), visibleMin, MaxActorVisibleSeconds);
+            float budget = Random.Range(visibleMin, visibleMax);
             int minPulses = Mathf.Max(1, Mathf.Min(actorFlickerPulses.x, actorFlickerPulses.y));
             int maxPulses = Mathf.Max(minPulses, Mathf.Max(actorFlickerPulses.x, actorFlickerPulses.y));
             int pulses = Random.Range(minPulses, maxPulses + 1);
-            for (int i = 0; i < pulses && _menuVisible; i++)
+            for (int i = 0; i < pulses && budget > 0.02f && _menuVisible && _actorRoot != null; i++)
             {
+                float on = i == pulses - 1 ? budget : Mathf.Min(budget, Random.Range(0.05f, 0.14f));
+                budget -= on;
+                SetActorVisible(true);
+                SetFlickerDark(false);
+                yield return new WaitForSecondsRealtime(on);
+                SetActorVisible(false);
                 SetFlickerDark(true);
-                yield return new WaitForSecondsRealtime(Random.Range(0.07f, 0.14f));
-                SetFlickerDark(false);
-                yield return new WaitForSecondsRealtime(Random.Range(0.06f, 0.16f));
-            }
-
-            if (_menuVisible && _actorRoot != null)
-            {
-                SetFlickerDark(false);
-                float holdMin = Mathf.Max(0f, Mathf.Min(actorHoldSeconds.x, actorHoldSeconds.y));
-                float holdMax = Mathf.Max(holdMin, Mathf.Max(actorHoldSeconds.x, actorHoldSeconds.y));
-                yield return new WaitForSecondsRealtime(Random.Range(holdMin, holdMax));
+                yield return new WaitForSecondsRealtime(Random.Range(0.08f, 0.18f));
             }
 
             ClearActor();
+            SetFlickerDark(false);
             _actorRoutine = null;
+        }
+
+        /// <summary>
+        /// Slides the monster toward a frame edge until only a share (<paramref name="visibleFraction"/>) of
+        /// <paramref name="bounds"/> (usually its head) stays in view. <paramref name="edge"/>: (1,0) right, (-1,0) left,
+        /// (0,1) top, (0,-1) bottom.
+        /// </summary>
+        private void PeekFromEdge(Vector2 edge, Bounds bounds, Vector2 visibleFraction)
+        {
+            if (_actorRoot == null || menuCamera == null) return;
+            float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = bounds.center + Vector3.Scale(bounds.extents,
+                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                Vector3 view = menuCamera.WorldToViewportPoint(corner);
+                if (view.z <= 0.01f) continue;
+                minX = Mathf.Min(minX, view.x); maxX = Mathf.Max(maxX, view.x);
+                minY = Mathf.Min(minY, view.y); maxY = Mathf.Max(maxY, view.y);
+            }
+            float depth = menuCamera.WorldToViewportPoint(bounds.center).z;
+            if (float.IsInfinity(minX) || depth <= 0.01f) return;
+
+            float fraction = Mathf.Clamp01(Random.Range(Mathf.Min(visibleFraction.x, visibleFraction.y),
+                Mathf.Max(visibleFraction.x, visibleFraction.y)));
+            float width = maxX - minX, height = maxY - minY;
+            Vector2 shift = Vector2.zero;
+            if (edge.x > 0f) shift.x = 1f - fraction * width - minX;
+            else if (edge.x < 0f) shift.x = fraction * width - maxX;
+            if (edge.y > 0f) shift.y = 1f - fraction * height - minY;
+            else if (edge.y < 0f) shift.y = fraction * height - maxY;
+
+            Vector3 from = menuCamera.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, depth));
+            Vector3 to = menuCamera.ViewportToWorldPoint(new Vector3(0.5f + shift.x, 0.5f + shift.y, depth));
+            _actorRoot.transform.position += to - from;
         }
 
         private void SpawnActor(ActorKind kind)
@@ -239,10 +416,9 @@ namespace NightShiftJanitor.UI
 
             Transform root = _actorRoot.transform;
             root.SetParent(null, false);
-            root.SetPositionAndRotation(snatcherDoorPosition, Quaternion.Euler(0f, snatcherDoorYaw, 0f));
+            root.SetPositionAndRotation(snatcherDoorPosition + snatcherPeekOffset, Quaternion.Euler(0f, snatcherDoorYaw, 0f));
             root.localScale = Vector3.one * snatcherScale;
             ConfigureAnimator(actor, snatcherAnimator, snatcherPose, false, 0f, 0f);
-            SetActorVisible(true);
         }
 
         private void SpawnSmilly()
@@ -255,7 +431,8 @@ namespace NightShiftJanitor.UI
             _actorRoot.transform.localRotation = Quaternion.Euler(smillyCeilingEuler);
             _actorRoot.transform.localScale = Vector3.one * smillyCeilingScale;
             ConfigureAnimator(actor, smillyAnimator, smillyState, true, Random.Range(0.55f, 0.9f), Random.value);
-            SetActorVisible(true);
+            // Its skinned bounds are unreliable (a huge helper plane), so the peek is a plain lift into the ceiling.
+            _actorRoot.transform.localPosition += Vector3.up * Random.Range(smillyPeekLift.x, smillyPeekLift.y);
         }
 
         private void FaceActorTowardCamera(Quaternion poseRotation)
@@ -285,17 +462,22 @@ namespace NightShiftJanitor.UI
                 {
                     if (renderer.name != "Ymr-Head") continue;
                     root.position += facePosition - renderer.bounds.center;
+                    PeekFromEdge(Vector2.down, renderer.bounds, marceRagePeekFraction);
                     break;
                 }
             }
             else
             {
-                var viewport = new Vector2(Random.Range(marceViewportX.x, marceViewportX.y), 0.5f);
-                PlaceActorEuler(viewport, Random.Range(marceDepth.x, marceDepth.y), 1.5f, Vector3.zero);
+                PlaceActorEuler(new Vector2(0.85f, 0.5f), Random.Range(marcePeekDepth.x, marcePeekDepth.y), 1.5f, Vector3.zero);
                 FaceActorTowardCamera(Quaternion.identity);
                 if (!GroundActor()) { ClearActor(); return; }
+                foreach (Renderer renderer in _actorRenderers)
+                {
+                    if (renderer == null || renderer.name != "Ymr-Head") continue;
+                    PeekFromEdge(Vector2.right, renderer.bounds, marcePeekFraction);
+                    break;
+                }
             }
-            SetActorVisible(true);
         }
 
         private bool TryActorBounds(out Bounds bounds)
@@ -451,6 +633,19 @@ namespace NightShiftJanitor.UI
                     if (menuRoomLights[i] != null) menuRoomLights[i].enabled = _roomLightStates[i];
                 _roomLightStates = null;
             }
+            if (_roomLightIntensities != null)
+            {
+                for (int i = 0; i < menuRoomLights.Length && i < _roomLightIntensities.Length; i++)
+                    if (menuRoomLights[i] != null) menuRoomLights[i].intensity = _roomLightIntensities[i];
+                _roomLightIntensities = null;
+            }
+            if (_roomLightShadows != null)
+            {
+                for (int i = 0; i < menuRoomLights.Length && i < _roomLightShadows.Length; i++)
+                    if (menuRoomLights[i] != null) menuRoomLights[i].shadows = _roomLightShadows[i];
+                _roomLightShadows = null;
+            }
+            EndLowKeyLighting();
             if (menuCamera != null && _cameraPoseCached)
             {
                 menuCamera.transform.localPosition = _cameraStartLocalPosition;
@@ -538,6 +733,9 @@ namespace NightShiftJanitor.UI
             EndAtmosphere();
         }
 
-        private void OnDestroy() => EndAtmosphere();
+        private void OnDestroy()
+        {
+            EndAtmosphere();
+        }
     }
 }

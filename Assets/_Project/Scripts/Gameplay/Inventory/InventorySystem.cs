@@ -88,7 +88,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 slots[i].quantity = resolved[i] == null ? 0 : data.slots[i].quantity;
                 OnSlotUpdate?.Invoke(i, slots[i]);
             }
-            activeSlotIndex = data.activeSlotIndex;
+            activeSlotIndex = data.activeSlotIndex >= 0 && data.activeSlotIndex < 5 ? data.activeSlotIndex : -1;
             HandleHeldItem();
             FlashlightHeldVisual flashlight = activeItemOnHand != null ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
             if (flashlight != null) flashlight.SetLit(data.flashlightOn);
@@ -105,21 +105,15 @@ namespace NightShiftJanitor.Gameplay.Inventory
         {
             EnsureSlotsInitialized();
             resolved = null;
-            if (data == null || !data.captured || data.slots == null || data.slots.Count != 5 || slots.Length != 5 ||
-                data.activeSlotIndex < -1 || data.activeSlotIndex >= 5 || catalog == null)
+            if (data == null || !data.captured || data.slots == null || slots.Length != 5 || catalog == null)
                 return false;
 
+            // A slot whose item no longer exists (or that is malformed) comes back empty instead of refusing the save.
             ItemDataSO[] candidate = new ItemDataSO[5];
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 5 && i < data.slots.Count; i++)
             {
                 InventoryItemSaveData saved = data.slots[i];
-                if (saved == null || saved.quantity < 0) return false;
-                if (string.IsNullOrEmpty(saved.itemId))
-                {
-                    if (saved.quantity != 0) return false;
-                    continue;
-                }
-                if (saved.quantity <= 0) return false;
+                if (saved == null || string.IsNullOrEmpty(saved.itemId) || saved.quantity <= 0) continue;
                 for (int itemIndex = 0; itemIndex < catalog.Count; itemIndex++)
                 {
                     if (catalog[itemIndex] != null && string.Equals(catalog[itemIndex].ItemId, saved.itemId, StringComparison.Ordinal))
@@ -128,7 +122,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                         break;
                     }
                 }
-                if (candidate[i] == null) return false;
+                if (candidate[i] == null) Debug.LogWarning($"[Save] Saved item '{saved.itemId}' no longer exists; its slot comes back empty.");
             }
             resolved = candidate;
             return true;

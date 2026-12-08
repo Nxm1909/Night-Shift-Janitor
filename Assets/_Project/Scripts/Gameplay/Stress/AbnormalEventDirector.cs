@@ -65,7 +65,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             HashSet<AbnormalEvent> unique = new HashSet<AbnormalEvent>();
             foreach (AbnormalEvent abnormalEvent in events)
                 if (abnormalEvent != null && unique.Add(abnormalEvent)) abnormalEvent.SetGameplayPaused(paused);
-            foreach (AbnormalEvent abnormalEvent in GetActiveEvents(CurrentContext.Day))
+            foreach (AbnormalEvent abnormalEvent in GetDayEvents(CurrentContext.Day))
                 if (abnormalEvent != null && unique.Add(abnormalEvent)) abnormalEvent.SetGameplayPaused(paused);
         }
         public bool IsStableForSave
@@ -77,7 +77,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (_externalEncounterOwner != null || _activeEvent != null || _activeObjectiveEncounterEvent != null || HasArmedObjectiveEncounter(day))
                 return false;
-            IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(day);
+            IReadOnlyList<AbnormalEvent> activeEvents = GetDayEvents(day);
             for (int i = 0; i < activeEvents.Count; i++)
                 if (activeEvents[i] != null && !activeEvents[i].IsStableForSave) return false;
             return true;
@@ -137,7 +137,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             data.events.Clear();
             data.recentEventIds.Clear();
             data.consumedEncounterIds.Clear();
-            IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(day);
+            IReadOnlyList<AbnormalEvent> activeEvents = GetDayEvents(day);
             HashSet<string> eventIds = new HashSet<string>(System.StringComparer.Ordinal);
             for (int i = 0; i < activeEvents.Count; i++)
             {
@@ -276,7 +276,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Dictionary<string, AbnormalEvent> BuildSaveEventMap(int day, out string error)
         {
             Dictionary<string, AbnormalEvent> result = new Dictionary<string, AbnormalEvent>(System.StringComparer.Ordinal);
-            foreach (AbnormalEvent item in GetActiveEvents(day))
+            foreach (AbnormalEvent item in GetDayEvents(day))
             {
                 if (item == null) continue;
                 string id = item.StableSaveId;
@@ -614,6 +614,20 @@ namespace NightShiftJanitor.Gameplay.Stress
         }
 
         /// <summary>
+        /// Every event that can run on <paramref name="day"/>: the random pool plus the events its cleaning-triggered
+        /// encounters start (which need not be in the pool). These are the events saved and checked for stability.
+        /// </summary>
+        private List<AbnormalEvent> GetDayEvents(int day)
+        {
+            var result = new List<AbnormalEvent>(GetActiveEvents(day));
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
+            if (profile?.objectiveEncounters != null)
+                foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
+                    if (rule?.abnormalEvent != null && !result.Contains(rule.abnormalEvent)) result.Add(rule.abnormalEvent);
+            return result;
+        }
+
+        /// <summary>
         /// Cleaning-triggered encounters for a day without its own profile: day 1's rules. Whether they fire on a
         /// given day is decided by the day plan (DayDifficulty), so they no longer happen every day.
         /// </summary>
@@ -791,16 +805,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                     0f,
                     false,
                     true);
-                bool configuredForDay = ContainsEvent(activeEvents, candidate);
-                if (!configuredForDay)
+                // The rule's event does not have to be in the day's random pool: the day plan decides whether a
+                // cleaning-triggered encounter happens, and a reserved event is never picked at random anyway.
+                if (candidate == null)
                 {
-                    ScheduleObjectiveEncounterRetry(
-                        rule,
-                        now,
-                        "ObjectiveEncounterNotRegisteredForDay",
-                        candidate,
-                        "its abnormal event is not registered in this day's profile");
-                    return true;
+                    rule.armed = false;
+                    rule.consumed = true;
+                    continue;
                 }
 
                 if (!IsEligible(candidate, rule.ignoreTimeAndStress))
@@ -898,24 +909,6 @@ namespace NightShiftJanitor.Gameplay.Stress
             foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
             {
                 if (rule != null && rule.abnormalEvent == candidate)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool ContainsEvent(IReadOnlyList<AbnormalEvent> source, AbnormalEvent candidate)
-        {
-            if (source == null || candidate == null)
-            {
-                return false;
-            }
-
-            for (int index = 0; index < source.Count; index++)
-            {
-                if (source[index] == candidate)
                 {
                     return true;
                 }
@@ -1079,9 +1072,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
                     foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
                     {
+                        // The rule's event may stay out of the day's random pool (see TryAttemptObjectiveEncounter).
                         if (rule == null || rule.objectiveId == ObjectiveId.None
-                            || rule.completedTask == null || rule.abnormalEvent == null
-                            || profile.events == null || !profile.events.Contains(rule.abnormalEvent))
+                            || rule.completedTask == null || rule.abnormalEvent == null)
                         {
                             Debug.LogError($"[{nameof(AbnormalEventDirector)}] Day {profile.dayNumber} has an incomplete objective encounter rule.", this);
                         }

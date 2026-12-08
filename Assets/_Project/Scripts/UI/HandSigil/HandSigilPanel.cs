@@ -96,6 +96,7 @@ namespace NightShiftJanitor.UI
                 bootstrapper.PauseGameplay();
             }
             _wall = wall;
+            HandGestureTelemetry.ReportLiveMatch(null, PointCloudRecognizer.DefaultMaxDistance);   // nothing drawn yet
             HorrorScreens.HideGameplayHud(this);
             Camera view = PlayerView();
             _zoom.Begin(wall.transform, wall.Size, view);
@@ -399,6 +400,7 @@ namespace NightShiftJanitor.UI
             if ((point - _stroke[_stroke.Count - 1]).sqrMagnitude < 0.003f * 0.003f) return;
             _stroke.Add(point);
             if (now >= _nextSparkle) { Emit(point, 1); _nextSparkle = now + 0.03f; }
+            if (now >= _nextAccuracyReport) { ReportAccuracy(); _nextAccuracyReport = now + 0.5f; }
         }
 
         private void EndStroke()
@@ -406,6 +408,21 @@ namespace NightShiftJanitor.UI
             if (_stroke != null && _stroke.Count > 1) _strokes.Add(_stroke);
             else if (_stroke != null) _inkRedraw = true;   // a single dot is not kept: erase it
             _stroke = null;
+            ReportAccuracy();
+        }
+
+        private float _nextAccuracyReport;
+
+        /// <summary>How close the ink so far (with the stroke being drawn) is to the wall's sigil, for the dashboard.</summary>
+        private void ReportAccuracy()
+        {
+            if (_wall == null || _wall.Current == null) return;
+            var ink = new List<IReadOnlyList<Vector2>>(_strokes.Count + 1);
+            foreach (var stroke in _strokes) ink.Add(stroke);
+            if (_stroke != null && _stroke.Count > 1) ink.Add(_stroke);
+            float distance = PointCloudRecognizer.DistanceTo(ink, _wall.Current.shape);
+            HandGestureTelemetry.ReportLiveMatch(float.IsInfinity(distance) ? (float?)null : distance,
+                PointCloudRecognizer.DefaultMaxDistance);
         }
 
         /// <summary>Drops every stroke (the ink texture is redrawn empty).</summary>
@@ -422,6 +439,7 @@ namespace NightShiftJanitor.UI
         private void ClearInk()
         {
             EraseStrokes();
+            if (_wall != null) HandGestureTelemetry.ReportLiveMatch(null, PointCloudRecognizer.DefaultMaxDistance);
             ShowFeedback(GameLocalization.Pair("Đã xóa", "Cleared"), Color.white, 0.8f);
         }
 
@@ -483,6 +501,9 @@ namespace NightShiftJanitor.UI
             var match = PointCloudRecognizer.Recognize(_strokes);
             SigilShape target = _wall.Current.shape;
             bool ok = match.Valid && match.Shape == target && match.Distance <= PointCloudRecognizer.DefaultMaxDistance;
+            float toTarget = PointCloudRecognizer.DistanceTo(_strokes, target);
+            HandGestureTelemetry.ReportSigilAttempt(ok, float.IsInfinity(toTarget) ? (float?)null : toTarget,
+                PointCloudRecognizer.DefaultMaxDistance);
             Debug.Log($"[Hand sigil] drew {match.Shape} ({match.Distance:0.00}) for {target}: {(ok ? "match" : "no match")}", this);
             if (!ok)
             {

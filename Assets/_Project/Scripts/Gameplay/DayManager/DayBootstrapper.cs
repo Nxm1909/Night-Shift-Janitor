@@ -512,7 +512,60 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             return true;
         }
 
-        public bool LoadGame(string saveId, out string error)
+        public bool LoadGame(string saveId, out string error) => LoadGame(saveId, out error, out _);
+
+        /// <param name="dayStartAvailable">
+        /// The save could not be resumed where it was made (the game changed too much since), but its day can be played
+        /// from the start with <see cref="LoadGameAtDayStart"/>. The scene is untouched; the player decides.
+        /// </param>
+        public bool LoadGame(string saveId, out string error, out bool dayStartAvailable)
+        {
+            dayStartAvailable = false;
+            PlayerDataManager manager = PlayerDataManager.Instance;
+            if (manager == null)
+            {
+                error = "Player data manager is unavailable.";
+                return false;
+            }
+            if (!manager.TryLoadGame(saveId, out error)) return false;
+            if (manager.Data.run != null && manager.Data.run.completed)
+            {
+                manager.CancelPendingRestore();
+                error = "This run is already completed and cannot be resumed.";
+                return false;
+            }
+            bool resume = manager.Data.gameplay.hasResumeState;
+            // Nothing cleaned in an earlier session may stay hidden: a mid-shift save brings its own list.
+            if (!resume) PersistentWorldObject.ClearRemovedIds();
+            InjectDay(manager.Data.run.currentDay);
+            if (resume)
+            {
+                bool sceneChanged = false;
+                if (_saveBridge == null || !_saveBridge.TryRestore(manager.Data, out error, out sceneChanged))
+                {
+                    Debug.LogWarning($"[Save] '{saveId}' could not be resumed mid-shift ({error}).", this);
+                    if (sceneChanged)
+                    {
+                        // Part of the scene already took the save: play its day from the start on a fresh scene.
+                        manager.ConvertPendingRestoreToDayStart();
+                        manager.CompletePendingRestore();
+                        ReloadSceneIntoGameplay();
+                        error = null;
+                        return true;
+                    }
+                    manager.CancelPendingRestore();
+                    dayStartAvailable = true;
+                    return false;
+                }
+            }
+            manager.CompletePendingRestore();
+            EnterGameplay(!resume);
+            ResetAutosaveTimer();
+            return true;
+        }
+
+        /// <summary>Plays the day of <paramref name="saveId"/> from its start (money, stress and the run are kept).</summary>
+        public bool LoadGameAtDayStart(string saveId, out string error)
         {
             PlayerDataManager manager = PlayerDataManager.Instance;
             if (manager == null)
@@ -527,16 +580,23 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 error = "This run is already completed and cannot be resumed.";
                 return false;
             }
+            manager.ConvertPendingRestoreToDayStart();
+            PersistentWorldObject.ClearRemovedIds();
             InjectDay(manager.Data.run.currentDay);
-            if (manager.Data.gameplay.hasResumeState && (_saveBridge == null || !_saveBridge.TryRestore(manager.Data, out error)))
-            {
-                manager.CancelPendingRestore();
-                return false;
-            }
             manager.CompletePendingRestore();
-            EnterGameplay(!manager.Data.gameplay.hasResumeState);
+            EnterGameplay(true);
             ResetAutosaveTimer();
             return true;
+        }
+
+        private void ReloadSceneIntoGameplay()
+        {
+            ClearThreatSlowPauseParticipants();
+            _gameplayActive = false;
+            _paused = false;
+            PersistentWorldObject.ClearRemovedIds();
+            _startGameplayOnNextLoad = true;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().path);
         }
 
         /// <param name="kind">Why the game is saved: the shift-start checkpoint, or the player's save and quit.</param>
@@ -755,6 +815,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _abnormalDirector?.SetGameplayPaused(true);
             Time.timeScale = 0f;
             AudioListener.pause = false;
+            // The title starts clean; a loaded save brings its own list of cleaned-up objects.
+            PersistentWorldObject.ClearRemovedIds();
             SceneManager.LoadScene(SceneManager.GetActiveScene().path);
         }
 

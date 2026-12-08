@@ -165,17 +165,7 @@ public sealed class PlayerDataManager : MonoBehaviour
             return false;
         }
 
-        PlayerSaveData candidate = Clone(Data);
-        candidate.run.currentDay = targetDay;
-        candidate.run.completed = completed;
-        candidate.gameplay = new GameplaySaveData();
-        candidate.stress.fractionalStress = 0d;
-        candidate.stress.automaticStressUsedThisShift = 0d;
-        candidate.stress.darknessExposureSeconds = 0f;
-        candidate.stress.lastProgress = 0f;
-        candidate.stress.highestProcessedProgress = 0f;
-        candidate.stress.hasProgress = false;
-        candidate.stress.cooldowns?.Clear();
+        PlayerSaveData candidate = ToDayStart(Data, targetDay, completed);
 
         if (!SaveManager.Save(candidate, SaveKind.DayStart))
         {
@@ -187,6 +177,35 @@ public sealed class PlayerDataManager : MonoBehaviour
         ReplaceData(candidate);
         error = null;
         return true;
+    }
+
+    /// <summary>
+    /// A copy of <paramref name="source"/> at the start of <paramref name="day"/>: the run, money and stress level
+    /// stay, everything about the shift in progress (position, clock, inventory, world) is dropped.
+    /// </summary>
+    public static PlayerSaveData ToDayStart(PlayerSaveData source, int day, bool completed = false)
+    {
+        PlayerSaveData candidate = Clone(source);
+        candidate.run ??= new RunSaveData();
+        candidate.stress ??= new StressSaveData();
+        candidate.run.currentDay = Mathf.Max(1, day);
+        candidate.run.completed = completed;
+        candidate.gameplay = new GameplaySaveData();
+        candidate.stress.fractionalStress = 0d;
+        candidate.stress.automaticStressUsedThisShift = 0d;
+        candidate.stress.darknessExposureSeconds = 0f;
+        candidate.stress.lastProgress = 0f;
+        candidate.stress.highestProcessedProgress = 0f;
+        candidate.stress.hasProgress = false;
+        candidate.stress.cooldowns?.Clear();
+        return candidate;
+    }
+
+    /// <summary>While a loaded save is pending: play its day from the start instead of where it was made.</summary>
+    public void ConvertPendingRestoreToDayStart()
+    {
+        if (!IsRestorePending) return;
+        ReplaceData(ToDayStart(Data, Data.run != null ? Data.run.currentDay : 1));
     }
 
     public void ResetRun()

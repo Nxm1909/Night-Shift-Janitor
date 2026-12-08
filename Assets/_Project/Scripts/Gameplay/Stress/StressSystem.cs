@@ -215,8 +215,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             Dictionary<string, StressCooldownGroup> groups = new Dictionary<string, StressCooldownGroup>(StringComparer.Ordinal);
             foreach (StressCooldownGroup group in Resources.FindObjectsOfTypeAll<StressCooldownGroup>())
             {
-                if (group == null || string.IsNullOrWhiteSpace(group.SaveId)) continue;
-                if (groups.ContainsKey(group.SaveId)) return false;
+                if (group == null || string.IsNullOrWhiteSpace(group.SaveId) || groups.ContainsKey(group.SaveId)) continue;
                 groups.Add(group.SaveId, group);
             }
 
@@ -226,7 +225,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (saved == null || string.IsNullOrWhiteSpace(saved.groupId) || float.IsNaN(saved.remainingSeconds) ||
                     float.IsInfinity(saved.remainingSeconds) || saved.remainingSeconds < 0f ||
                     !groups.TryGetValue(saved.groupId, out StressCooldownGroup group))
-                    return false;
+                    continue;
                 if (saved.remainingSeconds > 0f)
                     restored[group] = Time.time + saved.remainingSeconds;
             }
@@ -239,23 +238,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public bool CanRestoreSaveData(StressSaveData data)
         {
-            if (data == null || data.cooldowns == null || data.currentStress < 0 || data.currentStress > MaximumStress)
-                return false;
-            Dictionary<string, StressCooldownGroup> groups = new Dictionary<string, StressCooldownGroup>(StringComparer.Ordinal);
-            foreach (StressCooldownGroup group in Resources.FindObjectsOfTypeAll<StressCooldownGroup>())
-            {
-                if (group == null || string.IsNullOrWhiteSpace(group.SaveId)) continue;
-                if (groups.ContainsKey(group.SaveId)) return false;
-                groups.Add(group.SaveId, group);
-            }
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (StressCooldownSaveData saved in data.cooldowns)
-            {
-                if (saved == null || string.IsNullOrWhiteSpace(saved.groupId) || !seen.Add(saved.groupId) ||
-                    float.IsNaN(saved.remainingSeconds) || float.IsInfinity(saved.remainingSeconds) || saved.remainingSeconds < 0f ||
-                    !groups.ContainsKey(saved.groupId)) return false;
-            }
-            return true;
+            // Cooldowns of groups that no longer exist (or malformed entries) are skipped by RestoreSaveData.
+            return data != null && data.cooldowns != null && data.currentStress >= 0 && data.currentStress <= MaximumStress;
         }
 
         public void ResetCooldown(StressCooldownGroup group)

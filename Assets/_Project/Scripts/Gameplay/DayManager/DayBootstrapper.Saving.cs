@@ -241,7 +241,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             string saveId = _loadOnNextScene;
             _loadOnNextScene = null;
             if (_gameplayActive || string.IsNullOrEmpty(saveId)) yield break;
-            if (!LoadGame(saveId, out string error))
+            if (LoadGame(saveId, out string error, out bool dayStartAvailable)) yield break;
+            // The player asked to play this day again: when the autosave cannot be resumed, start the day over.
+            if (!dayStartAvailable || !LoadGameAtDayStart(saveId, out error))
                 Debug.LogWarning($"[Save] Could not load the autosave '{saveId}' to play again: {error}", this);
         }
     }

@@ -74624,6 +74624,16 @@ MonoBehaviour:
   dayProgressFeedKey: iot-cloud-night-shift-janitor.day-progress
   campaignProgressFeedKey: iot-cloud-night-shift-janitor.campaign-progress
   progressPublishIntervalSeconds: 1
+  dashboardFeedbackFeedKey: iot-cloud-night-shift-janitor.dashboard-feedback
+  publishHandGesture: 1
+  handCameraStatusFeedKey: iot-cloud-night-shift-janitor.hand-cam-status
+  handGestureFeedKey: iot-cloud-night-shift-janitor.hand-gesture
+  handConfidenceFeedKey: iot-cloud-night-shift-janitor.hand-confidence
+  sigilAttemptsFeedKey: iot-cloud-night-shift-janitor.sigil-attempts
+  sigilSolvedFeedKey: iot-cloud-night-shift-janitor.sigil-solved
+  sigilMatchFeedKey: iot-cloud-night-shift-janitor.sigil-match
+  handFeedMinIntervalSeconds: 3
+  maxHandPublishesPerMinute: 12
   connectTimeoutMilliseconds: 10000
   reconnectInitialSeconds: 5
   reconnectMaxSeconds: 60

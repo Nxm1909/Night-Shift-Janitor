@@ -130,6 +130,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             if (_startedBridge) CameraBridgeLauncher.Stop();
             _startedBridge = false;
             Status = "off";
+            HandGestureTelemetry.ReportCamera(HandGestureTelemetry.CameraState.Off, GestureClass.None, 0f);
         }
 
         HandGesturePipeline CreatePipeline()
@@ -165,7 +166,28 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 return;
             }
             UpdateView();
+            ReportTelemetry();
             LogStatus();
+        }
+
+        /// <summary>Camera state and settled gesture for the Adafruit IO dashboard.</summary>
+        void ReportTelemetry()
+        {
+            if (!HasFrame)
+            {
+                HandGestureTelemetry.ReportCamera(HandGestureTelemetry.CameraState.Starting, GestureClass.None, 0f);
+                return;
+            }
+            if (!HandFound || _pipeline == null)
+            {
+                HandGestureTelemetry.ReportCamera(HandGestureTelemetry.CameraState.NoHand, GestureClass.None, 0f);
+                return;
+            }
+            GestureClass gesture = _pipeline.State.Stable;
+            float[] p = _pipeline.LastProbabilities;
+            int index = (int)gesture;
+            float confidence = p != null && index >= 0 && index < p.Length ? p[index] : 0f;
+            HandGestureTelemetry.ReportCamera(HandGestureTelemetry.CameraState.Tracking, gesture, confidence);
         }
 
         void LogStatus()
@@ -298,6 +320,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         {
             Failed = true;
             Status = status;
+            HandGestureTelemetry.ReportCamera(HandGestureTelemetry.CameraState.Error, GestureClass.None, 0f);
             Debug.LogWarning("[Hand sigil] webcam hands unavailable: " + status, this);
         }
 

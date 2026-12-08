@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using NightShiftJanitor.Gameplay;
+using NightShiftJanitor.Gameplay.HandSigil;
 using NightShiftJanitor.Gameplay.Stress;
 using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Save;
@@ -118,6 +119,22 @@ namespace NightShiftJanitor.Integrations.Adafruit
         [SerializeField] private string dayProgressFeedKey = "iot-cloud-night-shift-janitor.day-progress";
         [SerializeField] private string campaignProgressFeedKey = "iot-cloud-night-shift-janitor.campaign-progress";
         [SerializeField, Min(1f)] private float progressPublishIntervalSeconds = 1f;
+
+        [Tooltip("Text feed telling the dashboard what became of its last Smilly / Marce / Snatcher command, and why a refused one was refused.")]
+        [SerializeField] private string dashboardFeedbackFeedKey = "iot-cloud-night-shift-janitor.dashboard-feedback";
+
+        [Header("Hand gesture feeds (webcam sigil drawing, publish only)")]
+        [SerializeField] private bool publishHandGesture = true;
+        [SerializeField] private string handCameraStatusFeedKey = "iot-cloud-night-shift-janitor.hand-cam-status";
+        [SerializeField] private string handGestureFeedKey = "iot-cloud-night-shift-janitor.hand-gesture";
+        [SerializeField] private string handConfidenceFeedKey = "iot-cloud-night-shift-janitor.hand-confidence";
+        [SerializeField] private string sigilAttemptsFeedKey = "iot-cloud-night-shift-janitor.sigil-attempts";
+        [SerializeField] private string sigilSolvedFeedKey = "iot-cloud-night-shift-janitor.sigil-solved";
+        [SerializeField] private string sigilMatchFeedKey = "iot-cloud-night-shift-janitor.sigil-match";
+        [Tooltip("Shortest time between two values of the same hand feed (the gesture can change several times a second).")]
+        [SerializeField, Min(1f)] private float handFeedMinIntervalSeconds = 3f;
+        [Tooltip("Data points per minute the hand feeds may use; the game's own feeds always go first.")]
+        [SerializeField, Range(1, 30)] private int maxHandPublishesPerMinute = 12;
 
         [Header("Connection")]
         [SerializeField, Min(1000)] private int connectTimeoutMilliseconds = 10000;
@@ -283,6 +300,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             QueueSmillyStateIfChanged();
             QueueMarceStateIfChanged();
             QueueAngelStateIfChanged();
+            QueueHandGestureIfDue();
 
             if (_workerShouldRun && cloudEnabled && (_worker == null || !_worker.IsAlive))
             {
@@ -661,6 +679,82 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _workerWake.Set();
         }
 
+        private const int HandFeedBindingIndex = -1;   // publish only: no echo tracking, no completion bookkeeping
+        private const double HandFeedCheckIntervalSeconds = .25d;
+        private readonly Queue<double> _handPublishTimes = new Queue<double>();
+        private readonly Dictionary<string, string> _lastHandPayload = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> _lastHandPublishTime = new Dictionary<string, double>(StringComparer.Ordinal);
+        private double _nextHandCheckTime;
+
+        private void ResetHandPublishing()
+        {
+            _handPublishTimes.Clear();
+            _lastHandPayload.Clear();
+            _lastHandPublishTime.Clear();
+            _nextHandCheckTime = 0d;
+        }
+
+        /// <summary>
+        /// One hand-gesture value at a time, only when it changed, only while no game publish is waiting, at most
+        /// <see cref="maxHandPublishesPerMinute"/> a minute. The camera state goes first; then the changed value that
+        /// has waited longest.
+        /// </summary>
+        private void QueueHandGestureIfDue()
+        {
+            if (!publishHandGesture || !_gameplaySessionActive || !_sessionReady || !_networkConnected) return;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (now < _serverThrottleUntil || now < _nextHandCheckTime || !_networkCommands.IsEmpty) return;
+            _nextHandCheckTime = now + HandFeedCheckIntervalSeconds;
+            while (_handPublishTimes.Count > 0 && now - _handPublishTimes.Peek() >= 60d) _handPublishTimes.Dequeue();
+            if (_handPublishTimes.Count >= maxHandPublishesPerMinute) return;
+
+            CultureInfo invariant = CultureInfo.InvariantCulture;
+            double interval = Math.Max(1d, handFeedMinIntervalSeconds);
+            string key = null, payload = null;
+            double oldest = double.MaxValue;
+            ConsiderHandValue(handCameraStatusFeedKey, HandGestureTelemetry.CameraLabel, interval, now, ref key, ref payload, ref oldest, true);
+            if (key == null)
+            {
+                ConsiderHandValue(handGestureFeedKey, HandGestureTelemetry.GestureLabel, interval, now, ref key, ref payload, ref oldest, false);
+                // Whole tens: the probability wobbles every frame and would spend the budget on noise.
+                float confidence = Mathf.Round(HandGestureTelemetry.Confidence * 10f) * 10f;
+                ConsiderHandValue(handConfidenceFeedKey, confidence.ToString("0", invariant), interval, now, ref key, ref payload, ref oldest, false);
+                ConsiderHandValue(sigilAttemptsFeedKey, HandGestureTelemetry.SessionSigilAttempts.ToString(invariant), interval, now,
+                    ref key, ref payload, ref oldest, false);
+                ConsiderHandValue(sigilSolvedFeedKey, HandGestureTelemetry.SessionSigilsSolved.ToString(invariant), interval, now,
+                    ref key, ref payload, ref oldest, false);
+                if (HandGestureTelemetry.MatchPercent >= 0f)
+                    ConsiderHandValue(sigilMatchFeedKey, HandGestureTelemetry.MatchPercent.ToString("0", invariant), interval, now,
+                        ref key, ref payload, ref oldest, false);
+            }
+            if (key == null) return;
+            _lastHandPayload[key] = payload;
+            _lastHandPublishTime[key] = now;
+            _handPublishTimes.Enqueue(now);
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = HandFeedBindingIndex,
+                Topic = BuildFeedTopic(_username, key),
+                Payload = payload
+            });
+            _workerWake.Set();
+        }
+
+        private void ConsiderHandValue(string feedKey, string value, double minInterval, double now,
+            ref string bestKey, ref string bestPayload, ref double bestTime, bool priority)
+        {
+            if (!IsValidFeedKey(feedKey) || string.IsNullOrEmpty(value)) return;
+            if (_lastHandPayload.TryGetValue(feedKey, out string last) && last == value) return;
+            double sent = _lastHandPublishTime.TryGetValue(feedKey, out double t) ? t : double.MinValue;
+            if (now - sent < minInterval) return;
+            if (!priority && sent >= bestTime) return;
+            bestKey = feedKey;
+            bestPayload = value;
+            bestTime = priority ? double.MinValue : sent;
+        }
+
         private string CurrentDayProgressPayload()
         {
             float percent = missionSystem != null ? missionSystem.NormalizedProgress * 100f : 0f;
@@ -694,6 +788,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
                     QueueSmillyStatePublication(actualState);
                 }
                 else if (actualState != desiredState) QueueSmillyStatePublication(actualState);
+                QueueCommandFeedback("Smilly", desiredState, accepted, actualState, null);
             }
             if (_hasPendingMarceState)
             {
@@ -714,6 +809,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
                 {
                     QueueMarceStatePublication(actualState);
                 }
+                QueueCommandFeedback("Marce", desiredState, accepted, actualState, reason);
             }
             if (_hasPendingAngelState)
             {
@@ -734,7 +830,60 @@ namespace NightShiftJanitor.Integrations.Adafruit
                 {
                     QueueAngelStatePublication(actualState);
                 }
+                QueueCommandFeedback("Snatcher", desiredState, accepted, actualState, reason);
             }
+        }
+
+        private ShiftTimeManager _shiftTime;
+
+        /// <summary>The encounters' own refusal reasons (English, for the log) in the dashboard's words; null if unknown.</summary>
+        internal static string DescribeRefusal(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return null;
+            bool Has(string part) => reason.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (Has("flashlight")) return "người chơi phải đang cầm đèn pin trên tay";
+            if (Has("Smilly") && Has("already active")) return "Smilly đang đuổi người chơi";
+            if (Has("Marce is already active")) return "Marce đang xuất hiện";
+            if (Has("Snatcher is already active")) return "Snatcher đang xuất hiện";
+            if (Has("introduction") || Has("conversation")) return "người chơi chưa gặp Marce lần đầu hoặc đang nói chuyện với Marce";
+            if (Has("already complete") || Has("not scheduled") || Has("become sad")) return "Marce không còn xuất hiện trong ngày này";
+            if (Has("missing equipment")) return "người chơi phải lấy lại dụng cụ bị Marce lấy trước";
+            if (Has("defeated")) return "người chơi đã gục";
+            if (Has("active shift") || Has("unpaused")) return "game đang tạm dừng hoặc người chơi chưa sẵn sàng";
+            if (Has("navigation") || Has("spawn") || Has("path")) return "không tìm được chỗ xuất hiện gần người chơi";
+            return null;
+        }
+
+        /// <summary>
+        /// One line for the dashboard about a Smilly / Marce / Snatcher command: done, or why not. A refused command
+        /// otherwise only shows as its toggle flipping back to OFF.
+        /// </summary>
+        private void QueueCommandFeedback(string encounter, bool desired, bool accepted, bool actual, string reason)
+        {
+            if (!IsValidFeedKey(dashboardFeedbackFeedKey)) return;
+            string text;
+            if (accepted && !desired) text = $"Đã tắt {encounter}";
+            else if (accepted && actual) text = $"Đã gọi {encounter}";
+            else if (accepted) text = $"{encounter}: đã nhận lệnh, sẽ xuất hiện khi có thể";
+            else if (!desired) text = $"{encounter}: chưa tắt được lúc này";
+            else
+            {
+                if (_shiftTime == null) _shiftTime = FindFirstObjectByType<ShiftTimeManager>();
+                ShiftPhase phase = _shiftTime != null ? _shiftTime.CurrentPhase : ShiftPhase.PREPARING;
+                string why = phase == ShiftPhase.PREPARING ? "ca chưa bắt đầu (đi thang máy lên tầng 10 trước)"
+                    : phase == ShiftPhase.ENDED ? "ca đã kết thúc"
+                    : DescribeRefusal(reason) ?? "trong game đang có sự kiện khác hoặc chưa đủ điều kiện";
+                text = $"Chưa gọi được {encounter}: {why}";
+            }
+            _networkCommands.Enqueue(new NetworkCommand
+            {
+                Kind = CommandKind.PublishMessage,
+                SessionGeneration = _sessionGeneration,
+                BindingIndex = HandFeedBindingIndex,   // publish only, like the hand feeds
+                Topic = BuildFeedTopic(_username, dashboardFeedbackFeedKey),
+                Payload = DateTime.Now.ToString("HH:mm", CultureInfo.InvariantCulture) + " · " + text
+            });
+            _workerWake.Set();
         }
 
         private void QueueAngelStateIfChanged()
@@ -1583,6 +1732,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             _localPublishTimes.Clear();
             _dayProgressQueued = false;
             _campaignProgressQueued = false;
+            ResetHandPublishing();
         }
 
         private void ClearPendingRemoteCommands()
