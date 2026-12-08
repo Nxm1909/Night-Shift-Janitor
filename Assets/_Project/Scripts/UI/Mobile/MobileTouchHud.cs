@@ -13,10 +13,11 @@ namespace NightShiftJanitor.UI
 {
     /// <summary>
     /// On-screen controls for the mobile version, in the HUD style (Departure Mono, soft white, dark glass, dried
-    /// blood when pressed). Left: floating joystick with RUN above it, pause top-left. Right: the rest of the screen
-    /// drags the view; INTERACT (hold to clean), USE (held item, e.g. flashlight), JUMP and DROP sit bottom-right.
-    /// Tapping a hotbar slot selects it. Scenes ask for extra buttons through <see cref="TouchControls.Request"/>
-    /// (skip, flip the note, peek out of the door...), stacked above the right cluster.
+    /// blood when pressed). Left: floating joystick with RUN above it. Right: INTERACT (hold to clean), JUMP,
+    /// CROUCH, USE (held item, e.g. flashlight) and DROP; pause under the clock. The rest of the screen drags the
+    /// view; tapping a hotbar slot selects it. Every control's place and size come from <see cref="TouchLayout"/>,
+    /// which the player edits in Settings &gt; Controls. Scenes ask for extra buttons through
+    /// <see cref="TouchControls.Request"/> (flip the note, peek out of the door...), stacked on the right.
     /// Built in code at start-up; nothing exists on PC.
     /// </summary>
     [DefaultExecutionOrder(-500)]
@@ -38,8 +39,8 @@ namespace NightShiftJanitor.UI
         private RectTransform _safe;
         private CanvasGroup _gameplayGroup, _movementGroup;
         private TouchJoystick _joystick;
-        private TouchButton _run, _interact, _use, _jump, _drop, _pause;
-        private TMP_Text _useLabel;
+        private TouchButton _run, _crouch, _interact, _use, _jump, _drop, _pause;
+        private readonly Dictionary<string, TouchButton> _buttons = new Dictionary<string, TouchButton>();
         private RectTransform _contextColumn;
         private readonly List<TouchButton> _contextButtons = new List<TouchButton>();
         private readonly List<RectTransform> _controlRects = new List<RectTransform>();
@@ -48,6 +49,7 @@ namespace NightShiftJanitor.UI
         private float _idleMoveSeconds;
         private Rect _lastSafeArea;
         private PlayerController _player;
+        private PlayerMovement _movement;
         private float _nextCanvasScan;
         private readonly HashSet<int> _adaptedScalers = new HashSet<int>();
         private Image _lookImage;
@@ -76,16 +78,16 @@ namespace NightShiftJanitor.UI
             _canvas = GetComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.sortingOrder = SortingOrder;
-            var scaler = GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            ConfigureScaler(GetComponent<CanvasScaler>());
             Build();
+            ApplyLayout();
+            TouchLayout.Changed += ApplyLayout;
             TouchControls.IsOverControl = IsOverControl;
         }
 
         private void OnDestroy()
         {
+            TouchLayout.Changed -= ApplyLayout;
             if (_instance != this) return;
             _instance = null;
             TouchControls.IsOverControl = null;
@@ -95,6 +97,13 @@ namespace NightShiftJanitor.UI
         private void OnApplicationPause(bool paused)
         {
             if (paused) TouchControls.ReleaseAll();
+        }
+
+        internal static void ConfigureScaler(CanvasScaler scaler)
+        {
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
 
         // ---- Layout -----------------------------------------------------------------------------------------
@@ -109,8 +118,7 @@ namespace NightShiftJanitor.UI
             Stretch(look);
             _lookImage = look.gameObject.AddComponent<Image>();
             _lookImage.color = Color.clear;
-            var lookArea = look.gameObject.AddComponent<TouchLookArea>();
-            lookArea.Tapped = OnLookTap;
+            look.gameObject.AddComponent<TouchLookArea>().Tapped = OnScreenTap;
 
             var gameplay = NewRect("Gameplay Controls", _safe);
             Stretch(gameplay);
@@ -120,42 +128,39 @@ namespace NightShiftJanitor.UI
             Stretch(movement);
             _movementGroup = movement.gameObject.AddComponent<CanvasGroup>();
 
-            // Left: the joystick floats inside the lower-left zone and rests at its default spot.
+            // The joystick floats inside a square around its resting place (2 diameters wide), so it never
+            // reaches the hotbar; a quick tap inside it still selects a hotbar slot.
             var zone = NewRect("Joystick Zone", movement);
-            zone.anchorMin = new Vector2(0f, 0f);
-            zone.anchorMax = new Vector2(.36f, .66f);
-            zone.offsetMin = zone.offsetMax = Vector2.zero;
-            var zoneImage = zone.gameObject.AddComponent<Image>();
-            zoneImage.color = Color.clear;
+            zone.gameObject.AddComponent<Image>().color = Color.clear;
             _joystick = zone.gameObject.AddComponent<TouchJoystick>();
-            _joystick.Build(new Vector2(290f, 340f), 135f);   // rests above the stress brain
+            _joystick.Build();
+            _joystick.Tapped = OnScreenTap;
             _controlRects.Add(zone);
 
-            _run = NewButton("Run", movement, new Vector2(0f, 0f), new Vector2(110f, 610f), 112f, L("CHẠY", "RUN"), 26f);
+            _run = NewButton(TouchLayout.Run, movement, 26f);
             _run.Toggle = true;
             _run.OnToggle = on => TouchControls.SprintToggled = on;
 
-            // Top-right under the clock: the objectives list owns the top-left corner.
-            _pause = NewButton("Pause", gameplay, new Vector2(1f, 1f), new Vector2(-90f, -185f), 92f, "II", 34f);
+            _pause = NewButton(TouchLayout.Pause, gameplay, 34f);
             _pause.OnTap = () => PlayerInputs.Instance?.PressTouchCancel();
 
-            // Right cluster, bottom-right.
-            // Right cluster sits above the wallet and the autosave note.
-            _interact = NewButton("Interact", gameplay, new Vector2(1f, 0f), new Vector2(-330f, 310f), 190f,
-                L("TƯƠNG\nTÁC", "INTER-\nACT"), 30f);
+            _interact = NewButton(TouchLayout.Interact, gameplay, 30f);
             _interact.OnHold = held => TouchControls.InteractHeld = held;
 
-            _jump = NewButton("Jump", movement, new Vector2(1f, 0f), new Vector2(-125f, 245f), 128f, L("NHẢY", "JUMP"), 26f);
+            _jump = NewButton(TouchLayout.Jump, movement, 26f);
             _jump.OnTap = () => PlayerInputs.Instance?.PressTouchJump();
 
-            _use = NewButton("Use", gameplay, new Vector2(1f, 0f), new Vector2(-150f, 440f), 124f, L("DÙNG", "USE"), 26f);
-            _useLabel = _use.Label;
+            // Crouch toggles; the button stays lit while crouched (the game can also stand the player up).
+            _crouch = NewButton(TouchLayout.Crouch, movement, 24f);
+            _crouch.OnTap = () => PlayerInputs.Instance?.PressTouchCrouch();
+
+            _use = NewButton(TouchLayout.Use, gameplay, 26f);
             _use.OnTap = () => PlayerInputs.Instance?.PressTouchAttack();
 
-            _drop = NewButton("Drop", gameplay, new Vector2(1f, 0f), new Vector2(-510f, 215f), 100f, L("BỎ", "DROP"), 24f);
+            _drop = NewButton(TouchLayout.Drop, gameplay, 24f);
             _drop.OnTap = () => PlayerInputs.Instance?.PressTouchDrop();
 
-            // Context buttons stack upwards above the right cluster, on their own canvas above videos and cards.
+            // Context buttons stack upwards on the right, on their own canvas above videos and cards.
             var contextLayer = NewRect("Context Layer", _safe);
             Stretch(contextLayer);
             var contextCanvas = contextLayer.gameObject.AddComponent<Canvas>();
@@ -165,22 +170,35 @@ namespace NightShiftJanitor.UI
             _contextColumn = NewRect("Context Buttons", contextLayer);
             _contextColumn.anchorMin = _contextColumn.anchorMax = new Vector2(1f, 0f);
             _contextColumn.pivot = new Vector2(1f, 0f);
-            _contextColumn.anchoredPosition = new Vector2(-40f, 560f);
-            _contextColumn.sizeDelta = new Vector2(360f, 500f);
+            _contextColumn.anchoredPosition = new Vector2(-40f, 640f);
+            _contextColumn.sizeDelta = new Vector2(360f, 400f);
         }
 
-        private TouchButton NewButton(string name, Transform parent, Vector2 anchor, Vector2 position, float size,
-            string label, float fontSize)
+        private TouchButton NewButton(string id, Transform parent, float fontSize)
         {
-            var rect = NewRect(name, parent);
-            rect.anchorMin = rect.anchorMax = anchor;
+            TouchLayout.Slot slot = TouchLayout.Default(id);
+            var rect = NewRect(id, parent);
+            rect.anchorMin = rect.anchorMax = slot.Anchor;
             rect.pivot = new Vector2(.5f, .5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = new Vector2(size, size);
             var button = rect.gameObject.AddComponent<TouchButton>();
-            button.Build(DiscSprite, RingSprite, label, fontSize);
+            button.Build(DiscSprite, RingSprite, L(slot.LabelVi, slot.LabelEn), fontSize);
             _controlRects.Add(rect);
+            _buttons[id] = button;
             return button;
+        }
+
+        /// <summary>Puts every control where the saved layout says (also after the layout editor saves).</summary>
+        private void ApplyLayout()
+        {
+            foreach (var pair in _buttons)
+            {
+                var rect = (RectTransform)pair.Value.transform;
+                rect.anchoredPosition = TouchLayout.Position(pair.Key);
+                pair.Value.SetScale(TouchLayout.Default(pair.Key).Size, TouchLayout.Scale(pair.Key));
+            }
+            _joystick.SetLayout(TouchLayout.Position(TouchLayout.Joystick), TouchLayout.Size(TouchLayout.Joystick) * .5f);
+            _gameplayGroup.alpha = _gameplayGroup.blocksRaycasts ? TouchLayout.Opacity : 0f;
+            _movementGroup.alpha = _movementGroup.blocksRaycasts ? 1f : 0f;
         }
 
         private TouchButton NewContextButton()
@@ -203,15 +221,19 @@ namespace NightShiftJanitor.UI
             ApplySafeArea();
             if (Time.unscaledTime >= _nextCanvasScan) AdaptCanvases();
             PlayerInputs inputs = PlayerInputs.Instance;
-            if (_player == null && inputs != null) inputs.TryGetComponent(out _player);
+            if (_player == null && inputs != null)
+            {
+                inputs.TryGetComponent(out _player);
+                inputs.TryGetComponent(out _movement);
+            }
 
-            bool inputActive = inputs != null && inputs.GameplayInputActive;
+            bool inputActive = inputs != null && inputs.GameplayInputActive && !TouchLayoutEditor.IsOpen;
             // Menus, the notebook, the shop and dialogue choices sit under this canvas: never cover them.
             if (_lookImage.raycastTarget != inputActive) _lookImage.raycastTarget = inputActive;
             bool gameplay = inputActive && !HudVisibility.IsHidden && Time.timeScale > 0f;
-            SetGroup(_gameplayGroup, gameplay);
+            SetGroup(_gameplayGroup, gameplay, TouchLayout.Opacity);
             bool canMove = gameplay && (_player == null || !_player.IsScriptedMovementLocked);
-            SetGroup(_movementGroup, canMove);
+            SetGroup(_movementGroup, canMove, 1f);
             if (!canMove) _joystick.Release();
 
             // RUN switches itself off once the player stops walking.
@@ -221,15 +243,16 @@ namespace NightShiftJanitor.UI
                 if (_idleMoveSeconds > .6f || !canMove) _run.SetToggled(false);
             }
             else _idleMoveSeconds = 0f;
+            _crouch.SetLit(_movement != null && _movement.IsCrouching);
 
             ItemDataSO held = InventorySystem.Instance != null ? InventorySystem.Instance.ActiveItemOnHand : null;
             SetVisible(_use, held != null);
             SetVisible(_drop, held != null);
-            if (held != null && _useLabel != null)
+            if (held != null)
             {
                 bool flashlight = held.name.IndexOf("flash", StringComparison.OrdinalIgnoreCase) >= 0;
                 string text = flashlight ? L("ĐÈN", "LIGHT") : L("DÙNG", "USE");
-                if (_useLabel.text != text) _useLabel.text = text;
+                if (_use.Label.text != text) _use.Label.text = text;
             }
             _interact.SetHighlighted(PlayerInteraction.PromptShowing);
 
@@ -245,7 +268,7 @@ namespace NightShiftJanitor.UI
         private void UpdateContextButtons()
         {
             List<TouchControls.ContextAction> actions = TouchControls.VisibleActions();
-            if (Time.timeScale <= 0f) actions.Clear();   // never over the pause menu
+            if (Time.timeScale <= 0f || TouchLayoutEditor.IsOpen) actions.Clear();   // never over the pause menu
             while (_contextButtons.Count < actions.Count) _contextButtons.Add(NewContextButton());
             for (int i = 0; i < _contextButtons.Count; i++)
             {
@@ -284,14 +307,19 @@ namespace NightShiftJanitor.UI
             Rect area = Screen.safeArea;
             if (area == _lastSafeArea || Screen.width <= 0 || Screen.height <= 0) return;
             _lastSafeArea = area;
-            _safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
-            _safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
-            _safe.offsetMin = _safe.offsetMax = Vector2.zero;
+            FitSafeArea(_safe, area);
         }
 
-        private static void SetGroup(CanvasGroup group, bool visible)
+        internal static void FitSafeArea(RectTransform rect, Rect area)
         {
-            float alpha = visible ? 1f : 0f;
+            rect.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
+            rect.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        private static void SetGroup(CanvasGroup group, bool visible, float opacity)
+        {
+            float alpha = visible ? opacity : 0f;
             if (!Mathf.Approximately(group.alpha, alpha)) group.alpha = alpha;
             if (group.blocksRaycasts != visible)
             {
@@ -311,8 +339,8 @@ namespace NightShiftJanitor.UI
 
         // ---- Hit tests ------------------------------------------------------------------------------------
 
-        /// <summary>A short tap on the look area: select the hotbar slot under the finger, if any.</summary>
-        private void OnLookTap(PointerEventData eventData)
+        /// <summary>A short tap on the empty screen or the joystick zone: select the hotbar slot under it, if any.</summary>
+        private void OnScreenTap(PointerEventData eventData)
         {
             PlayerInputs inputs = PlayerInputs.Instance;
             if (inputs == null || !inputs.GameplayInputActive) return;
@@ -423,30 +451,41 @@ namespace NightShiftJanitor.UI
 
         private Image _fill, _edge, _glow;
         private int _pointer = int.MinValue;
-        private bool _toggled, _highlighted;
+        private bool _toggled, _highlighted, _lit;
+        private float _fontSize;
 
         public void Build(Sprite disc, Sprite ring, string label, float fontSize)
         {
+            _fontSize = fontSize;
             _fill = gameObject.AddComponent<Image>();
             _fill.sprite = disc;
             _fill.color = MobileTouchHud.Glass;
             _fill.raycastTarget = true;
             if (disc != null)
             {
-                _glow = NewImage("Glow", disc, MobileTouchHud.Highlight, 1.18f);
+                _glow = NewImage("Glow", disc, MobileTouchHud.Highlight, .09f);
                 _glow.transform.SetAsFirstSibling();
                 _glow.enabled = false;
             }
-            if (ring != null) _edge = NewImage("Ring", ring, MobileTouchHud.Ring, 1f);
+            if (ring != null) _edge = NewImage("Ring", ring, MobileTouchHud.Ring, 0f);
             else AddPillEdges();
             Label = MobileTouchHud.NewLabel(transform, label, fontSize);
         }
 
-        private Image NewImage(string name, Sprite sprite, Color color, float scale)
+        /// <summary>Diameter = authored size x scale; the label scales with it.</summary>
+        public void SetScale(float size, float scale)
+        {
+            ((RectTransform)transform).sizeDelta = Vector2.one * size * scale;
+            Label.fontSize = _fontSize * scale;
+        }
+
+        /// <summary>Child image stretched over the button, grown by <paramref name="grow"/> of its size per side.</summary>
+        private Image NewImage(string name, Sprite sprite, Color color, float grow)
         {
             var rect = MobileTouchHud.NewRect(name, transform);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
-            rect.sizeDelta = ((RectTransform)transform).sizeDelta * scale;
+            rect.anchorMin = new Vector2(-grow, -grow);
+            rect.anchorMax = new Vector2(1f + grow, 1f + grow);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
             var image = rect.gameObject.AddComponent<Image>();
             image.sprite = sprite;
             image.color = color;
@@ -511,6 +550,14 @@ namespace NightShiftJanitor.UI
             Refresh();
         }
 
+        /// <summary>Shows a state owned by the game (e.g. crouching) without acting on it.</summary>
+        public void SetLit(bool on)
+        {
+            if (_lit == on) return;
+            _lit = on;
+            Refresh();
+        }
+
         public void SetHighlighted(bool on)
         {
             if (_highlighted == on) return;
@@ -521,33 +568,35 @@ namespace NightShiftJanitor.UI
         private void Refresh()
         {
             bool pressed = _pointer != int.MinValue;
-            _fill.color = pressed || _toggled ? MobileTouchHud.GlassPressed : MobileTouchHud.Glass;
-            Color edge = pressed || _toggled || _highlighted ? MobileTouchHud.RingActive : MobileTouchHud.Ring;
+            bool active = pressed || _toggled || _lit;
+            _fill.color = active ? MobileTouchHud.GlassPressed : MobileTouchHud.Glass;
+            Color edge = active || _highlighted ? MobileTouchHud.RingActive : MobileTouchHud.Ring;
             if (_edge != null) _edge.color = edge;
             if (_glow != null) _glow.enabled = _highlighted && !pressed;
         }
     }
 
-    /// <summary>Floating joystick: the base jumps to where the thumb lands inside its zone, then returns to rest.</summary>
+    /// <summary>
+    /// Floating joystick: the base jumps to where the thumb lands inside its zone (a square two diameters wide
+    /// around the resting place), then returns to rest. A quick tap without dragging is passed on (hotbar).
+    /// </summary>
     internal sealed class TouchJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler,
         IInitializePotentialDragHandler
     {
+        public Action<PointerEventData> Tapped;
         private RectTransform _zone, _base, _knob;
-        private Vector2 _rest;
-        private float _radius;
+        private float _radius = 135f;
         private int _pointer = int.MinValue;
         private Image _baseRing;
+        private float _downTime, _travel;
 
-        public void Build(Vector2 restPosition, float radius)
+        public void Build()
         {
             _zone = (RectTransform)transform;
-            _rest = restPosition;
-            _radius = radius;
+            _zone.anchorMin = _zone.anchorMax = Vector2.zero;
+            _zone.pivot = new Vector2(.5f, .5f);
             _base = MobileTouchHud.NewRect("Base", _zone);
-            _base.anchorMin = _base.anchorMax = Vector2.zero;
-            _base.pivot = new Vector2(.5f, .5f);
-            _base.sizeDelta = Vector2.one * radius * 2f;
-            _base.anchoredPosition = restPosition;
+            _base.anchorMin = _base.anchorMax = _base.pivot = new Vector2(.5f, .5f);
             var fill = _base.gameObject.AddComponent<Image>();
             fill.sprite = MobileTouchHud.DiscSprite;
             fill.color = new Color(0f, 0f, 0f, .28f);
@@ -561,7 +610,6 @@ namespace NightShiftJanitor.UI
 
             _knob = MobileTouchHud.NewRect("Knob", _base);
             _knob.anchorMin = _knob.anchorMax = _knob.pivot = new Vector2(.5f, .5f);
-            _knob.sizeDelta = Vector2.one * radius * .82f;
             var knob = _knob.gameObject.AddComponent<Image>();
             knob.sprite = MobileTouchHud.DiscSprite;
             knob.color = new Color32(242, 242, 238, 95);
@@ -574,21 +622,31 @@ namespace NightShiftJanitor.UI
             knobEdge.raycastTarget = false;
         }
 
+        public void SetLayout(Vector2 rest, float radius)
+        {
+            Release();
+            _radius = radius;
+            _zone.anchoredPosition = rest;
+            _zone.sizeDelta = Vector2.one * radius * 4f;
+            _base.sizeDelta = Vector2.one * radius * 2f;
+            _base.anchoredPosition = Vector2.zero;
+            _knob.sizeDelta = Vector2.one * radius * .82f;
+        }
+
         public void OnInitializePotentialDrag(PointerEventData eventData) => eventData.useDragThreshold = false;
 
         public void OnPointerDown(PointerEventData eventData)
         {
             if (_pointer != int.MinValue) return;
             _pointer = eventData.pointerId;
+            _downTime = Time.unscaledTime;
+            _travel = 0f;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(_zone, eventData.position,
                     eventData.pressEventCamera, out Vector2 local))
             {
                 // Keep the whole base inside the zone so the thumb has room in every direction.
-                Vector2 size = _zone.rect.size;
-                Vector2 fromCorner = local - _zone.rect.min;
-                fromCorner.x = Mathf.Clamp(fromCorner.x, _radius * .8f, Mathf.Max(_radius * .8f, size.x - _radius * .8f));
-                fromCorner.y = Mathf.Clamp(fromCorner.y, _radius * .8f, Mathf.Max(_radius * .8f, size.y - _radius * .8f));
-                _base.anchoredPosition = fromCorner;
+                float limit = Mathf.Max(0f, _zone.rect.width * .5f - _radius * .8f);
+                _base.anchoredPosition = new Vector2(Mathf.Clamp(local.x, -limit, limit), Mathf.Clamp(local.y, -limit, limit));
             }
             _baseRing.color = MobileTouchHud.RingActive;
             OnDrag(eventData);
@@ -597,6 +655,7 @@ namespace NightShiftJanitor.UI
         public void OnDrag(PointerEventData eventData)
         {
             if (eventData.pointerId != _pointer) return;
+            _travel += eventData.delta.magnitude;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_base, eventData.position,
                     eventData.pressEventCamera, out Vector2 local)) return;
             Vector2 offset = Vector2.ClampMagnitude(local, _radius);
@@ -610,16 +669,19 @@ namespace NightShiftJanitor.UI
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            if (eventData.pointerId == _pointer) Release();
+            if (eventData.pointerId != _pointer) return;
+            bool tap = Time.unscaledTime - _downTime < .3f && _travel < 24f * Mathf.Max(1f, Screen.height / 1080f);
+            Release();
+            if (tap) Tapped?.Invoke(eventData);
         }
 
         public void Release()
         {
-            if (_pointer == int.MinValue && _knob.anchoredPosition == Vector2.zero) return;
+            if (_base == null || (_pointer == int.MinValue && _knob.anchoredPosition == Vector2.zero)) return;
             _pointer = int.MinValue;
             TouchControls.Move = Vector2.zero;
             _knob.anchoredPosition = Vector2.zero;
-            _base.anchoredPosition = _rest;
+            _base.anchoredPosition = Vector2.zero;
             _baseRing.color = MobileTouchHud.Ring;
         }
 

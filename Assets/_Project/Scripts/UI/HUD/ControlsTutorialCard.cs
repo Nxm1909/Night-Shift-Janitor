@@ -93,9 +93,11 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < rows.Length; i++)
                 AddRow(column, -116f - i * rowHeight, rows[i].Keys, rows[i].Action);
 
-            TMP_Text note = NewText("Note", column, GameLocalization.Pair(
-                "Xem lại bất cứ lúc nào trong Cài đặt > Điều khiển.",
-                "Open this again any time from Settings > Controls."), 22f, TextAlignmentOptions.Left);
+            TMP_Text note = NewText("Note", column, MobilePlatform.IsMobile
+                ? GameLocalization.Pair("Xem lại hoặc đổi vị trí, kích thước nút trong Cài đặt > Điều khiển.",
+                    "Review it, or move and resize the buttons, in Settings > Controls.")
+                : GameLocalization.Pair("Xem lại bất cứ lúc nào trong Cài đặt > Điều khiển.",
+                    "Open this again any time from Settings > Controls."), 22f, TextAlignmentOptions.Left);
             note.color = HudStyle.TextDim;
             Place(note.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -116f - rows.Length * rowHeight - 6f),
                 new Vector2(980f, 34f));
@@ -133,11 +135,11 @@ namespace NightShiftJanitor.UI
             (new[] { GameLocalization.Pair("VUỐT PHẢI", "DRAG RIGHT") }, GameLocalization.Pair("Nhìn xung quanh", "Look around")),
             (new[] { GameLocalization.Pair("CHẠY", "RUN") }, GameLocalization.Pair("Bật / tắt chạy (tốn thể lực)", "Run on / off (uses stamina)")),
             (new[] { GameLocalization.Pair("NHẢY", "JUMP") }, GameLocalization.Pair("Nhảy", "Jump")),
+            (new[] { GameLocalization.Pair("NGỒI", "CROUCH") }, GameLocalization.Pair("Ngồi / đứng dậy", "Crouch / stand up")),
             (new[] { GameLocalization.Pair("TƯƠNG TÁC", "INTERACT") }, GameLocalization.Pair("Tương tác (giữ để dọn dẹp)", "Interact (hold to clean)")),
             (new[] { GameLocalization.Pair("ĐÈN / DÙNG", "LIGHT / USE") }, GameLocalization.Pair("Bật / tắt đèn pin, dùng đồ", "Flashlight on / off, use item")),
             (new[] { GameLocalization.Pair("CHẠM Ô ĐỒ", "TAP A SLOT") }, GameLocalization.Pair("Chọn đồ trên tay", "Pick the item in hand")),
             (new[] { GameLocalization.Pair("BỎ", "DROP") }, GameLocalization.Pair("Bỏ đồ xuống", "Drop the item")),
-            (new[] { "II" }, GameLocalization.Pair("Tạm dừng", "Pause")),
         };
 
         private void AddRow(RectTransform column, float y, string[] keys, string action)

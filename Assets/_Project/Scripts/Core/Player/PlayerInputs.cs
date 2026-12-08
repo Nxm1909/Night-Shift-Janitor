@@ -115,6 +115,7 @@ namespace NightShiftJanitor.Core
         // ---- Touch HUD buttons ---------------------------------------------------------------------------
 
         public void PressTouchJump() { if (GameplayInputActive) JumpPressed = true; }
+        public void PressTouchCrouch() { if (GameplayInputActive) CrouchPressed = true; }
         public void PressTouchAttack() { if (GameplayInputActive) AttackPressed = true; }
         public void PressTouchDrop() { if (GameplayInputActive && !InventoryInputBlocked) OnDropItemPressed?.Invoke(); }
         public void PressTouchSlot(int slot) { if (GameplayInputActive) SelectSlot(slot); }

@@ -57,10 +57,10 @@ namespace NightShiftJanitor.Editor.Mobile
         // ---- 1. Rendering ----------------------------------------------------------------------------------
 
         /// <summary>
-        /// Mobile_Game_Renderer: a copy of the PC renderer (Forward+, same horror passes) without SSAO.
-        /// Mobile_Game_RPAsset: HDR like PC, no MSAA (the passes are full screen), FSR upscaling for the dynamic
-        /// resolution, PC shadow distance, 2 cascades, flashlight shadows kept. Quality level "Mobile Game"
-        /// (Android only) uses it, with texture streaming; the MobileDetail layer is added for distance culling.
+        /// Mobile_Game_Renderer: a copy of the PC renderer (Forward+, same horror passes, SSAO).
+        /// Mobile_Game_RPAsset: the PC settings (native scale, 4 cascades, PC shadow maps and soft shadows): this
+        /// is the High tier; MobileGraphics lowers it at runtime for Balanced / Battery saver. Quality level
+        /// "Mobile Game" (Android only) uses it; the MobileDetail layer is added for distance culling.
         /// </summary>
         [MenuItem(MenuRoot + "1 - Setup Rendering")]
         public static string SetupRendering()
@@ -75,11 +75,12 @@ namespace NightShiftJanitor.Editor.Mobile
             foreach (ScriptableRendererFeature feature in renderer.rendererFeatures)
             {
                 if (feature == null) continue;
-                // Realtime AO costs a depth-normals prepass and several full-screen blurs on a phone.
-                if (feature.GetType().Name == "ScreenSpaceAmbientOcclusion" && feature.isActive)
+                // SSAO stays on in the asset (the High tier is the PC picture and its shader variants must be
+                // built); MobileGraphics switches it off at runtime for the lower tiers.
+                if (feature.GetType().Name == "ScreenSpaceAmbientOcclusion" && !feature.isActive)
                 {
-                    feature.SetActive(false);
-                    log.Add("SSAO off on the mobile renderer");
+                    feature.SetActive(true);
+                    log.Add("SSAO on in the mobile renderer (lower tiers turn it off at runtime)");
                 }
             }
             var rendererSo = new SerializedObject(renderer);
@@ -102,18 +103,20 @@ namespace NightShiftJanitor.Editor.Mobile
             SetInt(assetSo, "m_DefaultRendererIndex", 0);
             SetBool(assetSo, "m_FsrOverrideSharpness", true);
             SetFloat(assetSo, "m_FsrSharpness", .85f);
-            SetBool(assetSo, "m_EnableLODCrossFade", false);
-            SetInt(assetSo, "m_SoftShadowQuality", 1);      // low: 4 taps instead of 16
+            // The asset is the High tier = the PC picture; lower tiers scale it down at runtime.
+            var pcSo = new SerializedObject(AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PcAsset));
+            SetBool(assetSo, "m_EnableLODCrossFade", pcSo.FindProperty("m_EnableLODCrossFade").boolValue);
+            SetInt(assetSo, "m_SoftShadowQuality", pcSo.FindProperty("m_SoftShadowQuality").intValue);
             SetInt(assetSo, "m_StoreActionsOptimization", 0);
             assetSo.ApplyModifiedPropertiesWithoutUndo();
             asset.msaaSampleCount = 1;
             asset.supportsHDR = true;
-            asset.renderScale = .85f;
-            asset.upscalingFilter = UpscalingFilterSelection.FSR;
+            asset.renderScale = 1f;
+            asset.upscalingFilter = UpscalingFilterSelection.Auto;
             asset.shadowDistance = 20f;
-            asset.shadowCascadeCount = 2;
+            asset.shadowCascadeCount = 4;
             asset.mainLightShadowmapResolution = 2048;
-            asset.additionalLightsShadowmapResolution = 1024;
+            asset.additionalLightsShadowmapResolution = 2048;
             var shadowSo = new SerializedObject(asset);
             SetBool(shadowSo, "m_AdditionalLightShadowsSupported", true);
             SetBool(shadowSo, "m_SoftShadowsSupported", true);
@@ -375,7 +378,10 @@ namespace NightShiftJanitor.Editor.Mobile
             {
                 StaticEditorFlags flags = GameObjectUtility.GetStaticEditorFlags(go);
                 original[go] = flags;
-                GameObjectUtility.SetStaticEditorFlags(go, flags | StaticEditorFlags.OccluderStatic);
+                // Occludee too: an occluder left dynamic is tested against itself (its bounds lie on its own
+                // surface) and vanished, e.g. the floor when looking down. Static occludees are listed in the
+                // occlusion data itself, so the flags can still be put back after the bake.
+                GameObjectUtility.SetStaticEditorFlags(go, flags | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             }
 
             Bounds building = IndoorBounds();
@@ -391,9 +397,11 @@ namespace NightShiftJanitor.Editor.Mobile
             bool started = StaticOcclusionCulling.GenerateInBackground();
             Debug.Log($"[Mobile] Occlusion bake started: {occluders.Count} temporary occluders, volume {occlusionArea.size}.");
 
+            double startedAt = EditorApplication.timeSinceStartup;
             void Finish()
             {
-                if (StaticOcclusionCulling.isRunning) return;
+                // The background job may not report "running" on the very first update.
+                if (StaticOcclusionCulling.isRunning || EditorApplication.timeSinceStartup < startedAt + 2.0) return;
                 EditorApplication.update -= Finish;
                 foreach (var pair in original)
                     if (pair.Key != null) GameObjectUtility.SetStaticEditorFlags(pair.Key, pair.Value);

@@ -171,6 +171,7 @@ namespace NightShiftJanitor.Core
             if (mouse != null)
             {
                 Vector2 position = mouse.position.ReadValue();
+                if (mouse.leftButton.isPressed) _lastTouchTime = now;
                 if (mouse.leftButton.wasPressedThisFrame)
                 {
                     _mouseDownTime = now;
@@ -193,17 +194,12 @@ namespace NightShiftJanitor.Core
             Touchscreen touch = Touchscreen.current;
             if (touch == null) { _screenHoldSeconds = held; return; }
             double inputNow = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
-            foreach (var finger in touch.touches)
-            {
-                if (!finger.press.isPressed) continue;
-                Vector2 from = finger.startPosition.ReadValue();
-                if ((finger.position.ReadValue() - from).magnitude >= holdSlop) continue;
-                if (IsOverControl != null && IsOverControl(from)) continue;
-                held = Mathf.Max(held, (float)(inputNow - finger.startTime.ReadValue()));
-            }
+            held = Mathf.Max(held, HeldStill(touch.primaryTouch, inputNow, holdSlop));
+            foreach (var finger in touch.touches) held = Mathf.Max(held, HeldStill(finger, inputNow, holdSlop));
             _screenHoldSeconds = held;
 
-            foreach (var finger in touch.touches)
+            if (touch.press.isPressed) _lastTouchTime = now;
+            foreach (var finger in Fingers(touch))
             {
                 if (!finger.press.wasReleasedThisFrame) continue;
                 Vector2 start = finger.startPosition.ReadValue();
@@ -215,6 +211,31 @@ namespace NightShiftJanitor.Core
         }
 
         private static float _screenHoldSeconds;
+        private static double _lastTouchTime = double.NegativeInfinity;
+
+        /// <summary>The primary touch plus every finger slot (some devices only fill one of them).</summary>
+        private static IEnumerable<UnityEngine.InputSystem.Controls.TouchControl> Fingers(Touchscreen touch)
+        {
+            yield return touch.primaryTouch;
+            foreach (var finger in touch.touches) yield return finger;
+        }
+
+        /// <summary>A finger touched the screen within the last <paramref name="seconds"/> (mobile only).</summary>
+        public static bool TouchedWithin(float seconds)
+        {
+            if (!MobilePlatform.IsMobile) return false;
+            TrackTaps();
+            return Time.realtimeSinceStartupAsDouble - _lastTouchTime <= seconds;
+        }
+
+        private static float HeldStill(UnityEngine.InputSystem.Controls.TouchControl finger, double now, float slop)
+        {
+            if (!finger.press.isPressed) return 0f;
+            Vector2 from = finger.startPosition.ReadValue();
+            if ((finger.position.ReadValue() - from).magnitude >= slop) return 0f;
+            if (IsOverControl != null && IsOverControl(from)) return 0f;
+            return Mathf.Max(0f, (float)(now - finger.startTime.ReadValue()));
+        }
 
         /// <summary>How long a finger (or the mouse in the Editor simulation) has been held still on the screen,
         /// away from the touch controls; 0 when nothing is held. Mobile only.</summary>

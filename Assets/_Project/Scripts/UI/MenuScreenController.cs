@@ -1487,6 +1487,7 @@ namespace NightShiftJanitor.UI
         {
             if (FindAnyObjectByType<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
             if (ControlsTutorialCard.IsOpen) return;
+            if (TouchLayoutEditor.IsOpen || GraphicsSettingsPanel.IsOpen) return;   // they close themselves on back
             if (_dialog != null && _dialog.activeSelf)
             {
                 Button cancel = _dialog.GetComponent<DialogCancel>().button;

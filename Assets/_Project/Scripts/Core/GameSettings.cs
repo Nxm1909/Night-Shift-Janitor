@@ -15,7 +15,6 @@ namespace NightShiftJanitor.Core
         public const string InvertYKey = "NSJ.Settings.InvertY";
         public const string CameraBobKey = "NSJ.Settings.CameraBob";
         public const string TextSpeedKey = "NSJ.Settings.TextSpeed";
-        public const string GraphicsTierKey = "NSJ.Settings.MobileGraphicsTier";
         public const string ShowFpsKey = "NSJ.Settings.ShowFps";
 
         /// <summary>Full screen, borderless window, window.</summary>
@@ -24,15 +23,25 @@ namespace NightShiftJanitor.Core
         /// <summary>Frame caps offered; 0 means no cap. Ignored while V-Sync is on.</summary>
         public static int[] FrameCaps => MobilePlatform.IsMobile ? MobileFrameCaps : PcFrameCaps;
         private static readonly int[] PcFrameCaps = { 30, 60, 120, 144, 0 };
-        /// <summary>Phones pace by the frame rate target (V-Sync is always on there); 60 by default.</summary>
-        private static readonly int[] MobileFrameCaps = { 30, 60, 90, 120 };
+        /// <summary>Phones pace by the frame rate target (V-Sync is always on there); 60 by default. 0 = unlimited:
+        /// as fast as the panel refreshes (up to 144 Hz on the Xiaomi 15T).</summary>
+        private static readonly int[] MobileFrameCaps = { 30, 60, 90, 120, 0 };
 
-        /// <summary>Mobile graphics: 0 high, 1 balanced, 2 battery saver (see MobileGraphics).</summary>
-        public static int GraphicsTier { get; private set; }
+        /// <summary>The highest refresh rate the display offers (the "unlimited" target on mobile).</summary>
+        public static int DisplayMaxRefreshRate
+        {
+            get
+            {
+                double best = Screen.currentResolution.refreshRateRatio.value;
+                foreach (Resolution resolution in Screen.resolutions)
+                    best = System.Math.Max(best, resolution.refreshRateRatio.value);
+                return Mathf.Clamp(Mathf.RoundToInt((float)best), 60, 240);
+            }
+        }
+
         /// <summary>Frame-rate counter in a corner of the screen (mobile Settings &gt; Display).</summary>
         public static bool ShowFps { get; private set; }
         public const bool DefaultShowFps = false;
-        public const int DefaultGraphicsTier = 0, GraphicsTierCount = 3;
         /// <summary>Raised after display settings change (mobile graphics re-applies its tier).</summary>
         public static event System.Action DisplayChanged;
         public const int DefaultWindowMode = 1, DefaultFrameCap = 1, DefaultTextSpeed = 1;
@@ -56,7 +65,6 @@ namespace NightShiftJanitor.Core
             InvertY = PlayerPrefs.GetInt(InvertYKey, DefaultInvertY ? 1 : 0) != 0;
             CameraBob = PlayerPrefs.GetInt(CameraBobKey, DefaultCameraBob ? 1 : 0) != 0;
             TextSpeed = Mathf.Clamp(PlayerPrefs.GetInt(TextSpeedKey, DefaultTextSpeed), 0, 2);
-            GraphicsTier = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsTierKey, DefaultGraphicsTier), 0, GraphicsTierCount - 1);
             ShowFps = PlayerPrefs.GetInt(ShowFpsKey, DefaultShowFps ? 1 : 0) != 0;
             ApplyDisplay();
         }
@@ -65,13 +73,6 @@ namespace NightShiftJanitor.Core
         {
             ShowFps = show;
             PlayerPrefs.SetInt(ShowFpsKey, show ? 1 : 0);
-        }
-
-        public static void SetGraphicsTier(int tier)
-        {
-            GraphicsTier = Mathf.Clamp(tier, 0, GraphicsTierCount - 1);
-            PlayerPrefs.SetInt(GraphicsTierKey, GraphicsTier);
-            DisplayChanged?.Invoke();
         }
 
         public static void SetDisplay(int windowMode, bool vSync, int frameCap)
@@ -101,7 +102,9 @@ namespace NightShiftJanitor.Core
             {
                 // Mobile ignores vSyncCount and always presents on the display refresh; the target sets the pace.
                 QualitySettings.vSyncCount = 0;
-                Application.targetFrameRate = FrameCaps[Mathf.Clamp(FrameCap, 0, FrameCaps.Length - 1)];
+                int mobileCap = FrameCaps[Mathf.Clamp(FrameCap, 0, FrameCaps.Length - 1)];
+                // Android never renders faster than the panel: "unlimited" asks for its top refresh rate.
+                Application.targetFrameRate = mobileCap > 0 ? mobileCap : DisplayMaxRefreshRate;
                 DisplayChanged?.Invoke();
                 return;
             }

@@ -38,13 +38,16 @@ namespace NightShiftJanitor.Gameplay
             if (_skipHintStage != Stage) { _skipHintStage = Stage; _skipHeldSeconds = 0f; HideSkipHint(); }
             TickSkipHold(held, Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f);
             // Touch: the hint stays up while skipping is possible, so the player knows to hold the screen.
-            bool showHint = held || (MobilePlatform.IsMobile && CanSkip);
+            bool showHint = held || (CanSkip && TouchControls.TouchedWithin(SkipHintSeconds));
             if (!CanSkip || Time.timeScale <= 0f || !showHint) { HideSkipHint(); return; }
             EnsureSkipHint();
             _skipHintRoot.SetActive(true);
             _skipHint.text = SkipHintText;
             _skipFill.rectTransform.anchorMax = new Vector2(SkipHoldProgress, 0f);
         }
+
+        /// <summary>Touch: the skip hint appears for a moment after the player touches the screen.</summary>
+        private const float SkipHintSeconds = 2.5f;
 
         /// <summary>Touch: holding a finger still anywhere on the screen stands in for holding Esc.</summary>
         private static string SkipHintText => MobilePlatform.IsMobile
@@ -165,6 +168,12 @@ namespace NightShiftJanitor.Gameplay
             var rect = panel.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
             rect.anchoredPosition = new Vector2(30f, 190f);
+            if (MobilePlatform.IsMobile)
+            {
+                // Top-right: the subtitles and the dialogue box own the bottom of a phone screen.
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+                rect.anchoredPosition = new Vector2(-40f, -40f);
+            }
             rect.sizeDelta = new Vector2(430f, 52f);
             panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, .55f);
             panel.GetComponent<Image>().raycastTarget = false;

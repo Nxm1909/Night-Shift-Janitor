@@ -207,7 +207,8 @@ namespace NightShiftJanitor.Gameplay
 
         private void ShowIntroSkipHint(bool held, float seconds)
         {
-            if (!held && !MobilePlatform.IsMobile) { HideSkipHint(); return; }   // touch: always show how to skip
+            // Touch: the hint shows for a moment after a touch, then while the screen is held.
+            if (!held && !TouchControls.TouchedWithin(SkipHintSeconds)) { HideSkipHint(); return; }
             EnsureSkipHint();
             _skipHintRoot.SetActive(true);
             _skipHint.text = SkipHintText;

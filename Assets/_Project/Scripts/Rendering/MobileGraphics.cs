@@ -9,9 +9,10 @@ using UnityEngine.SceneManagement;
 namespace NightShiftJanitor.Rendering
 {
     /// <summary>
-    /// Mobile rendering: the "Mobile Game" quality level (Forward+ renderer with the same horror passes as PC, no
-    /// SSAO), a graphics tier from Settings, dynamic resolution that holds the frame-rate target while keeping the
-    /// picture as sharp as the GPU allows, distance culling of small props, and animator culling off screen.
+    /// Mobile rendering: the "Mobile Game" quality level (Forward+ renderer with the same horror passes as PC),
+    /// the player's graphics settings (<see cref="GameGraphics"/>: render resolution, dynamic resolution, shadows,
+    /// anti-aliasing, SSAO, VHS, detail distance, textures), distance culling of small props, and animator culling
+    /// off screen.
     /// Nothing here runs on PC. In the Editor (touch simulation) the project assets are left untouched.
     /// </summary>
     public sealed class MobileGraphics : MonoBehaviour
@@ -19,36 +20,15 @@ namespace NightShiftJanitor.Rendering
         public const string QualityLevelName = "Mobile Game";
         public const string DetailLayerName = "MobileDetail";
 
-        /// <summary>Per tier: render scale range, main/extra shadow maps, cascades, soft shadows, cull distance scale.</summary>
-        private struct Tier
-        {
-            public float MinScale, MaxScale, StartScale;
-            public int MainShadow, ExtraShadow, Cascades;
-            public bool ExtraShadows;
-            public float CullScale;
-        }
-
-        private static readonly Tier[] Tiers =
-        {
-            // High: native-looking picture, every shadow as on PC.
-            new Tier { MinScale = .7f, MaxScale = 1f, StartScale = .85f, MainShadow = 2048, ExtraShadow = 1024, Cascades = 2,
-                ExtraShadows = true, CullScale = 1f },
-            // Balanced: a little softer picture and shadows, same effects.
-            new Tier { MinScale = .6f, MaxScale = .85f, StartScale = .75f, MainShadow = 1024, ExtraShadow = 1024, Cascades = 1,
-                ExtraShadows = true, CullScale = .85f },
-            // Battery saver: lower resolution, smallest shadow maps.
-            new Tier { MinScale = .5f, MaxScale = .7f, StartScale = .6f, MainShadow = 1024, ExtraShadow = 512, Cascades = 1,
-                ExtraShadows = false, CullScale = .7f },
-        };
-
-        // Small props fade into the fog long before these distances (metres).
-        private const float DetailCullDistance = 32f, InteractableCullDistance = 60f;
+        // Interactable items drop out a little later than small props (same detail setting).
+        private const float InteractableDistanceFactor = 1.5f;
         private const float DetailMaxSize = .8f;
 
         private static MobileGraphics _instance;
         private UniversalRenderPipelineAsset _asset;
-        private Tier _tier;
-        private float _scale;
+        private float _scale, _minScale = 1f, _maxScale = 1f;
+        private bool _dynamic;
+        private AntialiasingMode _antiAliasing;
         private float _overBudgetSeconds, _underBudgetSeconds, _nextProbeUp;
         private int _probeFailures;
         private readonly FrameTiming[] _timings = new FrameTiming[1];
@@ -93,8 +73,8 @@ namespace NightShiftJanitor.Rendering
                                                 GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
             _detailLayer = LayerMask.NameToLayer(DetailLayerName);
             _interactableLayer = LayerMask.NameToLayer("Interactable");
-            ApplyTier();
-            GameSettings.DisplayChanged += ApplyTier;
+            ApplyOptions();
+            GameGraphics.Changed += ApplyOptions;
             SceneManager.sceneLoaded += OnSceneLoaded;
             RenderPipelineManager.beginCameraRendering += OnBeginCamera;
             Application.lowMemory += OnLowMemory;
@@ -103,7 +83,7 @@ namespace NightShiftJanitor.Rendering
 
         private void OnDestroy()
         {
-            GameSettings.DisplayChanged -= ApplyTier;
+            GameGraphics.Changed -= ApplyOptions;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
             Application.lowMemory -= OnLowMemory;
@@ -119,24 +99,51 @@ namespace NightShiftJanitor.Rendering
             PrepareScene();
         }
 
-        // ---- Tier ----------------------------------------------------------------------------------------------
+        // ---- Settings --------------------------------------------------------------------------------------------
 
-        private void ApplyTier()
+        private static readonly int[] MainShadowSize = { 512, 1024, 1024, 2048, 2048 };
+        private static readonly int[] ExtraShadowSize = { 256, 512, 1024, 1024, 2048 };
+        private static readonly int[] Cascades = { 1, 1, 2, 2, 4 };
+        private static readonly float[] ShadowDistance = { 0f, 12f, 15f, 20f, 20f };   // 0 = no shadows at all
+
+        private void ApplyOptions()
         {
-            _tier = Tiers[Mathf.Clamp(GameSettings.GraphicsTier, 0, Tiers.Length - 1)];
-            _scale = _tier.StartScale;
+            _maxScale = GameGraphics.RenderScale;
+            _dynamic = GameGraphics.DynamicResolution && _maxScale > .5f;
+            _minScale = _dynamic ? Mathf.Max(.5f, _maxScale - .25f) : _maxScale;
+            _scale = _maxScale;
             _overBudgetSeconds = _underBudgetSeconds = 0f;
             _probeFailures = 0;
             _nextProbeUp = Time.unscaledTime + 4f;
+            _antiAliasing = GameGraphics.AntiAliasing switch
+            {
+                1 => AntialiasingMode.FastApproximateAntialiasing,
+                2 => AntialiasingMode.SubpixelMorphologicalAntiAliasing,
+                _ => AntialiasingMode.None,
+            };
             BuildCullDistances();
-            _configuredCameras.Clear();
+            _configuredCameras.Clear();   // cameras pick up the new cull distances and anti-aliasing
             if (_asset == null) return;
-            _asset.mainLightShadowmapResolution = _tier.MainShadow;
-            _asset.shadowCascadeCount = _tier.Cascades;
-            // Extra-light (flashlight) shadow support is fixed in the asset; the tier only sizes its atlas.
-            _asset.additionalLightsShadowmapResolution = _tier.ExtraShadows ? _tier.ExtraShadow : 256;
-            _asset.upscalingFilter = UpscalingFilterSelection.FSR;
+
+            int shadows = Mathf.Clamp(GameGraphics.ShadowLevel, 0, MainShadowSize.Length - 1);
+            _asset.shadowDistance = ShadowDistance[shadows];
+            _asset.mainLightShadowmapResolution = MainShadowSize[shadows];
+            _asset.additionalLightsShadowmapResolution = ExtraShadowSize[shadows];
+            _asset.shadowCascadeCount = Cascades[shadows];
             _asset.renderScale = _scale;
+            _asset.upscalingFilter = _scale < .999f || _dynamic ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto;
+            foreach (ScriptableRendererData data in _asset.rendererDataList)
+            {
+                if (data == null) continue;
+                foreach (ScriptableRendererFeature feature in data.rendererFeatures)
+                {
+                    if (feature == null) continue;
+                    string type = feature.GetType().Name;
+                    if (type == "ScreenSpaceAmbientOcclusion") feature.SetActive(GameGraphics.AmbientOcclusion);
+                    else if (type == "VHSRendererFeature") feature.SetActive(GameGraphics.PostEffects);
+                }
+            }
+            QualitySettings.globalTextureMipmapLimit = GameGraphics.TextureMipLimit;
         }
 
         // ---- Dynamic resolution --------------------------------------------------------------------------------
@@ -144,8 +151,9 @@ namespace NightShiftJanitor.Rendering
         private void Update()
         {
             if (Time.unscaledTime >= _nextLightScan) ConfigureLights();
-            if (_asset == null) return;
-            float target = 1f / Mathf.Max(15, Application.targetFrameRate > 0 ? Application.targetFrameRate : 60);
+            if (_asset == null || !_dynamic) return;
+            // Up to 90 FPS the resolution follows the cap; above that (120 / unlimited) picture quality wins.
+            float target = 1f / Mathf.Clamp(Application.targetFrameRate > 0 ? Application.targetFrameRate : 60, 15, 90);
             float dt = Time.unscaledDeltaTime;
             if (dt <= 0f || dt > .5f) return;   // loading hitch or app resumed
 
@@ -159,13 +167,13 @@ namespace NightShiftJanitor.Rendering
             else if (busy < target * .78f) { _underBudgetSeconds += dt; _overBudgetSeconds = 0f; }
             else { _overBudgetSeconds = Mathf.Max(0f, _overBudgetSeconds - dt); _underBudgetSeconds = 0f; }
 
-            if (_overBudgetSeconds > 1.2f && _scale > _tier.MinScale + .001f)
+            if (_overBudgetSeconds > 1.2f && _scale > _minScale + .001f)
             {
                 SetScale(_scale - .05f);
                 _overBudgetSeconds = 0f;
                 if (!haveGpu) { _probeFailures++; _nextProbeUp = Time.unscaledTime + 6f * (1 + _probeFailures); }
             }
-            else if (_scale < _tier.MaxScale - .001f)
+            else if (_scale < _maxScale - .001f)
             {
                 // With GPU timings: step up once there is clear headroom. Without: probe up now and then.
                 bool up = haveGpu ? _underBudgetSeconds > 3f : Time.unscaledTime >= _nextProbeUp && _overBudgetSeconds <= 0f;
@@ -180,7 +188,7 @@ namespace NightShiftJanitor.Rendering
 
         private void SetScale(float scale)
         {
-            _scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, _tier.MinScale, _tier.MaxScale);
+            _scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, _minScale, _maxScale);
             if (_asset != null) _asset.renderScale = _scale;
         }
 
@@ -189,8 +197,10 @@ namespace NightShiftJanitor.Rendering
         private void BuildCullDistances()
         {
             _cullDistances = new float[32];
-            if (_detailLayer >= 0) _cullDistances[_detailLayer] = DetailCullDistance * _tier.CullScale;
-            if (_interactableLayer >= 0) _cullDistances[_interactableLayer] = InteractableCullDistance * _tier.CullScale;
+            float distance = GameGraphics.DetailDistance;
+            if (distance <= 0f) return;   // Max: every prop drawn, like PC
+            if (_detailLayer >= 0) _cullDistances[_detailLayer] = distance;
+            if (_interactableLayer >= 0) _cullDistances[_interactableLayer] = distance * InteractableDistanceFactor;
         }
 
         private void OnBeginCamera(ScriptableRenderContext context, Camera camera)
@@ -200,6 +210,8 @@ namespace NightShiftJanitor.Rendering
             if (_detailLayer >= 0) camera.cullingMask |= 1 << _detailLayer;
             camera.layerCullSpherical = true;
             camera.layerCullDistances = _cullDistances;
+            if (camera.TryGetComponent(out UniversalAdditionalCameraData data) && data.renderType == CameraRenderType.Base)
+                data.antialiasing = _antiAliasing;
         }
 
         /// <summary>
@@ -222,7 +234,7 @@ namespace NightShiftJanitor.Rendering
                     go.layer = _detailLayer;
                     moved++;
                 }
-                Debug.Log($"[MobileGraphics] {moved} small props cull beyond {DetailCullDistance * _tier.CullScale:0} m.");
+                Debug.Log($"[MobileGraphics] {moved} small props on the distance-culled detail layer.");
             }
 
             // Animators of props and NPCs stop writing bones off screen. Characters that hunt the player keep animating
