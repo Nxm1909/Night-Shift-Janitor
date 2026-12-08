@@ -166,6 +166,26 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             return result;
         }
 
+        /// <summary>
+        /// Cloud distance from the drawing to one sigil's template (same tilt search as <see cref="Recognize"/>), for a
+        /// live closeness read-out while drawing; infinity for too little ink.
+        /// </summary>
+        public static float DistanceTo(IReadOnlyList<IReadOnlyList<Vector2>> strokes, SigilShape target)
+        {
+            if (strokes == null || Normalize(strokes) == null || !Templates.TryGetValue(target, out Vector2[] template))
+                return float.PositiveInfinity;
+            bool round = target == SigilShape.Circle || target == SigilShape.CirclePentagon;
+            Vector2 pivot = Centroid(strokes);
+            float best = float.PositiveInfinity;
+            for (float tilt = -MaxTiltDegrees; tilt <= MaxTiltDegrees + 0.01f; tilt += TiltStepDegrees)
+            {
+                bool level = Mathf.Abs(tilt) < 0.01f;
+                if (!level && round) continue;
+                best = Mathf.Min(best, CloudDistance(Normalize(level ? strokes : Rotate(strokes, pivot, tilt)), template));
+            }
+            return best;
+        }
+
         /// <summary>True when the drawing is recognised as <paramref name="target"/> within <paramref name="maxDistance"/>.</summary>
         public static bool Matches(IReadOnlyList<IReadOnlyList<Vector2>> strokes, SigilShape target, float maxDistance = DefaultMaxDistance)
         {

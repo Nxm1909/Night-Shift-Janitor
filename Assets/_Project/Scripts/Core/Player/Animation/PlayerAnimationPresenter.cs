@@ -42,6 +42,8 @@ namespace NightShiftJanitor.Core.Animation
         private static readonly int SweepHash = Animator.StringToHash("Sweep");
         private static readonly int MopHash = Animator.StringToHash("Mop");
         private static readonly int EquipBroomHash = Animator.StringToHash("EquipBroom");
+        private static readonly int CrouchHash = Animator.StringToHash("Crouch");
+        private static readonly int PushCartStateHash = Animator.StringToHash("PushCart");
 
         private CharacterController _characterController;
         private PlayerLook _playerLook;
@@ -58,6 +60,9 @@ namespace NightShiftJanitor.Core.Animation
         private CleaningAnimState _sweepState;
         private CleaningAnimState _mopState;
         private TimedActionAnimState _equipBroomState;
+        private PushCartAnimState _pushCartState;
+        private bool _hasCrouchParameter;
+        private bool IsPushingCart => ReferenceEquals(_stateMachine?.CurrentState, _pushCartState);
         public bool IsBodyActionActive => _stateMachine != null &&
             (ReferenceEquals(_stateMachine.CurrentState, _sweepState) ||
              ReferenceEquals(_stateMachine.CurrentState, _mopState) ||
@@ -90,6 +95,14 @@ namespace NightShiftJanitor.Core.Animation
             _sweepState = new CleaningAnimState(this, SweepHash, "Sweep");
             _mopState = new CleaningAnimState(this, MopHash, "Mop");
             _equipBroomState = new TimedActionAnimState(this, EquipBroomHash, equipBroomDuration);
+            _pushCartState = new PushCartAnimState(this);
+            if (animator != null)
+            {
+                foreach (AnimatorControllerParameter parameter in animator.parameters)
+                    if (parameter.nameHash == CrouchHash) _hasCrouchParameter = true;
+                if (!animator.TryGetComponent(out CartPushHandIK handIK)) handIK = animator.gameObject.AddComponent<CartPushHandIK>();
+                handIK.Init(transform);
+            }
 
             _stateMachine.Initialize(HasEquippedItem() ? _holdToolState : _emptyHandState);
         }
@@ -105,6 +118,8 @@ namespace NightShiftJanitor.Core.Animation
                 interaction.CleaningStarted += HandleCleaningStarted;
                 interaction.CleaningStopped += HandleCleaningStopped;
             }
+            PushableCart.PushingStateChanged += HandlePushingStateChanged;
+            if (PushableCart.Active != null && PushableCart.Active.IsPushedBy(transform)) HandlePushingStateChanged(true);
         }
 
         private void OnDisable()
@@ -119,6 +134,24 @@ namespace NightShiftJanitor.Core.Animation
                 interaction.CleaningStarted -= HandleCleaningStarted;
                 interaction.CleaningStopped -= HandleCleaningStopped;
             }
+            PushableCart.PushingStateChanged -= HandlePushingStateChanged;
+        }
+
+        private void HandlePushingStateChanged(bool pushing)
+        {
+            if (_stateMachine == null) return;
+            if (pushing && PushableCart.Active != null && PushableCart.Active.IsPushedBy(transform))
+                _stateMachine.ChangeState(_pushCartState);
+            else if (IsPushingCart)
+                ReturnToDefaultHandState();
+        }
+
+        /// <summary>Both hands on the cart handle (UpperBody PushCart pose, hands placed by <see cref="CartPushHandIK"/>).</summary>
+        public void CrossFadeToPushCart(bool on)
+        {
+            if (animator == null || animator.layerCount < 2) return;
+            if (on && animator.HasState(1, PushCartStateHash)) animator.CrossFade(PushCartStateHash, .2f, 1);
+            else if (!on) CrossFadeUpperBody(HasEquippedItem() ? "HoldTool" : "Empty", .2f);
         }
 
         private void Update()
@@ -295,12 +328,15 @@ namespace NightShiftJanitor.Core.Animation
             float planarSpeed = new Vector2(velocity.x, velocity.z).magnitude;
             float normalizedSpeed = Mathf.Clamp01(planarSpeed / maxLocomotionSpeed);
             animator.SetFloat(SpeedHash, normalizedSpeed, speedDampTime, Time.deltaTime);
+            if (_hasCrouchParameter) animator.SetBool(CrouchHash, movement.IsCrouching);
         }
 
         private bool HasEquippedItem() => inventory != null && inventory.ActiveItemData != null;
 
         private void HandleActiveSlotChanged(int _)
         {
+            // Hands stay on the cart; the inventory puts the held item away while pushing.
+            if (IsPushingCart) return;
             ItemDataSO activeItem = inventory != null ? inventory.ActiveItemData : null;
             if (activeItem == null)
             {

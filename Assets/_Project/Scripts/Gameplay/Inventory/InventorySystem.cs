@@ -88,7 +88,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 slots[i].quantity = resolved[i] == null ? 0 : data.slots[i].quantity;
                 OnSlotUpdate?.Invoke(i, slots[i]);
             }
-            activeSlotIndex = data.activeSlotIndex;
+            activeSlotIndex = data.activeSlotIndex >= 0 && data.activeSlotIndex < 5 ? data.activeSlotIndex : -1;
             HandleHeldItem();
             FlashlightHeldVisual flashlight = activeItemOnHand != null ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
             if (flashlight != null) flashlight.SetLit(data.flashlightOn);
@@ -105,21 +105,15 @@ namespace NightShiftJanitor.Gameplay.Inventory
         {
             EnsureSlotsInitialized();
             resolved = null;
-            if (data == null || !data.captured || data.slots == null || data.slots.Count != 5 || slots.Length != 5 ||
-                data.activeSlotIndex < -1 || data.activeSlotIndex >= 5 || catalog == null)
+            if (data == null || !data.captured || data.slots == null || slots.Length != 5 || catalog == null)
                 return false;
 
+            // A slot whose item no longer exists (or that is malformed) comes back empty instead of refusing the save.
             ItemDataSO[] candidate = new ItemDataSO[5];
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 5 && i < data.slots.Count; i++)
             {
                 InventoryItemSaveData saved = data.slots[i];
-                if (saved == null || saved.quantity < 0) return false;
-                if (string.IsNullOrEmpty(saved.itemId))
-                {
-                    if (saved.quantity != 0) return false;
-                    continue;
-                }
-                if (saved.quantity <= 0) return false;
+                if (saved == null || string.IsNullOrEmpty(saved.itemId) || saved.quantity <= 0) continue;
                 for (int itemIndex = 0; itemIndex < catalog.Count; itemIndex++)
                 {
                     if (catalog[itemIndex] != null && string.Equals(catalog[itemIndex].ItemId, saved.itemId, StringComparison.Ordinal))
@@ -128,7 +122,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
                         break;
                     }
                 }
-                if (candidate[i] == null) return false;
+                if (candidate[i] == null) Debug.LogWarning($"[Save] Saved item '{saved.itemId}' no longer exists; its slot comes back empty.");
             }
             resolved = candidate;
             return true;
@@ -199,6 +193,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Subs OnSlotSelected event from playerInputs to SelectSlot method
             _inputs.OnSlotSelected += HandleSlotSelected;
             _inputs.OnDropItemPressed += HandleDropItemPressed;
+            PushableCart.PushingStateChanged += HandleCartPushing;
         }
 
         private void OnDisable()
@@ -210,6 +205,37 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
             _inputs.OnSlotSelected -= HandleSlotSelected;
             _inputs.OnDropItemPressed -= HandleDropItemPressed;
+            PushableCart.PushingStateChanged -= HandleCartPushing;
+        }
+
+        private int _slotBeforeCart = -1;
+        private bool _flashlightLitBeforeCart;
+
+        /// <summary>The cart takes both hands: the held item is put away while pushing and comes back after.</summary>
+        public bool HandsBusyWithCart => PushableCart.Active != null && PushableCart.Active.IsPushedBy(transform);
+
+        private void HandleCartPushing(bool pushing)
+        {
+            if (pushing)
+            {
+                if (!HandsBusyWithCart || activeSlotIndex < 0) { _slotBeforeCart = -1; return; }
+                _slotBeforeCart = activeSlotIndex;
+                FlashlightHeldVisual held = activeItemOnHand != null ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
+                _flashlightLitBeforeCart = held != null && held.IsOn;
+                activeSlotIndex = -1;
+                HandleHeldItem();
+                NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.ItemStow);
+                OnActiveSlotChanged?.Invoke(activeSlotIndex);
+                return;
+            }
+            int slot = _slotBeforeCart;
+            _slotBeforeCart = -1;
+            if (slot < 0 || activeSlotIndex >= 0 || slots == null || slot >= slots.Length || slots[slot].IsEmpty) return;
+            if (_flashlightLitBeforeCart) _litWhenNextHeld = slots[slot].itemData;
+            activeSlotIndex = slot;
+            HandleHeldItem();
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.ItemEquip);
+            OnActiveSlotChanged?.Invoke(activeSlotIndex);
         }
 
         public bool TryAddItem(ItemDataSO itemData, int amount = 1) =>
@@ -298,6 +324,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
         public bool TrySelectSlot(int slotIndex)
         {
+            if (HandsBusyWithCart) return false;   // both hands on the cart handle
            //Check if button player pressed is valid in range of [0, maxSlot)
             if (slotIndex < 0 || slotIndex >= _maxSlots)
             {

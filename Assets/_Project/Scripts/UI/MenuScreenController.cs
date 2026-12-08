@@ -1147,16 +1147,41 @@ namespace NightShiftJanitor.UI
                 return;
             }
             string error = null;
-            if (_bootstrapper != null && _bootstrapper.LoadGame(_selectedSaveId, out error))
+            bool dayStartAvailable = false;
+            string saveId = _selectedSaveId;
+            if (_bootstrapper != null && _bootstrapper.LoadGame(saveId, out error, out dayStartAvailable))
             {
                 SetPanels(null);
                 ShowStatus(string.Empty, false);
+            }
+            else if (dayStartAvailable)
+            {
+                // The game changed too much since this tape was recorded to put the player back where they were.
+                int day = _slotLayout[slot] != null ? _slotLayout[slot].Day : 1;
+                Confirm(string.Format(L("Không thể tiếp tục băng này đúng chỗ đã lưu.\nChơi lại từ đầu ngày {0:00}? Tiền và mức căng thẳng được giữ nguyên.",
+                        "This tape can't be resumed where it was recorded.\nReplay day {0:00} from the start? Money and stress are kept."), day),
+                    L("Chơi từ đầu ngày", "Replay day"), () => LoadSelectedAtDayStart(saveId),
+                    L("Hủy", "Cancel"), () => SetPanels(_loadPanel));
             }
             else
             {
                 RefreshLoadCards();
                 ShowStatus(LocalizeRuntimeMessage(error, L("Không mở được bản lưu này. Hãy chọn bản lưu khác.", "This save couldn't be opened. Pick another one.")), true);
             }
+        }
+
+        private void LoadSelectedAtDayStart(string saveId)
+        {
+            string error = null;
+            if (_bootstrapper != null && _bootstrapper.LoadGameAtDayStart(saveId, out error))
+            {
+                SetPanels(null);
+                ShowStatus(string.Empty, false);
+                return;
+            }
+            SetPanels(_loadPanel);
+            RefreshLoadCards();
+            ShowStatus(LocalizeRuntimeMessage(error, L("Không mở được bản lưu này. Hãy chọn bản lưu khác.", "This save couldn't be opened. Pick another one.")), true);
         }
 
         /// <summary>Records the game on player slot 1..3, then back to the pause menu ("ĐANG LƯU" shows on the HUD).</summary>

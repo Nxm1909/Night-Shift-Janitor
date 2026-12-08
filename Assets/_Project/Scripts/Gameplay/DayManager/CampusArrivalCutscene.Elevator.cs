@@ -145,7 +145,7 @@ namespace NightShiftJanitor.Gameplay
             // The player keeps control outside. Hold the door only for these two lines,
             // then let the NPC ride close it immediately rather than waiting for auto-close.
             dialogue=PlayerDialogueUI.ShowConversation(GuardName,
-                (GameLocalization.Pair("Anh dẫn chú tới đây thôi","This is as far as I'll take you."),false),
+                (GameLocalization.Pair("Tôi dẫn cậu tới đây thôi.","This is as far as I'll take you."),false),
                 (GameLocalization.Pair("làm việc chăm chỉ nhá","Work hard, alright?"),false));
             while(dialogue&&dialogue.IsPlaying)yield return null;
             while(cabin.bounds.Intersects(capsule.bounds))yield return null;

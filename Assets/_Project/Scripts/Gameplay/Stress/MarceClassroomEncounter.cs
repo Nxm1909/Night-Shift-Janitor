@@ -361,8 +361,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             _controlledPlayer?.LockScriptedControls(this,true);
             _dialogue = PlayerDialogueUI.ShowBlackout(PlayBlackoutSeconds, PlayBlackoutFadeSeconds, RemoveMarce,
                 GameLocalization.Pair(
-                    "Bạn đã dành một ít thời gian với con bé. Bạn cảm thấy tốt hơn và đã sẵn sàng trở lại với công việc.",
-                    "You spent a little time with her. You feel better and ready to get back to work."));
+                    "(Chơi với con bé một lúc, thấy nhẹ người hơn. Quay lại làm việc thôi.)",
+                    "(Playing with her for a bit took the edge off. Back to work.)"));
             while (_dialogue != null && _dialogue.IsPlaying) yield return null;
             if(completeVisit)ScheduleNextVisit();
             _dialogue = null;

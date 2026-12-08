@@ -37,6 +37,8 @@ namespace NightShiftJanitor.Core
         }
 
         public bool JumpPressed { get; private set; }
+        /// <summary>C was pressed this frame: toggles crouching (consumed by the controller).</summary>
+        public bool CrouchPressed { get; private set; }
         public bool AttackPressed { get; private set; }
 
         public bool SprintHeld
@@ -243,6 +245,7 @@ namespace NightShiftJanitor.Core
             _inputActions.Player.Look.canceled += OnLookCanceled;
 
             _inputActions.Player.Jump.performed += OnJumpPerformed;
+            _inputActions.Player.Crouch.performed += OnCrouchPerformed;
             _inputActions.Player.Attack.performed += OnAttackPerformed;
 
             _inputActions.Player.Interact.started += OnInteractStarted;
@@ -278,6 +281,7 @@ namespace NightShiftJanitor.Core
                 _inputActions.Player.Look.canceled -= OnLookCanceled;
 
                 _inputActions.Player.Jump.performed -= OnJumpPerformed;
+                _inputActions.Player.Crouch.performed -= OnCrouchPerformed;
                 _inputActions.Player.Attack.performed -= OnAttackPerformed;
 
                 _inputActions.Player.Interact.started -= OnInteractStarted;
@@ -321,6 +325,7 @@ namespace NightShiftJanitor.Core
             MoveInput = Vector2.zero;
             LookInput = Vector2.zero;
             JumpPressed = false;
+            CrouchPressed = false;
             AttackPressed = false;
             SprintHeld = false;
             IsInteractHeld = false;
@@ -348,6 +353,7 @@ namespace NightShiftJanitor.Core
         private void OnLookCanceled(InputAction.CallbackContext ctx) => LookInput = Vector2.zero;
 
         private void OnJumpPerformed(InputAction.CallbackContext ctx) => JumpPressed = true;
+        private void OnCrouchPerformed(InputAction.CallbackContext ctx) => CrouchPressed = true;
         private void OnAttackPerformed(InputAction.CallbackContext ctx) => AttackPressed = true;
         private void OnInteractStarted(InputAction.CallbackContext ctx) => IsInteractHeld = true;
         private void OnInteractCanceled(InputAction.CallbackContext ctx) => IsInteractHeld = false;
@@ -436,6 +442,8 @@ namespace NightShiftJanitor.Core
         /// <summary>
         /// Call this after consumption of jump input in Update or FixedUpdate.
         /// </summary>
+        public void ConsumeCrouch() => CrouchPressed = false;
+
         public void ConsumeJump()
         {
             JumpPressed = false;

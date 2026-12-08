@@ -91,16 +91,19 @@ namespace NightShiftJanitor.Gameplay
         public bool RestoreSaveData(GameplayMissionSaveData data)
         {
             if (!CanRestoreSaveData(data)) return false;
-            IsAccepted = data.accepted;
+            IsAccepted = data.accepted || data.completed;
             bool legacySweep = IsLegacyLightSweepSave(data);
             completeReported = data.completed && !legacySweep;
             foreach (MissionObjectiveState state in objectiveStates)
             {
-                MissionObjectiveSaveData saved = data.objectives.Find(item => item != null && item.objectiveId == (int)state.Defintion.ObjectiveId);
-                if (saved == null || (state == lightObjective && legacySweep))
+                MissionObjectiveSaveData saved = data.objectives.Find(item => item != null &&
+                    item.objectiveId == (int)state.Defintion.ObjectiveId && !float.IsNaN(item.progress) && !float.IsInfinity(item.progress));
+                if (state == lightObjective && legacySweep)
                     state.Restore(0f, true);
-                else
-                    state.Restore(saved.progress, saved.active);
+                else if (saved == null)   // an objective added since the save starts as it does in a new shift
+                    state.Restore(0f, legacySweep || !state.Defintion.HiddenUntilActivated);
+                else   // Restore clamps to today's target, which the day plan may have changed since the save
+                    state.Restore(saved.progress, saved.active || saved.progress > 0f);
             }
             RefreshObjectives();
             StateRestored?.Invoke();
@@ -109,28 +112,8 @@ namespace NightShiftJanitor.Gameplay
 
         public bool CanRestoreSaveData(GameplayMissionSaveData data)
         {
-            if (data == null || !data.captured || data.objectives == null ||
-                (data.objectives.Count != objectiveStates.Count && !IsLegacyLightSweepSave(data)))
-                return false;
-            bool legacySweep = IsLegacyLightSweepSave(data);
-            HashSet<int> ids = new HashSet<int>();
-            for (int i = 0; i < data.objectives.Count; i++)
-            {
-                MissionObjectiveSaveData saved = data.objectives[i];
-                if (saved == null || !ids.Add(saved.objectiveId) || float.IsNaN(saved.progress) || float.IsInfinity(saved.progress))
-                    return false;
-            }
-            for (int i = 0; i < objectiveStates.Count; i++)
-            {
-                MissionObjectiveState state = objectiveStates[i];
-                MissionObjectiveSaveData saved = data.objectives.Find(item => item.objectiveId == (int)state.Defintion.ObjectiveId);
-                if (legacySweep && state == commonAreaLightObjective && saved == null) continue;
-                if (saved == null || saved.progress < 0f ||
-                    ((!legacySweep || state != lightObjective) && saved.progress > state.Defintion.TargetAmount) ||
-                    (!saved.active && saved.progress > 0f))
-                    return false;
-            }
-            return !data.completed || data.accepted;
+            // Objectives added, removed or retargeted since the save are reconciled by RestoreSaveData.
+            return data != null && data.captured && data.objectives != null;
         }
 
         private bool IsLegacyLightSweepSave(GameplayMissionSaveData data) =>

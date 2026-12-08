@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 6b227e5405b4302459fda4e940d7103d
+guid: fd25a2bf9b70242478c79d701770f8a6
 AudioImporter:
   externalObjects: {}
   serializedVersion: 8
@@ -15,7 +15,7 @@ AudioImporter:
   platformSettingOverrides:
     Android:
       serializedVersion: 2
-      loadType: 1
+      loadType: 0
       sampleRateSetting: 1
       sampleRateOverride: 44100
       compressionFormat: 1

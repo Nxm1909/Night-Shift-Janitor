@@ -149,13 +149,13 @@ namespace NightShiftJanitor.Gameplay
             yield return FocusGuard(.8f);
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             dialogue=PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Bảo vệ","Guard"),(GameLocalization.Pair(
-                "Anh kia, anh là ai? Có việc gì mà đến đây vào giờ này?",
+                "Cậu kia, cậu là ai? Giờ này đến đây có việc gì?",
                 "You there. Who are you, and what brings you here at this hour?"),false));
             while(dialogue&&dialogue.IsPlaying)yield return null;
             yield return ChooseIdentity();
             if(!IsPlaying)yield break;
             if(_identityChoice!=0){yield return EjectFromCampus();yield break;}
-            yield return GuardSays(("Ơ? Thế anh là nhân viên vệ sinh mới à?","Oh, you're the new night janitor?"),("Đây đây, theo tôi.","Right. Come with me."));
+            yield return GuardSays(("À, cậu là lao công ca đêm mới hả?","Oh, you're the new night janitor?"),("Đây đây, theo tôi.","Right. Come with me."));
             guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
             Stage="Escort";
             escortTrail.Clear();escortTrailCursor=1;

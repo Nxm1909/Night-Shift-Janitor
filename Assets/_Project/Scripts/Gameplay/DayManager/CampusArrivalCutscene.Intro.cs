@@ -21,6 +21,7 @@ namespace NightShiftJanitor.Gameplay
         [Tooltip("The same film with English subtitles and title cards burned in; played when the game is in English.")]
         [SerializeField] private VideoClip introVideoEnglish;
         private VideoClip IntroFilm => GameLocalization.Language == 1 && introVideoEnglish != null ? introVideoEnglish : introVideo;
+        [Tooltip("The film's sound: the phone game music, then the room, the phone, the moped and the night at the gate.")]
         [SerializeField] private AudioClip introSoundtrack;
         [Tooltip("Where the player stands when the game fades in after the film (feet on the floor).")]
         [SerializeField] private Vector3 introStandPosition = new Vector3(55.01f, -0.06f, 22.27f);
@@ -31,10 +32,10 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField, Min(0f)] private float introBlackFromSeconds = 59.3f;
         [SerializeField, Min(.1f)] private float introFadeInSeconds = 1.8f;
         [Header("Intro voices and subtitles")]
-        [Tooltip("The mother's lines, in order, spoken when her burned-in subtitle appears.")]
+        [Tooltip("The spoken lines in order: the mother's three (with her burned-in subtitles), then Hưng's sigh and his \"hmm\".")]
         [SerializeField] private AudioClip[] introVoiceLines = System.Array.Empty<AudioClip>();
         [Tooltip("Film time of each line (a line never starts before the previous one has finished).")]
-        [SerializeField] private float[] introVoiceTimes = { 10.4f, 12.4f, 14.9f };
+        [SerializeField] private float[] introVoiceTimes = { 9f, 11.5f, 15.35f, 18.2f, 24.2f };
         [SerializeField, Range(0f, 1f)] private float introVoiceVolume = 1f;
 
 
@@ -101,7 +102,7 @@ namespace NightShiftJanitor.Gameplay
                     // No uninitialised texture before the first decoded frame.
                     if (video.frame >= 0) picture.enabled = true;
                     if (!placed && video.time >= introBlackFromSeconds) { PlaceAtIntroStand(); placed = true; }
-                    // The mother's lines with her subtitles; a long line pushes the next one back a little.
+                    // The spoken lines with their subtitles; a long line pushes the next one back a little.
                     while (introVoiceLines != null && nextVoice < introVoiceLines.Length && nextVoice < introVoiceTimes.Length &&
                            video.time >= System.Math.Max(introVoiceTimes[nextVoice], voiceFreeAt))
                     {

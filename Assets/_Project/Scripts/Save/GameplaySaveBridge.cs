@@ -222,9 +222,14 @@ namespace NightShiftJanitor.Save
             return true;
         }
 
-        public bool TryRestore(PlayerSaveData data, out string error)
+        public bool TryRestore(PlayerSaveData data, out string error) => TryRestore(data, out error, out _);
+
+        /// <param name="sceneChanged">False when the save was refused before anything in the scene changed.</param>
+        public bool TryRestore(PlayerSaveData data, out string error, out bool sceneChanged)
         {
+            sceneChanged = false;
             if (!ValidateSnapshot(data, out error)) return false;
+            sceneChanged = true;
 
             _progressRecordingSuppressed = true;
             _stressSaveBridge?.SetSynchronizationSuspended(true);
@@ -278,7 +283,7 @@ namespace NightShiftJanitor.Save
             if (gameplay.player.hidingInClassroom)
                 FindAnyObjectByType<SmillyChaseEncounter>()?.RestoreHidingSpot();
             foreach(var saved in gameplay.world.teleporters)
-                if(!saved.hasCabinState&&_teleporters.TryGetValue(saved.stableId,out var stop))stop.ServiceState?.InferLegacyOccupiedStop();
+                if(saved!=null&&saved.stableId!=null&&!saved.hasCabinState&&_teleporters.TryGetValue(saved.stableId,out var stop))stop.ServiceState?.InferLegacyOccupiedStop();
             error = null;
             return true;
         }
@@ -429,77 +434,15 @@ namespace NightShiftJanitor.Save
             return true;
         }
 
+        /// <summary>
+        /// Only what a restore cannot do without. Entries that no longer match the scene (an object removed, renamed
+        /// or added since the save) are skipped by <see cref="RestoreWorld"/>, which leaves those objects as authored:
+        /// editing the scene never makes a save unloadable.
+        /// </summary>
         private bool ValidateWorld(GameplayWorldSaveData data, out string error)
         {
-            error = "The saved world state does not match this scene.";
-            if (data == null || !data.captured || data.removedObjectIds == null || data.lightSwitches == null || data.runtimeItems == null)
-                return false;
-            if (data.cartCaptured && (!IsFinite(data.cartPosition) || !IsFinite(data.cartRotation) ||
-                QuaternionMagnitudeSquared(data.cartRotation) < 0.0001f || data.guidanceStage < 1 || data.guidanceStage > DayGuidance.LightSwitchStage))
-                return false;
-
-            HashSet<string> removed = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string id in data.removedObjectIds)
-            {
-                if (string.IsNullOrWhiteSpace(id) || !removed.Add(id)) return false;
-                if (!id.StartsWith("r:", StringComparison.Ordinal) && !_sceneObjects.ContainsKey(id)) return false;
-            }
-
-            if (data.lightSwitches.Count != _switches.Count) return false;
-            HashSet<string> switchIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (WorldSwitchSaveData item in data.lightSwitches)
-                if (item == null || string.IsNullOrWhiteSpace(item.stableId) || !switchIds.Add(item.stableId) || !_switches.ContainsKey(item.stableId)) return false;
-
-            // Saves created before this encounter was added have no entries. Entries for encounters that
-            // were later removed from the scene (the first-entry Smilly) are ignored.
-            if (data.smillyEncounters != null && data.smillyEncounters.Count > 0)
-            {
-                HashSet<string> encounterIds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (SmillyEncounterSaveData item in data.smillyEncounters)
-                {
-                    if (item == null || string.IsNullOrWhiteSpace(item.encounterId) || !encounterIds.Add(item.encounterId))
-                        return false;
-                    if (_smillyEncounters.TryGetValue(item.encounterId, out SmillyFirstEntryEncounter encounter) &&
-                        !encounter.CanRestoreSaveData(item)) return false;
-                }
-                foreach (string sceneEncounterId in _smillyEncounters.Keys)
-                    if (!encounterIds.Contains(sceneEncounterId)) return false;
-            }
-
-            if (data.stains == null || data.stains.Count != _stains.Count) return false;
-            if (data.marceGames != null && data.marceGames.Count > 0)
-            {
-                if (data.marceGames.Count != _marceGames.Count) return false;
-                var marceIds = new HashSet<string>(StringComparer.Ordinal);
-                foreach (MarceGameSaveData saved in data.marceGames)
-                    if (saved == null || string.IsNullOrWhiteSpace(saved.encounterId) || !marceIds.Add(saved.encounterId) ||
-                        !_marceGames.TryGetValue(saved.encounterId, out MarceLittleGame encounter) ||
-                        !encounter.CanRestoreSaveData(saved)) return false;
-            }
-            HashSet<string> stainIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (BleedingStainSaveData item in data.stains)
-                if (item == null || !stainIds.Add(item.stableId) || !_stains.TryGetValue(item.stableId, out BleedingFloorStain stain) || !stain.CanRestoreSaveData(item)) return false;
-
-            if (data.elevators == null || data.elevators.Count != _elevators.Count) return false;
-            HashSet<string> elevatorIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ElevatorSaveData item in data.elevators)
-                if (item == null || !elevatorIds.Add(item.stableId) || !_elevators.TryGetValue(item.stableId, out Elevator elevator) || !elevator.CanRestoreSaveData(item)) return false;
-
-            if (data.teleporters == null || data.teleporters.Count != _teleporters.Count) return false;
-            HashSet<string> teleporterIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (ElevatorTeleporterSaveData item in data.teleporters)
-                if (item == null || !teleporterIds.Add(item.stableId) || !_teleporters.TryGetValue(item.stableId, out ElevatorTeleporter teleporter) || !teleporter.CanRestoreSaveData(item)) return false;
-
-            HashSet<string> runtimeIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RuntimeWorldItemSaveData item in data.runtimeItems)
-            {
-                ItemDataSO itemData = ResolveItem(item != null ? item.itemId : null);
-                if (item == null || string.IsNullOrWhiteSpace(item.runtimeId) || !runtimeIds.Add(item.runtimeId) ||
-                    string.IsNullOrWhiteSpace(item.itemId) || itemData == null || itemData.WorldPrefab == null ||
-                    itemData.WorldPrefab.GetComponentInChildren<WorldItemPickup>(true) == null ||
-                    !IsFinite(item.position) || !IsFinite(item.rotation) || QuaternionMagnitudeSquared(item.rotation) < 0.0001f || !IsFinite(item.velocity) ||
-                    removed.Contains("r:" + item.runtimeId)) return false;
-            }
+            error = "The saved world state is missing.";
+            if (data == null || !data.captured) return false;
             error = null;
             return true;
         }
@@ -513,7 +456,9 @@ namespace NightShiftJanitor.Save
             bool legacyCampusCart = data.cartLayoutVersion < 3 && cart != null &&
                 cart.transform.position.x < -500f && (data.cartPosition.x > -500f || data.cartPosition.x < -630f ||
                     Vector3.Distance(data.cartPosition,new Vector3(-600.5f,4.43f,-201.3f))<.5f);
-            if (data.cartCaptured && cart != null && !legacyCampusCart)
+            bool cartPoseValid = IsFinite(data.cartPosition) && IsFinite(data.cartRotation) &&
+                QuaternionMagnitudeSquared(data.cartRotation) >= 0.0001f;
+            if (data.cartCaptured && cartPoseValid && cart != null && !legacyCampusCart)
             {
                 cart.Release();
                 cart.transform.SetPositionAndRotation(data.cartPosition, data.cartRotation);
@@ -521,54 +466,70 @@ namespace NightShiftJanitor.Save
                 body.position = data.cartPosition; body.rotation = data.cartRotation;
             }
             var guidance = FindFirstObjectByType<DayGuidance>();
-            if (guidance != null) guidance.RestoreStage(data.guidanceStage);
-            if (!PersistentWorldObject.RestoreRemovedIds(data.removedObjectIds))
-            {
-                error = "The saved world removal ledger is invalid.";
-                return false;
-            }
+            if (guidance != null) guidance.RestoreStage(Mathf.Clamp(data.guidanceStage, 1, DayGuidance.LightSwitchStage));
+
+            // Removed objects: runtime ids ("r:") as saved, scene ids only for objects this scene still has.
+            var removed = new List<string>();
+            var seenRemoved = new HashSet<string>(StringComparer.Ordinal);
+            if (data.removedObjectIds != null)
+                foreach (string id in data.removedObjectIds)
+                    if (!string.IsNullOrWhiteSpace(id) && seenRemoved.Add(id) &&
+                        (id.StartsWith("r:", StringComparison.Ordinal) || _sceneObjects.ContainsKey(id)))
+                        removed.Add(id);
+            PersistentWorldObject.RestoreRemovedIds(removed);
             foreach (KeyValuePair<string, GameObject> pair in _sceneObjects)
             {
                 if (pair.Value != null && PersistentWorldObject.IsRemoved(pair.Key))
                     pair.Value.SetActive(false);
             }
-            foreach (WorldSwitchSaveData saved in data.lightSwitches)
-                _switches[saved.stableId].SetLights(saved.lightsOn);
+            if (data.lightSwitches != null)
+                foreach (WorldSwitchSaveData saved in data.lightSwitches)
+                    if (saved != null && saved.stableId != null && _switches.TryGetValue(saved.stableId, out LightSwitchInteract lightSwitch) && lightSwitch != null)
+                        lightSwitch.SetLights(saved.lightsOn);
             foreach (SmillyFirstEntryEncounter encounter in _smillyEncounters.Values)
                 encounter.ResetEncounter();
             if (data.smillyEncounters != null)
                 foreach (SmillyEncounterSaveData saved in data.smillyEncounters)
-                    if (_smillyEncounters.TryGetValue(saved.encounterId, out SmillyFirstEntryEncounter encounter) &&
-                        !encounter.RestoreSaveData(saved))
-                    {
-                        error = "The Smilly classroom encounter could not be restored.";
-                        return false;
-                    }
+                    if (saved != null && saved.encounterId != null &&
+                        _smillyEncounters.TryGetValue(saved.encounterId, out SmillyFirstEntryEncounter encounter) &&
+                        encounter.CanRestoreSaveData(saved) && !encounter.RestoreSaveData(saved))
+                        encounter.ResetEncounter();
             foreach (MarceLittleGame encounter in _marceGames.Values) encounter.ResetEncounter();
             if (data.marceGames != null)
                 foreach (MarceGameSaveData saved in data.marceGames)
-                    if (!_marceGames[saved.encounterId].RestoreSaveData(saved))
-                    {
-                        error = "The Marce classroom game could not be restored.";
-                        return false;
-                    }
-            foreach (BleedingStainSaveData saved in data.stains)
-                if (!_stains[saved.stableId].RestoreSaveData(saved))
+                    if (saved != null && saved.encounterId != null &&
+                        _marceGames.TryGetValue(saved.encounterId, out MarceLittleGame encounter) &&
+                        encounter.CanRestoreSaveData(saved) && !encounter.RestoreSaveData(saved))
+                        encounter.ResetEncounter();
+            if (data.stains != null)
+                foreach (BleedingStainSaveData saved in data.stains)
+                    if (saved != null && saved.stableId != null && _stains.TryGetValue(saved.stableId, out BleedingFloorStain stain) &&
+                        stain.CanRestoreSaveData(saved) && !stain.RestoreSaveData(saved))
+                        Debug.LogWarning($"[Save] Bleeding stain '{saved.stableId}' kept its authored state.", stain);
+            if (data.elevators != null)
+                foreach (ElevatorSaveData saved in data.elevators)
+                    if (saved != null && saved.stableId != null && _elevators.TryGetValue(saved.stableId, out Elevator elevator) &&
+                        elevator.CanRestoreSaveData(saved) && !elevator.RestoreSaveData(saved))
+                        Debug.LogWarning($"[Save] Elevator '{saved.stableId}' kept its authored state.", elevator);
+            if (data.teleporters != null)
+                foreach (ElevatorTeleporterSaveData saved in data.teleporters)
+                    if (saved != null && saved.stableId != null && _teleporters.TryGetValue(saved.stableId, out ElevatorTeleporter teleporter) &&
+                        teleporter.CanRestoreSaveData(saved) && !teleporter.RestoreSaveData(saved))
+                        Debug.LogWarning($"[Save] Elevator stop '{saved.stableId}' kept its authored state.", teleporter);
+
+            // Dropped items: only those whose item still exists and whose pose is sane.
+            var items = new List<RuntimeWorldItemSaveData>();
+            var itemIds = new HashSet<string>(StringComparer.Ordinal);
+            if (data.runtimeItems != null)
+                foreach (RuntimeWorldItemSaveData item in data.runtimeItems)
                 {
-                    error = "A bleeding stain could not be restored.";
-                    return false;
-                }
-            foreach (ElevatorSaveData saved in data.elevators)
-                if (!_elevators[saved.stableId].RestoreSaveData(saved))
-                {
-                    error = "An elevator state could not be restored.";
-                    return false;
-                }
-            foreach (ElevatorTeleporterSaveData saved in data.teleporters)
-                if (!_teleporters[saved.stableId].RestoreSaveData(saved))
-                {
-                    error = "An elevator cooldown could not be restored.";
-                    return false;
+                    ItemDataSO itemData = ResolveItem(item != null ? item.itemId : null);
+                    if (item == null || string.IsNullOrWhiteSpace(item.runtimeId) || !itemIds.Add(item.runtimeId) ||
+                        itemData == null || itemData.WorldPrefab == null ||
+                        itemData.WorldPrefab.GetComponentInChildren<WorldItemPickup>(true) == null ||
+                        !IsFinite(item.position) || !IsFinite(item.rotation) || QuaternionMagnitudeSquared(item.rotation) < 0.0001f ||
+                        !IsFinite(item.velocity) || seenRemoved.Contains("r:" + item.runtimeId)) continue;
+                    items.Add(item);
                 }
 
             Dictionary<string, WorldItemPickup> existing = new Dictionary<string, WorldItemPickup>(StringComparer.Ordinal);
@@ -578,14 +539,14 @@ namespace NightShiftJanitor.Save
                 existing[pickup.RuntimeSaveId] = pickup;
             }
             HashSet<string> wanted = new HashSet<string>(StringComparer.Ordinal);
-            foreach (RuntimeWorldItemSaveData saved in data.runtimeItems) wanted.Add(saved.runtimeId);
+            foreach (RuntimeWorldItemSaveData saved in items) wanted.Add(saved.runtimeId);
 
             foreach (KeyValuePair<string, WorldItemPickup> pair in existing)
             {
                 if (!wanted.Contains(pair.Key) && pair.Value != null)
                     Destroy(pair.Value.PersistenceRoot);
             }
-            foreach (RuntimeWorldItemSaveData saved in data.runtimeItems)
+            foreach (RuntimeWorldItemSaveData saved in items)
             {
                 WorldItemPickup pickup;
                 if (existing.TryGetValue(saved.runtimeId, out pickup) && pickup != null)
@@ -599,8 +560,7 @@ namespace NightShiftJanitor.Save
                 if (pickup == null)
                 {
                     Destroy(root);
-                    error = "A saved dropped item has no WorldItemPickup component.";
-                    return false;
+                    continue;
                 }
                 pickup.AssignRuntimeSaveId(saved.runtimeId);
                 pickup.SetPickupRoot(root);
