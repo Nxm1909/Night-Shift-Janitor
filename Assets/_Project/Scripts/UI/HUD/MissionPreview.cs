@@ -115,9 +115,16 @@ namespace NightShiftJanitor.UI
             {
                 label.fontStyle &= ~FontStyles.Underline;
                 label.fontStyle |= FontStyles.Bold;
-                label.enableAutoSizing = false;
+                // One line in both languages ("Start shift" is twice as long as "Nhận ca"): a wider button, no
+                // wrapping, and only shrink if a label still does not fit. The ink circle follows the line's width.
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Overflow;
+                label.enableAutoSizing = true;
+                label.fontSizeMax = 49f;
+                label.fontSizeMin = 34f;
                 label.fontSize = 49f;
                 rect.anchoredPosition = new Vector2(0f, 108f);
+                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 460f);
                 rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 80f);
                 button.transition = Selectable.Transition.None;
                 button.gameObject.AddComponent<NotebookAcceptHover>().Initialize(button, label, PaperLettering);

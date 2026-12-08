@@ -369,10 +369,53 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                     pile.transform.SetPositionAndRotation(spot + Vector3.up * lift,
                         Quaternion.AngleAxis(_spawnPlanner.NextInt(360), Vector3.up) * _authoredLitter[source.transform].Rotation);
                 }
+                SnapLitterToFloor(pile.transform);
                 string id = PersistentWorldObject.EnsureIdentity(pile).StableId;
                 pile.SetActive(!PersistentWorldObject.IsRemoved(id));
             }
             _mission?.SetObjectiveTarget(ObjectiveId.SweepTrash, count);
+        }
+
+        /// <summary>
+        /// Rests a litter pile's mesh on the floor right under it, as puddles and the player's feet are. The authored
+        /// piles sit a little above the floor, and copies kept that height.
+        /// </summary>
+        private static void SnapLitterToFloor(Transform pile)
+        {
+            const float above = .004f;   // no z-fighting with the floor
+            bool found = false;
+            float minY = float.MaxValue;
+            Vector3 center = Vector3.zero;
+            int meshes = 0;
+            // Mesh bounds, not renderer bounds: the pile may be inactive here, and inactive renderers report no bounds.
+            foreach (MeshFilter filter in pile.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (filter.sharedMesh == null) continue;
+                Bounds local = filter.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = local.center + Vector3.Scale(local.extents,
+                        new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                    minY = Mathf.Min(minY, filter.transform.TransformPoint(corner).y);
+                }
+                center += filter.transform.TransformPoint(local.center);
+                meshes++;
+                found = true;
+            }
+            if (!found) return;
+            center /= meshes;
+            // Start just above the pile so a desk or bench it lies under is not taken for the floor.
+            RaycastHit[] hits = Physics.RaycastAll(new Vector3(center.x, minY + .5f, center.z), Vector3.down, 2.5f, ~0,
+                QueryTriggerInteraction.Ignore);
+            float floor = float.NegativeInfinity, nearest = float.MaxValue;
+            foreach (RaycastHit hit in hits)
+            {
+                if (hit.collider.transform.IsChildOf(pile) || hit.collider is CharacterController ||
+                    hit.rigidbody != null && !hit.rigidbody.isKinematic || hit.normal.y < .7f) continue;
+                if (hit.distance < nearest) { nearest = hit.distance; floor = hit.point.y; }
+            }
+            if (float.IsNegativeInfinity(floor)) return;
+            pile.position += Vector3.up * (floor + above - minY);
         }
 
         private void ConfigureClassroomStains(int day, RunSaveData run, bool resume)

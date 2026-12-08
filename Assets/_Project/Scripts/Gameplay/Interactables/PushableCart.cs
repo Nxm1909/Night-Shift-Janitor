@@ -15,6 +15,9 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
     [SerializeField, Min(0f)] private float maxStepHeight = .75f;
     [SerializeField, Min(.01f)] private float groundSnapDistance = .85f;
     [SerializeField, Range(0f, 1f)] private float minimumGroundNormal = .65f;
+    [Header("Handle (cart-local, the bar the pusher holds)")]
+    [SerializeField] private Vector3 handleEndA = new Vector3(-.96f, 1.1f, .1f);
+    [SerializeField] private Vector3 handleEndB = new Vector3(-.04f, 1.1f, .1f);
     [Header("Rolling audio")]
     [SerializeField] private AudioClip rollingClip;
     [SerializeField, Range(0f, 1f)] private float rollingVolume = .55f;
@@ -73,6 +76,31 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         return false;
     }
     internal Vector3 BodySize { get; private set; }
+
+    /// <summary>
+    /// Where the pusher's hands go on the handle bar: each hand at the point of the bar straight ahead of its
+    /// shoulder, kept a hand-width apart.
+    /// </summary>
+    public void GetHandleGrips(Vector3 leftShoulder, Vector3 rightShoulder, out Vector3 left, out Vector3 right)
+    {
+        Vector3 a = transform.TransformPoint(handleEndA), b = transform.TransformPoint(handleEndB);
+        Vector3 bar = b - a;
+        float length = bar.magnitude;
+        if (length < .001f) { left = right = a; return; }
+        Vector3 along = bar / length;
+        float l = Mathf.Clamp(Vector3.Dot(leftShoulder - a, along), 0f, length);
+        float r = Mathf.Clamp(Vector3.Dot(rightShoulder - a, along), 0f, length);
+        float gap = Mathf.Min(.4f, length);
+        if (Mathf.Abs(r - l) < gap)
+        {
+            float middle = Mathf.Clamp((l + r) * .5f, gap * .5f, length - gap * .5f);
+            float side = Vector3.Dot(rightShoulder - leftShoulder, along) >= 0f ? 1f : -1f;
+            l = middle - side * gap * .5f;
+            r = middle + side * gap * .5f;
+        }
+        left = a + along * l;
+        right = a + along * r;
+    }
     public float HoldDuration => 0f;
     public string InteractionPrompt
     {
@@ -180,6 +208,9 @@ public sealed class PushableCart : MonoBehaviour, IInteractable
         // The authored pivot is the holding anchor. Center is only used by elevator guidance;
         // subtracting it here brings the handle back into the player's capsule.
         Vector3 target = _player.position + forward * pushDistance;
+        // The pivot sits at one end of the handle; slide the cart over so the handle's middle is straight ahead and
+        // both hands can hold it.
+        target -= facing * new Vector3((handleEndA.x + handleEndB.x) * .5f, 0f, 0f);
         // Height follows the cart's own support, not the player's position behind it.
         target.y = _body.position.y;
         Vector3 delta = target - _body.position;

@@ -199,6 +199,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Subs OnSlotSelected event from playerInputs to SelectSlot method
             _inputs.OnSlotSelected += HandleSlotSelected;
             _inputs.OnDropItemPressed += HandleDropItemPressed;
+            PushableCart.PushingStateChanged += HandleCartPushing;
         }
 
         private void OnDisable()
@@ -210,6 +211,37 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
             _inputs.OnSlotSelected -= HandleSlotSelected;
             _inputs.OnDropItemPressed -= HandleDropItemPressed;
+            PushableCart.PushingStateChanged -= HandleCartPushing;
+        }
+
+        private int _slotBeforeCart = -1;
+        private bool _flashlightLitBeforeCart;
+
+        /// <summary>The cart takes both hands: the held item is put away while pushing and comes back after.</summary>
+        public bool HandsBusyWithCart => PushableCart.Active != null && PushableCart.Active.IsPushedBy(transform);
+
+        private void HandleCartPushing(bool pushing)
+        {
+            if (pushing)
+            {
+                if (!HandsBusyWithCart || activeSlotIndex < 0) { _slotBeforeCart = -1; return; }
+                _slotBeforeCart = activeSlotIndex;
+                FlashlightHeldVisual held = activeItemOnHand != null ? activeItemOnHand.GetComponentInChildren<FlashlightHeldVisual>(true) : null;
+                _flashlightLitBeforeCart = held != null && held.IsOn;
+                activeSlotIndex = -1;
+                HandleHeldItem();
+                NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.ItemStow);
+                OnActiveSlotChanged?.Invoke(activeSlotIndex);
+                return;
+            }
+            int slot = _slotBeforeCart;
+            _slotBeforeCart = -1;
+            if (slot < 0 || activeSlotIndex >= 0 || slots == null || slot >= slots.Length || slots[slot].IsEmpty) return;
+            if (_flashlightLitBeforeCart) _litWhenNextHeld = slots[slot].itemData;
+            activeSlotIndex = slot;
+            HandleHeldItem();
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.ItemEquip);
+            OnActiveSlotChanged?.Invoke(activeSlotIndex);
         }
 
         public bool TryAddItem(ItemDataSO itemData, int amount = 1) =>
@@ -298,6 +330,7 @@ namespace NightShiftJanitor.Gameplay.Inventory
 
         public bool TrySelectSlot(int slotIndex)
         {
+            if (HandsBusyWithCart) return false;   // both hands on the cart handle
            //Check if button player pressed is valid in range of [0, maxSlot)
             if (slotIndex < 0 || slotIndex >= _maxSlots)
             {
