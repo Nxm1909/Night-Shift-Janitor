@@ -64,7 +64,7 @@ namespace NightShiftJanitor.UI
         {
             if (Keyboard.current?.enterKey.wasPressedThisFrame == true ||
                 Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true ||
-                Mouse.current?.leftButton.wasPressedThisFrame == true) AdvanceDialogue();
+                TouchControls.PrimaryPressedThisFrame()) AdvanceDialogue();
         }
 
         public bool IsPlaying => _sequence != null;

@@ -397,19 +397,23 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
+            // Touch: PUT DOWN and FLIP context buttons; dragging the screen turns the note.
+            TouchControls.Request(TouchPutDownId, GameLocalization.Pair("ĐẶT XUỐNG", "PUT DOWN"));
+            TouchControls.Request(TouchFlipId, GameLocalization.Pair("LẬT MẶT", "FLIP"));
             if (_waitForRelease)
             {
                 if (keyboard == null || !keyboard.eKey.isPressed) _waitForRelease = false;
+                TouchControls.Pressed(TouchPutDownId);
             }
             else if ((keyboard != null && keyboard.eKey.wasPressedThisFrame) ||
-                     (mouse != null && mouse.rightButton.wasPressedThisFrame))
+                     (mouse != null && mouse.rightButton.wasPressedThisFrame) || TouchControls.Pressed(TouchPutDownId))
             {
                 PutDown(immediate: false);
                 return;
             }
 
             if (Time.timeScale <= 0f) return;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) { _yaw += 180f; NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NoteFlip); }
+            if ((keyboard != null && keyboard.rKey.wasPressedThisFrame) || TouchControls.Pressed(TouchFlipId)) { _yaw += 180f; NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NoteFlip); }
             Vector2 look = PlayerInputs.Instance != null ? PlayerInputs.Instance.LookInput : Vector2.zero;
             _yaw -= look.x * RotateDegreesPerUnit;
             _pitch = Mathf.Clamp(_pitch + look.y * RotateDegreesPerUnit, -80f, 80f);
@@ -479,8 +483,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         private static string FrontText => GameLocalization.Pair(
             "PHẢI LIÊN TỤC\nNHÌN NÓ !!!\n\nĐỪNG\nRỜI MẮT !!!",
             "KEEP LOOKING\nAT IT !!!\n\nDON'T\nLOOK AWAY !!!");
-        private static string HintText => GameLocalization.Pair("[Chuột] Xoay tờ giấy\n[R] Lật mặt\n[E] Đặt xuống",
-            "[Mouse] Turn the note\n[R] Flip\n[E] Put down");
+        private const string TouchPutDownId = "note.putDown", TouchFlipId = "note.flip";
+        private static string HintText => MobilePlatform.IsMobile
+            ? GameLocalization.Pair("Vuốt màn hình để xoay tờ giấy", "Drag the screen to turn the note")
+            : GameLocalization.Pair("[Chuột] Xoay tờ giấy\n[R] Lật mặt\n[E] Đặt xuống",
+                "[Mouse] Turn the note\n[R] Flip\n[E] Put down");
         private void RefreshLanguage()
         {
             if (_frontWriting != null) _frontWriting.text = FrontText;

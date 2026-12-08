@@ -119,7 +119,8 @@ namespace NightShiftJanitor.UI
 
         private void RefreshTexts()
         {
-            if (_hint != null)
+            if (_hint != null && NightShiftJanitor.Core.MobilePlatform.IsMobile) _hint.text = string.Empty;
+            else if (_hint != null)
                 _hint.text = GameLocalization.Pair("ESC  TIẾP TỤC   ·   W/S  CHỌN   ·   ENTER  XÁC NHẬN",
                     "ESC  RESUME   ·   W/S  SELECT   ·   ENTER  CONFIRM");
         }

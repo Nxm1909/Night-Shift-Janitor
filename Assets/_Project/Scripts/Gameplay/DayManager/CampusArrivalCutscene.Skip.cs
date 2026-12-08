@@ -34,15 +34,24 @@ namespace NightShiftJanitor.Gameplay
 
         private void UpdateSkipInput()
         {
-            bool held = Keyboard.current != null && Keyboard.current.escapeKey.isPressed;
+            if (CanSkip && Time.timeScale > 0f) RequestTouchSkip();
+            bool held = (Keyboard.current != null && Keyboard.current.escapeKey.isPressed) || TouchControls.Held(TouchSkipId);
             if (_skipHintStage != Stage) { _skipHintStage = Stage; _skipHeldSeconds = 0f; HideSkipHint(); }
             TickSkipHold(held, Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f);
             if (!CanSkip || Time.timeScale <= 0f || !held) { HideSkipHint(); return; }
             EnsureSkipHint();
             _skipHintRoot.SetActive(true);
-            _skipHint.text = GameLocalization.Pair("Giữ Esc để bỏ qua", "Hold Esc to skip");
+            _skipHint.text = SkipHintText;
             _skipFill.rectTransform.anchorMax = new Vector2(SkipHoldProgress, 0f);
         }
+
+        private const string TouchSkipId = "cutscene.skip";
+        /// <summary>Touch: a "hold to skip" context button stands in for holding Esc.</summary>
+        private static void RequestTouchSkip() =>
+            TouchControls.Request(TouchSkipId, GameLocalization.Pair("GIỮ ĐỂ BỎ QUA", "HOLD TO SKIP"), hold: true);
+        private static string SkipHintText => MobilePlatform.IsMobile
+            ? GameLocalization.Pair("Giữ để bỏ qua", "Hold to skip")
+            : GameLocalization.Pair("Giữ Esc để bỏ qua", "Hold Esc to skip");
 
         public void TickSkipHold(bool held, float unscaledSeconds)
         {

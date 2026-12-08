@@ -110,7 +110,8 @@ namespace NightShiftJanitor.Gameplay
                         voice.PlayOneShot(line, introVoiceVolume);
                         voiceFreeAt = video.time + line.length + .1f;
                     }
-                    bool held = Keyboard.current != null && Keyboard.current.escapeKey.isPressed;
+                    RequestTouchSkip();
+                    bool held = (Keyboard.current != null && Keyboard.current.escapeKey.isPressed) || TouchControls.Held(TouchSkipId);
                     skipHeld = held ? skipHeld + Time.unscaledDeltaTime : 0f;
                     ShowIntroSkipHint(held, skipHeld);
                     // The held Esc must not open the pause menu once the film is gone.
@@ -209,7 +210,7 @@ namespace NightShiftJanitor.Gameplay
             if (!held) { HideSkipHint(); return; }
             EnsureSkipHint();
             _skipHintRoot.SetActive(true);
-            _skipHint.text = GameLocalization.Pair("Giữ Esc để bỏ qua", "Hold Esc to skip");
+            _skipHint.text = SkipHintText;
             _skipFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(seconds / Mathf.Max(.1f, skipHoldSeconds)), 0f);
         }
 

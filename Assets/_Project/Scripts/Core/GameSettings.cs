@@ -15,12 +15,22 @@ namespace NightShiftJanitor.Core
         public const string InvertYKey = "NSJ.Settings.InvertY";
         public const string CameraBobKey = "NSJ.Settings.CameraBob";
         public const string TextSpeedKey = "NSJ.Settings.TextSpeed";
+        public const string GraphicsTierKey = "NSJ.Settings.MobileGraphicsTier";
 
         /// <summary>Full screen, borderless window, window.</summary>
         public static readonly FullScreenMode[] WindowModes =
             { FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow, FullScreenMode.Windowed };
         /// <summary>Frame caps offered; 0 means no cap. Ignored while V-Sync is on.</summary>
-        public static readonly int[] FrameCaps = { 30, 60, 120, 144, 0 };
+        public static int[] FrameCaps => MobilePlatform.IsMobile ? MobileFrameCaps : PcFrameCaps;
+        private static readonly int[] PcFrameCaps = { 30, 60, 120, 144, 0 };
+        /// <summary>Phones pace by the frame rate target (V-Sync is always on there); 60 by default.</summary>
+        private static readonly int[] MobileFrameCaps = { 30, 60, 90, 120 };
+
+        /// <summary>Mobile graphics: 0 high, 1 balanced, 2 battery saver (see MobileGraphics).</summary>
+        public static int GraphicsTier { get; private set; }
+        public const int DefaultGraphicsTier = 0, GraphicsTierCount = 3;
+        /// <summary>Raised after display settings change (mobile graphics re-applies its tier).</summary>
+        public static event System.Action DisplayChanged;
         public const int DefaultWindowMode = 1, DefaultFrameCap = 1, DefaultTextSpeed = 1;
         public const bool DefaultVSync = true, DefaultInvertY = false, DefaultCameraBob = true;
 
@@ -42,7 +52,15 @@ namespace NightShiftJanitor.Core
             InvertY = PlayerPrefs.GetInt(InvertYKey, DefaultInvertY ? 1 : 0) != 0;
             CameraBob = PlayerPrefs.GetInt(CameraBobKey, DefaultCameraBob ? 1 : 0) != 0;
             TextSpeed = Mathf.Clamp(PlayerPrefs.GetInt(TextSpeedKey, DefaultTextSpeed), 0, 2);
+            GraphicsTier = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsTierKey, DefaultGraphicsTier), 0, GraphicsTierCount - 1);
             ApplyDisplay();
+        }
+
+        public static void SetGraphicsTier(int tier)
+        {
+            GraphicsTier = Mathf.Clamp(tier, 0, GraphicsTierCount - 1);
+            PlayerPrefs.SetInt(GraphicsTierKey, GraphicsTier);
+            DisplayChanged?.Invoke();
         }
 
         public static void SetDisplay(int windowMode, bool vSync, int frameCap)
@@ -68,6 +86,14 @@ namespace NightShiftJanitor.Core
 
         private static void ApplyDisplay()
         {
+            if (MobilePlatform.IsMobile)
+            {
+                // Mobile ignores vSyncCount and always presents on the display refresh; the target sets the pace.
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = FrameCaps[Mathf.Clamp(FrameCap, 0, FrameCaps.Length - 1)];
+                DisplayChanged?.Invoke();
+                return;
+            }
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             int cap = FrameCaps[FrameCap];
             Application.targetFrameRate = VSync || cap <= 0 ? -1 : cap;
@@ -75,6 +101,7 @@ namespace NightShiftJanitor.Core
             // The Editor's Game View has no window mode of its own.
             if (Screen.fullScreenMode != WindowModes[WindowMode]) Screen.fullScreenMode = WindowModes[WindowMode];
 #endif
+            DisplayChanged?.Invoke();
         }
     }
 }

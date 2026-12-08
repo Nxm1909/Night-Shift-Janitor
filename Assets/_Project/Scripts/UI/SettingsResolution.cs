@@ -6,6 +6,8 @@ namespace NightShiftJanitor.UI
     {
         public static void Set(int width, int height)
         {
+            // A phone renders at its native panel; the mobile graphics tier scales the 3D picture instead.
+            if (NightShiftJanitor.Core.MobilePlatform.IsMobile) return;
 #if UNITY_EDITOR
             // Screen.SetResolution does not resize the Editor's Game View.
             // Keep internal Editor API access isolated and out of player builds.

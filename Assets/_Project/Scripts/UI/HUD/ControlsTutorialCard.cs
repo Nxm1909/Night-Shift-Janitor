@@ -78,7 +78,7 @@ namespace NightShiftJanitor.UI
             Image rule = NewImage("Rule", column, Rule);
             Place(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -84f), new Vector2(980f, 2f));
 
-            var rows = new (string[] Keys, string Action)[]
+            var rows = MobilePlatform.IsMobile ? TouchRows() : new (string[] Keys, string Action)[]
             {
                 (new[] { "W", "A", "S", "D" }, GameLocalization.Pair("Di chuyển", "Move")),
                 (new[] { "SHIFT" }, GameLocalization.Pair("Chạy (tốn thể lực)", "Run (uses stamina)")),
@@ -122,9 +122,24 @@ namespace NightShiftJanitor.UI
             TMP_Text hint = NewText("Hint", column, GameLocalization.Pair("[ENTER] / [E]", "[ENTER] / [E]"), 20f,
                 TextAlignmentOptions.Right);
             hint.color = HudStyle.TextDim;
+            if (MobilePlatform.IsMobile) hint.text = string.Empty;
             Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, -54f), new Vector2(360f, 30f));
             EventSystem.current?.SetSelectedGameObject(confirm);
         }
+
+        /// <summary>The touch HUD's buttons, named as they appear on screen.</summary>
+        private static (string[] Keys, string Action)[] TouchRows() => new (string[] Keys, string Action)[]
+        {
+            (new[] { GameLocalization.Pair("JOYSTICK TRÁI", "LEFT STICK") }, GameLocalization.Pair("Di chuyển", "Move")),
+            (new[] { GameLocalization.Pair("VUỐT PHẢI", "DRAG RIGHT") }, GameLocalization.Pair("Nhìn xung quanh", "Look around")),
+            (new[] { GameLocalization.Pair("CHẠY", "RUN") }, GameLocalization.Pair("Bật / tắt chạy (tốn thể lực)", "Run on / off (uses stamina)")),
+            (new[] { GameLocalization.Pair("NHẢY", "JUMP") }, GameLocalization.Pair("Nhảy", "Jump")),
+            (new[] { GameLocalization.Pair("TƯƠNG TÁC", "INTERACT") }, GameLocalization.Pair("Tương tác (giữ để dọn dẹp)", "Interact (hold to clean)")),
+            (new[] { GameLocalization.Pair("ĐÈN / DÙNG", "LIGHT / USE") }, GameLocalization.Pair("Bật / tắt đèn pin, dùng đồ", "Flashlight on / off, use item")),
+            (new[] { GameLocalization.Pair("CHẠM Ô ĐỒ", "TAP A SLOT") }, GameLocalization.Pair("Chọn đồ trên tay", "Pick the item in hand")),
+            (new[] { GameLocalization.Pair("BỎ", "DROP") }, GameLocalization.Pair("Bỏ đồ xuống", "Drop the item")),
+            (new[] { "II" }, GameLocalization.Pair("Tạm dừng", "Pause")),
+        };
 
         private void AddRow(RectTransform column, float y, string[] keys, string action)
         {

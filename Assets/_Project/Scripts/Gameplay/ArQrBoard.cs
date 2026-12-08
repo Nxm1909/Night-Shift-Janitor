@@ -52,7 +52,7 @@ namespace NightShiftJanitor.Gameplay
         public string AreaId => areaId;
         public string Group => group;
         public float HoldDuration => 0f;
-        public string InteractionPrompt => _shown == this
+        public string InteractionPrompt => !isActiveAndEnabled ? string.Empty : _shown == this
             ? GameLocalization.Pair("[E] Đóng mã AR", "[E] Close AR code")
             : GameLocalization.Pair("[E] Xem mã nhiệm vụ AR", "[E] Show AR task code");
 
