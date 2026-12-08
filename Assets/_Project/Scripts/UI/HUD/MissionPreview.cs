@@ -23,9 +23,22 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Button declineButton;
         [SerializeField] private Button endShiftButton;
         [Header("Shift Pay")]
-        [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
+        [Tooltip("Legacy fixed wage; pay now follows the work done (payRates).")]
         [SerializeField, Min(0)] private int shiftWage = 150000;
-        public int ShiftWage => shiftWage;
+        [SerializeField] private NightShiftJanitor.Gameplay.Economy.ShiftPayRates payRates = new();
+        private int _paidWage = -1;
+        private readonly List<NightShiftJanitor.Gameplay.Economy.ShiftPayLine> _payLines = new();
+        /// <summary>The breakdown of the last pay worked out (base, work, bonuses).</summary>
+        public IReadOnlyList<NightShiftJanitor.Gameplay.Economy.ShiftPayLine> PayLines => _payLines;
+        /// <summary>Paid this shift: that amount. Before hand-in: what the work so far would earn now.</summary>
+        public int ShiftWage => _paidWage >= 0 ? _paidWage : ComputeWage();
+        private int CurrentDay => PlayerDataManager.Instance?.Data?.run?.currentDay ?? 1;
+        private int ComputeWage()
+        {
+            var clock = FindFirstObjectByType<ShiftTimeManager>();
+            return NightShiftJanitor.Gameplay.Economy.ShiftPay.Compute(payRates, missionSystem, CurrentDay,
+                clock != null ? clock.CurrentGameHour : 23f, _payLines);
+        }
         [Tooltip("Share of the maximum stress removed when a shift is handed in.")]
         [SerializeField, Range(0f, 1f)] private float shiftStressRelief = 0.3f;
 
@@ -250,7 +263,10 @@ namespace NightShiftJanitor.UI
             }
 
             if (missionSystem.AcceptMission())
+            {
+                _paidWage = -1;   // a new shift: its pay follows its own work
                 Close();
+            }
         }
 
         public void ShowEndShiftButton()
@@ -291,12 +307,14 @@ namespace NightShiftJanitor.UI
 
         private void PayShift()
         {
-            if (shiftWage > 0)
+            int wage = ComputeWage();
+            _paidWage = wage;
+            if (wage > 0)
             {
                 var economy = NightShiftJanitor.Gameplay.Economy.EconomySystem.Instance;
-                if (economy != null) economy.AddMoney(shiftWage, "Shift wage");
+                if (economy != null) economy.AddMoney(wage, "Shift wage");
                 else if (PlayerDataManager.Instance?.Data?.economy != null)
-                    PlayerDataManager.Instance.Data.economy.money += shiftWage;
+                    PlayerDataManager.Instance.Data.economy.money += wage;
             }
 
             var stress = FindFirstObjectByType<NightShiftJanitor.Gameplay.Stress.StressSystem>();

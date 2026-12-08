@@ -64,16 +64,21 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                 float3 world = ComputeWorldSpacePosition(input.texcoord, depth, UNITY_MATRIX_I_VP);
                 bool outdoors = any(world < _InteriorMin.xyz) || any(world > _InteriorMax.xyz);
                 if (outdoors && _OutdoorFog.x <= 0.0) return source;
+                // Lamp zones: each one fades out over a wide soft edge (no box outlines), and where a lit zone and
+                // a dark one overlap the lit one wins (a dark restroom's box must not darken the lit hallway).
                 float coverage = 0.0;
-                float darkCoverage = 0.0;
+                float darkZones = 0.0;
+                float litZones = 0.0;
                 for (int i = 0; i < (outdoors ? 0 : _ZoneCount); ++i)
                 {
                     float3 offset = abs(world - _ZoneCenters[i].xyz) - _ZoneExtents[i].xyz;
-                    float edge = max(max(offset.x, offset.y), offset.z);
-                    float weight = 1.0 - smoothstep(-0.55, 0.55, edge);
+                    float edge = max(max(offset.x, offset.z), offset.y * 0.35);
+                    float weight = 1.0 - smoothstep(-1.4, 1.6, edge);
                     coverage = max(coverage, weight);
-                    darkCoverage = max(darkCoverage, weight * _ZoneCenters[i].w);
+                    darkZones = max(darkZones, weight * _ZoneCenters[i].w);
+                    litZones = max(litZones, weight * (1.0 - _ZoneCenters[i].w));
                 }
+                float darkCoverage = darkZones * (1.0 - litZones);
                 float darkness = outdoors ? 0.0 : max(_BreakerCut, saturate(_CameraDarkness * (1.0 - coverage) + darkCoverage));
                 // The campus at night: its own (longer) distances; lamp pools stay visible through the lit check.
                 float start = outdoors ? _OutdoorFog.y : lerp(_FogStart, _DarkDistances.x, darkness);
@@ -89,7 +94,9 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                 float height = _DitherHeight > 0.0 ? min(_DitherHeight, sourceSize.y) : sourceSize.y;
                 float2 grid = float2(height * sourceSize.x / sourceSize.y, height);
                 float2 cell = floor(input.texcoord * grid);
-                fog = saturate(floor(fog * bands + Bayer(cell)) / bands);
+                // 0 bands = a smooth gradient (only a faint dither against 8-bit banding); 1..8 = the stepped PSX look.
+                fog = _FogBands > 0.5 ? saturate(floor(fog * bands + Bayer(cell)) / bands)
+                                      : saturate(fog + (Bayer(cell) - 0.5) / 48.0);
 
                 // Light reaching a surface keeps it out of the darkness (the far lamp, the flashlight's spot).
                 float luminance = dot(source.rgb, float3(0.2126, 0.7152, 0.0722));

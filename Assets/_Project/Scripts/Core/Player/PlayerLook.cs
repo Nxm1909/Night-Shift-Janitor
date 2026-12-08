@@ -147,7 +147,10 @@ namespace NightShiftJanitor.Core
                     bool isHeadPart = partName.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       partName.IndexOf("Hair", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (isHeadPart)
+                    {
                         renderer.gameObject.layer = bodyLayer;
+                        AddShadowTwin(renderer);
+                    }
                 }
                 view.cullingMask &= ~(1 << bodyLayer);
                 view.fieldOfView = baseFov;
@@ -474,6 +477,35 @@ namespace NightShiftJanitor.Core
         {
             Cursor.lockState = isLocked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !isLocked;
+        }
+            /// <summary>
+        /// The head and hair sit on a layer the first-person camera skips (the eye is inside them), and in URP what
+        /// the camera skips casts no shadow: the player's shadow had no head. A shadows-only twin on a visible layer
+        /// puts the head back into the shadow without ever drawing it in front of the eye.
+        /// </summary>
+        private static void AddShadowTwin(Renderer source)
+        {
+            if (source == null || source.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) return;
+            var twin = new GameObject(source.name + " (shadow)");
+            twin.layer = 0;   // Default: drawn by the camera, so its shadow is cast
+            twin.transform.SetParent(source.transform, false);
+            Renderer copy;
+            if (source is SkinnedMeshRenderer skin)
+            {
+                var skinned = twin.AddComponent<SkinnedMeshRenderer>();
+                skinned.sharedMesh = skin.sharedMesh; skinned.bones = skin.bones; skinned.rootBone = skin.rootBone;
+                skinned.localBounds = skin.localBounds; skinned.updateWhenOffscreen = true;
+                copy = skinned;
+            }
+            else if (source.TryGetComponent(out MeshFilter filter))
+            {
+                twin.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                copy = twin.AddComponent<MeshRenderer>();
+            }
+            else { Destroy(twin); return; }
+            copy.sharedMaterials = source.sharedMaterials;
+            copy.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            copy.receiveShadows = false;
         }
     }
 }

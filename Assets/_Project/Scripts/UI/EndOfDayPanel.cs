@@ -159,6 +159,10 @@ namespace NightShiftJanitor.UI
             var preview = FindAnyObjectByType<MissionPreview>(FindObjectsInactive.Include);
             string wage = preview != null ? "+" + HudStyle.Money(preview.ShiftWage)
                 : data != null ? HudStyle.Money(data.economy.money) : "--";
+            // The pay slip: how the shift's pay was made up, then the total.
+            if (preview != null)
+                foreach (var line in preview.PayLines)
+                    rows.Add(new HorrorScreens.NoteRow(line.Label, HudStyle.Money(line.Amount)));
             rows.Add(new HorrorScreens.NoteRow(GameLocalization.Pair("Lương ca", "Shift pay"), wage, false, true));
 
             HorrorScreens.FillNote(_note, GameLocalization.Pair($"Hết ca ngày {day}", $"Shift {day} done"), rows, 40f, 24f);

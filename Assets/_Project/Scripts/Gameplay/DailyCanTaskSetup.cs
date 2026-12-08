@@ -14,7 +14,7 @@ namespace NightShiftJanitor.Gameplay
         public enum CanSchedule { Progressive, PreviousExpanded, Legacy }
 
         public static void Configure(int day, MissionSystem mission, CanSchedule schedule = CanSchedule.Progressive,
-            Material canOutline = null, int runSeed = 0)
+            Material canOutline = null, int runSeed = 0, DaySpawnPlanner planner = null)
         {
             if (mission == null) return;
 
@@ -61,7 +61,8 @@ namespace NightShiftJanitor.Gameplay
             {
                 CanSchedule.Legacy => random.Next(minimum, candidates.Count + 1),
                 CanSchedule.PreviousExpanded => ChoosePreviousCanCount(day, minimum, candidates.Count),
-                _ => ChooseProgressiveCanCount(day, candidates.Count, random)
+                _ => planner != null ? Mathf.Clamp(planner.Plan.Cans, minimum, candidates.Count)
+                    : ChooseProgressiveCanCount(day, candidates.Count, random)
             };
             for (int i = candidates.Count - 1; i > 0; i--)
             {
@@ -77,9 +78,29 @@ namespace NightShiftJanitor.Gameplay
             }
             if (schedule == CanSchedule.Progressive)
                 surfaceLayout.PlaceOnDesks(candidates, canCount, unchecked(seed ^ 0x2f6b9a17));
+            if (schedule == CanSchedule.Progressive && planner != null)
+                Spread(candidates, canCount, planner);
 
             mission.SetObjectiveTarget(ObjectiveId.CollectCan, canCount);
             Debug.Log($"[Daily Can Task] Day {day}: selected {canCount} soda cans from {candidates.Count} positions.");
+        }
+
+        /// <summary>
+        /// The day plan sends some cans out of the first classroom: each goes to the share's tier (another classroom
+        /// or a hallway) and lies on a free floor spot there, standing upright at a random turn.
+        /// </summary>
+        private static void Spread(List<WorldItemPickup> cans, int count, DaySpawnPlanner planner)
+        {
+            for (int i = 0; i < Mathf.Min(count, cans.Count); i++)
+            {
+                Transform can = cans[i].PersistenceRoot.transform;
+                int tier = planner.NextTier();
+                if (tier == 0 || !planner.TryTake(tier, 1.2f, out Vector3 spot)) { planner.Reserve(can.position); continue; }
+                can.rotation = Quaternion.AngleAxis((float)planner.NextDouble() * 360f, Vector3.up) * can.rotation;
+                Bounds bounds = CanSurfaceLayout.VisibleBoundsOf(can);
+                can.position += new Vector3(spot.x - bounds.center.x, spot.y + .01f - bounds.min.y, spot.z - bounds.center.z);
+            }
+            Physics.SyncTransforms();
         }
 
         private sealed class CanSurfaceLayout
@@ -199,6 +220,7 @@ namespace NightShiftJanitor.Gameplay
                     }
                 return highest;
             }
+            internal static Bounds VisibleBoundsOf(Transform root) => VisibleBounds(root);
             private static Bounds VisibleBounds(Transform root)
             {
                 Bounds result = default; bool found = false;

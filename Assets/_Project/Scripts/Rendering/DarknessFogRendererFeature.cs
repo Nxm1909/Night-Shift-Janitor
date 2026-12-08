@@ -27,7 +27,8 @@ namespace NightShiftJanitor.Rendering
         [Header("Look")]
         [SerializeField] private Color darknessColor = new Color(0.004f, 0.005f, 0.008f, 1f);
         [SerializeField, Range(0.3f, 3f)] private float falloffCurve = 1.3f;
-        [SerializeField, Range(1, 8)] private int bands = 4;
+        [Tooltip("0 = smooth gradient (the darkness has no visible steps); 1-8 = stepped PSX bands.")]
+        [SerializeField, Range(0, 8)] private int bands = 0;
         [Tooltip("Height of the dither grid; matches the game's low-resolution look.")]
         [SerializeField, Min(0f)] private float ditherGridHeight = 360f;
         [Tooltip("Scene luminance from which a lit surface starts to stay out of the darkness, and where it fully does.")]

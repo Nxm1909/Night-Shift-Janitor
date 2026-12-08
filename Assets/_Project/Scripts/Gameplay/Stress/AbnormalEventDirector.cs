@@ -159,7 +159,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters != null)
             {
                 foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
@@ -238,7 +238,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
 
             HashSet<string> consumed = new HashSet<string>(data.consumedEncounterIds, System.StringComparer.Ordinal);
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters != null)
             {
                 foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
@@ -286,7 +286,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private HashSet<string> GetObjectiveEncounterSaveIds(int day)
         {
             HashSet<string> result = new HashSet<string>(System.StringComparer.Ordinal);
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null) return result;
             foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
                 if (rule != null) result.Add(GetObjectiveEncounterSaveId(day, rule));
@@ -362,7 +362,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             int day = dayBootstrapper != null ? dayBootstrapper.CurrentDay : 1;
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null)
             {
                 return;
@@ -615,6 +615,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             return profile != null ? profile.events ?? new List<AbnormalEvent>() : System.Array.Empty<AbnormalEvent>();
         }
 
+        /// <summary>
+        /// Cleaning-triggered encounters for a day without its own profile: day 1's rules. Whether they fire on a
+        /// given day is decided by the day plan (DayDifficulty), so they no longer happen every day.
+        /// </summary>
+        private AbnormalDayProfile FindObjectiveProfile(int day)
+        {
+            AbnormalDayProfile profile = FindDayProfile(day);
+            return profile?.objectiveEncounters is { Count: > 0 } ? profile : FindDayProfile(1);
+        }
+
         private AbnormalDayProfile FindDayProfile(int day)
         {
             if (dayProfiles == null)
@@ -750,7 +760,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryAttemptObjectiveEncounter(IReadOnlyList<AbnormalEvent> activeEvents, float now)
         {
-            AbnormalDayProfile profile = FindDayProfile(CurrentContext.Day);
+            AbnormalDayProfile profile = FindObjectiveProfile(CurrentContext.Day);
             if (profile?.objectiveEncounters == null)
             {
                 return false;
@@ -862,7 +872,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool HasArmedObjectiveEncounter(int day)
         {
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null)
             {
                 return false;
@@ -881,7 +891,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool IsReservedForObjectiveEncounter(AbnormalEvent candidate, int day)
         {
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null)
             {
                 return false;
