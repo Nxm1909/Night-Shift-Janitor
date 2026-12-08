@@ -87,6 +87,13 @@ namespace NightShiftJanitor.Gameplay
             var game=FindFirstObjectByType<DayBootstrapper>();
             if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
             if(OrientationStep==3&&Run.guardFlashlightGiven&&Stage=="AwaitElevator")UpdateBoardingWait();
+            if(OrientationStep==1&&Stage=="AwaitNotebook"&&guard&&guard.gameObject.activeInHierarchy&&
+                FindFirstObjectByType<MissionSystem>()?.IsAccepted==true)
+            {
+                var preview=FindFirstObjectByType<MissionPreview>();
+                if(!preview||!preview.IsOpen)
+                {StartOrientationSequence(AfterNotebook());return;}
+            }
             if(OrientationStep==2&&Time.time>=nextEscortAttempt)
             {nextEscortAttempt=Time.time+5;StartOrientationSequence(EscortToElevator());}
         }
