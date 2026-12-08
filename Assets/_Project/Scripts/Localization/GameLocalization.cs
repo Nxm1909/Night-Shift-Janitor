@@ -18,7 +18,10 @@ namespace NightShiftJanitor.Localization
         private static readonly Dictionary<string, StringTable> Tables = new();
         private static Task initialization;
         public static event Action Changed;
-        public static int Language => LocalizationSettings.SelectedLocaleAsync.IsDone &&
+        // Set from the locale-changed callback: while it runs, SelectedLocaleAsync can still report the old locale,
+        // and everything rebuilt from Changed would come out in the previous language.
+        private static int _changedTo = -1;
+        public static int Language => _changedTo >= 0 ? _changedTo : LocalizationSettings.SelectedLocaleAsync.IsDone &&
             LocalizationSettings.SelectedLocaleAsync.Result != null
                 ? (LocalizationSettings.SelectedLocaleAsync.Result.Identifier.Code == "en" ? 1 : 0)
                 : Mathf.Clamp(PlayerPrefs.GetInt(PreferenceKey, 0), 0, 1);
@@ -28,6 +31,7 @@ namespace NightShiftJanitor.Localization
         {
             Tables.Clear();
             initialization = null;
+            _changedTo = -1;
             Changed = null;
         }
 
@@ -65,18 +69,23 @@ namespace NightShiftJanitor.Localization
             }
             LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
             LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
-            LocalizationSettings.SelectedLocale = LocalizationSettings.AvailableLocales.GetLocale(
-                PlayerPrefs.GetInt(PreferenceKey, 0) == 1 ? "en" : "vi");
+            _changedTo = PlayerPrefs.GetInt(PreferenceKey, 0) == 1 ? 1 : 0;
+            LocalizationSettings.SelectedLocale = LocalizationSettings.AvailableLocales.GetLocale(_changedTo == 1 ? "en" : "vi");
             Changed?.Invoke();
         }
 
-        private static void OnLocaleChanged(Locale locale) => Changed?.Invoke();
+        private static void OnLocaleChanged(Locale locale)
+        {
+            if (locale != null) _changedTo = locale.Identifier.Code == "en" ? 1 : 0;
+            Changed?.Invoke();
+        }
 
         public static async void SetLanguage(int language)
         {
             try
             {
                 await InitializeAsync();
+                _changedTo = language == 1 ? 1 : 0;
                 LocalizationSettings.SelectedLocale = LocalizationSettings.AvailableLocales.GetLocale(
                     language == 1 ? "en" : "vi");
             }

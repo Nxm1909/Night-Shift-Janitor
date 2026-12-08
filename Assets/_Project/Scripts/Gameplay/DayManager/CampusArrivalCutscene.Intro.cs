@@ -18,6 +18,9 @@ namespace NightShiftJanitor.Gameplay
     {
         [Header("New game intro")]
         [SerializeField] private VideoClip introVideo;
+        [Tooltip("The same film with English subtitles and title cards burned in; played when the game is in English.")]
+        [SerializeField] private VideoClip introVideoEnglish;
+        private VideoClip IntroFilm => GameLocalization.Language == 1 && introVideoEnglish != null ? introVideoEnglish : introVideo;
         [SerializeField] private AudioClip introSoundtrack;
         [Tooltip("Where the player stands when the game fades in after the film (feet on the floor).")]
         [SerializeField] private Vector3 introStandPosition = new Vector3(55.01f, -0.06f, 22.27f);
@@ -27,6 +30,13 @@ namespace NightShiftJanitor.Gameplay
         [Tooltip("Film time from which its picture is black (it steps down to black before the end).")]
         [SerializeField, Min(0f)] private float introBlackFromSeconds = 59.3f;
         [SerializeField, Min(.1f)] private float introFadeInSeconds = 1.8f;
+        [Header("Intro voices and subtitles")]
+        [Tooltip("The mother's lines, in order, spoken when her burned-in subtitle appears.")]
+        [SerializeField] private AudioClip[] introVoiceLines = System.Array.Empty<AudioClip>();
+        [Tooltip("Film time of each line (a line never starts before the previous one has finished).")]
+        [SerializeField] private float[] introVoiceTimes = { 10.4f, 12.4f, 14.9f };
+        [SerializeField, Range(0f, 1f)] private float introVoiceVolume = 1f;
+
 
         private Coroutine _introRoutine;
         private GameObject _introRoot;
@@ -50,15 +60,22 @@ namespace NightShiftJanitor.Gameplay
             var video = _introRoot.AddComponent<VideoPlayer>();
             video.playOnAwake = false;
             video.source = VideoSource.VideoClip;
-            video.clip = introVideo;
+            video.clip = IntroFilm;
             video.renderMode = VideoRenderMode.RenderTexture;
-            _introTexture = new RenderTexture((int)introVideo.width, (int)introVideo.height, 0, RenderTextureFormat.ARGB32);
+            _introTexture = new RenderTexture((int)IntroFilm.width, (int)IntroFilm.height, 0, RenderTextureFormat.ARGB32);
             _introTexture.Create();
             video.targetTexture = _introTexture;
             picture.texture = _introTexture;
             video.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
             video.isLooping = false;
             video.audioOutputMode = VideoAudioOutputMode.None;
+            var voice = _introRoot.AddComponent<AudioSource>();
+            voice.playOnAwake = false;
+            voice.spatialBlend = 0f;
+            voice.ignoreListenerPause = true;
+            voice.volume = introVoiceVolume;
+            int nextVoice = 0;
+            double voiceFreeAt = 0;
             var music = _introRoot.AddComponent<AudioSource>();
             music.playOnAwake = false;
             music.spatialBlend = 0f;
@@ -78,12 +95,21 @@ namespace NightShiftJanitor.Gameplay
                 video.Play();
                 if (music.clip != null) music.Play();
                 float skipHeld = 0f;
-                deadline = Time.realtimeSinceStartup + (float)introVideo.length + 5f;
+                deadline = Time.realtimeSinceStartup + (float)IntroFilm.length + 5f;
                 while (!ended && !failed && Time.realtimeSinceStartup < deadline)
                 {
                     // No uninitialised texture before the first decoded frame.
                     if (video.frame >= 0) picture.enabled = true;
                     if (!placed && video.time >= introBlackFromSeconds) { PlaceAtIntroStand(); placed = true; }
+                    // The mother's lines with her subtitles; a long line pushes the next one back a little.
+                    while (introVoiceLines != null && nextVoice < introVoiceLines.Length && nextVoice < introVoiceTimes.Length &&
+                           video.time >= System.Math.Max(introVoiceTimes[nextVoice], voiceFreeAt))
+                    {
+                        AudioClip line = introVoiceLines[nextVoice++];
+                        if (line == null) continue;
+                        voice.PlayOneShot(line, introVoiceVolume);
+                        voiceFreeAt = video.time + line.length + .1f;
+                    }
                     bool held = Keyboard.current != null && Keyboard.current.escapeKey.isPressed;
                     skipHeld = held ? skipHeld + Time.unscaledDeltaTime : 0f;
                     ShowIntroSkipHint(held, skipHeld);
@@ -109,6 +135,7 @@ namespace NightShiftJanitor.Gameplay
             backdrop.enabled = false;   // only the fade layer stays, so fading it out reveals the world
             video.Stop();
             music.Stop();
+            voice.Stop();
             if (!placed) PlaceAtIntroStand();
             if (Run != null) Run.introCutsceneSeen = true;
 

@@ -134,8 +134,8 @@ namespace NightShiftJanitor.Gameplay
                 spawnedItem.transform.position += Vector3.up * (spawnPosition.y - itemCollider.bounds.min.y);
             }
             PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair(
-                $"Của chú hết ${itemDataSO.Price}. Đồ ở trên bàn, chú nhớ lấy nhé.",
-                $"That's ${itemDataSO.Price}. Your item's on the counter. Don't forget to pick it up."),false));
+                $"Của chú hết {NightShiftJanitor.UI.HudStyle.Money(itemDataSO.Price)}. Đồ ở trên bàn, chú nhớ lấy nhé.",
+                $"That's {NightShiftJanitor.UI.HudStyle.Money(itemDataSO.Price)}. Your item's on the counter. Don't forget to pick it up."),false));
         }
     }
 }

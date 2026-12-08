@@ -238,8 +238,8 @@ namespace NightShiftJanitor.Gameplay
                 : GameLocalization.Pair("Chơi riêng trên điện thoại (máy chủ đồng bộ chưa chạy)",
                                         "Phone plays on its own (sync server not running)");
             _overlayText.text = GameLocalization.Pair(
-                $"NHIỆM VỤ AR – {areaName}\nMở app Night Shift AR trên điện thoại và quét mã này.\n{syncLine}\n[E] để đóng",
-                $"AR TASK – {areaName}\nOpen the Night Shift AR app on your phone and scan this code.\n{syncLine}\n[E] to close");
+                $"NHIỆM VỤ AR – {GameLocalization.Text(areaName)}\nMở app Night Shift AR trên điện thoại và quét mã này.\n{syncLine}\n[E] để đóng",
+                $"AR TASK – {GameLocalization.Text(areaName)}\nOpen the Night Shift AR app on your phone and scan this code.\n{syncLine}\n[E] to close");
             _overlay.SetActive(true);
         }
 

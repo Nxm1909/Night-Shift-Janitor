@@ -12,7 +12,7 @@ namespace NightShiftJanitor.Gameplay.Economy
     [System.Serializable]
     public sealed class ShiftPayRates
     {
-        [Min(0)] public int baseWage = 50000;
+        [Min(0)] public int baseWage = 150000;
         [Tooltip("Base wage grows by this share each day (0.1 = +10% per day).")]
         [Range(0f, 1f)] public float baseGrowthPerDay = 0.1f;
         [Min(0)] public int perCan = 4000;

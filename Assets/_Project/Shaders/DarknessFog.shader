@@ -76,7 +76,10 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                     float weight = 1.0 - smoothstep(-1.4, 1.6, edge);
                     coverage = max(coverage, weight);
                     darkZones = max(darkZones, weight * _ZoneCenters[i].w);
-                    litZones = max(litZones, weight * (1.0 - _ZoneCenters[i].w));
+                    // A lit zone's light spills well past its edge and fades out over ~5 m, so looking from a lit
+                    // area into a dark one shows a gradual falloff instead of a frame at the zone border.
+                    float spill = 1.0 - smoothstep(-1.4, 5.0, edge);
+                    litZones = max(litZones, spill * spill * (3.0 - 2.0 * spill) * (1.0 - _ZoneCenters[i].w));
                 }
                 float darkCoverage = darkZones * (1.0 - litZones);
                 float darkness = outdoors ? 0.0 : max(_BreakerCut, saturate(_CameraDarkness * (1.0 - coverage) + darkCoverage));
