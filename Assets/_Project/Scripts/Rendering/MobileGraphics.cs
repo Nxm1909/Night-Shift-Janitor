@@ -38,6 +38,45 @@ namespace NightShiftJanitor.Rendering
         private float _nextLightScan;
         private readonly HashSet<int> _configuredLights = new HashSet<int>();
 
+        // ---- Diagnostics (Settings > Display > Graphics: hold the title) --------------------------------------------
+
+        private readonly Dictionary<int, bool> _postProcessingDefault = new Dictionary<int, bool>();
+        public static bool DiagnosticStopNaN { get; private set; } = true;
+        public static bool DiagnosticPostProcessing { get; private set; } = true;
+
+        /// <summary>The renderer passes the diagnostics panel can switch off, by their names in the renderer asset.</summary>
+        public static readonly string[] DiagnosticFeatures =
+            { "Darkness Fog", "CRT Curvature", "VHSRendererFeature", "ScreenSpaceAmbientOcclusion", "Clear Through-Wall Guidance" };
+
+        public static bool? FeatureActive(string name)
+        {
+            ScriptableRendererFeature feature = FindFeature(name);
+            return feature != null ? feature.isActive : null;
+        }
+
+        public static void SetFeatureActive(string name, bool active) => FindFeature(name)?.SetActive(active);
+
+        public static void SetStopNaN(bool on) { DiagnosticStopNaN = on; Reconfigure(); }
+        public static void SetPostProcessing(bool on) { DiagnosticPostProcessing = on; Reconfigure(); }
+
+        private static void Reconfigure()
+        {
+            if (_instance != null) _instance._configuredCameras.Clear();
+        }
+
+        private static ScriptableRendererFeature FindFeature(string name)
+        {
+            // Device only: in the Editor this would edit the project's renderer asset.
+            if (_instance == null || _instance._asset == null) return null;
+            foreach (ScriptableRendererData data in _instance._asset.rendererDataList)
+            {
+                if (data == null) continue;
+                foreach (ScriptableRendererFeature feature in data.rendererFeatures)
+                    if (feature != null && (feature.name == name || feature.GetType().Name == name)) return feature;
+            }
+            return null;
+        }
+
         /// <summary>Current render scale (for a debug overlay).</summary>
         public static float RenderScale => _instance != null ? _instance._scale : 1f;
 
@@ -211,7 +250,13 @@ namespace NightShiftJanitor.Rendering
             camera.layerCullSpherical = true;
             camera.layerCullDistances = _cullDistances;
             if (camera.TryGetComponent(out UniversalAdditionalCameraData data) && data.renderType == CameraRenderType.Base)
+            {
                 data.antialiasing = _antiAliasing;
+                // A NaN/Inf pixel from half-precision maths must not be smeared into blocks by bloom.
+                data.stopNaN = DiagnosticStopNaN;
+                _postProcessingDefault.TryAdd(camera.GetInstanceID(), data.renderPostProcessing);
+                data.renderPostProcessing = DiagnosticPostProcessing && _postProcessingDefault[camera.GetInstanceID()];
+            }
         }
 
         /// <summary>

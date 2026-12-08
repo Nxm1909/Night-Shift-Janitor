@@ -55,6 +55,9 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half4 source = SAMPLE_TEXTURE2D_X_LOD(_BlitTexture, sampler_LinearClamp, input.texcoord, _BlitMipLevel);
                 float depth = SampleSceneDepth(input.texcoord);
+                // A depth outside 0..1 (or NaN) is not a surface: leave the pixel alone. Some mobile drivers hand this
+                // pass a corrupted depth copy, and fogging those pixels drew dark specks even over the sky.
+                if (!(depth >= 0.0 && depth <= 1.0)) return source;
                 #if UNITY_REVERSED_Z
                     if (depth <= 0.00001) return source;   // sky through a window keeps its own look
                 #else
@@ -110,6 +113,8 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                 float litHigh = lerp(_LitHigh, max(_LitHigh, 0.7), darkCoverage);
                 float lit = smoothstep(litLow, max(litLow + 0.001, litHigh), luminance) * saturate(_LitKeep);
                 fog *= lerp(saturate(strength), 1.0, darkness) * (1.0 - lit);
+                fog = saturate(fog);
+                if (!(fog >= 0.0)) return source;   // NaN guard (never darken a pixel by accident)
                 return half4(lerp(source.rgb, _FogColor.rgb, fog), source.a);
             }
             ENDHLSL

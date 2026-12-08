@@ -63,6 +63,14 @@ namespace NightShiftJanitor.UI
             _label.text = string.Empty;
         }
 
+        /// <summary>Which graphics API the device runs (GLES / VK), to tell driver issues apart.</summary>
+        private static string ApiName => SystemInfo.graphicsDeviceType switch
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Vulkan => "VK",
+            UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 => "GLES",
+            _ => SystemInfo.graphicsDeviceType.ToString(),
+        };
+
         private void Update()
         {
             bool show = GameSettings.ShowFps;
@@ -77,7 +85,7 @@ namespace NightShiftJanitor.UI
             _frames = 0;
             _elapsed = 0f;
             _label.color = fps < 29.5f ? HudStyle.BloodLine : HudStyle.Text;
-            _label.SetText("{0:0} FPS  {1:1}ms  {2:2}x", fps, ms, MobileGraphics.RenderScale);
+            _label.text = $"{fps:0} FPS  {ms:0.0}ms  {MobileGraphics.RenderScale:0.00}x  {ApiName}";
         }
     }
 }

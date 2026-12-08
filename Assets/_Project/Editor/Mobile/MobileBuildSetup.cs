@@ -460,6 +460,7 @@ namespace NightShiftJanitor.Editor.Mobile
             bool frameStats = PlayerSettings.enableFrameTimingStats;
             bool framePacing = PlayerSettings.Android.optimizedFramePacing;
             bool runInBackground = PlayerSettings.runInBackground;
+            bool requireEs31 = PlayerSettings.openGLRequireES31;
             // XR/ARCore build steps drop their entries (XR settings, AR background shaders) when ARCore is off.
             UnityEngine.Object[] preloaded = PlayerSettings.GetPreloadedAssets();
             XRGeneralSettings xr = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
@@ -475,7 +476,12 @@ namespace NightShiftJanitor.Editor.Mobile
                 PlayerSettings.allowedAutorotateToPortrait = PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
                 PlayerSettings.allowedAutorotateToLandscapeLeft = PlayerSettings.allowedAutorotateToLandscapeRight = true;
                 PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
-                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLES3 });
+                // OpenGL ES 3 first: on Mali (Immortalis-G925 / Mali-G720) the Vulkan driver corrupts a pass that reads the
+                // camera colour and the depth texture together (Unity issue 23555) - the Darkness Fog drew dark specks
+                // all over the picture. Vulkan stays listed so it can still be forced (adb ... -e unity -force-vulkan).
+                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3, GraphicsDeviceType.Vulkan });
+                // ES 3.1+: with an ES 3.0 minimum URP drops to the low-end light budget (both target devices run ES 3.2).
+                PlayerSettings.openGLRequireES31 = true;
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
                 PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
                 PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)Math.Max((int)minSdk, 26);
@@ -516,6 +522,7 @@ namespace NightShiftJanitor.Editor.Mobile
                 PlayerSettings.enableFrameTimingStats = frameStats;
                 PlayerSettings.Android.optimizedFramePacing = framePacing;
                 PlayerSettings.runInBackground = runInBackground;
+                PlayerSettings.openGLRequireES31 = requireEs31;
                 PlayerSettings.SetPreloadedAssets(preloaded);
                 if (xr != null)
                 {

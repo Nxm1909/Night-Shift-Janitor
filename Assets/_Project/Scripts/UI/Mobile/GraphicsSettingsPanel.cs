@@ -74,7 +74,10 @@ namespace NightShiftJanitor.UI
             panel.raycastTarget = true;
 
             float y = -50f;
-            Text(rect, MobileTouchHud.L("ĐỒ HỌA", "GRAPHICS"), 44f, new Vector2(0f, y), TextAlignmentOptions.Center, PanelWidth);
+            TMP_Text title = Text(rect, MobileTouchHud.L("ĐỒ HỌA", "GRAPHICS"), 44f, new Vector2(0f, y), TextAlignmentOptions.Center, PanelWidth);
+            // Hidden: hold the title for 2 s to open the rendering diagnostics (device troubleshooting).
+            title.raycastTarget = true;
+            title.gameObject.AddComponent<HoldToOpen>().OnHeld = GraphicsDiagnosticsPanel.Open;
             y -= 70f;
             Rule(rect, y);
             y -= 50f;
