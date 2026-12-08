@@ -14,6 +14,8 @@ namespace NightShiftJanitor.Core
         [SerializeField] private Vector2 walkContactPhases = new Vector2(0f,.5f);
         [Tooltip("Normalized left/right foot contact times sampled from the Run clip.")]
         [SerializeField] private Vector2 runContactPhases = new Vector2(0f,.5f);
+        [Tooltip("Footsteps while crouch-walking are this much quieter.")]
+        [SerializeField, Range(0f,1f)] private float crouchVolume = .45f;
         private PlayerController _controller;
         private PlayerMovement _movement;
         private Animator _animator;
@@ -36,7 +38,8 @@ namespace NightShiftJanitor.Core
             bool moving=Time.timeScale>0f&&!AudioListener.pause&&_controller.isActiveAndEnabled&&_movement.IsGrounded&&
                 new Vector2(velocity.x,velocity.z).magnitude>minimumMoveSpeed&&_animator&&_animator.isActiveAndEnabled;
             var state=_animator?_animator.GetCurrentAnimatorStateInfo(0):default;
-            if(!moving||!state.IsName("Locomotion"))
+            bool crouched=state.IsName("CrouchLocomotion");
+            if(!moving||!state.IsName("Locomotion")&&!crouched)
             {
                 _tracking=false;if(footstepSource.isPlaying)footstepSource.Stop();return;
             }
@@ -53,7 +56,7 @@ namespace NightShiftJanitor.Core
             if(left||right)
             {
                 var clip=footstepClips!=null&&footstepClips.Length>0?footstepClips[_stepIndex++%footstepClips.Length]:footstepSource.clip;
-                if(clip){footstepSource.PlayOneShot(clip);PlayedFootsteps++;}
+                if(clip){footstepSource.PlayOneShot(clip,crouched?crouchVolume:1f);PlayedFootsteps++;}
             }
         }
         private static bool Crossed(float before,float after,float contact)=>Mathf.FloorToInt(after-contact)>Mathf.FloorToInt(before-contact);

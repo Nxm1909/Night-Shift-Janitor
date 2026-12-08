@@ -81,14 +81,13 @@ namespace NightShiftJanitor.UI
             var rows = new (string[] Keys, string Action)[]
             {
                 (new[] { "W", "A", "S", "D" }, GameLocalization.Pair("Di chuyển", "Move")),
-                (new[] { "SHIFT" }, GameLocalization.Pair("Chạy (tốn thể lực)", "Run (uses stamina)")),
+                (new[] { "SHIFT" }, GameLocalization.Pair("Chạy", "Run")),
                 (new[] { "SPACE" }, GameLocalization.Pair("Nhảy", "Jump")),
                 (new[] { "C" }, GameLocalization.Pair("Ngồi", "Crouch")),
-                (new[] { "E" }, GameLocalization.Pair("Tương tác (giữ E để dọn dẹp)", "Interact (hold E to clean)")),
+                (new[] { "E" }, GameLocalization.Pair("Tương tác", "Interact")),
                 (new[] { GameLocalization.Pair("CHUỘT TRÁI", "LEFT CLICK") }, GameLocalization.Pair("Bật / tắt đèn pin", "Flashlight on / off")),
                 (new[] { "1", "–", "5" }, GameLocalization.Pair("Chọn đồ trên tay", "Pick the item in hand")),
                 (new[] { "BACKSPACE" }, GameLocalization.Pair("Bỏ đồ xuống", "Drop the item")),
-                (new[] { "ESC" }, GameLocalization.Pair("Tạm dừng", "Pause")),
             };
             const float rowHeight = 62f;
             for (int i = 0; i < rows.Length; i++)

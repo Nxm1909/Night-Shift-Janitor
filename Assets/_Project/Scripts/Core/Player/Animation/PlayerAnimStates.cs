@@ -104,4 +104,18 @@ namespace NightShiftJanitor.Core.Animation
             }
         }
     }
+
+    /// <summary>Pushing the cart: both hands forward on its handle until it is let go.</summary>
+    public sealed class PushCartAnimState : PlayerAnimStateBase
+    {
+        public PushCartAnimState(PlayerAnimationPresenter presenter) : base(presenter) { }
+
+        public override void Enter()
+        {
+            Presenter.SetHoldingTool(false);
+            Presenter.CrossFadeToPushCart(true);
+        }
+
+        public override void Exit() => Presenter.CrossFadeToPushCart(false);
+    }
 }

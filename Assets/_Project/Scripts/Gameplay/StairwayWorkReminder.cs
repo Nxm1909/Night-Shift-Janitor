@@ -24,7 +24,7 @@ namespace NightShiftJanitor.Gameplay
             bool readyToLeave = mission.AreAllObjectivesCompleted ||
                 SmillyChaseEncounter.OnlyLightsRemain(mission.ObjectiveStates);
             PlayerDialogueUI.ShowThought(readyToLeave
-                ? GameLocalization.Pair("Mau rời khỏi đây thôi.", "Let's hurry up and get out of here")
+                ? GameLocalization.Pair("Mau rời khỏi đây thôi.", "Let's hurry up and get out of here.")
                 : GameLocalization.Pair("Mình nên quay lại làm việc.", "i should back to work"));
             nextReminder = Time.time + 3f;
         }

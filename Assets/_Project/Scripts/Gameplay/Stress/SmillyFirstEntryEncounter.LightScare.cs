@@ -223,8 +223,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                     GameLocalization.Pair("Đèn sao lại tự tắt vậy nhỉ?", "Why did the lights go off by themselves?"),
                     GameLocalization.Pair("Có lẽ mình nên bật đèn lên", "Maybe I should turn the lights back on"))
                 : PlayerDialogueUI.ShowThought("!!!",
-                    GameLocalization.Pair("Lại tự tắt đèn!? .... mình nên sớm bật đèn lên",
-                        "The lights went off again!? .... I'd better turn them back on soon"));
+                    GameLocalization.Pair("Lại tắt nữa rồi!? ...Phải bật đèn lên ngay.",
+                        "They went out again!? ...I need to turn them back on now."));
         }
 
         private bool CanPlayClassroomScare() => !PlayerDefeated && !classroomPlayer.HasScriptedControls &&

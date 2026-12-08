@@ -127,13 +127,13 @@ namespace NightShiftJanitor.Gameplay
             if(choice==1)
             {
                 yield return PlayerSays("…","…");
-                yield return GuardSays(("Ơ? Thằng này, hỏi không chịu trả lời. Bộ tính làm gì khả nghi à?","Hey, I'm asking you a question. Are you up to something?"),
-                    ("Anh kia, còn không trả lời thì xin mời anh ra khỏi trường.","Answer me, or I'm going to have to ask you to leave."));
+                yield return GuardSays(("Hỏi mà không trả lời. Cậu định làm gì ở đây?","I asked you a question. What are you doing here?"),
+                    ("Không trả lời thì mời cậu ra khỏi trường.","Answer me, or I'm going to have to ask you to leave."));
                 Stage="ChooseAfterSilence";choice=-2;
                 dialogue=PlayerDialogueUI.ShowChoices(i=>choice=i,GameLocalization.Pair("Trả lời","Answer him"),GameLocalization.Pair("Tiếp tục im lặng","Keep quiet"));
                 while(choice==-2)yield return null;
                 if(choice<0){Abort();yield break;}
-                if(choice==1){_identityChoice=2;yield return PlayerSays("…","…");yield return GuardSays(("Mời anh ra khỏi trường.","You need to leave. Now."));yield break;}
+                if(choice==1){_identityChoice=2;yield return PlayerSays("…","…");yield return GuardSays(("Mời cậu ra khỏi trường. Ngay.","You need to leave. Now."));yield break;}
             }
             _identityChoice=0;
             yield return PlayerSays("Dạ, em xin được việc vào đây làm lao công trực đêm ạ.","I've just been hired as the night janitor, sir.");
@@ -189,7 +189,7 @@ namespace NightShiftJanitor.Gameplay
         {
             Stage="LaterDayGreeting";FacePlayer();
             yield return GuardSays(("Ồ, tới rồi à", "Oh, you're here."),
-                ("Hôm nay cũng làm việc chăm chỉ nhá", "Work hard today, too."));
+                ("Hôm nay cũng làm việc chăm chỉ nhá", "Work hard again tonight."));
             FinishInteractiveStage("LaterDayReady");
         }
         private IEnumerator AfterNotebook()

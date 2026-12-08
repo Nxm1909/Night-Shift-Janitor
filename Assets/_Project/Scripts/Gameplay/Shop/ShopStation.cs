@@ -79,7 +79,7 @@ namespace NightShiftJanitor.Gameplay
                 PlayerDialogueUI.IsInteractionActive || player.GetComponent<PlayerController>()?.HasScriptedControls==true) return;
 
             _hasGreeted = true;
-            PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop"),false));
+            PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Chào chú, cần gì cứ xem nhé.", "Hi there. Have a look around."),false));
         }
 
         /// <summary>
@@ -91,7 +91,7 @@ namespace NightShiftJanitor.Gameplay
             if (_purchasesThisVisit <= 0) return;
             _purchasesThisVisit = 0;
             PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair(
-                "Cảm ơn quý khách đã mua hàng. Hẹn gặp lại!", "Thank you for your purchase. Come again!"),false));
+                "Cảm ơn chú, hẹn gặp lại.", "Thanks. See you again."),false));
         }
 
         public void Interact(GameObject interactor)

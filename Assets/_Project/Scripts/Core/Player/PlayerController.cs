@@ -39,6 +39,8 @@ namespace NightShiftJanitor.Core
             _waitForInteractRelease = scriptedInteraction != null && _inputs != null && _inputs.IsInteractHeld;
             if (_inputs != null) _inputs.InventoryInputBlocked = blockInteraction || scriptedInteraction != null;
             _movement?.RestoreVelocity(Vector3.zero);
+            // Scenes are staged for a standing player (unless he is still under a desk).
+            _movement?.TryStand();
         }
 
         public void UnlockScriptedControls(Object owner)
@@ -80,7 +82,10 @@ namespace NightShiftJanitor.Core
             if (!IsScriptedLookLocked)
                 _look.ProcessLook(_inputs.LookInput);
             if (!IsScriptedMovementLocked)
+            {
+                if (_inputs.CrouchPressed) _movement.ToggleCrouch();
                 _movement.ProcessMovement(_inputs.MoveInput, _inputs.SprintHeld, _inputs.JumpPressed);
+            }
 
             // Process Interaction
             if (controlsLocked && _scriptedInteraction != null)
@@ -93,6 +98,7 @@ namespace NightShiftJanitor.Core
 
             // 3. Reset trigger inputs after consumption
             _inputs.ConsumeJump();
+            _inputs.ConsumeCrouch();
             _inputs.ConsumeAttack();
 
 

@@ -3095,6 +3095,9 @@ MonoBehaviour:
   walkSpeed: 4
   sprintSpeed: 7
   acceleration: 10
+  crouchHeight: 2
+  crouchSpeedMultiplier: 0.45
+  crouchTransitionSeconds: 0.22
   jumpHeight: 1.2
   gravity: -19.62
 --- !u!114 &35779174
@@ -74703,6 +74706,16 @@ MonoBehaviour:
   dayProgressFeedKey: iot-cloud-night-shift-janitor.day-progress
   campaignProgressFeedKey: iot-cloud-night-shift-janitor.campaign-progress
   progressPublishIntervalSeconds: 1
+  dashboardFeedbackFeedKey: iot-cloud-night-shift-janitor.dashboard-feedback
+  publishHandGesture: 1
+  handCameraStatusFeedKey: iot-cloud-night-shift-janitor.hand-cam-status
+  handGestureFeedKey: iot-cloud-night-shift-janitor.hand-gesture
+  handConfidenceFeedKey: iot-cloud-night-shift-janitor.hand-confidence
+  sigilAttemptsFeedKey: iot-cloud-night-shift-janitor.sigil-attempts
+  sigilSolvedFeedKey: iot-cloud-night-shift-janitor.sigil-solved
+  sigilMatchFeedKey: iot-cloud-night-shift-janitor.sigil-match
+  handFeedMinIntervalSeconds: 3
+  maxHandPublishesPerMinute: 12
   connectTimeoutMilliseconds: 10000
   reconnectInitialSeconds: 5
   reconnectMaxSeconds: 60
@@ -151942,20 +151955,24 @@ MonoBehaviour:
   guardChaseSpeed: 5.2
   introVideo: {fileID: 32900000, guid: bb78b8a3a02929b4dbdced482404a7a4, type: 3}
   introVideoEnglish: {fileID: 32900000, guid: e5e3da082a3ff4c48ab119455bfe9c5e, type: 3}
-  introSoundtrack: {fileID: 8300000, guid: 0636aed0c1c359d49a8eb5378fa3a904, type: 3}
+  introSoundtrack: {fileID: 8300000, guid: 09f5318499862da40bf7cfca146727bb, type: 3}
   introStandPosition: {x: 51.201, y: 0.296, z: 45.276}
   introStandYaw: 107.79
   introStandPitch: -10.02
   introBlackFromSeconds: 59.3
   introFadeInSeconds: 1.8
   introVoiceLines:
-  - {fileID: 8300000, guid: 06f035fffaec3524ab66f88d7a58e7a9, type: 3}
-  - {fileID: 8300000, guid: 6b227e5405b4302459fda4e940d7103d, type: 3}
-  - {fileID: 8300000, guid: 8217949655d33964185425956e208f9c, type: 3}
+  - {fileID: 8300000, guid: df96bf3204d94ff4bade74baa5fba069, type: 3}
+  - {fileID: 8300000, guid: 542f3d9f5e3087d478b94ef0a0fab51b, type: 3}
+  - {fileID: 8300000, guid: fd25a2bf9b70242478c79d701770f8a6, type: 3}
+  - {fileID: 8300000, guid: 0e0b6272cee80c1489485fa126a8c8d3, type: 3}
+  - {fileID: 8300000, guid: 26e374f99e99b0747b2ad633787fa315, type: 3}
   introVoiceTimes:
-  - 10.4
-  - 12.4
-  - 14.9
+  - 9
+  - 11.5
+  - 15.35
+  - 18.2
+  - 24.2
   introVoiceVolume: 1
   cart: {fileID: 4207838768419316332}
   flashlight: {fileID: 11400000, guid: e02e305d18a91ed45b42c3fccfb56533, type: 2}
@@ -179273,6 +179290,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 2cb02b5af4eb5764ca7cadd2ef95dffa, type: 3}
   walkContactPhases: {x: 0.25, y: 0.7916667}
   runContactPhases: {x: 0.25, y: 0.75}
+  crouchVolume: 0.45
 --- !u!82 &3100000701
 AudioSource:
   m_ObjectHideFlags: 0
@@ -182380,7 +182398,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4793803130970058263, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: pushDistance
-      value: 1.65
+      value: 1.1
       objectReference: {fileID: 0}
     - target: {fileID: 4793803130970058263, guid: 624369b986b9d8f4583b73ff5897f60d, type: 3}
       propertyPath: rollingVolume
