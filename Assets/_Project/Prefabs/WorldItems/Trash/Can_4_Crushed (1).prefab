@@ -46,12 +46,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
-  itemData: {fileID: 11400000, guid: 528d4ea71a6066949908f79a6b703de3, type: 2}
+  itemData: {fileID: 11400000, guid: b3abbadc5343bbf43aa7e51f55393b02, type: 2}
   runtimeSaveId: 
+  expandedCanPoolPosition: 0
   pickupRoot: {fileID: 3239541262275369910}
   holdDuration: 0.4
-  objectiveId: 0
+  objectiveId: 1
   requiredItem: {fileID: 0}
+  worldOutlineMaterial: {fileID: 0}
 --- !u!65 &7567350733733170954
 BoxCollider:
   m_ObjectHideFlags: 0

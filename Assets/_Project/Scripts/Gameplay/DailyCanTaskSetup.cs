@@ -152,12 +152,14 @@ namespace NightShiftJanitor.Gameplay
                 for (int i = 0; i < Mathf.Min(count, cans.Count); i++)
                 {
                     var pickup = cans[i];
-                    if (!pickup.PersistenceRoot.activeSelf || random.NextDouble() >= .35) continue;
+                    bool isCup = pickup.ItemData != null && (pickup.ItemData.ItemId == "coffee_cup" || pickup.ItemData.ItemId == "soda_cup");
+                    double deskChance = isCup ? .75 : .35;
+                    if (!pickup.PersistenceRoot.activeSelf || random.NextDouble() >= deskChance) continue;
                     Transform can = pickup.PersistenceRoot.transform;
                     Vector3 original = can.position;
                     Quaternion originalRotation = can.rotation;
                     var nearby = desks.FindAll(desk =>
-                        Mathf.Abs(desk.bounds.min.y - original.y) < .6f &&
+                        Mathf.Abs(desk.bounds.min.y - original.y) < 1.0f &&
                         Vector3.ProjectOnPlane(desk.bounds.center - original, Vector3.up).sqrMagnitude <= 8f * 8f);
                     for (int attempt = 0; attempt < 32 && nearby.Count > 0; attempt++)
                     {

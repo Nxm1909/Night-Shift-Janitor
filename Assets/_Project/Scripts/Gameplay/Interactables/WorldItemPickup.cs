@@ -83,7 +83,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     }
 
     public ItemDataSO ItemData => itemData;
-    public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash && itemData.ItemId == "lonnuocsoda1";
+    public bool IsSodaCan => itemData != null && itemData.ItemType == ItemType.Trash;
     public bool IsCleaningPickup => IsSodaCan || (itemData != null &&
         (string.Equals(itemData.ItemId, "broom", System.StringComparison.OrdinalIgnoreCase) ||
          string.Equals(itemData.ItemId, "mop", System.StringComparison.OrdinalIgnoreCase)));
