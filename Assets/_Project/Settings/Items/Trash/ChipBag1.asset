@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e40dc9dc51947749a1136552330629b, type: 3}
+  m_Name: ChipBag1
+  m_EditorClassIdentifier: NightShiftJanitor.Runtime::NightShiftJanitor.Core.ItemDataSO
+  itemId: chip_bag_1
+  itemName: "B\u1ECBch snack"
+  itemType: 1
+  icon: {fileID: 21300000, guid: ea6baa8e32b030c4f90c7656dcd69d43, type: 3}
+  maxStack: 1
+  isDropable: 1
+  worldPrefab: {fileID: 1023453075379309189, guid: 7a3b1d6f5acdf9248a0e3a94b52f881c, type: 3}
+  heldPrefab: {fileID: 9092702374184899828, guid: e0e4d26cb219e0340be7398b082d471d, type: 3}
+  pickupSfx: {fileID: 8300000, guid: ca6249c997ad4f3a95bd9f202c24f451, type: 3}
+  dropSfx: {fileID: 0}
+  legacyUseSettings:
+    kind: 0
+    prompt: "[E] S\u1EED d\u1EE5ng {itemName}"
+    holdDuration: 0.4
+    unavailableMessage: "M\xECnh c\u1EA3m th\u1EA5y ch\u01B0a n\xEAn s\u1EED d\u1EE5ng
+      {itemName} l\xFAc n\xE0y."
+    consumesOnSuccess: 1
+    useSfx: {fileID: 0}
+    sfxVolume: 1
+    sfxFadeOutSeconds: 0.25
+    loopSfxWhileUsing: 1
+    colaSpeedMultiplier: 1.25
+    colaInteractionMultiplier: 1.25
+    colaDurationSeconds: 30
+    safeStressTarget: 24
+    sleepyDurationSeconds: 10
+    sleepyBlurCycleSeconds: 1
+    stressDefinition: {fileID: 0}

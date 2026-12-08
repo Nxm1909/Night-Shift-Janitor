@@ -101,6 +101,7 @@ GameObject:
   - component: {fileID: 205403206080825959}
   - component: {fileID: 1124484267043609687}
   - component: {fileID: 4213180629139576312}
+  - component: {fileID: 229476135281814410}
   m_Layer: 6
   m_Name: Can_2_Crushed (1)
   m_TagString: Untagged
@@ -136,12 +137,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8e2cf11ef3324a4e8e45f6c56aae45b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
-  itemData: {fileID: 11400000, guid: 528d4ea71a6066949908f79a6b703de3, type: 2}
+  itemData: {fileID: 11400000, guid: 674667c4ba6d3c248959934f67e846f9, type: 2}
   runtimeSaveId: 
+  expandedCanPoolPosition: 0
   pickupRoot: {fileID: 4325918284740734379}
   holdDuration: 0.4
-  objectiveId: 0
+  objectiveId: 1
   requiredItem: {fileID: 0}
+  worldOutlineMaterial: {fileID: 0}
 --- !u!65 &4213180629139576312
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -163,3 +166,30 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.26128578, y: 0.1929994, z: 0.28368282}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!54 &229476135281814410
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4325918284740734379}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 1
+  m_IsKinematic: 0
+  m_Interpolate: 0
+  m_Constraints: 0
+  m_CollisionDetection: 2

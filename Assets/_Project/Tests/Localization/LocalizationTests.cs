@@ -99,7 +99,7 @@ public sealed class LocalizationTests
         Assert.That(GameLocalization.Text("Nhặt 3 lon nước"), Is.EqualTo("Pick up 3 cans"));
         Assert.That(GameLocalization.Text("Nhặt 3 lon nước bỏ vào thùng rác"),
             Is.EqualTo("Pick up 3 cans and put them in the trash bin"));
-        Assert.That(preview.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == "Pick up 3 cans and put them in the trash bin"), Is.True);
+        Assert.That(preview.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == "Pick up 3 pieces of trash and put them in the trash bin"), Is.True);
         Assert.That(UnityEngine.Object.FindObjectsByType<LightSwitchInteract>(FindObjectsInactive.Include, FindObjectsSortMode.None)
             .Any(light => light.InteractionPrompt.Contains("Press E")), Is.True);
         Invoke(menu, "DiscardSettings");
