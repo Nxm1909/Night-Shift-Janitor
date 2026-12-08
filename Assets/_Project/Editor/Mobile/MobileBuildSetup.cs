@@ -235,12 +235,13 @@ namespace NightShiftJanitor.Editor.Mobile
             string[] folders = { "Assets/_Project", "Assets/ThirdParty", "Assets/Resources" };
             int textures = 0, audio = 0, skipped = 0;
             var changed = new List<string>();
+            HashSet<string> closeUp = CollectCloseUpTextures();
             foreach (string guid in AssetDatabase.FindAssets("t:Texture", folders))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (path.Contains("/Editor/")) continue;
                 if (AssetImporter.GetAtPath(path) is not TextureImporter importer) continue;
-                if (ConfigureTexture(importer, path)) changed.Add(path); else skipped++;
+                if (ConfigureTexture(importer, path, closeUp.Contains(path))) changed.Add(path); else skipped++;
                 textures++;
             }
             foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", folders))
@@ -259,7 +260,47 @@ namespace NightShiftJanitor.Editor.Mobile
             return $"textures checked {textures}, audio checked {audio}, reimported {changed.Count} (unchanged {skipped}).";
         }
 
-        private static bool ConfigureTexture(TextureImporter importer, string path)
+        /// <summary>
+        /// Textures the player sees large on screen keep 2048 on Android: environment surfaces (renderers of 2 m and
+        /// more in MainScene: walls, floors, doors, the elevator cabin), the pushed cart, characters (skinned meshes, Models/Entity), items held in front of the camera
+        /// (Prefabs/HeldItems), the sky, and every UI / Resources texture. Everything else is a prop that never
+        /// fills a phone screen, so 1024 is still sharper than the panel can show.
+        /// </summary>
+        public static HashSet<string> CollectCloseUpTextures()
+        {
+            var keep = new HashSet<string>();
+            var scene = EditorSceneManager.GetActiveScene();
+            if (scene.path != GameScene) scene = EditorSceneManager.OpenScene(GameScene, OpenSceneMode.Additive);
+            var materials = new HashSet<Material>();
+            foreach (GameObject root in scene.GetRootGameObjects())
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                Vector3 size = renderer.bounds.size;
+                // Walls, floors, doors and the elevator cabin are built from pieces of 2-4 m that the player walks
+                // right next to; the pushed cart fills the bottom of the screen.
+                bool large = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) >= 2f;
+                bool pushedCart = renderer.GetComponentInParent<PushableCart>(true) != null;
+                bool elevator = renderer.GetComponentInParent<NightShiftJanitor.Gameplay.TimeShift.Elevator>(true) != null;   // the player rides inside
+                if (!large && !pushedCart && !elevator && renderer is not SkinnedMeshRenderer) continue;
+                foreach (Material material in renderer.sharedMaterials) if (material != null) materials.Add(material);
+            }
+            if (RenderSettings.skybox != null) materials.Add(RenderSettings.skybox);
+            foreach (Material material in materials)
+            foreach (string dependency in AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(material), false))
+                keep.Add(dependency);
+            // Held items, characters, the sky, and the X10 building the title menu camera looks at up close.
+            foreach (string folder in new[] { "Assets/_Project/Prefabs/HeldItems", "Assets/_Project/Models/Entity",
+                         "Assets/_Project/Settings/TimeShiftSystem", "Assets/_Project/Prefabs/Buildings/Map_X10" })
+            {
+                if (!AssetDatabase.IsValidFolder(folder)) continue;
+                foreach (string guid in AssetDatabase.FindAssets("t:Prefab t:Material t:Model t:Texture", new[] { folder }))
+                foreach (string dependency in AssetDatabase.GetDependencies(AssetDatabase.GUIDToAssetPath(guid), true))
+                    keep.Add(dependency);
+            }
+            return keep;
+        }
+
+        private static bool ConfigureTexture(TextureImporter importer, string path, bool closeUp)
         {
             importer.GetSourceTextureWidthAndHeight(out int width, out int height);
             int largest = Mathf.Max(width, height);
@@ -271,7 +312,9 @@ namespace NightShiftJanitor.Editor.Mobile
                         largest <= 256;
             TextureImporterFormat format = hdr ? TextureImporterFormat.ASTC_HDR_6x6
                 : fine ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
-            int maxSize = Mathf.Min(importer.maxTextureSize, 2048);
+            bool interfaceArt = importer.textureType is TextureImporterType.Sprite or TextureImporterType.GUI or TextureImporterType.Cursor ||
+                                path.Contains("/Resources/") || path.Contains("/Textures/UI/");
+            int maxSize = Mathf.Min(importer.maxTextureSize, closeUp || interfaceArt ? 2048 : 1024);
 
             // Noise/LUT-style data read by full-screen shaders (VHS dropouts compare noise against a threshold):
             // compression shifts the values and draws black blocks, so they stay exact (they are small).
@@ -318,7 +361,7 @@ namespace NightShiftJanitor.Editor.Mobile
             if (overridden && settings.loadType == load && settings.compressionFormat == AudioCompressionFormat.Vorbis) return false;
             settings.loadType = load;
             settings.compressionFormat = AudioCompressionFormat.Vorbis;
-            settings.quality = .6f;
+            settings.quality = .45f;   // Vorbis 0.45: transparent for SFX/voice on phone speakers and earbuds
             settings.sampleRateSetting = AudioSampleRateSetting.OptimizeSampleRate;
             settings.preloadAudioData = load != AudioClipLoadType.Streaming;
             importer.SetOverrideSampleSettings("Android", settings);
@@ -461,6 +504,9 @@ namespace NightShiftJanitor.Editor.Mobile
             bool framePacing = PlayerSettings.Android.optimizedFramePacing;
             bool runInBackground = PlayerSettings.runInBackground;
             bool requireEs31 = PlayerSettings.openGLRequireES31;
+            ManagedStrippingLevel stripping = PlayerSettings.GetManagedStrippingLevel(android);
+            Il2CppCodeGeneration codeGeneration = PlayerSettings.GetIl2CppCodeGeneration(android);
+            bool splash = PlayerSettings.SplashScreen.show;
             // XR/ARCore build steps drop their entries (XR settings, AR background shaders) when ARCore is off.
             UnityEngine.Object[] preloaded = PlayerSettings.GetPreloadedAssets();
             XRGeneralSettings xr = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
@@ -479,7 +525,14 @@ namespace NightShiftJanitor.Editor.Mobile
                 // OpenGL ES 3 first: on Mali (Immortalis-G925 / Mali-G720) the Vulkan driver corrupts a pass that reads the
                 // camera colour and the depth texture together (Unity issue 23555) - the Darkness Fog drew dark specks
                 // all over the picture. Vulkan stays listed so it can still be forced (adb ... -e unity -force-vulkan).
-                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3, GraphicsDeviceType.Vulkan });
+                // GLES 3 only: it fixed the Mali artefacts, and dropping Vulkan halves the shader data in the APK.
+                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+                // Size: Medium code stripping (the game's own assemblies are kept whole by Assets/_Project/link.xml),
+                // size-optimised IL2CPP code, no splash screen. (Normals/tangents are already half precision through
+                // the project's vertex compression; positions and UVs stay full float for the large campus meshes.)
+                PlayerSettings.SetManagedStrippingLevel(android, ManagedStrippingLevel.Medium);
+                PlayerSettings.SetIl2CppCodeGeneration(android, Il2CppCodeGeneration.OptimizeSize);
+                PlayerSettings.SplashScreen.show = false;
                 // ES 3.1+: with an ES 3.0 minimum URP drops to the low-end light budget (both target devices run ES 3.2).
                 PlayerSettings.openGLRequireES31 = true;
                 PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
@@ -499,7 +552,7 @@ namespace NightShiftJanitor.Editor.Mobile
                 {
                     buildProfile = profile,
                     locationPathName = ApkPath,
-                    options = BuildOptions.None,
+                    options = BuildOptions.CompressWithLz4HC,   // smaller data files, same load speed
                 });
                 BuildSummary summary = report.summary;
                 return $"{summary.result}: {ApkPath} ({summary.totalSize / (1024f * 1024f):0.0} MB) in {summary.totalTime:mm\\:ss}, " +
@@ -523,6 +576,9 @@ namespace NightShiftJanitor.Editor.Mobile
                 PlayerSettings.Android.optimizedFramePacing = framePacing;
                 PlayerSettings.runInBackground = runInBackground;
                 PlayerSettings.openGLRequireES31 = requireEs31;
+                PlayerSettings.SetManagedStrippingLevel(android, stripping);
+                PlayerSettings.SetIl2CppCodeGeneration(android, codeGeneration);
+                PlayerSettings.SplashScreen.show = splash;
                 PlayerSettings.SetPreloadedAssets(preloaded);
                 if (xr != null)
                 {

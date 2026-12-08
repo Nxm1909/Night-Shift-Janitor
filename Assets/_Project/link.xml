@@ -1,0 +1,13 @@
+<!--
+  Code stripping keeps these assemblies whole (the Android build strips at "Medium" to save size).
+  The game's own code and the libraries that resolve types by name or reflection must never lose members.
+-->
+<linker>
+  <assembly fullname="NightShiftJanitor.Runtime" preserve="all" />
+  <assembly fullname="NightShiftJanitor.AR" preserve="all" />
+  <assembly fullname="NightShiftJanitor.MenuMusic" preserve="all" />
+  <assembly fullname="Assembly-CSharp" preserve="all" />
+  <assembly fullname="DOTween" preserve="all" />
+  <assembly fullname="DOTween.Modules" preserve="all" />
+  <assembly fullname="Unity.Localization" preserve="all" />
+</linker>

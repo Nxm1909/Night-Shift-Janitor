@@ -20,8 +20,6 @@ namespace NightShiftJanitor.Rendering
         public const string QualityLevelName = "Mobile Game";
         public const string DetailLayerName = "MobileDetail";
 
-        // Interactable items drop out a little later than small props (same detail setting).
-        private const float InteractableDistanceFactor = 1.5f;
         private const float DetailMaxSize = .8f;
 
         private static MobileGraphics _instance;
@@ -32,7 +30,7 @@ namespace NightShiftJanitor.Rendering
         private float _overBudgetSeconds, _underBudgetSeconds, _nextProbeUp;
         private int _probeFailures;
         private readonly FrameTiming[] _timings = new FrameTiming[1];
-        private int _detailLayer = -1, _interactableLayer = -1;
+        private int _detailLayer = -1;
         private float[] _cullDistances;
         private readonly HashSet<int> _configuredCameras = new HashSet<int>();
         private float _nextLightScan;
@@ -111,7 +109,6 @@ namespace NightShiftJanitor.Rendering
             if (!Application.isEditor) _asset = QualitySettings.renderPipeline as UniversalRenderPipelineAsset ??
                                                 GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
             _detailLayer = LayerMask.NameToLayer(DetailLayerName);
-            _interactableLayer = LayerMask.NameToLayer("Interactable");
             ApplyOptions();
             GameGraphics.Changed += ApplyOptions;
             SceneManager.sceneLoaded += OnSceneLoaded;
@@ -239,7 +236,6 @@ namespace NightShiftJanitor.Rendering
             float distance = GameGraphics.DetailDistance;
             if (distance <= 0f) return;   // Max: every prop drawn, like PC
             if (_detailLayer >= 0) _cullDistances[_detailLayer] = distance;
-            if (_interactableLayer >= 0) _cullDistances[_interactableLayer] = distance * InteractableDistanceFactor;
         }
 
         private void OnBeginCamera(ScriptableRenderContext context, Camera camera)
@@ -273,7 +269,12 @@ namespace NightShiftJanitor.Rendering
                 {
                     GameObject go = renderer.gameObject;
                     if (go.layer != 0 || go.TryGetComponent<Collider>(out _)) continue;
-                    Vector3 size = renderer.bounds.size;
+                    // Measure the mesh itself: renderer.bounds is empty for renderers that are switched off when the
+                    // scene loads, which once put whole walls and floors on this layer and culled them by distance.
+                    // Static-batched renderers share a combined mesh whose size says nothing about them: left alone.
+                    if (renderer.isPartOfStaticBatch || !go.TryGetComponent(out MeshFilter filter) || filter.sharedMesh == null) continue;
+                    Vector3 scale = go.transform.lossyScale;
+                    Vector3 size = Vector3.Scale(filter.sharedMesh.bounds.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
                     if (size.x > DetailMaxSize || size.y > DetailMaxSize || size.z > DetailMaxSize) continue;
                     if (renderer.GetComponentInParent<CharacterController>(true) != null) continue;   // the player
                     go.layer = _detailLayer;

@@ -149,8 +149,11 @@ namespace NightShiftJanitor.Core
         public static int AntiAliasing => Get(GraphicsOption.AntiAliasing);
         public static bool AmbientOcclusion => Get(GraphicsOption.AmbientOcclusion) == 1;
         public static bool PostEffects => Get(GraphicsOption.PostEffects) == 1;
-        /// <summary>Small-prop draw distance in metres; 0 = never dropped (PC).</summary>
-        public static float DetailDistance => Get(GraphicsOption.DetailDistance) switch { 0 => 20f, 1 => 32f, 2 => 50f, _ => 0f };
+        /// <summary>
+        /// Small-prop draw distance in metres; 0 = never dropped (PC). Only props under 0.8 m are affected; at these
+        /// distances they are already lost in the fog.
+        /// </summary>
+        public static float DetailDistance => Get(GraphicsOption.DetailDistance) switch { 0 => 30f, 1 => 45f, 2 => 70f, _ => 0f };
         /// <summary>Mip levels skipped: 2 (quarter), 1 (half), 0 (full).</summary>
         public static int TextureMipLimit => 2 - Get(GraphicsOption.TextureQuality);
 
