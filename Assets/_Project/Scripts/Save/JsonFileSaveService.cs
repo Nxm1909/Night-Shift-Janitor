@@ -28,7 +28,9 @@ public sealed class JsonFileSaveService : ISaveService
                 stream.Flush(true);
             }
 
-            File.Move(temporaryPath, path);
+            // Slots are overwritten: swap the finished file in, the old one stays whole until then.
+            if (File.Exists(path)) File.Replace(temporaryPath, path, null);
+            else File.Move(temporaryPath, path);
         }
         catch
         {

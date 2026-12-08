@@ -2,6 +2,8 @@ using System.Collections;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.Items;
 using NightShiftJanitor.Gameplay.TimeShift;
+using NightShiftJanitor.Localization;
+using NightShiftJanitor.Save;
 using NightShiftJanitor.UI;
 using UnityEngine;
 
@@ -22,9 +24,13 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private SleepyBlurController scareBlur;
         [SerializeField] private SmillyChaseEncounter hunt;
         [SerializeField] private Vector2 scareInterval = new(30f, 65f);
-        [SerializeField, Min(0.1f)] private float warningSeconds = 8f;
+        [Tooltip("Most light scares per shift, by day (day 1 first; the last value holds for later days). " +
+                 "Day 2 belongs to Marce, so Smilly only turns the lights off once there.")]
+        [SerializeField] private int[] lightScaresPerDay = { 2, 1 };
+        private int _lightScaresToday, _lightScareDay = -1;
+        [SerializeField, Min(0.1f)] private float warningSeconds = 20f;
         [SerializeField, Min(0.1f)] private float stunSeconds = 3f;
-        [SerializeField, Min(0.1f)] private float huntHideSeconds = 20f;
+        [SerializeField, Min(0.1f)] private float huntHideSeconds = 28f;
         [SerializeField, Range(1f, 1.5f)] private float scareFramingScale = 1.2f;
         [SerializeField] private AudioClip jumpscareSfx;
         [SerializeField] private AudioClip tinnitusSfx;
@@ -110,10 +116,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!_hasEntered || _lightScare != null || classroomStress == null || PlayerDefeated ||
                 hunt?.IsLightSweepStage == true) return;
 
+            int day = bootstrapper != null ? bootstrapper.CurrentDay : 1;
+            if (day != _lightScareDay) { _lightScareDay = day; _lightScaresToday = 0; }
+            if (lightScaresPerDay != null && lightScaresPerDay.Length > 0 &&
+                _lightScaresToday >= lightScaresPerDay[Mathf.Clamp(day - 1, 0, lightScaresPerDay.Length - 1)]) return;
             _untilNextScare -= Time.deltaTime;
             if (_untilNextScare <= 0f && classroomSwitch.LightsOn && PlayerInsideClassroom() &&
                 !classroomPlayer.HasScriptedControls && (shift == null || shift.TryBeginEncounter(this)))
+            {
+                _lightScaresToday++;
                 _lightScare = StartCoroutine(PlayLightScare());
+            }
         }
 
         private void UpdateDarkRoomScare()
@@ -174,20 +187,44 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             classroomSwitch.SetSmillyBlackout(true);
+            NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.LightsDie, classroomSwitch.transform.position);
             _warning = true;
+            ShowLightScareThought();
             bool escaped = false;
             float remaining = warningSeconds;
             while (remaining > 0f && classroomSwitch.IsSmillyBlackout)
             {
                 if (!PlayerInsideClassroom()) escaped = true;
                 _warning = !escaped;
-                remaining -= Time.deltaTime;
+                if (GameplayRunning) remaining -= Time.deltaTime;
                 yield return null;
             }
             _warning = false;
+            if (!classroomSwitch.IsSmillyBlackout) _scareThought?.Clear();
 
             if (!escaped && CanPlayClassroomScare()) yield return PlayCameraScare();
             FinishLightScare();
+        }
+
+        private PlayerDialogueUI _scareThought;
+
+        /// <summary>
+        /// The player's own thoughts when the lights go out by themselves: a start, then what to do. The first time in a
+        /// run they puzzle over it; afterwards they recognise it.
+        /// </summary>
+        private void ShowLightScareThought()
+        {
+            RunSaveData run = PlayerDataManager.Instance?.Data?.run;
+            bool first = run == null || !run.smillyLightScareSeen;
+            if (run != null) run.smillyLightScareSeen = true;
+            _scareThought?.Clear();
+            _scareThought = first
+                ? PlayerDialogueUI.ShowThought("!!!",
+                    GameLocalization.Pair("Đèn sao lại tự tắt vậy nhỉ?", "Why did the lights go off by themselves?"),
+                    GameLocalization.Pair("Có lẽ mình nên bật đèn lên", "Maybe I should turn the lights back on"))
+                : PlayerDialogueUI.ShowThought("!!!",
+                    GameLocalization.Pair("Lại tự tắt đèn!? .... mình nên sớm bật đèn lên",
+                        "The lights went off again!? .... I'd better turn them back on soon"));
         }
 
         private bool CanPlayClassroomScare() => !PlayerDefeated && !classroomPlayer.HasScriptedControls &&

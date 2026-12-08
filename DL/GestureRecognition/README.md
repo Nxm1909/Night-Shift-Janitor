@@ -47,15 +47,18 @@ Luật ngưỡng (khoảng cách ngón cái–ngón trỏ, độ co của các n
 
 ## Chạy lại
 
-Dùng chung môi trường của `DL/BlinkDetection` (Python 3.11, torch cu128, onnx, onnxruntime, matplotlib):
+Môi trường Python 3.11 nằm ở `DL\GestureRecognition\.venv` (cài theo `requirements.txt`):
 
 ```powershell
 cd DL\GestureRecognition
+uv venv --python 3.11 .venv
+uv pip install --python .venv\Scripts\python.exe torch --index-url https://download.pytorch.org/whl/cu128
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
 mkdir data\hagrid
 curl -L -o data\hagrid\annotations.zip https://rndml-team-cv.obs.ru-moscow-1.hc.sbercloud.ru/datasets/hagrid_v2/annotations_with_landmarks/annotations.zip
-..\BlinkDetection\.venv\Scripts\python.exe prepare_data.py      # ~1 phút -> data/processed/*.npz
-..\BlinkDetection\.venv\Scripts\python.exe train.py             # -> runs/<thời điểm>/, models/gesture_mlp.pt
-..\BlinkDetection\.venv\Scripts\python.exe export_onnx.py --unity   # -> Assets/_Project/AR/Models/gesture_mlp.onnx
+.venv\Scripts\python.exe prepare_data.py      # ~1 phút -> data/processed/*.npz
+.venv\Scripts\python.exe train.py             # -> runs/<thời điểm>/, models/gesture_mlp.pt
+.venv\Scripts\python.exe export_onnx.py --unity   # -> Assets/_Project/AR/Models/gesture_mlp.onnx
 ```
 
 `export_onnx.py` còn ghi `gesture_parity.json`, gồm 12 bàn tay thật với điểm khớp, đặc trưng và xác suất mong đợi. Test Unity `ArGestureTests` dùng file này để kiểm tra code C# chuẩn hoá và chạy ONNX **giống hệt Python** (sai số < 0,001).
@@ -69,6 +72,7 @@ curl -L -o data\hagrid\annotations.zip https://rndml-team-cv.obs.ru-moscow-1.hc.
 | `train.py` | MLP + tăng cường dữ liệu + đánh giá (MLP, luật ngưỡng, ảnh kéo giãn) |
 | `export_onnx.py` | ONNX (đã gồm softmax) + vector đối chiếu cho Unity |
 | `models/` | `gesture_mlp.pt`, `gesture_mlp.onnx`, `gesture_mlp_metrics.json`, `gesture_parity.json` |
+| `camera_bridge.py` | Webcam PC cho màn vẽ ký hiệu trên tường: chỉ chụp ảnh và chép vào shared memory `NSJ_HandFrames`; BlazeHand và MLP chạy trong Unity (`WebcamHandTracker.cs`). Unity tự bật khi mở màn vẽ và tắt khi đóng (`CameraBridgeLauncher.cs`) |
 
 Model phát hiện bàn tay và 21 điểm khớp là **BlazeHand** của Google MediaPipe, bản chuyển sang ONNX của Unity: https://huggingface.co/unity/inference-engine-blaze-hand (Apache-2.0).
 

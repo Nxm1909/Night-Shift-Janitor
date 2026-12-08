@@ -20,5 +20,6 @@ MonoBehaviour:
   isDropable: 1
   worldPrefab: {fileID: 6285301766642781481, guid: 0499d139021cbc64dbb2034ca22e0756, type: 3}
   heldPrefab: {fileID: 1697409897685678720, guid: c1e4e8b958ef1124a80e9cc89eae749c, type: 3}
+  pickupSfx: {fileID: 8300000, guid: 1ded90e7185a2ee857050051becf7893, type: 3}
   price: 100000
   description: day la gau bong hihi

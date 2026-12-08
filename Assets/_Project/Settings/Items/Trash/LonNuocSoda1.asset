@@ -20,6 +20,7 @@ MonoBehaviour:
   isDropable: 1
   worldPrefab: {fileID: 816508478962769237, guid: 9e756d8bebcb88d4cbc8b1cf717d3e87, type: 3}
   heldPrefab: {fileID: 7104173306616238657, guid: 8226474fdaf16674eb751b68bd1a29f9, type: 3}
+  pickupSfx: {fileID: 8300000, guid: ca6249c997ad4f3a95bd9f202c24f451, type: 3}
   legacyUseSettings:
     kind: 0
     prompt: "[E] S\u1EED d\u1EE5ng {itemName}"
@@ -32,6 +33,7 @@ MonoBehaviour:
     sfxFadeOutSeconds: 0.25
     loopSfxWhileUsing: 1
     colaSpeedMultiplier: 1.25
+    colaInteractionMultiplier: 1.25
     colaDurationSeconds: 30
     safeStressTarget: 24
     sleepyDurationSeconds: 10

@@ -6,9 +6,8 @@ using UnityEngine.UI;
 namespace NightShiftJanitor.UI
 {
     /// <summary>
-    /// Displays a "Day X" splash at the start of each scene, then auto-fades out.
-    /// Called by DayBootstrapper.Start() after InjectConfig() so the correct day
-    /// number is already known.
+    /// Displays a "Ca làm ngày X" (Shift, day X) splash when the shift clock starts, i.e. when the player steps out of
+    /// the elevator onto the work floor, then auto-fades out. Called by DayBootstrapper on ShiftTimeManager.ShiftStarted.
     ///
     /// Setup: Place a Canvas with a CanvasGroup and a TMP_Text label.
     ///        The GameObject should start INACTIVE; Show() activates it.
@@ -35,7 +34,8 @@ namespace NightShiftJanitor.UI
         private void OnDisable() => NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshLanguage;
         private void RefreshLanguage()
         {
-            if (dayLabel != null) dayLabel.text = NightShiftJanitor.Localization.GameLocalization.Format("Ngày {0}", currentDay);
+            if (dayLabel != null) dayLabel.text = string.Format(
+                NightShiftJanitor.Localization.GameLocalization.Pair("Ca làm ngày {0}", "Shift · Day {0}"), currentDay);
         }
 
         private void Awake()
@@ -53,8 +53,10 @@ namespace NightShiftJanitor.UI
             if (dayLabel == null) return;
             dayLabel.fontStyle |= FontStyles.Bold;
             dayLabel.enableAutoSizing = false;
-            dayLabel.fontSize = 132f;
-            dayLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 900f);
+            // "Ca làm ngày 1" is longer than "Ngày 1": a little smaller and wider so it stays on one line.
+            dayLabel.fontSize = 104f;
+            dayLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            dayLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 1400f);
             dayLabel.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 220f);
         }
 

@@ -35,6 +35,7 @@ namespace NightShiftJanitor.Gameplay
             Vector3 surface = interactionSurface != null ? interactionSurface.bounds.ClosestPoint(view.position) : RepairPoint;
             if (Vector3.Distance(view.position, surface) > 2.05f || !CanContinue(view.position, view.forward) || !HasClearAccess(view.position)) return;
             AlignPlayer();
+            if (RepairProgressSeconds <= 0f) NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.BreakerPanelOpen, RepairPoint);
             IsRepairing = true;
             _interaction = interactor.GetComponent<PlayerInteraction>();
             _interaction?.SetAutomaticWorkProgress(this, NormalizedProgress);

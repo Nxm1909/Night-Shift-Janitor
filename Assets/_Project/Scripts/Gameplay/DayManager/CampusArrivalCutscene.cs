@@ -23,7 +23,7 @@ namespace NightShiftJanitor.Gameplay
         private PlayerDialogueUI dialogue;
         private System.IDisposable dialogueHud;
         private bool keepGuardInFrame;
-        public bool IsPlaying => sequence!=null;
+        public bool IsPlaying => sequence!=null||IsIntroPlaying;
         public bool Completed { get; private set; }
         public string Stage { get; private set; }
         public Vector3[] EntrancePath=>entrancePath;
@@ -37,6 +37,7 @@ namespace NightShiftJanitor.Gameplay
             InitializeOrientation();
             if(data?.run!=null&&data.run.currentDay==1&&data.run.guardOrientationStep>0){RestoreOrientation();return false;}
             if(IsPlaying||!CanBegin||!ShouldPlay(data))return false;
+            if(ShouldPlayIntro(data)){_introRoutine=StartCoroutine(PlayIntro());return true;}
             Begin();return true;
         }
         public static bool ShouldPlay(PlayerSaveData data) => data?.run!=null&&data.gameplay?.hasResumeState!=true&&
@@ -44,10 +45,14 @@ namespace NightShiftJanitor.Gameplay
         public void Begin()
         {
             if(IsPlaying||!CanBegin)return;
+            PrepareArrival();
+            Completed=false;LockArrivalControls();dialogueHud=PlayerDialogueUI.BeginInteraction();sequence=StartCoroutine(Play());
+        }
+        private void PrepareArrival()
+        {
             InitializeOrientation();
             look=player.GetComponent<PlayerLook>();movement=player.GetComponent<PlayerMovement>();
             capsule=player.GetComponent<CharacterController>();guardCapsule=guard.GetComponent<CharacterController>();
-            Completed=false;LockArrivalControls();dialogueHud=PlayerDialogueUI.BeginInteraction();sequence=StartCoroutine(Play());
         }
         private void ResolveNotebookApproach()
         {
@@ -84,6 +89,14 @@ namespace NightShiftJanitor.Gameplay
         }
         private IEnumerator Play()
         {
+            if(_arriveStanding)
+            {
+                // After the intro film the player already stands inside the gate: look around from there.
+                _arriveStanding=false;_arrivedFromIntro=true;
+                yield return LookAroundAfterArrival();
+                yield break;
+            }
+            _arrivedFromIntro=false;
             Stage="EnterGate";
             float bottom=capsule.center.y-capsule.height*.5f;
             capsule.enabled=false;player.transform.position=entrancePath[0]-Vector3.up*bottom;capsule.enabled=true;
@@ -91,6 +104,10 @@ namespace NightShiftJanitor.Gameplay
             player.transform.rotation=Quaternion.LookRotation(forward);
             LightingModeController.NotifyTeleported(player.transform);
             for(int i=1;i<entrancePath.Length;i++){yield return WalkPlayer(entrancePath[i]);if(!IsPlaying)yield break;}
+            yield return LookAroundAfterArrival();
+        }
+        private IEnumerator LookAroundAfterArrival()
+        {
             Stage="LookAround";
             Vector3 eye=look.PlayerCamera.position,front=player.transform.forward;
             dialogue=PlayerDialogueUI.ShowThought(Run?.currentDay>1?
@@ -219,7 +236,7 @@ namespace NightShiftJanitor.Gameplay
                 Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).magnitude);
                 guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);
                 guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime),allowRun:draggingPlayer);
-                Vector3 trailTarget=FollowEscortTrail(draggingPlayer?.95f:2.2f);
+                Vector3 trailTarget=FollowEscortTrail(draggingPlayer?1.25f:2.2f);
                 Vector3 follow=(followPlayer?trailTarget:guard.transform.position-direction*1.65f)-player.transform.position;
                 if(followPlayer&&Vector3.ProjectOnPlane(follow,Vector3.up).magnitude>.12f)
                 {
@@ -294,7 +311,7 @@ namespace NightShiftJanitor.Gameplay
         public void Abort()
         {_consumeEscapeUntilReleased=false;_skipHeldSeconds=0f;if(sequence!=null)StopCoroutine(sequence);sequence=null;ReleaseBoardingDoor();dialogue?.Clear();if(look)look.CancelFocus();Stage="Cancelled";Release();}
         private void Release()
-        {draggingPlayer=false;keepGuardInFrame=false;HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
-        private void OnDisable(){_consumeEscapeUntilReleased=false;if(IsPlaying)Abort();ReleaseBoardingDoor();UnsubscribeOrientation();}
+        {draggingPlayer=false;keepGuardInFrame=false;HideSkipHint();dialogueHud?.Dispose();dialogueHud=null;if(guard){guard.SetWalking(0);guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);guard.SetGrabPartner(null,null,null,null);}if(changedStepOffsets){if(capsule)capsule.stepOffset=originalPlayerStep;if(guardCapsule)guardCapsule.stepOffset=originalGuardStep;changedStepOffsets=false;}if(player){player.UnlockScriptedControls(this);if(look)look.SetScriptedFreeLook(false);}shift?.SetCinematicPaused(this,false);movement?.RestoreVelocity(Vector3.zero);}
+        private void OnDisable(){_consumeEscapeUntilReleased=false;StopIntro();if(IsPlaying)Abort();ReleaseBoardingDoor();UnsubscribeOrientation();}
     }
 }

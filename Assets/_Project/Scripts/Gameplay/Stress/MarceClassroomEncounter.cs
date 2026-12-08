@@ -53,6 +53,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0.1f)] private float farewellSeconds = 2f;
         [Tooltip("Daily cap shared by repeat invitations and scares. The classroom introduction is separate.")]
         [SerializeField, Min(1)] private int maxSpawnsPerDay = 3;
+        [Tooltip("Humbie waits on the desk (Marce's introduction) from this day of the run on.")]
+        [SerializeField, Min(1)] private int introductionDay = 2;
         [Tooltip("Invitations ignored before Marce enters Rage.")]
         [SerializeField, Min(1)] private int refusalsBeforeRage = 2;
 
@@ -210,7 +212,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             if (_stage == Stage.BearOnDesk && IsComplete)
                 ScheduleNextVisit();
-            bool showBear = !IsComplete && _stage == Stage.BearOnDesk;
+            bool showBear = !IsComplete && _stage == Stage.BearOnDesk && Day >= introductionDay;
             if (deskBear != null && deskBear.activeSelf != showBear)
                 deskBear.SetActive(showBear);
             if (_conversation != null) return;
@@ -267,6 +269,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                         PlayerDialogueUI.ShowThought(GameLocalization.Pair("Túi đồ đầy rồi.", "My inventory is full."));
                         return;
                     }
+                    NightShiftJanitor.Audio.GameSfx.PlayPickup(humbie.PickupSfx, deskBear.transform.position);
                     _stage = Stage.CarryingBear;
                     deskBear.SetActive(false);
                     classroomSmilly?.YieldToMarce();

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Localization;
+using NightShiftJanitor.UI;
 using UnityEngine;
 
 namespace NightShiftJanitor.Gameplay.Stress
@@ -24,6 +25,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private Vector3 inward;
         [SerializeField] private float transitOffset;
         [SerializeField] private float transitDepth;
+        [SerializeField] private bool lockedForShift;
+        private PlayerDialogueUI _lockedThought;
         private int _openingVersion;
         private Collider[] _leafColliders;
         private Collider[] LeafColliders => _leafColliders ??= _hinge.GetComponentsInChildren<Collider>(true);
@@ -32,6 +35,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private int _lastMotionFrame;
         internal bool IsOpen { get; private set; }
         internal bool IsOpening { get; private set; }
+        internal bool IsLocked => (_primaryLeaf ?? this).lockedForShift;
         internal bool MarceAccess { get; set; }
         internal MeshFilter[] GuidanceMeshes => new[] { _leafMesh, _otherLeaf._leafMesh };
 
@@ -41,7 +45,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         internal void ToggleForPlayer(GameObject interactor)
         {
-            if (IsOpening || interactor == null || !interactor.TryGetComponent<CharacterController>(out _)) return;
+            if (IsLocked || IsOpening || interactor == null || !interactor.TryGetComponent<CharacterController>(out _)) return;
             bool opening=!IsOpen;
             StartCoroutine(SwingBoth(opening, IsOpen ? 0.55f : 0.65f));
             if(opening)PlayerOpened?.Invoke(this);
@@ -291,6 +295,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             get
             {
                 var door = _primaryLeaf ?? this;
+                if (door.IsLocked) return GameLocalization.Pair("[E] Thử mở cửa", "[E] Try the door");
                 if (!door.MarceAccess) return _hunt != null ? _hunt.ClassroomDoorPrompt(door) : string.Empty;
                 return door.TogglePrompt;
             }
@@ -299,6 +304,22 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void Interact(GameObject interactor)
         {
             var door = _primaryLeaf ?? this;
+            if (door.IsLocked)
+            {
+                if (interactor == null || !interactor.TryGetComponent<PlayerController>(out var player)) return;
+                if (!door.IsOpen && !door.IsOpening && door.IsInside(player.transform.position) &&
+                    door.BelongsToRoomAt(player.transform.position))
+                {
+                    door.StartCoroutine(door.ExitLockedRoom(player.transform));
+                    return;
+                }
+                if (door._lockedThought != null && door._lockedThought.IsPlaying) return;
+                NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.LockedDoor, door.transform.position);
+                door._lockedThought = PlayerDialogueUI.ShowThought(GameLocalization.Pair(
+                    "(Cửa bị khoá rồi, mình nên tập trung vào công việc hơn)",
+                    "(It's locked. I should focus on my work.)"));
+                return;
+            }
             if (door.MarceAccess)
             {
                 if (interactor != null && interactor.GetComponent<PlayerController>() != null)
@@ -308,9 +329,20 @@ namespace NightShiftJanitor.Gameplay.Stress
             _hunt?.TryUseClassroomDoor(door, interactor);
         }
 
+        // A save made before the room was locked may restore the player inside it.
+        private IEnumerator ExitLockedRoom(Transform passenger)
+        {
+            yield return SwingBoth(true, .65f);
+            while (IsOpen && passenger &&
+                   (BelongsToRoomAt(passenger.position) ||
+                    Vector3.ProjectOnPlane(passenger.position - ThresholdCenter, Vector3.up).sqrMagnitude < 2.25f))
+                yield return null;
+            if (IsOpen) yield return SwingBoth(false, .55f);
+        }
+
         public void SetBlackoutOutline(bool visible)
         {
-            if (_blackoutOutline != null) _blackoutOutline.enabled = visible;
+            if (_blackoutOutline != null) _blackoutOutline.enabled = visible && !IsLocked;
             if (_otherLeaf != null) _otherLeaf.SetBlackoutOutline(visible);
         }
 

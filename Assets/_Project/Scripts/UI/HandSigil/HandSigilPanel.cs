@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NightShiftJanitor.AR.Gestures;
+using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay.HandSigil;
 using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Localization;
@@ -12,46 +13,59 @@ using UnityEngine.UI;
 namespace NightShiftJanitor.UI
 {
     /// <summary>
-    /// Full-screen hand-sigil view, built in code: the wall symbol enlarged on the left, the mirrored webcam on the
-    /// right with the glowing hand skeleton, the player's ink and sparkles. One hand: pinch = pen down, release = pen up,
-    /// fist held = submit, open hand held = clear. The mouse works too (hold to draw, buttons / Enter). Pauses the game
-    /// while open (DayBootstrapper.PauseGameplay), so everything runs on unscaled time.
+    /// Hand-sigil view, built in code. Left column: a live close-up of the sigil on the wall (top) and the mirrored
+    /// webcam with the 21-joint hand skeleton (bottom). Right: the drawing area over the game, where the player's own
+    /// arm and hand (<see cref="FirstPersonDrawingHand"/>, rendered on its own) reach in from the bottom right and the
+    /// index finger tip follows the pen, under the ink, so the hand never hides a stroke.
+    /// Webcam pen (<see cref="SigilPenGesture"/>): raise the index finger to confirm, then pinch thumb + index to draw;
+    /// opening them lifts the pen at once (ink is kept only once an analysed frame confirms the pinch, so lifting leaves
+    /// no tail). Fist held = submit, open hand held = clear. The mouse works too (hold to draw on the right, buttons /
+    /// Enter). Pauses the game while open (DayBootstrapper.PauseGameplay), so everything runs on unscaled time.
     /// </summary>
     public sealed class HandSigilPanel : MonoBehaviour
     {
         static readonly int[][] Bones =
         {
-            new[] { 0, 1, 2, 3, 4 }, new[] { 0, 5, 6, 7, 8 }, new[] { 5, 9, 10, 11, 12 },
-            new[] { 9, 13, 14, 15, 16 }, new[] { 13, 17, 18, 19, 20 }, new[] { 0, 17 }
+            new[] { 0, 1, 2, 3, 4 }, new[] { 0, 5, 6, 7, 8 }, new[] { 9, 10, 11, 12 },
+            new[] { 13, 14, 15, 16 }, new[] { 0, 17, 18, 19, 20 }, new[] { 5, 9, 13, 17 }
         };
+        static readonly int[] Tips = { 4, 8, 12, 16, 20 };
         static readonly Color Gold = new Color(1f, 0.78f, 0.35f);
 
         [SerializeField] private WebcamHandTracker tracker;
         [SerializeField] private DayBootstrapper bootstrapper;
+        [Tooltip("Poses the player's right arm to draw in the game view; added automatically when empty.")]
+        [SerializeField] private FirstPersonDrawingHand drawingHand;
         [SerializeField, Min(0.2f)] private float submitHoldSeconds = 1f;
         [SerializeField, Min(0.2f)] private float clearHoldSeconds = 1.5f;
-        [Tooltip("Faint copy of the symbol over the webcam (0 = off; the symbol is already on the left).")]
-        [SerializeField, Range(0f, 0.6f)] private float ghostAlpha = 0f;
+        [Tooltip("Webcam to drawing-area scale around the centre: >1 needs less arm travel to reach the edges.")]
+        [SerializeField, Range(1f, 1.6f)] private float drawGain = 1.15f;
         [SerializeField, Range(10, 120)] private int sortingOrder = 95;
 
         private HandSigilWall _wall;
         private GameObject _root;
-        private RawImage _card, _video, _ghost;
-        private AspectRatioFitter _videoFitter;
-        private SoftLineLayer _skeleton, _ink;
+        private RawImage _zoomImage, _video, _armImage;
+        private GameObject _cameraArea;
+        private AspectRatioFitter _videoFitter, _canvasFitter;
+        private SoftLineLayer _bones, _joints, _ink;
         private bool _inkRedraw = true;
         private int _inkDrawn;
-        private RectTransform _videoRect, _sparkleLayer;
-        private Image _holdRing;
-        private TMP_Text _holdLabel, _status, _feedback, _hint;
+        private RectTransform _videoRect, _canvasRect, _sparkleLayer, _cursorRect;
+        private Image _holdRing, _cursor, _armRing;
+        private TMP_Text _holdLabel, _status, _feedback, _penHint;
         private readonly List<List<Vector2>> _strokes = new List<List<Vector2>>();
+        private readonly List<Vector2> _pending = new List<Vector2>();
         private List<Vector2> _stroke;
         private bool _handPen, _mousePen;
+        private Vector2 _mousePoint;
         private float _fistHeld, _openHeld;
         private bool _fistSpent, _openSpent;
         private float _feedbackUntil, _closeAt = -1f, _nextSparkle;
         private readonly List<Sparkle> _sparkles = new List<Sparkle>();
-        private static Sprite _dotSprite;
+        private readonly SigilPenGesture _pen = new SigilPenGesture();
+        private readonly HandSigilZoomView _zoom = new HandSigilZoomView();
+        private int _seenResult = -1;
+        private static Sprite _dotSprite, _ringSprite;
 
         private sealed class Sparkle
         {
@@ -65,6 +79,8 @@ namespace NightShiftJanitor.UI
 
         private void Awake()
         {
+            // TryGetComponent: in the editor GetComponent returns a fake null that "??" would keep.
+            if (drawingHand == null && !TryGetComponent(out drawingHand)) drawingHand = gameObject.AddComponent<FirstPersonDrawingHand>();
             Build();
             _root.SetActive(false);
         }
@@ -81,15 +97,17 @@ namespace NightShiftJanitor.UI
             }
             _wall = wall;
             HorrorScreens.HideGameplayHud(this);
-            _card.texture = wall.Current.cardTexture;
-            _ghost.texture = wall.Current.cardTexture;
-            _ghost.color = new Color(1f, 1f, 1f, ghostAlpha);
-            _ghost.enabled = ghostAlpha > 0f && wall.Current.cardTexture != null;
+            Camera view = PlayerView();
+            _zoom.Begin(wall.transform, wall.Size, view);
+            _zoomImage.texture = _zoom.Texture != null ? _zoom.Texture : wall.Current.cardTexture;
+            if (drawingHand != null && (PlayerLook.Instance == null || !drawingHand.Begin(PlayerLook.Instance.BodyAnimator)))
+                Debug.LogWarning("[Hand sigil] No humanoid first-person body with a right arm: the drawing arm is not shown.", this);
             ResetDrawing();
             _feedback.text = string.Empty;
             _closeAt = -1f;
             _root.SetActive(true);
             if (tracker != null) tracker.Begin();
+            _seenResult = tracker != null ? tracker.ResultCount : -1;
             return true;
         }
 
@@ -102,6 +120,8 @@ namespace NightShiftJanitor.UI
             if (tracker != null) tracker.End();
             ResetDrawing();
             ClearSparkles();
+            _zoom.End();
+            if (drawingHand != null) drawingHand.End();
             _root.SetActive(false);
             _wall = null;
             HorrorScreens.RestoreGameplayHud(this);
@@ -110,16 +130,27 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
-            _skeleton?.Dispose();
+            _bones?.Dispose();
+            _joints?.Dispose();
             _ink?.Dispose();
+            _zoom.Dispose();
         }
 
         private void OnDisable()
         {
             if (!IsOpen) return;
             if (tracker != null) tracker.End();
+            _zoom.End();
+            if (drawingHand != null) drawingHand.End();
             _root.SetActive(false);
             HorrorScreens.RestoreGameplayHud(this);
+        }
+
+        private static Camera PlayerView()
+        {
+            Transform view = PlayerLook.Instance != null ? PlayerLook.Instance.PlayerCamera : null;
+            Camera camera = view != null ? view.GetComponent<Camera>() : null;
+            return camera != null ? camera : Camera.main;
         }
 
         // ── per frame ─────────────────────────────────────────────────────────
@@ -128,9 +159,12 @@ namespace NightShiftJanitor.UI
         {
             if (!IsOpen) return;
             float now = Time.unscaledTime;
+            _zoom.Tick(now);
             if (_closeAt >= 0f)
             {
                 UpdateSparkles(now);
+                if (drawingHand != null) drawingHand.Drive(ArmRestPoint, false);
+                ShowArm();
                 if (now >= _closeAt) Close();
                 return;
             }
@@ -138,58 +172,78 @@ namespace NightShiftJanitor.UI
             UpdateVideo();
             PrepareLayers();
             UpdateHand(now);
-            _skeleton.Flush();
+            _bones.Flush();
+            _joints.Flush();
             if (Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame))
                 Submit();
             DrawInk();
             UpdateSparkles(now);
+            UpdateCursor(now);
+            DriveArm();
+            ShowArm();
             if (_feedback.text.Length > 0 && now > _feedbackUntil) _feedback.text = string.Empty;
         }
 
+        private bool CameraLive => tracker != null && tracker.Active && !tracker.Failed && tracker.Pipeline != null;
+        private bool HandTracked => CameraLive && tracker.HandFound;
+
         private void UpdateVideo()
         {
+            // The webcam box only appears once the camera sends pictures (nothing while it starts or when it fails).
             bool live = tracker != null && tracker.HasFrame && !tracker.Failed;
+            if (_cameraArea.activeSelf != live) _cameraArea.SetActive(live);
             _video.texture = live ? tracker.Video : null;
-            _video.color = live ? Color.white : new Color(0.06f, 0.07f, 0.08f, 1f);
-            if (live && tracker.Video.height > 0) _videoFitter.aspectRatio = tracker.Video.width / (float)tracker.Video.height;
-            if (tracker == null || tracker.Failed)
-                _status.text = GameLocalization.Pair("Không mở được camera — vẽ bằng chuột", "No camera — draw with the mouse");
-            else if (!tracker.HasFrame)
-                _status.text = GameLocalization.Pair("Đang bật camera…", "Starting the camera…");
-            else if (!tracker.HandFound && _strokes.Count == 0 && _stroke == null)
-                _status.text = GameLocalization.Pair("Giơ một bàn tay lên", "Hold a hand up");
-            else
-                _status.text = string.Empty;
+            if (live && tracker.Video.height > 0)
+            {
+                float aspect = tracker.Video.width / (float)tracker.Video.height;
+                _videoFitter.aspectRatio = aspect;
+                _canvasFitter.aspectRatio = aspect;
+            }
+            _status.text = live && !tracker.HandFound ? GameLocalization.Pair("Giơ một bàn tay lên", "Hold a hand up") : string.Empty;
+
+            _penHint.text = _mousePen ? string.Empty
+                : tracker == null || tracker.Failed ? GameLocalization.Pair("Giữ chuột trái để vẽ", "Hold the left mouse button to draw")
+                : !HandTracked ? string.Empty
+                : _pen.Phase switch
+                {
+                    PenPhase.Idle => GameLocalization.Pair("Giơ NGÓN TRỎ lên để sẵn sàng", "Raise your INDEX finger to get ready"),
+                    PenPhase.Arming => GameLocalization.Pair("Giữ yên…", "Hold it…"),
+                    PenPhase.Ready => GameLocalization.Pair("CHỤM ngón cái + trỏ để vẽ", "PINCH thumb + index to draw"),
+                    _ => GameLocalization.Pair("Mở hai ngón ra để dừng nét", "Open the fingers to lift the pen"),
+                };
         }
 
         private void UpdateHand(float now)
         {
-            _skeleton.Clear();
+            _bones.Clear();
+            _joints.Clear();
             GestureClass gesture = GestureClass.None;
-            if (tracker != null && tracker.Active && !tracker.Failed && tracker.Pipeline != null)
+            if (CameraLive)
             {
                 gesture = tracker.Pipeline.State.Stable;
                 if (tracker.HandFound) DrawSkeleton();
             }
-            bool tracked = tracker != null && tracker.HandFound;
+            // The raised index of the confirmation can read as a fist to the classifier: a straight index is never one.
+            if (gesture == GestureClass.Fist && _pen.IndexOut) gesture = GestureClass.None;
+            bool tracked = HandTracked;
 
-            // Pen: thumb and index tips together draw. Either the classifier says pinch (the state machine holds it through
-            // short flicker and brief losses) or the landmarks show the tips touching (with hysteresis, so it does not
-            // flicker on the threshold). A fist never draws: it is the submit gesture.
-            bool pinch = !_mousePen && gesture != GestureClass.Fist &&
-                         (gesture == GestureClass.Pinch || (tracked && FingersTouch(_handPen ? 0.55f : 0.4f)));
-            if (pinch && tracked)
+            // The pen steps once per analysed camera frame, on the raw landmarks (no filter lag in its timing).
+            if (CameraLive && tracker.ResultCount != _seenResult)
             {
-                if (!_handPen) BeginStroke(tracker.PenPoint);
-                else AddPoint(tracker.PenPoint, now);
-                _handPen = true;
+                _seenResult = tracker.ResultCount;
+                HandlePen(tracker.LastResultHadHand ? _pen.Observe(tracker.RawLandmarks, tracker.Aspect, now) : _pen.ObserveNoHand(now));
+                // A frame that confirms the pinch keeps the ink taken since the last one.
+                if (_handPen && _pen.Firm) CommitPending(now);
             }
-            else if (_handPen && !pinch)
+            else if (!tracked) HandlePen(_pen.ObserveNoHand(now));
+            if (gesture == GestureClass.Fist && _pen.Phase != PenPhase.Idle) HandlePen(_pen.Cancel());
+
+            if (_handPen && tracked)
             {
-                EndStroke();
-                _handPen = false;
+                Vector2 point = ToCanvas(tracker.PenPoint);
+                if (_pending.Count == 0 || (point - _pending[_pending.Count - 1]).sqrMagnitude >= 0.003f * 0.003f) _pending.Add(point);
+                DrawPenRing(tracker.PenPoint);
             }
-            if (_handPen) DrawPenRing(tracker.PenPoint);
 
             // Holds: fist submits, open hand clears; each needs the gesture released before it can fire again.
             _fistHeld = gesture == GestureClass.Fist && !_fistSpent ? _fistHeld + Time.unscaledDeltaTime : 0f;
@@ -205,41 +259,61 @@ namespace NightShiftJanitor.UI
             float fist = _fistHeld / submitHoldSeconds, open = _openHeld / clearHoldSeconds;
             _holdRing.enabled = fist > 0.05f || open > 0.05f;
             _holdRing.fillAmount = Mathf.Max(fist, open);
-            _holdRing.color = fist >= open ? Gold : new Color(0.75f, 0.85f, 1f);
+            _holdRing.color = fist >= open ? HudStyle.BloodLine : HudStyle.Text;   // the menus' red accent / soft white
             _holdLabel.text = !_holdRing.enabled ? string.Empty
                 : fist >= open ? GameLocalization.Pair("NỘP", "SUBMIT") : GameLocalization.Pair("XÓA", "CLEAR");
         }
 
-        private readonly Vector2[] _square = new Vector2[21];
-
-        /// <summary>Thumb and index tips touching, measured on the landmarks with the frame's aspect restored.</summary>
-        private bool FingersTouch(float ratio)
+        private void HandlePen(SigilPenGesture.Change change)
         {
-            float aspect = Mathf.Max(0.1f, _videoFitter.aspectRatio);
-            var points = tracker.ViewLandmarks;
-            for (int i = 0; i < _square.Length && i < points.Length; i++) _square[i] = new Vector2(points[i].x * aspect, points[i].y);
-            return GestureStateMachine.LooksPinched(_square, ratio);
+            if (change == SigilPenGesture.Change.StrokeStarted && !_mousePen && HandTracked)
+            {
+                BeginStroke(ToCanvas(tracker.PenPoint));
+                _handPen = true;
+            }
+            else if (change == SigilPenGesture.Change.StrokeEnded && _handPen)
+            {
+                _pending.Clear();   // taken while the fingers were opening: never ink
+                EndStroke();
+                _handPen = false;
+            }
         }
 
-        static readonly int[] Palm = { 0, 5, 9, 13, 17, 0 };
+        private void CommitPending(float now)
+        {
+            foreach (Vector2 point in _pending) AddPoint(point, now);
+            _pending.Clear();
+        }
 
-        /// <summary>Keeps both line textures matched to the camera frame's aspect and the panel's size.</summary>
+        /// <summary>Mirrored webcam point (0..1) -> drawing area point (0..1), scaled around the centre.</summary>
+        private Vector2 ToCanvas(Vector2 view) => new Vector2(
+            Mathf.Clamp01(0.5f + (view.x - 0.5f) * drawGain), Mathf.Clamp01(0.5f + (view.y - 0.5f) * drawGain));
+
+        private Vector2 CanvasLocal(Vector2 normalised)
+        {
+            Rect rect = _canvasRect.rect;
+            return new Vector2(rect.xMin + normalised.x * rect.width, rect.yMin + normalised.y * rect.height);
+        }
+
+        static readonly int[] PalmLoop = { 0, 5, 9, 13, 17, 0 };
+
+        /// <summary>Keeps the line textures matched to their images' aspect and size.</summary>
         private void PrepareLayers()
         {
             float aspect = Mathf.Max(0.1f, _videoFitter.aspectRatio);
-            float width = _videoRect.rect.width;
-            _skeleton.Prepare(aspect, width);
-            if (_ink.Prepare(aspect, width)) _inkRedraw = true;
+            _bones.Prepare(aspect, _videoRect.rect.width);
+            _joints.Prepare(aspect, _videoRect.rect.width);
+            if (_ink.Prepare(Mathf.Max(0.1f, _canvasFitter.aspectRatio), _canvasRect.rect.width)) _inkRedraw = true;
         }
 
+        /// <summary>MediaPipe's hand: 21 joints (wrist, 4 per finger), the finger bones and the palm.</summary>
         private void DrawSkeleton()
         {
             var points = tracker.ViewLandmarks;
             foreach (var bone in Bones)
-                for (int k = 1; k < bone.Length; k++) _skeleton.Segment(points[bone[k - 1]], points[bone[k]]);
-            for (int k = 1; k < Palm.Length; k++) _skeleton.Segment(points[Palm[k - 1]], points[Palm[k]]);
-            for (int i = 0; i < points.Length; i++) _skeleton.Dot(points[i], 1.3f);   // joints
-            _skeleton.Dot(points[8], 2.4f);   // index tip: the cursor
+                for (int k = 1; k < bone.Length; k++) _bones.Segment(points[bone[k - 1]], points[bone[k]]);
+            for (int i = 0; i < points.Length; i++) _joints.Dot(points[i], i == 0 ? 1.5f : 1f);
+            foreach (int tip in Tips) _joints.Dot(points[tip], 1.35f);
         }
 
         private void DrawPenRing(Vector2 centre)
@@ -249,17 +323,72 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i <= 24; i++)
             {
                 float a = i / 24f * Mathf.PI * 2f;
-                var point = centre + new Vector2(Mathf.Cos(a) * 0.028f / aspect, Mathf.Sin(a) * 0.028f);
-                if (i > 0) _skeleton.Segment(previous, point);
+                var point = centre + new Vector2(Mathf.Cos(a) * 0.035f / aspect, Mathf.Sin(a) * 0.035f);
+                if (i > 0) _bones.Segment(previous, point);
                 previous = point;
             }
         }
+
+        /// <summary>The pen on the drawing area: a dot with a ring that fills while the index finger is confirmed.</summary>
+        private void UpdateCursor(float now)
+        {
+            bool hand = HandTracked && !_mousePen;
+            bool show = hand || _mousePen;
+            _cursor.enabled = show;
+            _armRing.enabled = hand && _pen.Phase != PenPhase.Idle;
+            if (!show) return;
+            Vector2 point = _mousePen ? _mousePoint : ToCanvas(tracker.PenPoint);
+            _cursorRect.anchoredPosition = CanvasLocal(point) - _canvasRect.rect.center;
+            bool drawing = _mousePen || _pen.Phase == PenPhase.Drawing;
+            float size = drawing ? 16f : 22f;
+            _cursor.rectTransform.sizeDelta = new Vector2(size, size);
+            _cursor.color = drawing ? new Color(1f, 0.97f, 0.85f, 1f)
+                : _pen.Phase == PenPhase.Ready ? HudStyle.BloodLine : new Color(1f, 1f, 1f, 0.45f);
+            _armRing.fillAmount = _pen.ArmProgress(now);
+            _armRing.color = HudStyle.BloodLine;
+        }
+
+        /// <summary>
+        /// The player's arm stays raised over the drawing area while the panel is open: its index finger tip follows the
+        /// pen (the webcam hand, or the mouse), pinched with the thumb while drawing, and waits at
+        /// <see cref="ArmRestPoint"/> when there is no hand.
+        /// </summary>
+        private void DriveArm()
+        {
+            if (drawingHand == null) return;
+            if (_mousePen) drawingHand.Drive(_mousePoint, true);
+            else if (HandTracked) drawingHand.Drive(ToCanvas(tracker.PenPoint), _handPen);
+            else drawingHand.Drive(ArmRestPoint, false);
+        }
+
+        /// <summary>
+        /// The arm picture covers the drawing area (its camera sees exactly the area), shifted by the little the finger
+        /// tip misses the pen. It sits under the ink, the sparkles and the cursor.
+        /// </summary>
+        private void ShowArm()
+        {
+            bool show = drawingHand != null && drawingHand.Showing;
+            _armImage.enabled = show;
+            if (!show) return;
+            Rect rect = _canvasRect.rect;
+            float scale = _root.GetComponent<Canvas>().scaleFactor;
+            drawingHand.SetOutputSize(Mathf.RoundToInt(rect.width * scale), Mathf.RoundToInt(rect.height * scale));
+            _armImage.texture = drawingHand.Texture;
+            Vector2 miss = drawingHand.TipMiss;
+            miss = new Vector2(Mathf.Clamp(miss.x, -0.15f, 0.15f) * rect.width, Mathf.Clamp(miss.y, -0.15f, 0.15f) * rect.height);
+            _armImage.rectTransform.offsetMin = miss;
+            _armImage.rectTransform.offsetMax = miss;
+        }
+
+        /// <summary>Where the idle finger waits on the drawing area (0..1): a little right of and below the centre.</summary>
+        static readonly Vector2 ArmRestPoint = new Vector2(0.62f, 0.38f);
 
         // ── drawing ───────────────────────────────────────────────────────────
 
         private void BeginStroke(Vector2 point)
         {
             _stroke = new List<Vector2> { point };
+            _pending.Clear();
             _inkDrawn = 0;
             Emit(point, 3);
         }
@@ -284,6 +413,9 @@ namespace NightShiftJanitor.UI
         {
             _strokes.Clear();
             _stroke = null;
+            _pending.Clear();
+            _handPen = _mousePen = false;
+            _pen.Cancel();   // the next stroke needs a new confirmation
             _inkRedraw = true;
         }
 
@@ -296,10 +428,11 @@ namespace NightShiftJanitor.UI
         private void ResetDrawing()
         {
             EraseStrokes();
-            _handPen = _mousePen = false;
+            _pen.Reset();
             _fistHeld = _openHeld = 0f;
             _fistSpent = _openSpent = false;
-            _skeleton?.Clear();
+            _bones?.Clear();
+            _joints?.Clear();
         }
 
         /// <summary>
@@ -334,7 +467,14 @@ namespace NightShiftJanitor.UI
         private void Submit()
         {
             if (_wall == null || _closeAt >= 0f) return;
-            if (_handPen || _mousePen) { EndStroke(); _handPen = _mousePen = false; }
+            if (_handPen || _mousePen)
+            {
+                if (_handPen && _pen.Firm) CommitPending(Time.unscaledTime);
+                _pending.Clear();
+                EndStroke();
+                _handPen = _mousePen = false;
+                _pen.Cancel();
+            }
             if (_strokes.Count == 0)
             {
                 ShowFeedback(GameLocalization.Pair("Chưa vẽ gì cả", "Nothing drawn yet"), Color.white, 1.2f);
@@ -347,10 +487,12 @@ namespace NightShiftJanitor.UI
             if (!ok)
             {
                 EraseStrokes();
+                NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.SigilFail, ignorePause: true);
                 ShowFeedback(GameLocalization.Pair("Sai ký hiệu… thử lại", "Wrong sigil… try again"), HudStyle.BloodLine, 1.6f);
                 return;
             }
             string reward = _wall.RewardText();
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.SigilSuccess, ignorePause: true);
             _wall.Solve();
             foreach (var stroke in _strokes)
                 for (int i = 0; i < stroke.Count; i += 3) Emit(stroke[i], 1);
@@ -365,16 +507,23 @@ namespace NightShiftJanitor.UI
             _feedbackUntil = Time.unscaledTime + seconds;
         }
 
-        // Mouse drawing on the webcam frame (fallback, and handy without a camera).
+        // Mouse drawing on the drawing area (fallback, and handy without a camera).
         private void OnPenDown(PointerEventData data)
         {
             if (_closeAt >= 0f || _handPen) return;
-            if (TryNormalised(data, out Vector2 point)) { _mousePen = true; BeginStroke(point); }
+            if (TryNormalised(data, out Vector2 point))
+            {
+                _mousePen = true;
+                _mousePoint = point;
+                BeginStroke(point);
+            }
         }
 
         private void OnPenDrag(PointerEventData data)
         {
-            if (_mousePen && TryNormalised(data, out Vector2 point)) AddPoint(point, Time.unscaledTime);
+            if (!_mousePen || !TryNormalised(data, out Vector2 point)) return;
+            _mousePoint = point;
+            AddPoint(point, Time.unscaledTime);
         }
 
         private void OnPenUp(PointerEventData data)
@@ -387,9 +536,9 @@ namespace NightShiftJanitor.UI
         private bool TryNormalised(PointerEventData data, out Vector2 point)
         {
             point = default;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_videoRect, data.position, data.pressEventCamera, out Vector2 local))
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, data.position, data.pressEventCamera, out Vector2 local))
                 return false;
-            Rect rect = _videoRect.rect;
+            Rect rect = _canvasRect.rect;
             point = new Vector2(Mathf.Clamp01((local.x - rect.xMin) / rect.width), Mathf.Clamp01((local.y - rect.yMin) / rect.height));
             return true;
         }
@@ -398,8 +547,7 @@ namespace NightShiftJanitor.UI
 
         private void Emit(Vector2 normalised, int count)
         {
-            Rect rect = _videoRect.rect;
-            Vector2 local = new Vector2(rect.xMin + normalised.x * rect.width, rect.yMin + normalised.y * rect.height);
+            Vector2 local = CanvasLocal(normalised) - _canvasRect.rect.center;
             for (int n = 0; n < count; n++)
             {
                 Sparkle s = null;
@@ -410,6 +558,7 @@ namespace NightShiftJanitor.UI
                     var go = new GameObject("Sparkle", typeof(RectTransform), typeof(Image));
                     s = new Sparkle { Rect = (RectTransform)go.transform, Image = go.GetComponent<Image>() };
                     s.Rect.SetParent(_sparkleLayer, false);
+                    s.Rect.anchorMin = s.Rect.anchorMax = new Vector2(0.5f, 0.5f);
                     s.Image.sprite = DotSprite();
                     s.Image.raycastTarget = false;
                     _sparkles.Add(s);
@@ -446,6 +595,11 @@ namespace NightShiftJanitor.UI
 
         // ── layout ────────────────────────────────────────────────────────────
 
+        /// <summary>
+        /// Laid out like the shop and pause screens: a dark scrim fading out to the right (the game stays in view and is
+        /// the drawing area), a big title and a dim subtitle top-left, the sigil close-up taped onto the in-game shift
+        /// note, the webcam under it, options with the red ▶ cursor and a key hint bottom-left. No boxes or frames.
+        /// </summary>
         private void Build()
         {
             _root = new GameObject("HandSigilCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -460,70 +614,136 @@ namespace NightShiftJanitor.UI
             var root = (RectTransform)_root.transform;
             TMP_FontAsset font = Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
 
-            Panel("Scrim", root, Vector2.zero, Vector2.one, new Color(0.01f, 0.01f, 0.02f, 0.86f));
+            // Swallows clicks meant for the world; the right side stays see-through (the game is the drawing view).
+            var blocker = Panel("Blocker", root, Vector2.zero, Vector2.one, Color.clear);
+            var blockerImage = blocker.gameObject.AddComponent<Image>();
+            blockerImage.color = Color.clear;
+            blockerImage.raycastTarget = true;
+            var scrim = Panel("Scrim", root, Vector2.zero, new Vector2(0.5f, 1f), Color.clear);
+            var scrimImage = scrim.gameObject.AddComponent<Image>();
+            scrimImage.sprite = HorrorScreens.LeftScrim();
+            scrimImage.color = Color.black;
+            scrimImage.raycastTarget = false;
 
-            // Left: the symbol, enlarged like the QR code copy.
-            Label("SigilTitle", root, new Vector2(0.04f, 0.86f), new Vector2(0.48f, 0.94f), font, 40f,
-                GameLocalization.Pair("KÝ HIỆU TRÊN TƯỜNG", "THE WALL SIGIL"), TextAlignmentOptions.Center);
-            var leftArea = Panel("SigilArea", root, new Vector2(0.06f, 0.16f), new Vector2(0.46f, 0.84f), Color.clear);
-            var cardFrame = Panel("SigilCardFrame", leftArea, Vector2.zero, Vector2.one, new Color(0.85f, 0.82f, 0.74f, 1f));
-            var cardFitter = cardFrame.gameObject.AddComponent<AspectRatioFitter>();
-            cardFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            cardFitter.aspectRatio = 1f;
-            _card = RawImageIn("SigilCard", cardFrame, new Vector2(0.02f, 0.02f), new Vector2(0.98f, 0.98f));
+            // Title and subtitle, where the shop shows "CỬA HÀNG" and the balance.
+            TopLeft(Label("Title", root, Vector2.zero, Vector2.zero, font, 60f,
+                GameLocalization.Pair("KÝ HIỆU", "THE SIGIL"), TextAlignmentOptions.MidlineLeft), new Vector2(74f, -58f), new Vector2(760f, 80f));
+            var subtitle = Label("Subtitle", root, Vector2.zero, Vector2.zero, font, 26f,
+                GameLocalization.Pair("Vẽ lại ký hiệu trên tường bằng tay", "Draw the wall sigil with your hand"), TextAlignmentOptions.MidlineLeft);
+            TopLeft(subtitle, new Vector2(76f, -128f), new Vector2(760f, 36f));
+            subtitle.color = HorrorScreens.MenuDim;
 
-            // Right: the mirrored webcam with skeleton, ink and sparkles.
-            Label("DrawTitle", root, new Vector2(0.52f, 0.86f), new Vector2(0.96f, 0.94f), font, 40f,
-                GameLocalization.Pair("VẼ LẠI BẰNG TAY", "DRAW IT WITH YOUR HAND"), TextAlignmentOptions.Center);
-            var rightArea = Panel("CameraArea", root, new Vector2(0.52f, 0.16f), new Vector2(0.96f, 0.84f), Color.clear);
-            var videoFrame = Panel("CameraFrame", rightArea, Vector2.zero, Vector2.one, new Color(0.25f, 0.22f, 0.18f, 1f));
+            // The sigil close-up, a photo taped onto the shift note. The title sits a little lower than on the shift
+            // note, clear of the binder rings.
+            const float noteWidth = 380f;
+            RectTransform note = HorrorScreens.Note(root, "SigilNote", noteWidth);
+            TopLeft(note, new Vector2(74f, -172f), note.sizeDelta);
+            note.localRotation = Quaternion.Euler(0f, 0f, 1.4f);
+            HorrorScreens.FillNote(note, GameLocalization.Pair("Ký hiệu trên tường", "The wall sigil"),
+                new List<HorrorScreens.NoteRow>(), 28f, 20f);
+            if (note.Find("NoteText_Title") is RectTransform noteTitle)
+                noteTitle.anchoredPosition += new Vector2(0f, -32f * noteWidth / 512f);
+            var photo = Panel("SigilPhoto", note, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Color(0.93f, 0.91f, 0.86f, 1f));
+            photo.pivot = new Vector2(0.5f, 1f);
+            photo.anchoredPosition = new Vector2(0f, -150f);
+            photo.sizeDelta = new Vector2(296f, 296f);
+            photo.localRotation = Quaternion.Euler(0f, 0f, -3f);
+            var tape = Panel("Tape", photo, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Color(0.95f, 0.92f, 0.78f, 0.75f));
+            tape.sizeDelta = new Vector2(96f, 24f);
+            tape.anchoredPosition = new Vector2(0f, 2f);
+            tape.localRotation = Quaternion.Euler(0f, 0f, 4f);
+            _zoomImage = RawImageIn("SigilZoom", photo, new Vector2(0.035f, 0.035f), new Vector2(0.965f, 0.965f));
+            tape.SetAsLastSibling();
+
+            // The mirrored webcam with the hand skeleton, under the note; hidden until the camera sends pictures.
+            var cameraArea = Panel("CameraArea", root, Vector2.zero, Vector2.zero, Color.clear);
+            TopLeft(cameraArea, new Vector2(74f, -766f), new Vector2(340f, 222f));
+            _cameraArea = cameraArea.gameObject;
+            _cameraArea.SetActive(false);
+            var videoFrame = Panel("CameraFrame", cameraArea, Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0.6f));
             _videoFitter = videoFrame.gameObject.AddComponent<AspectRatioFitter>();
             _videoFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             _videoFitter.aspectRatio = 4f / 3f;
-            _video = RawImageIn("Camera", videoFrame, new Vector2(0.006f, 0.008f), new Vector2(0.994f, 0.992f));
+            _video = RawImageIn("Camera", videoFrame, Vector2.zero, Vector2.one);
             _video.uvRect = new Rect(1f, 0f, -1f, 1f);   // mirror
             _videoRect = _video.rectTransform;
-            _ghost = RawImageIn("Ghost", _videoRect, new Vector2(0.2f, 0.1f), new Vector2(0.8f, 0.9f));
-            _ghost.gameObject.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            _skeleton = Polyline("Skeleton", _videoRect, 13f, 4.5f, new Color(1f, 0.55f, 0.2f, 0.5f), Color.white);
-            _ink = Polyline("Ink", _videoRect, 22f, 6f, new Color(1f, 0.72f, 0.25f, 0.55f), new Color(1f, 0.97f, 0.85f, 1f));
-            _sparkleLayer = Panel("Sparkles", _videoRect, Vector2.zero, Vector2.one, Color.clear);
-            _status = Label("Status", _videoRect, new Vector2(0f, 0.42f), new Vector2(1f, 0.58f), font, 36f, string.Empty, TextAlignmentOptions.Center);
-            _feedback = Label("Feedback", _videoRect, new Vector2(0f, 0.04f), new Vector2(1f, 0.16f), font, 44f, string.Empty, TextAlignmentOptions.Center);
+            _bones = Polyline("Bones", _videoRect, 7f, 2.2f, new Color(1f, 1f, 1f, 0.3f), new Color(0.95f, 0.95f, 0.93f, 0.85f));
+            _joints = Polyline("Joints", _videoRect, 13f, 6.5f, new Color(0.93f, 0.28f, 0.23f, 0.6f), new Color(1f, 0.97f, 0.93f, 1f));
+            var cameraLabel = Label("CameraLabel", videoFrame, new Vector2(0f, 1f), new Vector2(1f, 1f), font, 18f,
+                GameLocalization.Pair("TAY CỦA BẠN", "YOUR HAND"), TextAlignmentOptions.TopLeft);
+            cameraLabel.rectTransform.pivot = new Vector2(0f, 1f);
+            cameraLabel.rectTransform.sizeDelta = new Vector2(-20f, 30f);
+            cameraLabel.rectTransform.anchoredPosition = new Vector2(10f, -8f);
+            cameraLabel.color = HorrorScreens.MenuDim;
+            _status = Label("Status", _videoRect, new Vector2(0f, 0.4f), new Vector2(1f, 0.6f), font, 24f, string.Empty, TextAlignmentOptions.Center);
 
+            // Options beside the webcam, with the pause screen's red ▶ cursor.
+            Option("Submit", root, new Vector2(470f, -760f), font, GameLocalization.Pair("NỘP", "SUBMIT"), Submit);
+            Option("Clear", root, new Vector2(470f, -832f), font, GameLocalization.Pair("XÓA", "CLEAR"), EraseStrokes);
+            Option("Leave", root, new Vector2(470f, -904f), font, GameLocalization.Pair("RỜI ĐI", "LEAVE"), Close);
+            var keys = Label("Keys", root, Vector2.zero, Vector2.zero, font, 18f,
+                GameLocalization.Pair("ESC  RỜI ĐI   ·   ENTER  NỘP", "ESC  LEAVE   ·   ENTER  SUBMIT"), TextAlignmentOptions.BottomLeft);
+            keys.rectTransform.anchorMin = keys.rectTransform.anchorMax = keys.rectTransform.pivot = Vector2.zero;
+            keys.rectTransform.anchoredPosition = new Vector2(74f, 50f);
+            keys.rectTransform.sizeDelta = new Vector2(760f, 30f);
+            keys.color = HorrorScreens.MenuDim;
+
+            // Right: the game view. The drawing area keeps the webcam's aspect so shapes are not stretched.
+            var drawArea = Panel("DrawArea", root, new Vector2(0.44f, 0.16f), new Vector2(0.96f, 0.93f), Color.clear);
+            _canvasRect = Panel("DrawCanvas", drawArea, Vector2.zero, Vector2.one, Color.clear);
+            _canvasFitter = _canvasRect.gameObject.AddComponent<AspectRatioFitter>();
+            _canvasFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            _canvasFitter.aspectRatio = 4f / 3f;
+            // The player's arm first, so the ink, the sparkles and the cursor are always drawn over the hand.
+            _armImage = RawImageIn("DrawingArm", _canvasRect, Vector2.zero, Vector2.one);
+            _armImage.enabled = false;
+            _ink = Polyline("Ink", _canvasRect, 22f, 6f, new Color(1f, 0.74f, 0.42f, 0.5f), new Color(1f, 0.97f, 0.9f, 1f));
+            var touch = _ink.Image;
+            touch.raycastTarget = true;
+            var events = touch.gameObject.AddComponent<EventTrigger>();
+            AddTrigger(events, EventTriggerType.PointerDown, OnPenDown);
+            AddTrigger(events, EventTriggerType.Drag, OnPenDrag);
+            AddTrigger(events, EventTriggerType.PointerUp, OnPenUp);
+            _sparkleLayer = Panel("Sparkles", _canvasRect, Vector2.zero, Vector2.one, Color.clear);
+
+            _cursorRect = Panel("Cursor", _canvasRect, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Color.clear);
+            _cursorRect.sizeDelta = new Vector2(64f, 64f);
+            _armRing = SpriteImage("ArmRing", _cursorRect, RingSprite(), 64f);
+            _armRing.type = Image.Type.Filled;
+            _armRing.fillMethod = Image.FillMethod.Radial360;
+            _armRing.fillOrigin = (int)Image.Origin360.Top;
+            _cursor = SpriteImage("Dot", _cursorRect, DotSprite(), 20f);
+
+            _feedback = Label("Feedback", _canvasRect, new Vector2(0f, 0.04f), new Vector2(1f, 0.16f), font, 44f, string.Empty, TextAlignmentOptions.Center);
             var ring = new GameObject("HoldRing", typeof(RectTransform), typeof(Image));
             var ringRect = (RectTransform)ring.transform;
-            ringRect.SetParent(_videoRect, false);
+            ringRect.SetParent(_canvasRect, false);
             ringRect.anchorMin = ringRect.anchorMax = new Vector2(0.5f, 0.5f);
             ringRect.sizeDelta = new Vector2(150f, 150f);
             _holdRing = ring.GetComponent<Image>();
-            _holdRing.sprite = DotSprite();
+            _holdRing.sprite = RingSprite();
             _holdRing.type = Image.Type.Filled;
             _holdRing.fillMethod = Image.FillMethod.Radial360;
             _holdRing.fillOrigin = (int)Image.Origin360.Top;
             _holdRing.raycastTarget = false;
             _holdRing.enabled = false;
-            _holdLabel = Label("HoldLabel", ringRect, Vector2.zero, Vector2.one, font, 30f, string.Empty, TextAlignmentOptions.Center);
-            _holdLabel.color = Color.black;
+            _holdLabel = Label("HoldLabel", ringRect, Vector2.zero, Vector2.one, font, 32f, string.Empty, TextAlignmentOptions.Center);
 
-            var events = _video.gameObject.AddComponent<EventTrigger>();
-            AddTrigger(events, EventTriggerType.PointerDown, OnPenDown);
-            AddTrigger(events, EventTriggerType.Drag, OnPenDrag);
-            AddTrigger(events, EventTriggerType.PointerUp, OnPenUp);
-            _video.raycastTarget = true;
-
-            // Bottom: how to play, buttons.
-            _hint = Label("Hint", root, new Vector2(0.52f, 0.07f), new Vector2(0.96f, 0.15f), font, 26f,
-                GameLocalization.Pair("CHỤM ngón cái + trỏ để vẽ   ·   NẮM TAY giữ 1s: nộp   ·   XÒE TAY giữ 1.5s: xóa",
-                    "PINCH thumb + index to draw   ·   hold a FIST 1s: submit   ·   hold an OPEN hand 1.5s: clear"),
+            // What the hand does next (follows the pen), then every gesture in one dim line, like the key hint.
+            _penHint = Label("PenHint", root, new Vector2(0.44f, 0.085f), new Vector2(0.96f, 0.145f), font, 28f, string.Empty, TextAlignmentOptions.Center);
+            var hint = Label("Hint", root, new Vector2(0.44f, 0.03f), new Vector2(0.96f, 0.08f), font, 18f,
+                GameLocalization.Pair("GIƠ NGÓN TRỎ rồi CHỤM cái + trỏ: vẽ   ·   NẮM TAY 1s: nộp   ·   XÒE TAY 1.5s: xóa",
+                    "RAISE the INDEX, then PINCH: draw   ·   FIST 1s: submit   ·   OPEN hand 1.5s: clear"),
                 TextAlignmentOptions.Center);
-            _hint.color = HudStyle.TextDim;
-            Button("Submit", root, new Vector2(0.06f, 0.06f), new Vector2(0.2f, 0.13f), font,
-                GameLocalization.Pair("NỘP  [ENTER]", "SUBMIT  [ENTER]"), Submit);
-            Button("Clear", root, new Vector2(0.21f, 0.06f), new Vector2(0.33f, 0.13f), font,
-                GameLocalization.Pair("XÓA", "CLEAR"), EraseStrokes);
-            Button("Leave", root, new Vector2(0.34f, 0.06f), new Vector2(0.46f, 0.13f), font,
-                GameLocalization.Pair("THOÁT  [ESC]", "LEAVE  [ESC]"), Close);
+            hint.color = HorrorScreens.MenuDim;
+        }
+
+        private static void TopLeft(Component item, Vector2 position, Vector2 size)
+        {
+            var rect = (RectTransform)item.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
         }
 
         private static void AddTrigger(EventTrigger trigger, EventTriggerType type, System.Action<PointerEventData> action)
@@ -545,9 +765,20 @@ namespace NightShiftJanitor.UI
             {
                 var image = go.AddComponent<Image>();
                 image.color = color;
-                image.raycastTarget = name == "Scrim";   // the scrim swallows clicks meant for the world
+                image.raycastTarget = false;
             }
             return rect;
+        }
+
+        private static Image SpriteImage(string name, RectTransform parent, Sprite sprite, float size)
+        {
+            var rect = Panel(name, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Color.clear);
+            rect.sizeDelta = new Vector2(size, size);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.raycastTarget = false;
+            image.enabled = false;
+            return image;
         }
 
         private static RawImage RawImageIn(string name, RectTransform parent, Vector2 min, Vector2 max)
@@ -577,25 +808,39 @@ namespace NightShiftJanitor.UI
             return label;
         }
 
-        private static void Button(string name, RectTransform parent, Vector2 min, Vector2 max, TMP_FontAsset font, string text,
+        /// <summary>A menu option like the shop's MUA / RỜI ĐI: left-aligned text, the red ▶ cursor on focus.</summary>
+        private static void Option(string name, RectTransform parent, Vector2 topLeft, TMP_FontAsset font, string text,
             UnityEngine.Events.UnityAction onClick)
         {
-            var rect = Panel(name, parent, min, max, Color.clear);
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = new Color(1f, 1f, 1f, 0.06f);
+            var rect = Panel(name, parent, Vector2.zero, Vector2.zero, Color.clear);
+            TopLeft(rect, topLeft, new Vector2(320f, 64f));
+            var hitArea = rect.gameObject.AddComponent<Image>();
+            hitArea.color = Color.clear;
             var button = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
-            var colors = button.colors;
-            colors.highlightedColor = new Color(0.76f, 0.16f, 0.13f, 1f);
-            colors.pressedColor = new Color(0.55f, 0.1f, 0.08f, 1f);
-            button.colors = colors;
+            button.targetGraphic = hitArea;
             button.onClick.AddListener(onClick);
-            Label("Label", rect, Vector2.zero, Vector2.one, font, 30f, text, TextAlignmentOptions.Center);
+            Label("Label", rect, Vector2.zero, Vector2.one, font, 40f, text, TextAlignmentOptions.MidlineLeft);
+            HorrorMenuCursor.Attach(button, 30f);
         }
 
-        /// <summary>Soft round dot, used for sparkles and the hold ring.</summary>
+        /// <summary>Soft round dot, used for sparkles, the cursor and the hold ring.</summary>
         private static Sprite DotSprite()
         {
             if (_dotSprite != null) return _dotSprite;
+            _dotSprite = MakeSprite(d => { float a = Mathf.Clamp01(1f - d); return a * a; });
+            return _dotSprite;
+        }
+
+        /// <summary>Thin soft ring, for the confirmation progress around the cursor.</summary>
+        private static Sprite RingSprite()
+        {
+            if (_ringSprite != null) return _ringSprite;
+            _ringSprite = MakeSprite(d => Mathf.Clamp01(1f - Mathf.Abs(d - 0.82f) / 0.1f));
+            return _ringSprite;
+        }
+
+        private static Sprite MakeSprite(System.Func<float, float> alphaAtDistance)
+        {
             const int size = 64;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             var pixels = new Color32[size * size];
@@ -603,14 +848,13 @@ namespace NightShiftJanitor.UI
             for (int x = 0; x < size; x++)
             {
                 float d = new Vector2(x + 0.5f - size * 0.5f, y + 0.5f - size * 0.5f).magnitude / (size * 0.5f);
-                float a = Mathf.Clamp01(1f - d);
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(255f * a * a));
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(255f * Mathf.Clamp01(alphaAtDistance(d))));
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
-            _dotSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-            _dotSprite.hideFlags = HideFlags.DontSave;
-            return _dotSprite;
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            sprite.hideFlags = HideFlags.DontSave;
+            return sprite;
         }
     }
 }

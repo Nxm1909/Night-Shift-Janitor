@@ -130,11 +130,12 @@ MonoBehaviour:
     unavailableMessage: "M\xECnh c\u1EA3m th\u1EA5y ch\u01B0a n\xEAn s\u1EED d\u1EE5ng
       {itemName} l\xFAc n\xE0y."
     consumesOnSuccess: 1
-    useSfx: {fileID: 8300000, guid: 2cda9d89103e73f4aa1ff3485ad5fa42, type: 3}
+    useSfx: {fileID: 8300000, guid: 2e47907bfbc6b784f93c7601e7f9ac4a, type: 3}
     sfxVolume: 1
     sfxFadeOutSeconds: 0.25
     loopSfxWhileUsing: 1
     colaSpeedMultiplier: 1.25
+    colaInteractionMultiplier: 1.25
     colaDurationSeconds: 30
     safeStressTarget: 24
     sleepyDurationSeconds: 10

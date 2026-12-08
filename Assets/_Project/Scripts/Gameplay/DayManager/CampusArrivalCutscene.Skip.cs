@@ -22,7 +22,7 @@ namespace NightShiftJanitor.Gameplay
             elevatorPath != null && elevatorPath.Length >= 2 && Stage == "ElevatorEscort";
         public bool CanSkipArrival => IsPlaying && (Stage == "EnterGate" || Stage == "LookAround" || Stage == "Escort" || Stage == "Notebook");
         public bool CanSkip => CanSkipWalk || CanSkipArrival;
-        public bool ConsumesSkipEscape => CanSkip && Time.timeScale > 0f || _consumeEscapeUntilReleased;
+        public bool ConsumesSkipEscape => CanSkip && Time.timeScale > 0f || _consumeEscapeUntilReleased || IsIntroPlaying;
         public float SkipHoldProgress => Mathf.Clamp01(_skipHeldSeconds / Mathf.Max(.1f, skipHoldSeconds));
 
         private void LockArrivalControls()
@@ -75,7 +75,8 @@ namespace NightShiftJanitor.Gameplay
             _skipHeldSeconds = 0f; _consumeEscapeUntilReleased = true; HideSkipHint();
             if (entering)
             {
-                PlacePlayerAtFloor(entrancePath[entrancePath.Length - 1]);
+                // After the intro film the player already stands inside the gate.
+                if (!_arrivedFromIntro) PlacePlayerAtFloor(entrancePath[entrancePath.Length - 1]);
                 look.RestoreCameraPitch(0f);
                 sequence = StartCoroutine(ContinueAfterGate());
             }

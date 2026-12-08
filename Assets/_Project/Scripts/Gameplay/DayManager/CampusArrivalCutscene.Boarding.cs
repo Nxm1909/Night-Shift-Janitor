@@ -74,7 +74,12 @@ namespace NightShiftJanitor.Gameplay
             player.SetScriptedControlPermissions(this,allowLook:true);
             look.SetScriptedFreeLook(true);
             var rig=player.GetComponentInChildren<Animator>();
-            if(rig&&rig.isHuman)draggedWrist=rig.GetBoneTransform(HumanBodyBones.LeftHand);
+            if(rig&&rig.isHuman)
+            {
+                draggedWrist=rig.GetBoneTransform(HumanBodyBones.LeftHand);
+                guard.SetGrabPartner(player.transform,rig.GetBoneTransform(HumanBodyBones.LeftUpperArm),
+                    rig.GetBoneTransform(HumanBodyBones.LeftLowerArm),draggedWrist);
+            }
             draggingPlayer=true;Stage="GuardDraggingPlayer";
             dialogue?.Clear();
             dialogue=PlayerDialogueUI.ShowConversation(GuardName,
@@ -97,6 +102,7 @@ namespace NightShiftJanitor.Gameplay
             yield return WalkPlayer(cabinFloor);
             if(!IsPlaying)yield break;
             draggingPlayer=false;guard.SetGesture(GuardPresentation.Gesture.None,Vector3.zero);
+            guard.SetGrabPartner(null,null,null,null);
             while(dialogue&&dialogue.IsPlaying)yield return null;
             FinishInteractiveStage("AwaitElevator");
             boardingWaitActive=true;

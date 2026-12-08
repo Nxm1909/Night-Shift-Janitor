@@ -38,6 +38,9 @@ namespace NightShiftJanitor.UI
 
         private CanvasGroup _canvasGroup;
         private RectTransform _note;
+        // Above every gameplay canvas (HUD 0, task note 5, shop 10, game over 20) so nothing covers the summary;
+        // below dialogue (50) and the menus (100).
+        private const int SummarySortingOrder = 30;
 
         // ─── Lifecycle ────────────────────────────────────────────────────────
 
@@ -71,6 +74,10 @@ namespace NightShiftJanitor.UI
 
         private void Show()
         {
+            // A task note opened from the notebook (where "Kết thúc ca" is pressed) must not stay over the summary.
+            foreach (MissionPreview preview in FindObjectsByType<MissionPreview>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (preview.IsOpen) preview.HideForShiftEnd();
+            RaiseAboveGameplay();
             HorrorScreens.HideGameplayHud(this);
             if (_canvasGroup.alpha <= 0f) UITransitionAudio.Play(transitionSfx, transitionVolume);
             RefreshLabels();
@@ -152,6 +159,10 @@ namespace NightShiftJanitor.UI
             var preview = FindAnyObjectByType<MissionPreview>(FindObjectsInactive.Include);
             string wage = preview != null ? "+" + HudStyle.Money(preview.ShiftWage)
                 : data != null ? HudStyle.Money(data.economy.money) : "--";
+            // The pay slip: how the shift's pay was made up, then the total.
+            if (preview != null)
+                foreach (var line in preview.PayLines)
+                    rows.Add(new HorrorScreens.NoteRow(line.Label, HudStyle.Money(line.Amount)));
             rows.Add(new HorrorScreens.NoteRow(GameLocalization.Pair("Lương ca", "Shift pay"), wage, false, true));
 
             HorrorScreens.FillNote(_note, GameLocalization.Pair($"Hết ca ngày {day}", $"Shift {day} done"), rows, 40f, 24f);
@@ -161,6 +172,21 @@ namespace NightShiftJanitor.UI
             Image stamp = HorrorScreens.Sprite(_note, "Stamp", "stamp_out");
             HorrorScreens.Place(stamp.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40f, 66f), new Vector2(240f, 64f));
             stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 9f);
+        }
+
+        /// <summary>
+        /// The summary lives on the DayUI canvas (order 0), under the task note canvas (5): give it its own sorting.
+        /// A nested canvas needs its own raycaster, or the backdrop would not block clicks to the canvases below.
+        /// </summary>
+        private void RaiseAboveGameplay()
+        {
+            if (!TryGetComponent(out Canvas canvas))
+            {
+                canvas = gameObject.AddComponent<Canvas>();
+                if (!TryGetComponent(out GraphicRaycaster _)) gameObject.AddComponent<GraphicRaycaster>();
+            }
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = SummarySortingOrder;
         }
 
         private void HideImmediate()

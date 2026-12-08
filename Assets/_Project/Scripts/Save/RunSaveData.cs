@@ -4,6 +4,7 @@ public class RunSaveData
     public int currentDay = 1;
     public bool completed;
     public bool campusArrivalSeen;
+    public bool introCutsceneSeen; // the new-game intro film has played (or was skipped) this run
     public int campusArrivalDay;
     public int guardOrientationStep;
     public bool guardFlashlightGiven;
@@ -14,6 +15,7 @@ public class RunSaveData
     public bool firstWorkCartPushed;
     public bool smillyClassroomVisited;
     public bool smillyClassroomIntroductionSeen;
+    public bool smillyLightScareSeen; // the classroom lights went out on their own at least once this run
     public bool smillyChaseCompleted;
     public bool theThingIntroductionComplete;
     public int theThingEscapedDay;

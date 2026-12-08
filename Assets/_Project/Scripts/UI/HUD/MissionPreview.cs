@@ -23,9 +23,22 @@ namespace NightShiftJanitor.UI
         [SerializeField] private Button declineButton;
         [SerializeField] private Button endShiftButton;
         [Header("Shift Pay")]
-        [Tooltip("Money paid every time a shift is handed in, including after escaping The Thing.")]
+        [Tooltip("Legacy fixed wage; pay now follows the work done (payRates).")]
         [SerializeField, Min(0)] private int shiftWage = 150000;
-        public int ShiftWage => shiftWage;
+        [SerializeField] private NightShiftJanitor.Gameplay.Economy.ShiftPayRates payRates = new();
+        private int _paidWage = -1;
+        private readonly List<NightShiftJanitor.Gameplay.Economy.ShiftPayLine> _payLines = new();
+        /// <summary>The breakdown of the last pay worked out (base, work, bonuses).</summary>
+        public IReadOnlyList<NightShiftJanitor.Gameplay.Economy.ShiftPayLine> PayLines => _payLines;
+        /// <summary>Paid this shift: that amount. Before hand-in: what the work so far would earn now.</summary>
+        public int ShiftWage => _paidWage >= 0 ? _paidWage : ComputeWage();
+        private int CurrentDay => PlayerDataManager.Instance?.Data?.run?.currentDay ?? 1;
+        private int ComputeWage()
+        {
+            var clock = FindFirstObjectByType<ShiftTimeManager>();
+            return NightShiftJanitor.Gameplay.Economy.ShiftPay.Compute(payRates, missionSystem, CurrentDay,
+                clock != null ? clock.CurrentGameHour : 23f, _payLines);
+        }
         [Tooltip("Share of the maximum stress removed when a shift is handed in.")]
         [SerializeField, Range(0f, 1f)] private float shiftStressRelief = 0.3f;
 
@@ -34,7 +47,7 @@ namespace NightShiftJanitor.UI
         private Material notebookInkMaterial;
         private static readonly Color32 PaperLettering = new Color32(34, 28, 17, 255);
 
-        private bool CanEndShift => CartReturnZone.EscapedTheThingToday ||
+        public bool CanEndShift => CartReturnZone.EscapedTheThingToday ||
             (missionSystem != null && missionSystem.AreAllObjectivesCompleted);
         public bool IsOpen => previewPanel != null && previewPanel.activeSelf;
 
@@ -224,6 +237,12 @@ namespace NightShiftJanitor.UI
         private static bool VisibleBeforeAcceptance(MissionObjectiveDefinition objective) =>
             objective.IsListedAtAcceptance;
 
+        /// <summary>Puts the note away for the end-of-day summary without handing the controls back to the player.</summary>
+        public void HideForShiftEnd()
+        {
+            if (previewPanel != null) previewPanel.SetActive(false);
+        }
+
         public void Close()
         {
             if (previewPanel != null)
@@ -244,7 +263,10 @@ namespace NightShiftJanitor.UI
             }
 
             if (missionSystem.AcceptMission())
+            {
+                _paidWage = -1;   // a new shift: its pay follows its own work
                 Close();
+            }
         }
 
         public void ShowEndShiftButton()
@@ -254,12 +276,30 @@ namespace NightShiftJanitor.UI
             if (endShiftButton != null) endShiftButton.gameObject.SetActive(canEndShift);
         }
 
+        /// <summary>
+        /// Used from the notebook once the shift can be handed in: go straight to the end-of-shift note instead of
+        /// opening the task note first. False while the shift cannot end yet (the task note opens instead).
+        /// </summary>
+        public bool TryEndShiftFromNotebook()
+        {
+            if (!CanEndShift) return false;
+            var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
+            if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return false;
+            // The same state as pressing "end shift" on the open note: UI controls for the summary that follows.
+            PlayerInputs.Instance?.SwitchUIActionMap();
+            EndShift();
+            return true;
+        }
+
         private void EndShift()
         {
             if (!CanEndShift) return;
             var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
             if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return;
 
+            // The task note is on a canvas above the end-of-day summary: put it away first, or it stays over the
+            // summary. Controls stay on the UI map; the day transition takes over from here.
+            HideForShiftEnd();
             // Pay and rest before the shift ends, so the end-of-day panel and the day checkpoint include both.
             PayShift();
             shiftTimeManager.EndShift();
@@ -267,12 +307,14 @@ namespace NightShiftJanitor.UI
 
         private void PayShift()
         {
-            if (shiftWage > 0)
+            int wage = ComputeWage();
+            _paidWage = wage;
+            if (wage > 0)
             {
                 var economy = NightShiftJanitor.Gameplay.Economy.EconomySystem.Instance;
-                if (economy != null) economy.AddMoney(shiftWage, "Shift wage");
+                if (economy != null) economy.AddMoney(wage, "Shift wage");
                 else if (PlayerDataManager.Instance?.Data?.economy != null)
-                    PlayerDataManager.Instance.Data.economy.money += shiftWage;
+                    PlayerDataManager.Instance.Data.economy.money += wage;
             }
 
             var stress = FindFirstObjectByType<NightShiftJanitor.Gameplay.Stress.StressSystem>();

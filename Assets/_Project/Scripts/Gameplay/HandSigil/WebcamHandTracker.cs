@@ -7,9 +7,9 @@ using UnityEngine;
 namespace NightShiftJanitor.Gameplay.HandSigil
 {
     /// <summary>
-    /// PC webcam hands for the wall sigil. Frames come from the blink bridge (DL/BlinkDetection/blink_bridge.py), which
-    /// already owns the camera: while active this asks for frames through the shared memory "NSJ_HandFrames" (Unity's
-    /// WebCamTexture only gets black frames from the OBS Virtual Camera). Each new frame runs the AR hand pipeline
+    /// PC webcam hands for the wall sigil. Frames come from the camera bridge (DL/GestureRecognition/camera_bridge.py,
+    /// started by <see cref="CameraBridgeLauncher"/> while active); this asks for frames through the shared memory
+    /// "NSJ_HandFrames" (Unity's WebCamTexture only gets black frames from the OBS Virtual Camera). Each new frame runs the AR hand pipeline
     /// (BlazeHand -> gesture MLP -> GestureStateMachine), on the GPU when compute shaders are available.
     /// Runs on unscaled time: the game is paused while the sigil panel is open.
     /// </summary>
@@ -34,6 +34,20 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         [Header("Smoothing (1€ filter)")]
         [SerializeField, Min(0.01f)] private float minCutoff = 1.2f;
         [SerializeField, Min(0f)] private float beta = 0.6f;
+        [Header("Poor cameras (dark, noisy, low quality)")]
+        [Tooltip("Normalise the brightness/contrast of what the hand models see (the frame shown is unchanged).")]
+        [SerializeField] private bool autoLevels = true;
+        [SerializeField, Range(0f, 1f)] private float autoLevelsStrength = 1f;
+        [Tooltip("Samples averaged per model pixel on large crops (noise reduction). 1 = off.")]
+        [SerializeField, Range(1, 4)] private int maxSampleTaps = 3;
+        [Tooltip("Palm detector score that (re)acquires a hand.")]
+        [SerializeField, Range(0.1f, 0.9f)] private float palmScoreThreshold = 0.4f;
+        [Tooltip("Landmarker presence a new hand must reach.")]
+        [SerializeField, Range(0.1f, 0.9f)] private float presenceThreshold = 0.5f;
+        [Tooltip("Lower presence that keeps a hand already being tracked (dim or blurred frames).")]
+        [SerializeField, Range(0.1f, 0.9f)] private float trackingPresenceThreshold = 0.3f;
+        [Tooltip("A hand missing for shorter than this keeps its last landmarks (single dropped frames).")]
+        [SerializeField, Range(0f, 0.6f)] private float lostGraceSeconds = 0.2f;
 
         public bool Active { get; private set; }
         /// <summary>No frame arrived in time, or the models could not load: the panel falls back to the mouse.</summary>
@@ -43,9 +57,17 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         /// <summary>The camera frame, rows bottom-up; show it mirrored (uvRect x 1, width -1) like a mirror.</summary>
         public Texture Video => _frame;
         public HandGesturePipeline Pipeline => _pipeline;
-        public bool HandFound => _pipeline != null && _pipeline.HandFound;
+        /// <summary>A hand is tracked (or was, less than lostGraceSeconds ago).</summary>
+        public bool HandFound => _pipeline != null && (_pipeline.HandFound || (_hadHand && Time.unscaledTime - _lastHandTime < lostGraceSeconds));
         /// <summary>Smoothed landmarks in mirrored view space: 0..1, x right, y up.</summary>
         public readonly Vector2[] ViewLandmarks = new Vector2[GestureFeatures.LandmarkCount];
+        /// <summary>Unsmoothed landmarks of the last analysed frame, mirrored view space (for gesture timing).</summary>
+        public readonly Vector2[] RawLandmarks = new Vector2[GestureFeatures.LandmarkCount];
+        /// <summary>Changes once per analysed frame; <see cref="LastResultHadHand"/> tells what it found.</summary>
+        public int ResultCount { get; private set; }
+        public bool LastResultHadHand { get; private set; }
+        /// <summary>Width / height of the camera frame.</summary>
+        public float Aspect => _frame != null && _frame.height > 0 ? _frame.width / (float)_frame.height : 4f / 3f;
         /// <summary>Smoothed thumb/index midpoint in mirrored view space (the pen).</summary>
         public Vector2 PenPoint { get; private set; }
 
@@ -56,7 +78,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         byte[] _rgb, _rgba;
         long _lastSeq = -1;
         float _startedAt, _nextLog;
-        bool _startedBridge, _gpuFailed;
+        bool _startedBridge, _gpuFailed, _hadHand;
+        float _lastHandTime = float.NegativeInfinity;
+        int _seenResult = -1;
         int _frames, _analysed;
         readonly OneEuroFilter[] _filters = new OneEuroFilter[GestureFeatures.LandmarkCount];
         readonly OneEuroFilter _penFilter = new OneEuroFilter();
@@ -69,6 +93,9 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             HasFrame = false;
             _lastSeq = -1;
             _frames = _analysed = 0;
+            _hadHand = false;
+            LastResultHadHand = false;
+            _seenResult = _pipeline != null ? _pipeline.ResultCount : -1;
             _startedAt = Time.unscaledTime;
             _nextLog = _startedAt + 2f;
             Status = "starting camera";
@@ -80,10 +107,10 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                 _memory = MemoryMappedFile.CreateOrOpen(SharedMemoryName, Capacity);
                 _view = _memory.CreateViewAccessor();
                 Request();
-                if (!BlinkBridgeLauncher.IsRunning)
+                if (!CameraBridgeLauncher.IsRunning)
                 {
-                    BlinkBridgeLauncher.Start(true);
-                    _startedBridge = BlinkBridgeLauncher.IsRunning;
+                    CameraBridgeLauncher.Start();
+                    _startedBridge = CameraBridgeLauncher.IsRunning;
                 }
             }
             catch (Exception e)
@@ -100,7 +127,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             HasFrame = false;
             _pipeline?.Reset();
             CloseMemory();
-            if (_startedBridge) BlinkBridgeLauncher.Stop();
+            if (_startedBridge) CameraBridgeLauncher.Stop();
             _startedBridge = false;
             Status = "off";
         }
@@ -110,6 +137,14 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             bool gpu = useGpu && !_gpuFailed && imageSampler != null && SystemInfo.supportsComputeShaders;
             var pipeline = new HandGesturePipeline(handDetector, handLandmarker, handAnchors, gestureClassifier,
                 gpu ? BackendType.GPUCompute : BackendType.CPU, gpu ? imageSampler : null);
+            var detector = pipeline.Detector;
+            detector.AutoLevels = autoLevels;
+            detector.AutoLevelsStrength = autoLevelsStrength;
+            // The CPU crop runs on the main thread: at most 2x2 taps there.
+            detector.MaxSampleTaps = gpu ? maxSampleTaps : Mathf.Min(maxSampleTaps, 2);
+            detector.ScoreThreshold = palmScoreThreshold;
+            detector.PresenceThreshold = presenceThreshold;
+            detector.TrackingPresenceThreshold = trackingPresenceThreshold;
             Debug.Log($"[Hand sigil] hand models on {pipeline.Backend}{(gpu ? " (GPU frame sampling)" : "")}.", this);
             return pipeline;
         }
@@ -126,7 +161,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
             }
             else if (!HasFrame && Time.unscaledTime - _startedAt > startTimeoutSeconds)
             {
-                Fail(BlinkBridgeLauncher.IsRunning ? "no camera frames" : "camera bridge not running");
+                Fail(CameraBridgeLauncher.IsRunning ? "no camera frames" : "camera bridge not running");
                 return;
             }
             UpdateView();
@@ -188,7 +223,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
                         { name = "HandSigilAnalysis", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
                 }
                 Graphics.CopyTexture(_frame, _analysis);
-                await _pipeline.Run(_analysis, Time.unscaledTime);
+                await _pipeline.Run(_analysis, Time.unscaledTime, _rgb);
                 if (_pipeline != null && _pipeline.Status.StartsWith("error"))
                 {
                     // The GPU path failed: rebuild on the CPU path the AR phone app uses.
@@ -214,12 +249,27 @@ namespace NightShiftJanitor.Gameplay.HandSigil
 
         void UpdateView()
         {
-            if (!HandFound)
+            float now = Time.unscaledTime;
+            if (_pipeline.ResultCount != _seenResult)
             {
-                ResetFilters();
+                _seenResult = _pipeline.ResultCount;
+                LastResultHadHand = _pipeline.HandFound;
+                if (LastResultHadHand)
+                    for (int i = 0; i < RawLandmarks.Length; i++) RawLandmarks[i] = ToView(_pipeline.NormalisedLandmarks[i]);
+                ResultCount++;
+            }
+            if (!_pipeline.HandFound)
+            {
+                // A dropped frame or two keeps the last pose (no jump when the hand comes back); after that, let go.
+                if (!HandFound)
+                {
+                    _hadHand = false;
+                    ResetFilters();
+                }
                 return;
             }
-            float now = Time.unscaledTime;
+            _hadHand = true;
+            _lastHandTime = now;
             var raw = _pipeline.NormalisedLandmarks;
             for (int i = 0; i < raw.Length; i++)
                 ViewLandmarks[i] = _filters[i].Filter(ToView(raw[i]), now);

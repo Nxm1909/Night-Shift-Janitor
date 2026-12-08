@@ -12,6 +12,10 @@ public sealed class SaveSlotInfo
     public bool Completed { get; }
     public int SourceVersion { get; }
     public int Phase { get; }
+    public SaveKind Kind { get; }
+    /// <summary>0 for the autosave slot, 1..3 for the player slots, -1 for a file outside the slots.</summary>
+    public int Slot => SaveManager.SlotOf(SaveId);
+    public bool IsAutosave => Slot == 0;
     public string GameTime
     {
         get
@@ -44,7 +48,13 @@ public sealed class SaveSlotInfo
     }
 
     public SaveSlotInfo(string saveId, long savedAtUtcTicks, PlayerSaveData data, int sourceVersion)
+        : this(saveId, savedAtUtcTicks, data, sourceVersion, SaveKind.Legacy)
     {
+    }
+
+    public SaveSlotInfo(string saveId, long savedAtUtcTicks, PlayerSaveData data, int sourceVersion, SaveKind kind)
+    {
+        Kind = kind;
         SaveId = saveId;
         SavedAtUtcTicks = savedAtUtcTicks;
         Day = data != null && data.run != null ? data.run.currentDay : 1;

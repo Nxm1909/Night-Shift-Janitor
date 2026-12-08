@@ -259,9 +259,9 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             // Front faces the paper's local -Z, the back +Z. Large, dark ink on light paper, 2.5 mm above each face
             // and kept inside the sheet even when slanted.
-            CreateWriting("Front", GameLocalization.Pair(
-                    "PHẢI LIÊN TỤC\nNHÌN NÓ !!!\n\nĐỪNG\nRỜI MẮT !!!",
-                    "KEEP LOOKING\nAT IT !!!\n\nDON'T\nLOOK AWAY !!!"),
+            GameLocalization.Changed -= RefreshLanguage;
+            GameLocalization.Changed += RefreshLanguage;
+            CreateWriting("Front", FrontText,
                 new Vector3(0f, 0f, -0.0025f), Quaternion.Euler(0f, 0f, Random.Range(-3f, 3f)),
                 new Color(0.62f, 0.02f, 0.02f, 1f), new Vector2(PaperWidth * 0.82f, PaperHeight * 0.84f), 0.9f);
             CreateWriting("Back", "1:00", new Vector3(0f, 0.01f, 0.0025f),
@@ -291,6 +291,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             Vector2 size, float maxFontSize)
         {
             var writing = new GameObject(name).AddComponent<TextMeshPro>();
+            if (name == "Front") _frontWriting = writing;
             writing.transform.SetParent(transform, false);
             writing.transform.SetLocalPositionAndRotation(localPosition, localRotation);
             TMP_FontAsset font = Resources.Load<TMP_FontAsset>("UI/Departure Mono Viet");
@@ -323,6 +324,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (look == null || look.PlayerCamera == null) return;
 
             _inspecting = true;
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NotePickup);
             _waitForRelease = true;
             _restPosition = transform.position;
             _restRotation = transform.rotation;
@@ -407,7 +409,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             if (Time.timeScale <= 0f) return;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) _yaw += 180f;
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) { _yaw += 180f; NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NoteFlip); }
             Vector2 look = PlayerInputs.Instance != null ? PlayerInputs.Instance.LookInput : Vector2.zero;
             _yaw -= look.x * RotateDegreesPerUnit;
             _pitch = Mathf.Clamp(_pitch + look.y * RotateDegreesPerUnit, -80f, 80f);
@@ -423,6 +425,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!_inspecting) return;
             _inspecting = false;
+            NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NoteFlip, .8f);
             ShowHint(false);
             SetReadingLight(null, false);
             if (_move != null) StopCoroutine(_move);
@@ -467,8 +470,21 @@ namespace NightShiftJanitor.Gameplay.Stress
             label.color = new Color(1f, 1f, 1f, 0.92f);
             label.outlineWidth = 0.2f;
             label.outlineColor = new Color32(0, 0, 0, 220);
-            label.text = GameLocalization.Pair("[Chuột] Xoay tờ giấy\n[R] Lật mặt\n[E] Đặt xuống",
-                "[Mouse] Turn the note\n[R] Flip\n[E] Put down");
+            _hintLabel = label;
+            label.text = HintText;
+        }
+
+        // Both texts are built once: refresh them when the player switches language.
+        private TMP_Text _frontWriting, _hintLabel;
+        private static string FrontText => GameLocalization.Pair(
+            "PHẢI LIÊN TỤC\nNHÌN NÓ !!!\n\nĐỪNG\nRỜI MẮT !!!",
+            "KEEP LOOKING\nAT IT !!!\n\nDON'T\nLOOK AWAY !!!");
+        private static string HintText => GameLocalization.Pair("[Chuột] Xoay tờ giấy\n[R] Lật mặt\n[E] Đặt xuống",
+            "[Mouse] Turn the note\n[R] Flip\n[E] Put down");
+        private void RefreshLanguage()
+        {
+            if (_frontWriting != null) _frontWriting.text = FrontText;
+            if (_hintLabel != null) _hintLabel.text = HintText;
         }
 
         private void OnDisable()
@@ -478,6 +494,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void OnDestroy()
         {
+            GameLocalization.Changed -= RefreshLanguage;
             if (_hintCanvas != null) Destroy(_hintCanvas);
             if (_readingMaterial != null) Destroy(_readingMaterial);
             if (_paperMaterial != null) Destroy(_paperMaterial);

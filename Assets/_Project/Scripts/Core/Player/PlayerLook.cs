@@ -87,6 +87,8 @@ namespace NightShiftJanitor.Core
         private bool _cameraMotionApplied;
 
         public Transform PlayerCamera => playerCamera;
+        /// <summary>The humanoid Animator of the first-person body (null without one).</summary>
+        public Animator BodyAnimator { get; private set; }
         public bool IsFocusing => _focusRoutine != null;
         public float SensitivityMultiplier => _sensitivityMultiplier;
         public float CameraPitch => _cameraPitch;
@@ -145,7 +147,10 @@ namespace NightShiftJanitor.Core
                     bool isHeadPart = partName.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       partName.IndexOf("Hair", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (isHeadPart)
+                    {
                         renderer.gameObject.layer = bodyLayer;
+                        AddShadowTwin(renderer);
+                    }
                 }
                 view.cullingMask &= ~(1 << bodyLayer);
                 view.fieldOfView = baseFov;
@@ -157,7 +162,10 @@ namespace NightShiftJanitor.Core
             {
                 Animator bodyAnimator = firstPersonBody.GetComponentInChildren<Animator>(true);
                 if (bodyAnimator != null && bodyAnimator.isHuman)
+                {
                     _headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
+                    BodyAnimator = bodyAnimator;
+                }
             }
             _animationPresenter = GetComponent<Animation.PlayerAnimationPresenter>();
             if (_headBone) _restHeadRotation = Quaternion.Inverse(transform.rotation) * _headBone.rotation;
@@ -229,7 +237,8 @@ namespace NightShiftJanitor.Core
                 mouseX *= mouseSensXPushingRatio;
             }
 
-            if (invertY)
+            // Settings > Controls can invert the mouse on top of the authored default.
+            if (invertY != GameSettings.InvertY)
             {
                 _cameraPitch += mouseY;
             }
@@ -374,7 +383,7 @@ namespace NightShiftJanitor.Core
             bool grounded = _movement.IsGrounded;
             Vector3 velocity = transform.InverseTransformDirection(_movement.CurrentVelocity);
             bool controlsUnavailable = _controller != null && (!_controller.isActiveAndEnabled || _controller.HasScriptedControls);
-            if (locomotionMotion <= 0f || _scriptedView || IsFocusing || controlsUnavailable)
+            if (locomotionMotion <= 0f || !GameSettings.CameraBob || _scriptedView || IsFocusing || controlsUnavailable)
             {
                 _stepWeight = 0f;
                 _sprintMotion = 0f;
@@ -468,6 +477,35 @@ namespace NightShiftJanitor.Core
         {
             Cursor.lockState = isLocked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !isLocked;
+        }
+            /// <summary>
+        /// The head and hair sit on a layer the first-person camera skips (the eye is inside them), and in URP what
+        /// the camera skips casts no shadow: the player's shadow had no head. A shadows-only twin on a visible layer
+        /// puts the head back into the shadow without ever drawing it in front of the eye.
+        /// </summary>
+        private static void AddShadowTwin(Renderer source)
+        {
+            if (source == null || source.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) return;
+            var twin = new GameObject(source.name + " (shadow)");
+            twin.layer = 0;   // Default: drawn by the camera, so its shadow is cast
+            twin.transform.SetParent(source.transform, false);
+            Renderer copy;
+            if (source is SkinnedMeshRenderer skin)
+            {
+                var skinned = twin.AddComponent<SkinnedMeshRenderer>();
+                skinned.sharedMesh = skin.sharedMesh; skinned.bones = skin.bones; skinned.rootBone = skin.rootBone;
+                skinned.localBounds = skin.localBounds; skinned.updateWhenOffscreen = true;
+                copy = skinned;
+            }
+            else if (source.TryGetComponent(out MeshFilter filter))
+            {
+                twin.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                copy = twin.AddComponent<MeshRenderer>();
+            }
+            else { Destroy(twin); return; }
+            copy.sharedMaterials = source.sharedMaterials;
+            copy.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            copy.receiveShadows = false;
         }
     }
 }

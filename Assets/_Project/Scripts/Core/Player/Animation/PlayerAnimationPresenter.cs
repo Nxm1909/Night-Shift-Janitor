@@ -104,7 +104,6 @@ namespace NightShiftJanitor.Core.Animation
                 interaction.HoldDurationOverride = GetHoldDurationOverride;
                 interaction.CleaningStarted += HandleCleaningStarted;
                 interaction.CleaningStopped += HandleCleaningStopped;
-                interaction.InteractionCompleted += HandleInteractionCompleted;
             }
         }
 
@@ -119,7 +118,6 @@ namespace NightShiftJanitor.Core.Animation
                     interaction.HoldDurationOverride = null;
                 interaction.CleaningStarted -= HandleCleaningStarted;
                 interaction.CleaningStopped -= HandleCleaningStopped;
-                interaction.InteractionCompleted -= HandleInteractionCompleted;
             }
         }
 
@@ -158,10 +156,13 @@ namespace NightShiftJanitor.Core.Animation
                 _followViewRotation,
                 view.rotation,
                 1f - Mathf.Exp(-Time.deltaTime / armAimFollowTime));
+            // Soft limits (and a bounded lag) instead of hard clamps: a clamped sway sticks at the limit while turning
+            // and snaps loose afterwards, which shook the held flashlight and its beam.
+            _followViewRotation = Quaternion.RotateTowards(view.rotation, _followViewRotation, 15f);
 
             Vector3 lag = (Quaternion.Inverse(view.rotation) * _followViewRotation).eulerAngles;
-            float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, lag.x), -5f, 5f) * armSwayAmount;
-            float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, lag.y), -6f, 6f) * armSwayAmount;
+            float pitch = SwayMath.SoftLimit(Mathf.DeltaAngle(0f, lag.x), 5f) * armSwayAmount;
+            float yaw = SwayMath.SoftLimit(Mathf.DeltaAngle(0f, lag.y), 6f) * armSwayAmount;
 
             Quaternion sway = Quaternion.AngleAxis(yaw, view.up) * Quaternion.AngleAxis(pitch, view.right);
             _rightUpperArm.rotation = sway * _rightUpperArm.rotation;
@@ -341,13 +342,35 @@ namespace NightShiftJanitor.Core.Animation
             }
         }
 
-        private void HandleInteractionCompleted(IInteractable interactable)
+        private static readonly int PickUpStateHash = Animator.StringToHash("PickUp");
+
+        /// <summary>
+        /// Starts the floor pick-up clip when <paramref name="pickup"/> lies near the feet (PlayerPickupController
+        /// times the grab and the hand-over on it). False for tables, carts, or when the controller has no PickUp state.
+        /// </summary>
+        internal bool TryPlayFloorPickup(WorldItemPickup pickup)
         {
-            if (interactable is WorldItemPickup pickup && ShouldUseFloorPickupAnim(pickup))
+            if (animator == null || !animator.isActiveAndEnabled || !ShouldUseFloorPickupAnim(pickup) ||
+                !animator.HasState(0, PickUpStateHash)) return false;
+            // Base layer directly, without a sticky trigger and without cancelling UpperBody EquipBroom.
+            animator.CrossFade(PickUpStateHash, 0.08f, 0);
+            return true;
+        }
+
+        /// <summary>Normalized time of the PickUp clip while it plays (also while blending in or out of it).</summary>
+        internal bool TryGetPickUpProgress(out float progress)
+        {
+            progress = 0f;
+            if (animator == null) return false;
+            if (animator.IsInTransition(0))
             {
-                // Play PickUp directly on Base Layer without a sticky trigger and without cancelling UpperBody EquipBroom.
-                if (animator != null) animator.CrossFade("PickUp", 0.08f, 0);
+                AnimatorStateInfo next = animator.GetNextAnimatorStateInfo(0);
+                if (next.shortNameHash == PickUpStateHash) { progress = next.normalizedTime; return true; }
             }
+            AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+            if (current.shortNameHash != PickUpStateHash) return false;
+            progress = current.normalizedTime;
+            return true;
         }
 
         private static Transform FindChildByName(Transform root, string targetName)

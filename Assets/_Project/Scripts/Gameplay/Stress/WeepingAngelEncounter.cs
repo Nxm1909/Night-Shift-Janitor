@@ -28,6 +28,8 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     [SerializeField] private AudioClip footstepSfx;
     [SerializeField] private Light killFill;
     [SerializeField, Min(.01f)] private float blinkSeconds = .15f;
+    [Tooltip("Power outage, before the breaker repair: unseen it creeps up to this distance from the player and waits.")]
+    [SerializeField, Min(0f)] private float outageStalkDistance = 6f;
     [Header("Audio")]
     [Tooltip("High-pitched scream when it appears during the night hunt. Empty = The Thing's scream, pitched up.")]
     [SerializeField] private AudioClip spawnScream;
@@ -142,8 +144,9 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         _huntMode = false;
         _powerOutageOwner = owner;
         _outageAwakened = false;
-        brain.ResetEncounter();
-        brain.SetPaused(true);
+        brain.BeginEncounter();             // it may creep while unseen (stalkDistance), not bite
+        brain.stalkDistance = outageStalkDistance;
+        brain.holdCatch = true;
         return true;
     }
 
@@ -151,7 +154,9 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     {
         if (!_active || _powerOutageOwner != owner || _outageAwakened) return;
         _outageAwakened = true;
-        brain.BeginEncounter();
+        // Already stalking: from now on it may close in and bite (no reset, which would snap it to a new pose).
+        brain.stalkDistance = 0f;
+        brain.holdCatch = false;
     }
 
     public void EndPowerOutage(Component owner)
@@ -350,7 +355,11 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         bool paused = bootstrapper.IsGameplayPaused || Time.timeScale <= 0f;
         if (_powerOutageOwner != null)
         {
-            brain.SetPaused(paused || !_outageAwakened);
+            // Before the repair it already obeys the angel rule: unseen it creeps closer, but it keeps its distance
+            // and cannot bite until the player starts on the breaker.
+            brain.SetPaused(paused);
+            brain.stalkDistance = _outageAwakened ? 0f : outageStalkDistance;
+            if (!_outageAwakened) brain.holdCatch = true;
             _flashlight = CurrentFlashlight();
             brain.observationLight = _flashlight != null ? _flashlight.BeamLight : null;
             return;

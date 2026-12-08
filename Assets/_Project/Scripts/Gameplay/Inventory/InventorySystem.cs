@@ -232,6 +232,20 @@ namespace NightShiftJanitor.Gameplay.Inventory
             _litWhenNextHeld = null;
         }
 
+        /// <summary>Whether <see cref="TryAddItem(ItemDataSO, int)"/> would succeed, without changing anything.</summary>
+        public bool CanAddItem(ItemDataSO itemData, int amount = 1)
+        {
+            if (itemData == null || amount <= 0) return false;
+            EnsureSlotsInitialized();
+            int maxStack = Mathf.Max(1, itemData.MaxStack);
+            foreach (InventorySlot slot in slots)
+                if (!slot.IsEmpty && slot.itemData == itemData && slot.quantity + amount <= maxStack) return true;
+            if (amount > maxStack) return false;
+            foreach (InventorySlot slot in slots)
+                if (slot.IsEmpty) return true;
+            return false;
+        }
+
         public bool TryAddItemToHand(ItemDataSO itemData)
         {
             if (!TryAddItem(itemData, 1, out int slotIndex)) return false;
@@ -291,10 +305,14 @@ namespace NightShiftJanitor.Gameplay.Inventory
             }
 
             //Nếu như nhấn lại slot đang active thì set inactive không thì set slotIndex
+            ItemDataSO previouslyHeld = ActiveItemOnHand;
             activeSlotIndex = slotIndex == activeSlotIndex ? -1 : slotIndex;
 
             //Spawn held item on hand
             HandleHeldItem();
+            if (Time.timeScale > 0f && previouslyHeld != ActiveItemOnHand)
+                NightShiftJanitor.Audio.GameSfx.Play(ActiveItemOnHand != null
+                    ? NightShiftJanitor.Audio.SfxId.ItemEquip : NightShiftJanitor.Audio.SfxId.ItemStow);
 
             //Fire event
             OnActiveSlotChanged?.Invoke(activeSlotIndex);
@@ -307,14 +325,12 @@ namespace NightShiftJanitor.Gameplay.Inventory
             //Destroy current item on hand
             if (activeItemOnHand != null)
             {
-                Destroy(activeItemOnHand);
+                if (Application.isPlaying) Destroy(activeItemOnHand);
+                else DestroyImmediate(activeItemOnHand);
                 activeItemOnHand = null;
             }
             if (activeSlotIndex == -1 || slots[activeSlotIndex].IsEmpty == true)
             {
-                Destroy(activeItemOnHand);
-                activeItemOnHand = null;
-                ActiveItemOnHand = null;
                 return;
             }
 
@@ -417,6 +433,8 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
                 else Debug.LogWarning($"Dropped item prefab '{spawned.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawned);
                 DroppedFlashlightLight.Attach(spawned, heldBeam);
+                // The sound belongs to the moment it hits the floor, not to the moment it leaves the hand.
+                NightShiftJanitor.Audio.DropImpactSound.Attach(spawned, slot.itemData.DropSfx);
             }
 
             return RemoveItem(slotIndex, amount);

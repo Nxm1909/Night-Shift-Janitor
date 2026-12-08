@@ -22,6 +22,8 @@ namespace NightShiftJanitor.AR.Gestures
         public bool Busy { get; private set; }
         public string Status { get; private set; } = "ready";
         public float InferenceMilliseconds { get; private set; }
+        /// <summary>Counts finished runs (hand or not): a change means new landmarks / a new "no hand".</summary>
+        public int ResultCount { get; private set; }
         public BackendType Backend { get; }
         public HandLandmarkDetector Detector => _detector;
 
@@ -45,11 +47,12 @@ namespace NightShiftJanitor.AR.Gestures
         }
 
         /// <summary>GPU path: the detector samples the texture directly (needs the image sampler compute shader).</summary>
-        public async Awaitable Run(Texture source, float time)
+        /// <param name="rgbCopy">Optional RGB24 bytes of the frame, for the detector's AutoLevels brightness measure.</param>
+        public async Awaitable Run(Texture source, float time, byte[] rgbCopy = null)
         {
             Busy = true;
             float started = Time.realtimeSinceStartup;
-            try { Complete(await _detector.DetectAsync(source), source.width, source.height, time); }
+            try { Complete(await _detector.DetectAsync(source, rgbCopy), source.width, source.height, time); }
             catch (Exception e) { Fail(e); }
             finally { Finish(started); }
         }
@@ -63,6 +66,7 @@ namespace NightShiftJanitor.AR.Gestures
 
         void Complete(HandDetection hand, int width, int height, float time)
         {
+            ResultCount++;
             if (!hand.Found)
             {
                 HandFound = false;

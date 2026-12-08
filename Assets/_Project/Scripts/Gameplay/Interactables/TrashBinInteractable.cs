@@ -18,6 +18,9 @@ public sealed class TrashBinInteractable : MonoBehaviour, IInteractable
         if (interactor == null || !interactor.TryGetComponent<InventorySystem>(out var inventory)) return;
         var item = inventory.ActiveItemData;
         if (item != null && item.ItemType == ItemType.Trash && inventory.TryConsumeActiveItem(item))
+        {
+            NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.TrashDeposit, transform.position);
             MissionEvents.ReportProgress(objectiveId, 1f);
+        }
     }
 }

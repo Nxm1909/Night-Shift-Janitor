@@ -100,6 +100,10 @@ public class PlayerInteraction : MonoBehaviour
     {
         NightShiftJanitor.Localization.GameLocalization.Changed += ClearLocalizedFeedback;
         heldItemUseController ??= GetComponent<PlayerItemUseController>();
+        // Items glowing in a blackout (the breaker is down).
+        if (!TryGetComponent(out NightShiftJanitor.Gameplay.InteractionHighlightDriver highlighter))
+            highlighter = gameObject.AddComponent<NightShiftJanitor.Gameplay.InteractionHighlightDriver>();
+        highlighter.SetView(playerCamera);
         if (promptText != null)
         {
             promptText.verticalAlignment = VerticalAlignmentOptions.Middle;
@@ -207,6 +211,8 @@ public class PlayerInteraction : MonoBehaviour
         }
 
         ShowPrompt(NightShiftJanitor.Localization.GameLocalization.Text(prompt));
+        // Outline what E acts on (a frame without this call clears it: no prompt, no outline).
+        NightShiftJanitor.Gameplay.InteractionHighlight.SetHover(HighlightTarget(interactable));
 
         if (!isInteractHeld || _hasInteractedThisHeld)
         {
@@ -336,6 +342,18 @@ public class PlayerInteraction : MonoBehaviour
         return heldItemUseController != null && heldItemUseController.CanInteract
             ? heldItemUseController
             : null;
+    }
+
+    /// <summary>The world object to outline for <paramref name="interactable"/>; null for the held item and the player.</summary>
+    private Component HighlightTarget(IInteractable interactable)
+    {
+        if (ReferenceEquals(interactable, heldItemUseController) || interactable is not Component component || component == null)
+            return null;
+        // Floor dirt cleaned with the broom or the mop (litter, puddles, blood) is found by looking, never outlined.
+        if (component is NightShiftJanitor.Gameplay.TaskInteractable task && task.Objective is ObjectiveId.SweepTrash or
+                ObjectiveId.CleanPuddle or ObjectiveId.CleanBlood)
+            return null;
+        return component.transform.IsChildOf(transform) ? null : component;
     }
 
     public bool CanReachSwitch(NightShiftJanitor.Gameplay.LightSwitchInteract target)

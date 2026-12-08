@@ -1,3 +1,4 @@
+using NightShiftJanitor.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -289,8 +290,10 @@ namespace NightShiftJanitor.Gameplay
                 if (countsForObjective) MissionEvents.ReportProgress(ObjectiveId.CollectCan, 1f);
             }
             var area = catalog.Find(areaId);
-            ShowToast($"Điện thoại đã dọn một bãi rác ở {(area != null ? area.displayName : areaId)}" +
-                      (clean.via == "gesture" ? " (cử chỉ tay)" : ""));
+            string where = area != null ? GameLocalization.Text(area.displayName) : areaId;
+            ShowToast(clean.via == "gesture"
+                ? GameLocalization.Pair($"Điện thoại đã dọn một bãi rác ở {where} (cử chỉ tay)", $"The phone cleared a litter pile in {where} (hand gesture)")
+                : GameLocalization.Pair($"Điện thoại đã dọn một bãi rác ở {where}", $"The phone cleared a litter pile in {where}"));
             _forcePublish = true;
         }
 
@@ -306,9 +309,11 @@ namespace NightShiftJanitor.Gameplay
                 if (economy != null) economy.AddMoney(minigameReward, "AR minigame " + area.id);
                 else if (PlayerDataManager.Instance?.Data?.economy != null) PlayerDataManager.Instance.Data.economy.money += minigameReward;
                 if (PlayerDataManager.Instance?.Data?.run != null) PlayerDataManager.Instance.Data.run.arRewardDay = CurrentDay();
-                ShowToast($"Hoàn thành minigame AR ở {area.displayName}: +${minigameReward:N0}");
+                ShowToast(GameLocalization.Pair($"Hoàn thành minigame AR ở {GameLocalization.Text(area.displayName)}: +{NightShiftJanitor.UI.HudStyle.Money(minigameReward)}",
+                    $"AR minigame done in {GameLocalization.Text(area.displayName)}: +{NightShiftJanitor.UI.HudStyle.Money(minigameReward)}"));
             }
-            else ShowToast($"Minigame AR ở {area.displayName} xong, nhưng hôm nay đã nhận thưởng rồi");
+            else ShowToast(GameLocalization.Pair($"Minigame AR ở {GameLocalization.Text(area.displayName)} xong, nhưng hôm nay đã nhận thưởng rồi",
+                $"AR minigame in {GameLocalization.Text(area.displayName)} done, but today's reward was already paid"));
             _link.Publish(ArSyncTopics.Reward(SessionId), JsonUtility.ToJson(new ArSyncReward
                 { area = area.id, amount = granted ? minigameReward : 0, granted = granted, device = done.device }));
             Debug.Log($"[AR Sync] minigame {area.id} done by {done.device}: {done.cleaned} cleaned in {done.seconds:0}s, reward {(granted ? minigameReward : 0)}");
