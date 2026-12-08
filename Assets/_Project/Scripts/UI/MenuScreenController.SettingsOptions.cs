@@ -19,6 +19,8 @@ namespace NightShiftJanitor.UI
         private bool _draftCameraBob, _committedCameraBob;
         private int _draftTextSpeed, _committedTextSpeed;
         private int _draftGraphicsTier, _committedGraphicsTier;
+        private bool _draftShowFps, _committedShowFps;
+        private Button _showFpsChoice;
         private Button _windowModeChoice, _vSyncChoice, _frameCapChoice, _invertYChoice, _cameraBobChoice, _textSpeedChoice;
 
         private void LayoutSettingsOptions(Transform gameplayPage, Transform display, Transform controls)
@@ -49,6 +51,9 @@ namespace NightShiftJanitor.UI
                 HideSetting(display, "VSyncLabel");
                 _vSyncChoice.gameObject.SetActive(false);
                 _draftVSync = _committedVSync = false;
+                // Below the picture sliders (rows 2-4 on mobile).
+                _showFpsChoice = AddChoiceRow(display, 5, DisplayRowPitch, "ShowFps", L("Hiển thị FPS", "Show FPS"),
+                    () => { _draftShowFps = !_draftShowFps; RefreshSettingsOptions(); });
             }
 
             // Controls: under the sensitivity row.
@@ -105,6 +110,7 @@ namespace NightShiftJanitor.UI
             // V-Sync paces frames to the monitor; the limit only applies with it off.
             SetChoiceText(_frameCapChoice, _draftVSync ? L("THEO V-SYNC", "BY V-SYNC") : Cycle(cap > 0 ? cap + " FPS" : L("Không giới hạn", "Unlimited")));
             if (_frameCapChoice != null) _frameCapChoice.interactable = !_draftVSync;
+            SetChoiceText(_showFpsChoice, Cycle(OnOff(_draftShowFps)));
             SetChoiceText(_invertYChoice, Cycle(OnOff(_draftInvertY)));
             SetChoiceText(_cameraBobChoice, Cycle(OnOff(_draftCameraBob)));
             string[] speeds = { L("Chậm", "Slow"), L("Vừa", "Normal"), L("Nhanh", "Fast") };
@@ -118,6 +124,7 @@ namespace NightShiftJanitor.UI
         {
             _committedWindowMode = _draftWindowMode = GameSettings.WindowMode;
             _committedGraphicsTier = _draftGraphicsTier = GameSettings.GraphicsTier;
+            _committedShowFps = _draftShowFps = GameSettings.ShowFps;
             _committedVSync = _draftVSync = GameSettings.VSync && !MobilePlatform.IsMobile;
             _committedFrameCap = _draftFrameCap = GameSettings.FrameCap;
             _committedInvertY = _draftInvertY = GameSettings.InvertY;
@@ -126,13 +133,14 @@ namespace NightShiftJanitor.UI
         }
 
         private bool SettingsOptionsDirty() =>
-            _draftWindowMode != _committedWindowMode || _draftGraphicsTier != _committedGraphicsTier || _draftVSync != _committedVSync || _draftFrameCap != _committedFrameCap ||
+            _draftWindowMode != _committedWindowMode || _draftGraphicsTier != _committedGraphicsTier || _draftShowFps != _committedShowFps || _draftVSync != _committedVSync || _draftFrameCap != _committedFrameCap ||
             _draftInvertY != _committedInvertY || _draftCameraBob != _committedCameraBob || _draftTextSpeed != _committedTextSpeed;
 
         private void DiscardSettingsOptions()
         {
             _draftWindowMode = _committedWindowMode;
             _draftGraphicsTier = _committedGraphicsTier;
+            _draftShowFps = _committedShowFps;
             _draftVSync = _committedVSync;
             _draftFrameCap = _committedFrameCap;
             _draftInvertY = _committedInvertY;
@@ -143,6 +151,7 @@ namespace NightShiftJanitor.UI
         private void CommitSettingsOptions()
         {
             if (_draftGraphicsTier != GameSettings.GraphicsTier) GameSettings.SetGraphicsTier(_draftGraphicsTier);
+            GameSettings.SetShowFps(_draftShowFps);
             GameSettings.SetDisplay(_draftWindowMode, _draftVSync, _draftFrameCap);
             GameSettings.SetGameplay(_draftInvertY, _draftCameraBob, _draftTextSpeed);
             LoadSettingsOptions();
@@ -152,6 +161,7 @@ namespace NightShiftJanitor.UI
         {
             _draftWindowMode = GameSettings.DefaultWindowMode;
             _draftGraphicsTier = GameSettings.DefaultGraphicsTier;
+            _draftShowFps = GameSettings.DefaultShowFps;
             _draftVSync = GameSettings.DefaultVSync && !MobilePlatform.IsMobile;
             _draftFrameCap = GameSettings.DefaultFrameCap;
             _draftInvertY = GameSettings.DefaultInvertY;

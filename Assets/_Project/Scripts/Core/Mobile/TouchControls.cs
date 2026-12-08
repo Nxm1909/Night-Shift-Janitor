@@ -182,9 +182,27 @@ namespace NightShiftJanitor.Core
                     _tapFrame = Time.frameCount;
             }
 
+            // Holding still anywhere away from the controls ("hold the screen to skip"). Dragging (looking around)
+            // never counts.
+            float holdSlop = 2f * slop;
+            float held = 0f;
+            if (mouse != null && mouse.leftButton.isPressed && !_mouseDownOnControl &&
+                (mouse.position.ReadValue() - _mouseDownPosition).magnitude < holdSlop)
+                held = (float)(now - _mouseDownTime);
+
             Touchscreen touch = Touchscreen.current;
-            if (touch == null) return;
+            if (touch == null) { _screenHoldSeconds = held; return; }
             double inputNow = UnityEngine.InputSystem.LowLevel.InputState.currentTime;
+            foreach (var finger in touch.touches)
+            {
+                if (!finger.press.isPressed) continue;
+                Vector2 from = finger.startPosition.ReadValue();
+                if ((finger.position.ReadValue() - from).magnitude >= holdSlop) continue;
+                if (IsOverControl != null && IsOverControl(from)) continue;
+                held = Mathf.Max(held, (float)(inputNow - finger.startTime.ReadValue()));
+            }
+            _screenHoldSeconds = held;
+
             foreach (var finger in touch.touches)
             {
                 if (!finger.press.wasReleasedThisFrame) continue;
@@ -195,6 +213,23 @@ namespace NightShiftJanitor.Core
                 _tapFrame = Time.frameCount;
             }
         }
+
+        private static float _screenHoldSeconds;
+
+        /// <summary>How long a finger (or the mouse in the Editor simulation) has been held still on the screen,
+        /// away from the touch controls; 0 when nothing is held. Mobile only.</summary>
+        public static float ScreenHoldSeconds
+        {
+            get
+            {
+                if (!MobilePlatform.IsMobile) return 0f;
+                TrackTaps();
+                return _screenHoldSeconds;
+            }
+        }
+
+        /// <summary>The screen is being held to skip (a short grace so a tap does not start it).</summary>
+        public static bool ScreenHeldToSkip => ScreenHoldSeconds > .15f;
 
         /// <summary>Any finger on the screen (counts as activity, like a held key).</summary>
         public static bool AnyTouchHeld => Touchscreen.current?.press.isPressed == true;

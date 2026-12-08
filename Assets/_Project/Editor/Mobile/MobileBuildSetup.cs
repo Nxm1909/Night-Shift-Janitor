@@ -161,7 +161,9 @@ namespace NightShiftJanitor.Editor.Mobile
             level.FindPropertyRelative("maximumLODLevel").intValue = 0;
             level.FindPropertyRelative("enableLODCrossFade").boolValue = false;
             level.FindPropertyRelative("globalTextureMipmapLimit").intValue = 0;  // full-resolution textures
-            level.FindPropertyRelative("streamingMipmapsActive").boolValue = true;
+            // No mip streaming: textures that no renderer uses (full-screen effect noise, UI overlays) would stay at
+            // their smallest mip and turn into blocks. The phones have the memory for full textures.
+            level.FindPropertyRelative("streamingMipmapsActive").boolValue = false;
             level.FindPropertyRelative("streamingMipmapsAddAllCameras").boolValue = true;
             level.FindPropertyRelative("streamingMipmapsMemoryBudget").floatValue = 768f;
             level.FindPropertyRelative("streamingMipmapsMaxLevelReduction").intValue = 2;
@@ -220,9 +222,9 @@ namespace NightShiftJanitor.Editor.Mobile
 
         /// <summary>
         /// Android-only texture and audio overrides: ASTC 6x6 for world textures, 4x4 for normal maps, UI and small
-        /// textures, nothing above 2048, mip streaming on. Small uncompressed pixel-art textures stay uncompressed
+        /// textures, nothing above 2048, effect noise textures uncompressed. Small uncompressed pixel-art textures stay uncompressed
         /// so their pixels stay exact. Audio: Vorbis, streamed when long, decompressed when short.
-        /// PC import settings are not touched (only the streaming flag, which PC quality levels leave off).
+        /// PC import settings are not touched.
         /// </summary>
         [MenuItem(MenuRoot + "2 - Android Texture And Audio Overrides")]
         public static string ApplyImportOverrides()
@@ -268,6 +270,16 @@ namespace NightShiftJanitor.Editor.Mobile
                 : fine ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6;
             int maxSize = Mathf.Min(importer.maxTextureSize, 2048);
 
+            // Noise/LUT-style data read by full-screen shaders (VHS dropouts compare noise against a threshold):
+            // compression shifts the values and draws black blocks, so they stay exact (they are small).
+            bool effectData = importer.textureType == TextureImporterType.Default && largest <= 512 &&
+                              (path.Contains("/VHSEffectURP/") || path.Contains("/Resources/"));
+            if (effectData)
+            {
+                format = TextureImporterFormat.RGBA32;
+                uncompressedPixelArt = false;
+            }
+
             bool dirty = false;
             if (uncompressedPixelArt)
             {
@@ -283,11 +295,9 @@ namespace NightShiftJanitor.Editor.Mobile
                 importer.SetPlatformTextureSettings(android);
                 dirty = true;
             }
-            bool streams = importer.mipmapEnabled && importer.textureShape == TextureImporterShape.Texture2D &&
-                           importer.textureType is TextureImporterType.Default or TextureImporterType.NormalMap;
-            if (streams && !importer.streamingMipmaps)
+            if (importer.streamingMipmaps)
             {
-                importer.streamingMipmaps = true;
+                importer.streamingMipmaps = false;   // undo the earlier streaming setup (see EnsureQualityLevel)
                 dirty = true;
             }
             if (dirty) EditorUtility.SetDirty(importer);
@@ -442,6 +452,8 @@ namespace NightShiftJanitor.Editor.Mobile
             bool frameStats = PlayerSettings.enableFrameTimingStats;
             bool framePacing = PlayerSettings.Android.optimizedFramePacing;
             bool runInBackground = PlayerSettings.runInBackground;
+            // XR/ARCore build steps drop their entries (XR settings, AR background shaders) when ARCore is off.
+            UnityEngine.Object[] preloaded = PlayerSettings.GetPreloadedAssets();
             XRGeneralSettings xr = XRGeneralSettingsPerBuildTarget.XRGeneralSettingsForBuildTarget(BuildTargetGroup.Android);
             bool xrInit = xr != null && xr.InitManagerOnStart;
             bool arcore = xr != null && xr.Manager != null && xr.Manager.activeLoaders.Any(l => l != null && l.GetType().Name == "ARCoreLoader");
@@ -496,6 +508,7 @@ namespace NightShiftJanitor.Editor.Mobile
                 PlayerSettings.enableFrameTimingStats = frameStats;
                 PlayerSettings.Android.optimizedFramePacing = framePacing;
                 PlayerSettings.runInBackground = runInBackground;
+                PlayerSettings.SetPreloadedAssets(preloaded);
                 if (xr != null)
                 {
                     xr.InitManagerOnStart = xrInit;

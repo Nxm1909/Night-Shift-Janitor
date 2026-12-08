@@ -111,8 +111,7 @@ namespace NightShiftJanitor.Gameplay
                         voice.PlayOneShot(line, introVoiceVolume);
                         voiceFreeAt = video.time + line.length + .1f;
                     }
-                    RequestTouchSkip();
-                    bool held = (Keyboard.current != null && Keyboard.current.escapeKey.isPressed) || TouchControls.Held(TouchSkipId);
+                    bool held = (Keyboard.current != null && Keyboard.current.escapeKey.isPressed) || TouchControls.ScreenHeldToSkip;
                     skipHeld = held ? skipHeld + Time.unscaledDeltaTime : 0f;
                     ShowIntroSkipHint(held, skipHeld);
                     // The held Esc must not open the pause menu once the film is gone.
@@ -208,7 +207,7 @@ namespace NightShiftJanitor.Gameplay
 
         private void ShowIntroSkipHint(bool held, float seconds)
         {
-            if (!held) { HideSkipHint(); return; }
+            if (!held && !MobilePlatform.IsMobile) { HideSkipHint(); return; }   // touch: always show how to skip
             EnsureSkipHint();
             _skipHintRoot.SetActive(true);
             _skipHint.text = SkipHintText;

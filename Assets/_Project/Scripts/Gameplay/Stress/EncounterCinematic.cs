@@ -31,7 +31,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             get
             {
                 if (Time.timeScale > 0f && bootstrapper?.IsGameplayPaused != true &&
-                    Time.frameCount > firstFrame && TouchControls.PrimaryPressedThisFrame())
+                    Time.frameCount > firstFrame &&
+                    (TouchControls.PrimaryPressedThisFrame() || TouchControls.ScreenHoldSeconds > .5f))
                     skipped = true;
                 return skipped;
             }

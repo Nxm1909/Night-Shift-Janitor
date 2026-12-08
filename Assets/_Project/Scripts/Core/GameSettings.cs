@@ -16,6 +16,7 @@ namespace NightShiftJanitor.Core
         public const string CameraBobKey = "NSJ.Settings.CameraBob";
         public const string TextSpeedKey = "NSJ.Settings.TextSpeed";
         public const string GraphicsTierKey = "NSJ.Settings.MobileGraphicsTier";
+        public const string ShowFpsKey = "NSJ.Settings.ShowFps";
 
         /// <summary>Full screen, borderless window, window.</summary>
         public static readonly FullScreenMode[] WindowModes =
@@ -28,6 +29,9 @@ namespace NightShiftJanitor.Core
 
         /// <summary>Mobile graphics: 0 high, 1 balanced, 2 battery saver (see MobileGraphics).</summary>
         public static int GraphicsTier { get; private set; }
+        /// <summary>Frame-rate counter in a corner of the screen (mobile Settings &gt; Display).</summary>
+        public static bool ShowFps { get; private set; }
+        public const bool DefaultShowFps = false;
         public const int DefaultGraphicsTier = 0, GraphicsTierCount = 3;
         /// <summary>Raised after display settings change (mobile graphics re-applies its tier).</summary>
         public static event System.Action DisplayChanged;
@@ -53,7 +57,14 @@ namespace NightShiftJanitor.Core
             CameraBob = PlayerPrefs.GetInt(CameraBobKey, DefaultCameraBob ? 1 : 0) != 0;
             TextSpeed = Mathf.Clamp(PlayerPrefs.GetInt(TextSpeedKey, DefaultTextSpeed), 0, 2);
             GraphicsTier = Mathf.Clamp(PlayerPrefs.GetInt(GraphicsTierKey, DefaultGraphicsTier), 0, GraphicsTierCount - 1);
+            ShowFps = PlayerPrefs.GetInt(ShowFpsKey, DefaultShowFps ? 1 : 0) != 0;
             ApplyDisplay();
+        }
+
+        public static void SetShowFps(bool show)
+        {
+            ShowFps = show;
+            PlayerPrefs.SetInt(ShowFpsKey, show ? 1 : 0);
         }
 
         public static void SetGraphicsTier(int tier)

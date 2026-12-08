@@ -27,7 +27,7 @@ namespace NightShiftJanitor.UI
         {
             Stop();
             int startFrame=Time.frameCount;
-            bool Skip()=>Time.frameCount>startFrame&&NightShiftJanitor.Core.TouchControls.PrimaryPressedThisFrame();
+            bool Skip()=>Time.frameCount>startFrame&&(NightShiftJanitor.Core.TouchControls.PrimaryPressedThisFrame()||NightShiftJanitor.Core.TouchControls.ScreenHoldSeconds>.5f);
             var root = new GameObject("Marcile Death Hands", typeof(RectTransform), typeof(Canvas));
             _activeRoot = root;
             var canvas = root.GetComponent<Canvas>();
