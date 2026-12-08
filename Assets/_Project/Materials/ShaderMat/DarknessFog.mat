@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _DitherHeight: 360
-    - _FogBands: 4
+    - _FogBands: 0
     - _FogCurve: 1.3
     - _FogEnd: 60
     - _FogStart: 14
