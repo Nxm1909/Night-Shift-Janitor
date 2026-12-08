@@ -1023,7 +1023,7 @@ public sealed class CampusOrientationTests
         while(arrival.Stage=="GuardFarewell"&&Time.realtimeSinceStartup<farewellDeadline)
         {
             foreach(var text in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
-            {sawFarewell|=text.text.Contains("Anh dẫn chú tới đây thôi");sawWork|=text.text.Contains("làm việc chăm chỉ nhá");}
+            {sawFarewell|=text.text.Contains("Tôi dẫn cậu tới đây thôi");sawWork|=text.text.Contains("làm việc chăm chỉ nhá");}
             Assert.That(upstairs.DoorController.IsOpen,Is.True,"The door stays open until the farewell ends.");
             PlayerDialogueUI.Current?.AdvanceDialogue();yield return null;
         }
@@ -1122,7 +1122,7 @@ public sealed class CampusOrientationTests
             yield return null;
         }
         Assert.That(arrival.IsPlaying,Is.False);
-        Assert.That(seenLines,Is.EqualTo(new[]{NightShiftJanitor.Localization.GameLocalization.Pair("Ồ, tới rồi à","Oh, you're here."),NightShiftJanitor.Localization.GameLocalization.Pair("Hôm nay cũng làm việc chăm chỉ nhá","Work hard today, too.")}));
+        Assert.That(seenLines,Is.EqualTo(new[]{NightShiftJanitor.Localization.GameLocalization.Pair("Ồ, tới rồi à","Oh, you're here."),NightShiftJanitor.Localization.GameLocalization.Pair("Hôm nay cũng làm việc chăm chỉ nhá","Work hard again tonight.")}));
         Assert.That(player.HasScriptedControls,Is.False);
         ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(System.IO.Path.GetTempPath(),"NSJ_DayTwoGuardSecurity.png"));yield return Frames(2);
         var lift=((ElevatorTeleporter[])Get(arrival,"groundElevators"))[0].DestinationElevator;

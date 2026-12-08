@@ -83,8 +83,8 @@ namespace NightShiftJanitor.Gameplay
             draggingPlayer=true;Stage="GuardDraggingPlayer";
             dialogue?.Clear();
             dialogue=PlayerDialogueUI.ShowConversation(GuardName,
-                (GameLocalization.Pair("Má cái thằng này","For crying out loud."),false),
-                (GameLocalization.Pair("mày có muốn đi làm không đấy","Do you want to work or not?"),false));
+                (GameLocalization.Pair("Cái cậu này...","For crying out loud."),false),
+                (GameLocalization.Pair("Có muốn đi làm không vậy?","Do you want to work or not?"),false));
             escortTrail.Clear();escortTrailCursor=1;
             // Rejoin the authored route at its closest point, then take the same
             // obstacle-aware route into the cabin. No teleport back to the guard.

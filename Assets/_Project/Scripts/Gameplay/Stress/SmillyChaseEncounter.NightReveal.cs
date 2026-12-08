@@ -221,8 +221,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private IEnumerator WatchHunterLeave(ClassroomHidingDoor door, Vector3 hallPoint, Vector3? departure)
         {
             PlayerDialogueUI.ShowThought(
-                GameLocalization.Pair("CÁI QUÁI GÌ THẾ HẢ? CÁI NÀY ĐÂU CÓ TRONG HỒ SƠ CÔNG VIỆC!",
-                    "WHAT THE HELL WAS THAT? THIS WASN'T IN THE JOB DESCRIPTION!"),
+                GameLocalization.Pair("Cái quái gì vậy...? Không ai nói với mình chuyện này.",
+                    "What the hell was that...? Nobody told me about this."),
                 GameLocalization.Pair("Mình có thể nấp sau cửa lớp. Phải tìm đường ra khỏi đây.",
                     "I can hide behind classroom doors. I need to find a way out."));
 

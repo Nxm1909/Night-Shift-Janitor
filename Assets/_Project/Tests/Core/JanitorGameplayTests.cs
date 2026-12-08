@@ -55,7 +55,7 @@ public sealed class JanitorGameplayTests
         Assert.That(dialogue.IsPlaying, Is.False);
         SetPlayerPosition(near);
         yield return null;
-        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Chào chú, cần gì cứ xem nhé.", "Hi there. Have a look around.")));
         Assert.That(PlayerDialogueUI.IsInteractionActive,Is.True);
         Assert.That(Object.FindFirstObjectByType<HotbarUI>().GetComponent<CanvasGroup>().alpha,Is.Zero);
         var interaction=player.GetComponent<PlayerInteraction>();
@@ -71,7 +71,7 @@ public sealed class JanitorGameplayTests
         yield return null;
         SetPlayerPosition(near);
         yield return null;
-        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop")));
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Chào chú, cần gì cứ xem nhé.", "Hi there. Have a look around.")));
 
         var item = shop.ItemForSale[0];
         EconomySystem.Instance.AddMoney(item.Price * 4);
@@ -96,8 +96,8 @@ public sealed class JanitorGameplayTests
         Assert.That(dialogue.IsPlaying, Is.True);
         StringAssert.Contains("$"+item.Price,text.text);
         ui.CloseForCancel();
-        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng. Hẹn gặp lại!",
-            "Thank you for your purchase. Come again!")), "Leaving the shop after a purchase thanks the player once.");
+        Assert.That(text.text, Is.EqualTo(GameLocalization.Pair("Cảm ơn chú, hẹn gặp lại.",
+            "Thanks. See you again.")), "Leaving the shop after a purchase thanks the player once.");
         dialogue.Clear();
         buy.onClick.Invoke();
         Assert.That(EconomySystem.Instance.CurrentMoney,Is.EqualTo(balanceBefore-item.Price),"Closed panels retain no buy listener.");
