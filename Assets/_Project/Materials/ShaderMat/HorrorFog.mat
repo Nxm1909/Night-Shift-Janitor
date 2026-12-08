@@ -30,7 +30,7 @@ Material:
     - _FarBlurRadius: 3
     - _FarBlurStart: 6
     - _FarBlurStrength: 1
-    - _FogDensity: 0.02
+    - _FogDensity: 0.012
     - _FogMaxOpacity: 0.85
     - _FogStart: 3
     - _Grain: 0.008
@@ -41,6 +41,6 @@ Material:
     - _StyleStrength: 1
     - _VirtualHeight: 720
     m_Colors:
-    - _FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    - _FogColor: {r: 0.23, g: 0.25, b: 0.31, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
