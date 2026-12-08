@@ -1354,6 +1354,7 @@ namespace NightShiftJanitor.UI
             if (tip != null) tip.text = message;
             SetPanels(_gameOverPanel);
             Button retry = RefreshRetryButton();
+            KeepButtonsBelowTip(tip, retry);
             var returnButton = panel.Find("GameOverReturn");
             if (returnButton != null)
             {
@@ -1403,6 +1404,38 @@ namespace NightShiftJanitor.UI
             if (label != null)
                 label.text = L("Chơi lại", "Retry");
             return can ? retry : null;
+        }
+
+        private bool _gameOverButtonsLowered;
+
+        /// <summary>
+        /// "Chơi lại" is stacked above the return button, right where the tip line sits: move both buttons down
+        /// until the top one clears the (wrapped) tip with a gap. Done once; the panel is reused.
+        /// </summary>
+        private void KeepButtonsBelowTip(Text tip, Button retry)
+        {
+            if (_gameOverButtonsLowered || tip == null || string.IsNullOrEmpty(tip.text)) return;
+            Button back = FindButtonIn(_gameOverPanel.transform, "GameOverReturn");
+            // Measure against "Chơi lại" even while it is hidden: it may show on a later game over.
+            Button top = FindButtonIn(_gameOverPanel.transform, "GameOverRetry") ?? back;
+            retry = top != back ? top : retry;
+            if (top == null) return;
+            Canvas.ForceUpdateCanvases();
+            var corners = new Vector3[4];
+            RectTransform tipRect = tip.rectTransform;
+            tipRect.GetWorldCorners(corners);
+            // The text itself may be taller than its box once wrapped: measure its real height.
+            float scale = tipRect.lossyScale.y;
+            float tipBottom = (corners[0].y + corners[1].y) * 0.5f - tip.preferredHeight * 0.5f * scale;
+            ((RectTransform)top.transform).GetWorldCorners(corners);
+            float topEdge = corners[1].y;
+            float gap = 22f * scale;
+            float overlap = topEdge + gap - tipBottom;
+            if (overlap <= 0f) return;
+            float local = overlap / Mathf.Max(0.0001f, ((RectTransform)top.transform.parent).lossyScale.y);
+            foreach (Button button in new[] { retry, back })
+                if (button != null) ((RectTransform)button.transform).anchoredPosition -= new Vector2(0f, local);
+            _gameOverButtonsLowered = true;
         }
 
         private static Button FindButtonIn(Transform root, string name)

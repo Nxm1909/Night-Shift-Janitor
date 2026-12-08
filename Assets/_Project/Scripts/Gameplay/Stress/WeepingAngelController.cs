@@ -75,6 +75,7 @@ public class WeepingAngelController : MonoBehaviour
         menace = 0f;
         stuckSeconds = 0f;
         holdCatch = false;
+        stalkDistance = 0f;
         if (hasMenace && animator) animator.SetFloat(menaceHash, 0f);
         if (!agent) agent = GetComponent<NavMeshAgent>();
         ApplyAgentSettings();
@@ -140,6 +141,8 @@ public class WeepingAngelController : MonoBehaviour
     public float flankUntilDistance = 9f;
     [Tooltip("Set by the night hunt while the player is inside a door animation: it keeps coming but cannot bite yet.")]
     [HideInInspector] public bool holdCatch;
+    [Tooltip("Set at runtime: while > 0 it creeps up (unseen) to this distance from the player and waits there.")]
+    [HideInInspector] public float stalkDistance;
     /// <summary>Seconds it has been hunting unseen without getting any closer (no full path, or not moving).</summary>
     public float StuckSeconds => stuckSeconds;
     float stuckSeconds;
@@ -170,8 +173,10 @@ public class WeepingAngelController : MonoBehaviour
     [Tooltip("During the kill the view never comes closer than this to the mouth, nor to the axis of the body " +
              "(feet to head), so the camera never ends up inside the model.")]
     public float mouthClearance = 0.8f, bodyClearance = 0.55f;
-    [Tooltip("Fade to black this long after the bite lands.")]
+    [Tooltip("Unused: the view now goes black on the bite itself.")]
     public float blackoutDelay = 0.04f;
+    [Tooltip("The bite lands (and the view goes black) once the mouth is this close to the grip on the player's neck.")]
+    public float biteReachDistance = 0.5f;
 
     [Header("Head turns toward the player while unseen (it never moves while seen)")]
     [Tooltip("Off = the head keeps its animated pose.")]
@@ -289,6 +294,14 @@ public class WeepingAngelController : MonoBehaviour
         agent.speed = HuntSpeedNow;
         agent.acceleration = Mathf.Max(1f, huntAcceleration * speedMultiplier);
         UpdateMenace(dist);
+        if (stalkDistance > 0f && dist <= stalkDistance)
+        {
+            // Close enough to be waiting there the next time the player turns around.
+            agent.isStopped = true; agent.velocity = Vector3.zero;
+            animator.speed = 0f;
+            stuckSeconds = 0f;
+            return;
+        }
         // Asking for a new path every frame makes the agent hesitate; ask on a timer or when the player has moved.
         if (Time.time >= nextRepathAt || (player.position - lastRepathTarget).sqrMagnitude > 0.09f)
         {
@@ -468,19 +481,24 @@ public class WeepingAngelController : MonoBehaviour
             if (!lifted && t >= liftTime) { lifted = true; onLift.Invoke(); }
             if (!tilted && t >= tiltTime) { tilted = true; onHeadTilt.Invoke(); }
             if (!back && t >= untiltTime) { back = true; onHeadReturn.Invoke(); }
-            if (!bitten && t >= biteTime) { bitten = true; onBite.Invoke(); }
-            if (!dark && t >= biteTime + blackoutDelay) { dark = true; onBlackout.Invoke(); }
-            if (cam && headBone)
+            Vector3 mouth = headBone ? headBone.TransformPoint(mouthLocal) : transform.position;
+            Vector3 neck = leftHand && rightHand ? (leftHand.position + rightHand.position) * 0.5f : cam ? cam.position : mouth;
+            // The bite pulls the victim's head into the mouth: cut to black the moment the mouth reaches the grip
+            // (or at the authored bite time), so the view never ends up inside the jaws.
+            bool mouthOnVictim = grabbed && (neck - mouth).sqrMagnitude < biteReachDistance * biteReachDistance;
+            if (!bitten && (t >= biteTime || mouthOnVictim)) { bitten = true; onBite.Invoke(); }
+            if (!dark && bitten) { dark = true; onBlackout.Invoke(); }
+            if (cam && headBone && !dark)
             {
-                if (grabbed && leftHand && rightHand)   // neck in its hands: the player's eye rides with the grip (lifted up)
+                // Neck in its hands: the player's eye stays exactly where it is held (lifted with the grip). It is
+                // never pushed away from the body, or the hands would be seen closing on thin air.
+                if (grabbed && leftHand && rightHand)
                 {
-                    Vector3 neck = (leftHand.position + rightHand.position) * 0.5f;
                     Vector3 eye = neck + Vector3.up * eyeAboveNeck + transform.forward * eyeBehindNeck;
                     cam.position = Vector3.Lerp(cam.position, eye, 30f * Time.deltaTime);
                 }
-                Vector3 mouth = headBone.TransformPoint(mouthLocal);   // stare into the mouth, never at the skull
-                cam.position = KeepOutside(cam.position, mouth);
-                var look = Quaternion.LookRotation(mouth - cam.position);
+                else cam.position = KeepOutside(cam.position, mouth);   // still reaching: do not walk into it
+                var look = Quaternion.LookRotation(mouth - cam.position);   // stare into the mouth, never at the skull
                 cam.rotation = Quaternion.Slerp(cam.rotation, look, 25f * Time.deltaTime);
             }
             yield return null;

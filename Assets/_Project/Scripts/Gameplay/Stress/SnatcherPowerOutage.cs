@@ -32,6 +32,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private GuidanceTarget cabinetGuidance;
         [Header("Once Per Shift")]
         [SerializeField] private bool automatic = true;
+        [Tooltip("Days with the Snatcher power cut. Day 2 is Marce's night: no second outage in a row.")]
+        [SerializeField] private int[] outageDays = { 1, 3 };
+        private bool OutageDay => outageDays == null || outageDays.Length == 0 || System.Array.IndexOf(outageDays, CurrentDay) >= 0;
         [SerializeField, Range(18f, 30f)] private float startHour = 20.5f;
         [SerializeField, Range(18f, 30f)] private float latestStartHour = 21f;
         [SerializeField, Min(0f)] private float maximumEventGameMinutes = 30f;
@@ -112,7 +115,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 RefreshObjective();
                 return;
             }
-            if (!automatic || !GameplayRunning || CompletedDay == CurrentDay || Time.time < _retryAt ||
+            if (!automatic || !OutageDay || !GameplayRunning || CompletedDay == CurrentDay || Time.time < _retryAt ||
                 !GameplayOptions.SnatcherEnabled || shift.CurrentGameHour < ScheduledStartHour ||
                 nightHunt == null || !nightHunt.PlayerOnHuntFloor || nightHunt.HasBlackoutThisShift || nightHunt.IsActive ||
                 player == null || player.HasScriptedControls || mission == null || !mission.IsAccepted ||
@@ -122,7 +125,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             TryBegin(out _);
         }
 
-        public bool HasPendingScheduledOutage => isActiveAndEnabled && automatic && !IsRunning &&
+        public bool HasPendingScheduledOutage => isActiveAndEnabled && automatic && OutageDay && !IsRunning &&
             GameplayOptions.SnatcherEnabled && CompletedDay != CurrentDay && shift != null &&
             shift.CurrentPhase == ShiftPhase.IN_PROGRESS && shift.CurrentGameHour >= ScheduledStartHour;
 

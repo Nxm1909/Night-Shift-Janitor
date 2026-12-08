@@ -136,9 +136,20 @@ namespace NightShiftJanitor.Gameplay
                 }
             }
             if (!hasLight) return false;
+            // The lamps hang along the middle of a corridor or room: reach out from each one to the walls around it,
+            // so the zone covers the floor, the walls and the doors on both sides, not only a strip under the lamps.
+            Vector3[] directions = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+            foreach (Light light in _controlledLights)
+            {
+                if (light == null || light.type == LightType.Directional) continue;
+                Vector3 origin = light.transform.position + Vector3.down * 2f;
+                foreach (Vector3 direction in directions)
+                    if (Physics.Raycast(origin, direction, out RaycastHit hit, 6f, ~0, QueryTriggerInteraction.Ignore))
+                        bounds.Encapsulate(hit.point + direction * 0.3f);
+            }
             Vector3 extents = bounds.extents;
-            bounds.extents = new Vector3(Mathf.Max(1.8f, extents.x + 1.55f),
-                extents.y + 3.5f, Mathf.Max(1.8f, extents.z + 1.55f));
+            bounds.extents = new Vector3(Mathf.Max(1.8f, extents.x + 0.35f),
+                extents.y + 3.5f, Mathf.Max(1.8f, extents.z + 0.35f));
             return true;
         }
 

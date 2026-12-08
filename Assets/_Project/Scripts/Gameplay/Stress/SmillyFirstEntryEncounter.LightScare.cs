@@ -24,6 +24,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private SleepyBlurController scareBlur;
         [SerializeField] private SmillyChaseEncounter hunt;
         [SerializeField] private Vector2 scareInterval = new(30f, 65f);
+        [Tooltip("Most light scares per shift, by day (day 1 first; the last value holds for later days). " +
+                 "Day 2 belongs to Marce, so Smilly only turns the lights off once there.")]
+        [SerializeField] private int[] lightScaresPerDay = { 2, 1 };
+        private int _lightScaresToday, _lightScareDay = -1;
         [SerializeField, Min(0.1f)] private float warningSeconds = 20f;
         [SerializeField, Min(0.1f)] private float stunSeconds = 3f;
         [SerializeField, Min(0.1f)] private float huntHideSeconds = 28f;
@@ -112,10 +116,17 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!_hasEntered || _lightScare != null || classroomStress == null || PlayerDefeated ||
                 hunt?.IsLightSweepStage == true) return;
 
+            int day = bootstrapper != null ? bootstrapper.CurrentDay : 1;
+            if (day != _lightScareDay) { _lightScareDay = day; _lightScaresToday = 0; }
+            if (lightScaresPerDay != null && lightScaresPerDay.Length > 0 &&
+                _lightScaresToday >= lightScaresPerDay[Mathf.Clamp(day - 1, 0, lightScaresPerDay.Length - 1)]) return;
             _untilNextScare -= Time.deltaTime;
             if (_untilNextScare <= 0f && classroomSwitch.LightsOn && PlayerInsideClassroom() &&
                 !classroomPlayer.HasScriptedControls && (shift == null || shift.TryBeginEncounter(this)))
+            {
+                _lightScaresToday++;
                 _lightScare = StartCoroutine(PlayLightScare());
+            }
         }
 
         private void UpdateDarkRoomScare()

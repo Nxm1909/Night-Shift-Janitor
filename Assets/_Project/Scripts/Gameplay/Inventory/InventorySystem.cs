@@ -433,7 +433,8 @@ namespace NightShiftJanitor.Gameplay.Inventory
                 if (pickup != null) pickup.AssignRuntimeSaveId(Guid.NewGuid().ToString("N"));
                 else Debug.LogWarning($"Dropped item prefab '{spawned.name}' has no WorldItemPickup and will not be included in mid-shift saves.", spawned);
                 DroppedFlashlightLight.Attach(spawned, heldBeam);
-                NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.ItemDrop, spawnPos);
+                // The sound belongs to the moment it hits the floor, not to the moment it leaves the hand.
+                NightShiftJanitor.Audio.DropImpactSound.Attach(spawned, slot.itemData.DropSfx);
             }
 
             return RemoveItem(slotIndex, amount);

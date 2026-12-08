@@ -48,7 +48,24 @@ namespace NightShiftJanitor.Core
         /// </summary>
         public static float IndoorDarkness => instance && instance.IsIndoors ? 1f - instance.ambientBlend : 0f;
         /// <summary>The player stands inside the building (footstep surface, indoor sounds).</summary>
-        public static bool PlayerIndoors => instance && instance.IsIndoors;        /// <summary>The gameplay camera when it can see the interior, including from just outside.</summary>
+        public static bool PlayerIndoors => instance && instance.IsIndoors;
+        /// <summary>The player's camera, indoors or out (the campus night fog draws on it).</summary>
+        public static Camera GameplayCamera => instance ? instance.gameplayCamera : null;
+        /// <summary>Night on the campus: from nightFromHour of the shift clock (the afternoon arrival stays clear).</summary>
+        public static bool IsNight
+        {
+            get
+            {
+                if (!instance) return false;
+                if (!instance.shiftClock) instance.shiftClock = FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>();
+                var clock = instance.shiftClock;
+                return clock && (clock.CurrentPhase == NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.ENDED ||
+                                 clock.CurrentGameHour >= instance.nightFromHour);
+            }
+        }
+        [Tooltip("Shift hour from which the campus counts as night (outdoor darkness fog).")]
+        [SerializeField, Range(17f, 21f)] private float nightFromHour = 18.75f;
+        private NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager shiftClock;        /// <summary>The gameplay camera when it can see the interior, including from just outside.</summary>
         public static Camera FogCamera => instance && instance.indoorMapVisible ? instance.gameplayCamera : null;
         internal static Bounds FogWorldBounds => instance ? instance.indoorBounds : default;
 

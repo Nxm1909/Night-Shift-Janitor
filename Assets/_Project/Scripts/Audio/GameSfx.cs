@@ -47,12 +47,21 @@ namespace NightShiftJanitor.Audio
         [SerializeField, Min(1f)] private float maxDistance = 18f;
         [Tooltip("Ignore event sounds for this long after the scene starts or a save is restored (state, not action).")]
         [SerializeField, Min(0f)] private float settleSeconds = 2.5f;
-        [SerializeField, Min(0f)] private float exhaustedCooldown = 12f;
+        [Header("Breathing (stamina)")]
+        [Tooltip("Tired mouth breathing, looped: fades in once stamina drops below tiredBelow, louder as it runs out.")]
+        [SerializeField] private AudioClip tiredBreathLoop;
+        [Tooltip("Hard panting, looped: from the moment stamina is gone until it has recovered to tiredBelow.")]
+        [SerializeField] private AudioClip exhaustedBreathLoop;
+        [SerializeField, Range(0.05f, 0.9f)] private float tiredBelow = 0.3f;
+        [SerializeField, Range(0f, 1f)] private float tiredBreathVolume = 0.45f;
+        [SerializeField, Range(0f, 1f)] private float exhaustedBreathVolume = 0.7f;
+        [SerializeField, Min(0.05f)] private float breathFadeSeconds = 0.8f;
 
         private static GameSfx _instance;
         private readonly Dictionary<SfxId, Entry> _map = new Dictionary<SfxId, Entry>();
         private readonly Dictionary<SfxId, int> _lastClip = new Dictionary<SfxId, int>();
-        private AudioSource _flat, _flatUnpaused;
+        private AudioSource _flat, _flatUnpaused, _voice, _tiredBreath, _exhaustedBreath;
+        private bool _panting;
         private readonly List<AudioSource> _spatial = new List<AudioSource>();
         private float _settledAt;
 
@@ -63,7 +72,7 @@ namespace NightShiftJanitor.Audio
         private readonly HashSet<MissionObjectiveDefinition> _completed = new HashSet<MissionObjectiveDefinition>();
         private readonly List<(ElevatorDoorController door, Action opened, Action closing)> _doors = new();
         private bool _powerWasCut, _wasGrounded = true;
-        private float _fallSpeed, _previousStamina = 1f, _nextExhausted;
+        private float _fallSpeed;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => _instance = null;
@@ -85,13 +94,22 @@ namespace NightShiftJanitor.Audio
             source.PlayOneShot(clip, entry.volume * volumeScale);
         }
 
-        public static void PlayPickup(AudioClip clip, Vector3 position)
+        public static void PlayPickup(AudioClip clip, Vector3 position, float volumeScale = 1f)
         {
             if (_instance == null || clip == null) return;
             AudioSource source = _instance.FreeSpatialSource();
             source.transform.position = position;
             source.pitch = 1f;
-            source.PlayOneShot(clip, .65f);
+            source.PlayOneShot(clip, .65f * volumeScale);
+        }
+
+        /// <summary>One mumbled syllable of an NPC talking (NpcMurmur clips), at the speaker's pitch.</summary>
+        public static void PlayVoiceSyllable(float pitch)
+        {
+            if (_instance == null || !_instance.TryPick(SfxId.NpcMurmur, out AudioClip clip, out Entry entry)) return;
+            // Its own source: changing the pitch here must not bend other sounds that are still playing.
+            _instance._voice.pitch = pitch * (1f + UnityEngine.Random.Range(-entry.pitchJitter, entry.pitchJitter));
+            _instance._voice.PlayOneShot(clip, entry.volume);
         }
 
         private bool Settled => Time.time >= _settledAt;
@@ -103,6 +121,9 @@ namespace NightShiftJanitor.Audio
                 if (entry != null && entry.clips != null && entry.clips.Length > 0) _map[entry.id] = entry;
             _flat = NewSource("Sfx 2D", false);
             _flatUnpaused = NewSource("Sfx 2D (menus)", true);
+            _voice = NewSource("NPC voice", true);
+            _tiredBreath = NewLoop("Breathing (tired)", tiredBreathLoop);
+            _exhaustedBreath = NewLoop("Breathing (exhausted)", exhaustedBreathLoop);
             _settledAt = Time.time + settleSeconds;
         }
 
@@ -114,6 +135,15 @@ namespace NightShiftJanitor.Audio
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             source.ignoreListenerPause = ignorePause;
+            return source;
+        }
+
+        private AudioSource NewLoop(string sourceName, AudioClip clip)
+        {
+            AudioSource source = NewSource(sourceName, false);
+            source.clip = clip;
+            source.loop = true;
+            source.volume = 0f;
             return source;
         }
 
@@ -171,7 +201,7 @@ namespace NightShiftJanitor.Audio
                 ElevatorDoorController captured = door;
                 Action opened = () => { if (Settled) PlayAt(SfxId.ElevatorDoorsOpen, captured.transform.position); };
                 Action closing = () => PlayAt(SfxId.ElevatorDoorsClose, captured.transform.position);
-                door.DoorOpened += opened;
+                door.DoorOpening += opened;   // with the doors, not after they have finished opening
                 door.DoorClosing += closing;
                 _doors.Add((door, opened, closing));
             }
@@ -200,7 +230,7 @@ namespace NightShiftJanitor.Audio
             ShopStation.OnShopOpened -= OnShopOpened;
             PushableCart.PushingStateChanged -= OnCartPushing;
             foreach (var (door, opened, closing) in _doors)
-                if (door != null) { door.DoorOpened -= opened; door.DoorClosing -= closing; }
+                if (door != null) { door.DoorOpening -= opened; door.DoorClosing -= closing; }
             _doors.Clear();
         }
 
@@ -273,13 +303,38 @@ namespace NightShiftJanitor.Audio
             if (grounded) _fallSpeed = 0f;
             _wasGrounded = grounded;
 
-            float stamina = _movement.StaminaNormalized;
-            if (controlled && Settled && stamina <= .02f && _previousStamina > .02f && Time.time >= _nextExhausted)
+            UpdateBreathing(controlled, _movement.StaminaNormalized);
+        }
+
+        /// <summary>
+        /// Below tiredBelow the player starts breathing through the mouth, louder as stamina runs out; once it is gone
+        /// they pant hard until it has come back up to tiredBelow. The two loops cross-fade.
+        /// </summary>
+        private void UpdateBreathing(bool controlled, float stamina)
+        {
+            if (stamina <= 0.001f) _panting = true;
+            else if (stamina >= tiredBelow) _panting = false;
+            float tired = 0f, exhausted = 0f;
+            if (controlled)
             {
-                _nextExhausted = Time.time + exhaustedCooldown;
-                Play(SfxId.PlayerExhausted);
+                if (_panting) exhausted = exhaustedBreathVolume;
+                else if (stamina < tiredBelow)
+                    tired = tiredBreathVolume * Mathf.Lerp(0.4f, 1f, 1f - stamina / tiredBelow);
             }
-            _previousStamina = stamina;
+            Fade(_tiredBreath, tired);
+            Fade(_exhaustedBreath, exhausted);
+        }
+
+        private void Fade(AudioSource source, float target)
+        {
+            if (source == null || source.clip == null) return;
+            source.volume = Mathf.MoveTowards(source.volume, target, Time.deltaTime / breathFadeSeconds);
+            if (source.volume > 0.001f && !source.isPlaying)
+            {
+                source.time = UnityEngine.Random.Range(0f, source.clip.length * 0.9f);
+                source.Play();
+            }
+            else if (source.volume <= 0.001f && source.isPlaying) source.Stop();
         }
     }
 }

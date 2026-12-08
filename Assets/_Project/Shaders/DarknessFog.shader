@@ -35,6 +35,7 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                 float _FogStart, _FogEnd, _FogCurve, _FogStrength, _FogBands, _DitherHeight;
                 float _LitLow, _LitHigh, _LitKeep;
                 float4 _InteriorMin, _InteriorMax, _DarkDistances;
+                float4 _OutdoorFog;   // x: on, y: clear distance, z: full distance, w: strength
                 float _CameraDarkness, _BreakerCut;
                 int _ZoneCount;
                 float4 _ZoneCenters[MAX_FOG_ZONES];
@@ -61,10 +62,11 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                     depth = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, depth);
                 #endif
                 float3 world = ComputeWorldSpacePosition(input.texcoord, depth, UNITY_MATRIX_I_VP);
-                if (any(world < _InteriorMin.xyz) || any(world > _InteriorMax.xyz)) return source;
+                bool outdoors = any(world < _InteriorMin.xyz) || any(world > _InteriorMax.xyz);
+                if (outdoors && _OutdoorFog.x <= 0.0) return source;
                 float coverage = 0.0;
                 float darkCoverage = 0.0;
-                for (int i = 0; i < _ZoneCount; ++i)
+                for (int i = 0; i < (outdoors ? 0 : _ZoneCount); ++i)
                 {
                     float3 offset = abs(world - _ZoneCenters[i].xyz) - _ZoneExtents[i].xyz;
                     float edge = max(max(offset.x, offset.y), offset.z);
@@ -72,9 +74,11 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
                     coverage = max(coverage, weight);
                     darkCoverage = max(darkCoverage, weight * _ZoneCenters[i].w);
                 }
-                float darkness = max(_BreakerCut, saturate(_CameraDarkness * (1.0 - coverage) + darkCoverage));
-                float start = lerp(_FogStart, _DarkDistances.x, darkness);
-                float end = lerp(_FogEnd, _DarkDistances.y, darkness);
+                float darkness = outdoors ? 0.0 : max(_BreakerCut, saturate(_CameraDarkness * (1.0 - coverage) + darkCoverage));
+                // The campus at night: its own (longer) distances; lamp pools stay visible through the lit check.
+                float start = outdoors ? _OutdoorFog.y : lerp(_FogStart, _DarkDistances.x, darkness);
+                float end = outdoors ? _OutdoorFog.z : lerp(_FogEnd, _DarkDistances.y, darkness);
+                float strength = outdoors ? _OutdoorFog.w : _FogStrength;
                 float distanceToSurface = distance(world, GetCameraPositionWS());
                 float fog = saturate((distanceToSurface - start) / max(0.01, end - start));
                 fog = pow(fog, max(0.1, _FogCurve));
@@ -89,8 +93,13 @@ Shader "Hidden/NightShiftJanitor/DarknessFog"
 
                 // Light reaching a surface keeps it out of the darkness (the far lamp, the flashlight's spot).
                 float luminance = dot(source.rgb, float3(0.2126, 0.7152, 0.0722));
-                float lit = smoothstep(_LitLow, max(_LitLow + 0.001, _LitHigh), luminance) * saturate(_LitKeep);
-                fog *= lerp(saturate(_FogStrength), 1.0, darkness) * (1.0 - lit);
+                // In a dark zone only a real light (the flashlight's spot, a lamp that is on) keeps a surface visible:
+                // the indoor ambient follows the player's own room, so a dark corridor seen from a lit room would
+                // otherwise read as "lit" and stay clear.
+                float litLow = lerp(_LitLow, max(_LitLow, 0.32), darkCoverage);
+                float litHigh = lerp(_LitHigh, max(_LitHigh, 0.7), darkCoverage);
+                float lit = smoothstep(litLow, max(litLow + 0.001, litHigh), luminance) * saturate(_LitKeep);
+                fog *= lerp(saturate(strength), 1.0, darkness) * (1.0 - lit);
                 return half4(lerp(source.rgb, _FogColor.rgb, fog), source.a);
             }
             ENDHLSL

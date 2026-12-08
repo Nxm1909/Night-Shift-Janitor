@@ -20,8 +20,8 @@ MonoBehaviour:
   passIndex: 0
   bindDepthStencilAttachment: 0
   m_Version: 1
-  darkClearDistance: 2.5
-  darkFullDistance: 22
+  darkClearDistance: 1.5
+  darkFullDistance: 14
   litStrength: 0.5
   litClearDistance: 14
   litFullDistance: 60

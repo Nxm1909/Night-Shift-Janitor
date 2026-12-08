@@ -336,8 +336,8 @@ namespace NightShiftJanitor.UI
                 UpdateLocalizedLine();
                 _group.alpha = 1;
                 bool npcLine = playerLines != null ? !playerLines[i] : !_currentIsThought && _speakerText.gameObject.activeSelf;
-                if (npcLine && !string.IsNullOrWhiteSpace(_currentLine))
-                    NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.NpcMurmur, ignorePause: true);
+                _npcVoicePitch = npcLine && !string.IsNullOrWhiteSpace(_currentLine) ? VoicePitch(_currentSpeaker) : 0f;
+                _lettersSinceSyllable = 1;   // the first letter of a line already speaks
                 yield return RevealLine();
                 if (holdLastUntil != null && i == lines.Length - 1)
                     while (!holdLastUntil()) yield return null;   // a held thought ignores skip presses
@@ -418,11 +418,43 @@ namespace NightShiftJanitor.UI
                     pendingCharacters -= beats;
                 }
                 while (beats-- > 0 && _text.maxVisibleCharacters < _text.textInfo.characterCount)
+                {
                     RevealNextCharacter();
+                    SpeakRevealedLetter();
+                }
                 yield return null;
             }
             if (hasAudio) _thoughtAudio.Stop();
             _text.maxVisibleCharacters = int.MaxValue;
+        }
+
+        // NPC voice: a mumbled syllable as the letters come out (every second letter, never faster than a mouth can
+        // move), the "talking" style of games without voice acting. 0 = the line is not an NPC's.
+        private float _npcVoicePitch;
+        private float _nextSyllableAt;
+        private int _lettersSinceSyllable;
+        private const float MinSyllableSeconds = 0.075f;
+
+        private void SpeakRevealedLetter()
+        {
+            if (_npcVoicePitch <= 0f || _text.maxVisibleCharacters <= 0) return;
+            int index = Mathf.Min(_text.maxVisibleCharacters, _text.textInfo.characterCount) - 1;
+            char letter = _text.textInfo.characterInfo[index].character;
+            if (!char.IsLetterOrDigit(letter)) { _lettersSinceSyllable = 1; return; }   // a pause, then a new word
+            if (++_lettersSinceSyllable < 2 || Time.unscaledTime < _nextSyllableAt) return;
+            _lettersSinceSyllable = 0;
+            _nextSyllableAt = Time.unscaledTime + MinSyllableSeconds;
+            NightShiftJanitor.Audio.GameSfx.PlayVoiceSyllable(_npcVoicePitch);
+        }
+
+        /// <summary>One shared mumble, pitched for who is talking: a child higher, the guard lower.</summary>
+        private static float VoicePitch(string speaker)
+        {
+            string name = (speaker ?? string.Empty).ToLowerInvariant();
+            if (name.Contains("marce")) return 1.35f;
+            if (name.Contains("guard") || name.Contains("bảo vệ")) return 0.82f;
+            if (name.Contains("shopkeeper") || name.Contains("cửa hàng")) return 0.95f;
+            return 1f;
         }
 
         private void RevealNextCharacter()

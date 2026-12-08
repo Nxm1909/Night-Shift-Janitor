@@ -13,12 +13,17 @@ namespace NightShiftJanitor.Rendering
     public sealed class DarknessFogRendererFeature : FullScreenPassRendererFeature
     {
         [Header("Dark (lamps off, breaker down)")]
-        [SerializeField, Min(0f)] private float darkClearDistance = 2.5f;
-        [SerializeField, Min(0.1f)] private float darkFullDistance = 22f;
+        [SerializeField, Min(0f)] private float darkClearDistance = 1.5f;
+        [SerializeField, Min(0.1f)] private float darkFullDistance = 14f;
         [Header("Lit corridor")]
         [SerializeField, Range(0f, 1f)] private float litStrength = 0.5f;
         [SerializeField, Min(0f)] private float litClearDistance = 14f;
         [SerializeField, Min(0.1f)] private float litFullDistance = 60f;
+        [Header("Campus outdoors at night")]
+        [SerializeField] private bool outdoorFog = true;
+        [SerializeField, Min(0f)] private float outdoorClearDistance = 6f;
+        [SerializeField, Min(0.1f)] private float outdoorFullDistance = 45f;
+        [SerializeField, Range(0f, 1f)] private float outdoorStrength = 0.85f;
         [Header("Look")]
         [SerializeField] private Color darknessColor = new Color(0.004f, 0.005f, 0.008f, 1f);
         [SerializeField, Range(0.3f, 3f)] private float falloffCurve = 1.3f;
@@ -51,6 +56,7 @@ namespace NightShiftJanitor.Rendering
         private static readonly int DarknessId = Shader.PropertyToID("_CameraDarkness");
         private static readonly int BreakerId = Shader.PropertyToID("_BreakerCut");
         private static readonly int DarkDistancesId = Shader.PropertyToID("_DarkDistances");
+        private static readonly int OutdoorFogId = Shader.PropertyToID("_OutdoorFog");
 
         public override void Create()
         {
@@ -66,10 +72,15 @@ namespace NightShiftJanitor.Rendering
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             Camera camera = renderingData.cameraData.camera;
-            if (passMaterial == null || renderingData.cameraData.renderType == CameraRenderType.Overlay ||
-                camera == null || camera != LightingModeController.FogCamera)
+            if (passMaterial == null || renderingData.cameraData.renderType == CameraRenderType.Overlay || camera == null)
                 return;
-            Bounds bounds = LightingModeController.FogWorldBounds;
+            // Indoors (or close enough to see in): the interior fog. Out on the campus at night: the outdoor fog.
+            bool interior = camera == LightingModeController.FogCamera;
+            bool campus = outdoorFog && camera == LightingModeController.GameplayCamera && LightingModeController.IsNight;
+            if (!interior && !campus) return;
+            passMaterial.SetVector(OutdoorFogId, new Vector4(campus ? 1f : 0f, outdoorClearDistance,
+                Mathf.Max(outdoorClearDistance + .1f, outdoorFullDistance), outdoorStrength));
+            Bounds bounds = interior ? LightingModeController.FogWorldBounds : new Bounds(Vector3.one * -99999f, Vector3.zero);
             passMaterial.SetVector(InteriorMinId, bounds.min);
             passMaterial.SetVector(InteriorMaxId, bounds.max);
             passMaterial.SetFloat(DarknessId, Mathf.Clamp01(LightingModeController.IndoorDarkness));

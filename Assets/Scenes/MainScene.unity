@@ -5032,6 +5032,7 @@ MonoBehaviour:
   ambientTransitionSeconds: 0.4
   indoorReflectionIntensity: 0.03
   indoorFarClip: 120
+  nightFromHour: 18.75
 --- !u!1 &65495605
 GameObject:
   m_ObjectHideFlags: 0
@@ -36457,6 +36458,7 @@ MonoBehaviour:
   scareBlur: {fileID: 35779179}
   hunt: {fileID: 2077709690}
   scareInterval: {x: 30, y: 60}
+  lightScaresPerDay: 0200000001000000
   warningSeconds: 20
   stunSeconds: 3
   huntHideSeconds: 28
@@ -71602,13 +71604,13 @@ MonoBehaviour:
   - id: 26
     clips:
     - {fileID: 8300000, guid: a944d7ebb8a0e8b47ae68313aad59453, type: 3}
-    volume: 0.55
-    pitchJitter: 0.04
+    volume: 0.4
+    pitchJitter: 0.03
   - id: 27
     clips:
     - {fileID: 8300000, guid: 4656ea2439d0bad4392c86c5d8f60475, type: 3}
-    volume: 0.7
-    pitchJitter: 0.04
+    volume: 0.6
+    pitchJitter: 0.03
   - id: 28
     clips:
     - {fileID: 8300000, guid: 4d0176c9d38f58b4ab8cdc343160a935, type: 3}
@@ -71631,9 +71633,24 @@ MonoBehaviour:
     pitchJitter: 0.04
   - id: 32
     clips:
-    - {fileID: 8300000, guid: c832cfb849408e64ab85439de941664e, type: 3}
-    volume: 0.55
-    pitchJitter: 0.03
+    - {fileID: 8300000, guid: f4e5bf6a6c01cf84094fff7710c18a7d, type: 3}
+    - {fileID: 8300000, guid: bcfd1dafe02935d479892e4586d57e84, type: 3}
+    - {fileID: 8300000, guid: 62028d963ab17b043ad4abb780d57c68, type: 3}
+    - {fileID: 8300000, guid: 0e4a207e1b4af744f8ed726f790dddc1, type: 3}
+    - {fileID: 8300000, guid: 12d6bcebf19f92843bc7adfb1bcbc596, type: 3}
+    - {fileID: 8300000, guid: 8f50d27a5e8fe124d95b3d15741fadcd, type: 3}
+    - {fileID: 8300000, guid: 51844ed3c1d05fa40b294826444adbda, type: 3}
+    - {fileID: 8300000, guid: a2d8a9a2e744d8046b3e57122da06cfa, type: 3}
+    - {fileID: 8300000, guid: b88ff9a527bf095468fd276c741fe691, type: 3}
+    - {fileID: 8300000, guid: b0edd06c121234e468a2251989ae7ce8, type: 3}
+    - {fileID: 8300000, guid: ac1ac374b35a3974d9069a7183f82d6a, type: 3}
+    - {fileID: 8300000, guid: f76f41f9ed6e5d74cb6c17d9fa1180d8, type: 3}
+    - {fileID: 8300000, guid: 25f7ac7c2ac636e48bd82899b7ca843c, type: 3}
+    - {fileID: 8300000, guid: c3cd8d43687fe0c478c51170572518c7, type: 3}
+    - {fileID: 8300000, guid: 56d0f073c17b23f4197c62d86ae098f8, type: 3}
+    - {fileID: 8300000, guid: e355c2e2688b4014e9e33b3ede841b02, type: 3}
+    volume: 0.45
+    pitchJitter: 0.06
   - id: 33
     clips:
     - {fileID: 8300000, guid: fc9466c84f396444fbbd12b559d82245, type: 3}
@@ -71647,7 +71664,12 @@ MonoBehaviour:
   minDistance: 1.5
   maxDistance: 18
   settleSeconds: 2.5
-  exhaustedCooldown: 12
+  tiredBreathLoop: {fileID: 8300000, guid: aba2cb34e3aeaf848822a81696f4d613, type: 3}
+  exhaustedBreathLoop: {fileID: 8300000, guid: 90566ccbd2bb6bb489de3c48c54144aa, type: 3}
+  tiredBelow: 0.3
+  tiredBreathVolume: 0.45
+  exhaustedBreathVolume: 0.7
+  breathFadeSeconds: 0.8
 --- !u!4 &719566644
 Transform:
   m_ObjectHideFlags: 0
@@ -79189,6 +79211,7 @@ MonoBehaviour:
   flankOffset: 7
   flankUntilDistance: 9
   holdCatch: 0
+  stalkDistance: 0
   catchDistance: 1
   killStandDistance: 1
   cameraClearance: 0.6
@@ -79220,6 +79243,7 @@ MonoBehaviour:
   mouthClearance: 0.8
   bodyClearance: 0.55
   blackoutDelay: 0.65
+  biteReachDistance: 0.5
   headFollowsPlayer: 1
   headLookWeight: 0.85
   headMaxAngle: 75
@@ -83103,6 +83127,7 @@ MonoBehaviour:
   footstepSfx: {fileID: 8300000, guid: b5cb76c2061ecb54a9c0ee2b3383cc10, type: 3}
   killFill: {fileID: 1740049149}
   blinkSeconds: 0.15
+  outageStalkDistance: 6
   spawnScream: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
   spawnScreamVolume: 1
   fallbackScreamPitch: 1.75
@@ -103791,6 +103816,7 @@ MonoBehaviour:
   powerRoot: {fileID: 213791247}
   cabinetGuidance: {fileID: 672738540}
   automatic: 1
+  outageDays: 0100000003000000
   startHour: 20.5
   latestStartHour: 21
   maximumEventGameMinutes: 30
@@ -116603,9 +116629,7 @@ MonoBehaviour:
     - {fileID: 157187534}
     - {fileID: 996656046}
     - {fileID: 649741469}
-    - {fileID: 1226223071}
     - {fileID: 1318000725}
-    - {fileID: 2040738178}
     areas: []
     objectiveEncounters:
     - objectiveId: 2
@@ -116615,6 +116639,13 @@ MonoBehaviour:
       placementRadius: 0
       retryInterval: 1
       ignoreTimeAndStress: 1
+  - dayNumber: 2
+    events:
+    - {fileID: 1226223071}
+    - {fileID: 2040738178}
+    - {fileID: 543639820}
+    areas: []
+    objectiveEncounters: []
   evaluationInterval: 0.5
   randomAttemptDelayMin: 8
   randomAttemptDelayMax: 15
@@ -151757,7 +151788,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -0.88000053, y: 0.736, z: -4.3799996}
-  m_LocalScale: {x: 0.35, y: 0.35, z: 0.35}
+  m_LocalScale: {x: 0.18, y: 0.18, z: 0.18}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 2040738176}
@@ -151811,7 +151842,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 10
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 6ca3674c228ab5e468f9614def3d5c02, type: 3}
+  m_Sprite: {fileID: 21300000, guid: b4ce929f5f3b641498dc14a05b9bb0aa, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
