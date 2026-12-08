@@ -1710,7 +1710,10 @@ namespace NightShiftJanitor.UI
             if (_pausePanel != null) _pausePanel.SetActive(_pausePanel == active);
             if (_gameOverPanel != null) _gameOverPanel.SetActive(_gameOverPanel == active);
             _view?.BackgroundPresenter?.SetMenuVisible(active == _mainPanel);
-            _bootstrapper?.SetMenuAtmosphereVisible(active == _mainPanel, _view?.Find<Image>("NightShade"));
+            // Keep the low-key title lighting on the title's own sub-screens (settings, load) so they match the menu.
+            bool titleScreen = active != null && (active == _mainPanel ||
+                (active == _settingsPanel && !_settingsFromPause) || (active == _loadPanel && !_slotsForSaving));
+            _bootstrapper?.SetMenuAtmosphereVisible(titleScreen, _view?.Find<Image>("NightShade"));
             _pointerHoverSelectable = null;
             if (EventSystem.current == null) return;
             Button focus = active == _mainPanel ? _mainNewGameButton :
