@@ -63,6 +63,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         public bool IsRideReserved { get; private set; }
 
         private readonly System.Collections.Generic.HashSet<object> _openHolds = new();
+        public bool HasAutomaticCloseHold => _openHolds.Count>0;
         public void HoldAutomaticClose(object owner, bool hold)
         {
             if (owner == null) return;
@@ -85,6 +86,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         /// <summary>Raised after the close animation finishes.</summary>
         public event Action DoorClosed;
+        /// <summary>Raised when the animator begins moving the doors shut.</summary>
+        public event Action DoorClosing;
+        /// <summary>Raised when the animator begins moving the doors apart (DoorOpened only follows once they are open).</summary>
+        public event Action DoorOpening;
 
         // ── Internal state ──────────────────────────────────────────────────
         private Coroutine _activeAnimation;
@@ -194,6 +199,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             while (!IsInState(targetStateHash) && Time.time < deadline)
                 yield return null;
+
+            if (targetStateHash == ClosingState && IsInState(targetStateHash))
+                DoorClosing?.Invoke();
+            else if (targetStateHash == OpeningState && IsInState(targetStateHash))
+                DoorOpening?.Invoke();
 
             while (IsInState(targetStateHash) &&
                    doorAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1f &&

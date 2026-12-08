@@ -22,7 +22,7 @@ namespace NightShiftJanitor.Gameplay
             elevatorPath != null && elevatorPath.Length >= 2 && Stage == "ElevatorEscort";
         public bool CanSkipArrival => IsPlaying && (Stage == "EnterGate" || Stage == "LookAround" || Stage == "Escort" || Stage == "Notebook");
         public bool CanSkip => CanSkipWalk || CanSkipArrival;
-        public bool ConsumesSkipEscape => CanSkip && Time.timeScale > 0f || _consumeEscapeUntilReleased;
+        public bool ConsumesSkipEscape => CanSkip && Time.timeScale > 0f || _consumeEscapeUntilReleased || IsIntroPlaying;
         public float SkipHoldProgress => Mathf.Clamp01(_skipHeldSeconds / Mathf.Max(.1f, skipHoldSeconds));
 
         private void LockArrivalControls()
@@ -75,7 +75,8 @@ namespace NightShiftJanitor.Gameplay
             _skipHeldSeconds = 0f; _consumeEscapeUntilReleased = true; HideSkipHint();
             if (entering)
             {
-                PlacePlayerAtFloor(entrancePath[entrancePath.Length - 1]);
+                // After the intro film the player already stands inside the gate.
+                if (!_arrivedFromIntro) PlacePlayerAtFloor(entrancePath[entrancePath.Length - 1]);
                 look.RestoreCameraPitch(0f);
                 sequence = StartCoroutine(ContinueAfterGate());
             }
@@ -83,10 +84,12 @@ namespace NightShiftJanitor.Gameplay
             {
                 guard.gameObject.SetActive(true);
                 PlaceGuard(notebookStandPoint, Quaternion.identity, true);
-                Vector3 away = Vector3.ProjectOnPlane(notebookStandPoint - notebook.transform.position, Vector3.up).normalized;
+                Vector3 away = Vector3.ProjectOnPlane(notebookStandPoint - notebook.FocusPoint, Vector3.up).normalized;
                 if (away.sqrMagnitude < .01f) away = Vector3.back;
-                PlacePlayerAtFloor(notebook.transform.position + away * 1.8f);
-                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(notebook.transform.position - player.transform.position, Vector3.up));
+                Vector3 landing = notebook.FocusPoint + away * 1.8f;
+                landing.y = notebookStandPoint.y; // The book can be mounted above the floor in the current map.
+                PlacePlayerAtFloor(landing);
+                player.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(notebook.FocusPoint - player.transform.position, Vector3.up));
                 FacePlayer(); look.RestoreCameraPitch(0f);
                 if (Run != null) { Run.campusArrivalSeen = true; Run.campusArrivalDay = Run.currentDay; Run.guardOrientationStep = 1; }
                 Completed = true; Stage = "AwaitNotebook"; Release();

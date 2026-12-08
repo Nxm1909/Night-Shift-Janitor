@@ -87,6 +87,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             return TryReserveExternalEncounter(owner, out _);
         }
+        public bool HasFreeEncounterSlot(UnityEngine.Object owner) =>
+            (_externalEncounterOwner == null || _externalEncounterOwner == owner) &&
+            _activeEvent == null && _activeObjectiveEncounterEvent == null;
 
         public bool TryReserveExternalEncounter(Component owner, out string rejectionReason)
         {
@@ -109,6 +112,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             // An armed objective event has not started; the Director pauses it while this reservation is held.
+            if (shiftTimeManager != null && !shiftTimeManager.TryBeginEncounter(owner))
+            { rejectionReason = "Another encounter or its recovery interval is still running."; return false; }
             _externalEncounterOwner = owner;
             rejectionReason = null;
             return true;
@@ -116,7 +121,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void ReleaseExternalEncounter(Component owner)
         {
-            if (owner != null && _externalEncounterOwner == owner) _externalEncounterOwner = null;
+            if (owner != null && _externalEncounterOwner == owner)
+            { _externalEncounterOwner = null; shiftTimeManager?.EndEncounter(owner); }
         }
 
         public bool TryCaptureSaveData(GameplayAbnormalSaveData data, int day, out string error)
@@ -153,7 +159,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
             }
 
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters != null)
             {
                 foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
@@ -232,7 +238,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return false;
 
             HashSet<string> consumed = new HashSet<string>(data.consumedEncounterIds, System.StringComparer.Ordinal);
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters != null)
             {
                 foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
@@ -280,7 +286,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private HashSet<string> GetObjectiveEncounterSaveIds(int day)
         {
             HashSet<string> result = new HashSet<string>(System.StringComparer.Ordinal);
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null) return result;
             foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
                 if (rule != null) result.Add(GetObjectiveEncounterSaveId(day, rule));
@@ -356,7 +362,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
 
             int day = dayBootstrapper != null ? dayBootstrapper.CurrentDay : 1;
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null)
             {
                 return;
@@ -406,7 +412,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 (stressSystem == null || stressSystem.CurrentLevel == StressLevel.Fainted ||
                  (dayBootstrapper != null && !dayBootstrapper.IsGameplayActive) ||
                  (shiftTimeManager != null && shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS)))
-                _externalEncounterOwner = null;
+                ReleaseExternalEncounter(_externalEncounterOwner);
             if (_gameplayPaused || (dayBootstrapper != null && !dayBootstrapper.IsGameplayActive)) return;
             if (!HasRequiredContext())
             {
@@ -449,10 +455,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (_externalEncounterOwner != null)
             {
                 if (shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS || stressSystem.CurrentLevel == StressLevel.Fainted)
-                    _externalEncounterOwner = null;
+                    ReleaseExternalEncounter(_externalEncounterOwner);
                 else
                     return;
             }
+
+            if (shiftTimeManager.IsEncounterRunning || shiftTimeManager.IsCinematicPaused) return;
 
             IReadOnlyList<AbnormalEvent> activeEvents = GetActiveEvents(CurrentContext.Day);
             if (canAdvance && _activeObjectiveEncounterEvent == null)
@@ -607,6 +615,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             return profile != null ? profile.events ?? new List<AbnormalEvent>() : System.Array.Empty<AbnormalEvent>();
         }
 
+        /// <summary>
+        /// Cleaning-triggered encounters for a day without its own profile: day 1's rules. Whether they fire on a
+        /// given day is decided by the day plan (DayDifficulty), so they no longer happen every day.
+        /// </summary>
+        private AbnormalDayProfile FindObjectiveProfile(int day)
+        {
+            AbnormalDayProfile profile = FindDayProfile(day);
+            return profile?.objectiveEncounters is { Count: > 0 } ? profile : FindDayProfile(1);
+        }
+
         private AbnormalDayProfile FindDayProfile(int day)
         {
             if (dayProfiles == null)
@@ -703,7 +721,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryStartEvent(AbnormalEvent candidate, float now, in AbnormalContext context)
         {
-            if (_externalEncounterOwner != null) return false;
+            if (_externalEncounterOwner != null || shiftTimeManager != null && !shiftTimeManager.CanStartEncounter(candidate)) return false;
             if (!candidate.TryActivate(player, context, _random))
             {
                 TraceAttempt("ActivationFailed", candidate);
@@ -742,7 +760,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryAttemptObjectiveEncounter(IReadOnlyList<AbnormalEvent> activeEvents, float now)
         {
-            AbnormalDayProfile profile = FindDayProfile(CurrentContext.Day);
+            AbnormalDayProfile profile = FindObjectiveProfile(CurrentContext.Day);
             if (profile?.objectiveEncounters == null)
             {
                 return false;
@@ -820,7 +838,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool TryStartObjectiveEncounter(AbnormalEvent candidate, in AbnormalContext context)
         {
-            if (_externalEncounterOwner != null) return false;
+            if (_externalEncounterOwner != null || shiftTimeManager != null && !shiftTimeManager.CanStartEncounter(candidate)) return false;
             if (!candidate.TryActivate(player, context, _random))
             {
                 TraceAttempt("ObjectiveEncounterActivationFailed", candidate);
@@ -854,7 +872,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool HasArmedObjectiveEncounter(int day)
         {
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null)
             {
                 return false;
@@ -873,7 +891,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private bool IsReservedForObjectiveEncounter(AbnormalEvent candidate, int day)
         {
-            AbnormalDayProfile profile = FindDayProfile(day);
+            AbnormalDayProfile profile = FindObjectiveProfile(day);
             if (profile?.objectiveEncounters == null)
             {
                 return false;

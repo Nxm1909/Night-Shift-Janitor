@@ -20,6 +20,7 @@ MonoBehaviour:
   isDropable: 1
   worldPrefab: {fileID: 3151784714531603023, guid: 794bca637b0e4fb4585603388863c810, type: 3}
   heldPrefab: {fileID: 5412927853021916753, guid: 793a6e12975613942a46cc946963e826, type: 3}
+  pickupSfx: {fileID: 8300000, guid: 03faae6e13495fe400bc3ac1962eca93, type: 3}
   useSettings:
     kind: 3
     prompt: "[E] Đọc {itemName}"

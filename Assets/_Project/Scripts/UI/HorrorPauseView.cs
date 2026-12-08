@@ -71,11 +71,8 @@ namespace NightShiftJanitor.UI
             _hint = HorrorScreens.Label(_card, "PauseHint", font, 18, HorrorScreens.MenuDim, TextAnchor.LowerLeft);
             HorrorScreens.Place(_hint.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(74f, 50f), new Vector2(1000f, 30f));
 
-            float y = -330f;
             foreach (Button button in _buttons)
             {
-                var rect = (RectTransform)button.transform;
-                HorrorScreens.Place(rect, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(122f, y), new Vector2(720f, 70f));
                 Text label = button.GetComponentInChildren<Text>(true);
                 if (label != null)
                 {
@@ -86,23 +83,38 @@ namespace NightShiftJanitor.UI
                     label.fontSize = 42;
                 }
                 HorrorMenuCursor.Attach(button, 30f);
-                y -= button.name == "PauseSave" ? 122f : 92f;
             }
 
             if (_availability != null)
             {
-                Button save = _buttons.FirstOrDefault(b => b.name == "PauseSave");
-                float saveY = save != null ? ((RectTransform)save.transform).anchoredPosition.y : -514f;
-                HorrorScreens.Place(_availability.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(122f, saveY - 68f), new Vector2(900f, 30f));
                 _availability.alignment = TextAnchor.UpperLeft;
                 _availability.fontSize = 18;
                 _availability.color = HorrorScreens.MenuDim;
             }
+            LayoutOptions();
 
             _note = HorrorScreens.Note(_card, "PauseNote", 510f);
             HorrorScreens.Place(_note, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-180f, -20f), _note.sizeDelta);
             _note.localRotation = Quaternion.Euler(0f, 0f, -2.2f);
             RefreshTexts();
+        }
+
+        /// <summary>
+        /// Stacks the options that are shown, evenly spaced. The small line under the last option only shows a
+        /// message when saving failed.
+        /// </summary>
+        public void LayoutOptions()
+        {
+            if (_card == null) return;
+            float y = -330f;
+            foreach (Button button in _buttons)
+            {
+                if (!button.gameObject.activeSelf) continue;
+                HorrorScreens.Place((RectTransform)button.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(122f, y), new Vector2(720f, 70f));
+                y -= 92f;
+            }
+            if (_availability == null) return;
+            HorrorScreens.Place(_availability.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(122f, y + 92f - 68f), new Vector2(900f, 30f));
         }
 
         private void RefreshTexts()

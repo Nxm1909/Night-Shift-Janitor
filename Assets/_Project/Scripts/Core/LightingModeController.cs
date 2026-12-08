@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using NightShiftJanitor.Gameplay;
 
 namespace NightShiftJanitor.Core
 {
@@ -14,8 +15,11 @@ namespace NightShiftJanitor.Core
         [SerializeField] private Transform indoorRoot;
         [SerializeField] private Transform[] outdoorRoots = System.Array.Empty<Transform>();
         [SerializeField] private Bounds indoorBounds = new Bounds(new Vector3(-580f, 9f, -210f), new Vector3(120f, 30f, 112f));
-        [SerializeField] private Color indoorAmbient = new Color(0.04f, 0.04f, 0.05f, 1f);
-        [SerializeField] private Color indoorAmbientOff = new Color(0.03f, 0.03f, 0.04f, 1f);
+        [Header("Indoor visibility")]
+        [Tooltip("Background illumination with nearby lights on. Keeps unlit parts of the room readable.")]
+        [SerializeField] private Color indoorAmbient = new Color(0.15f, 0.15f, 0.17f, 1f);
+        [Tooltip("Dark-room background illumination. Low enough to keep the room dark, without hiding the path and furniture.")]
+        [SerializeField] private Color indoorAmbientOff = new Color(0.14f, 0.14f, 0.16f, 1f);
         [SerializeField, Min(0f)] private float ambientTransitionSeconds = 0.4f;
         [SerializeField, Range(0f, 1f)] private float indoorReflectionIntensity = 0.03f;
         [SerializeField, Min(20f)] private float indoorFarClip = 120f;
@@ -23,17 +27,64 @@ namespace NightShiftJanitor.Core
         private static LightingModeController instance;
         private bool initialized;
         private bool indoors;
+        private bool indoorMapVisible;
         private float outdoorFarClip;
         private Cubemap neutralReflection;
         private Renderer[] playerRenderers;
         private Renderer[] indoorRenderers;
         private Light[] indoorLights;
+        private LightSwitchInteract[] fogSwitches;
+        private Bounds[] fogBounds;
         private readonly Light[] ambientCandidates = new Light[4];
         private readonly float[] candidateDistances = new float[4];
         private float ambientBlend = 1f, targetAmbientBlend = 1f, nextAmbientCheck;
         private bool ambientDirty = true;
         private Color CurrentIndoorAmbient => ambientBlend >= 1f ? indoorAmbient : ambientBlend <= 0f ? indoorAmbientOff : Color.Lerp(indoorAmbientOff, indoorAmbient, ambientBlend);
         public bool IsIndoors => initialized && indoors;
+
+        /// <summary>
+        /// For the darkness fog: 0 outdoors or next to a lit lamp, 1 with the nearby lamps off (switched off, the
+        /// breaker down). Eases with the indoor ambient so the fog closes in as the room goes dark.
+        /// </summary>
+        public static float IndoorDarkness => instance && instance.IsIndoors ? 1f - instance.ambientBlend : 0f;
+        /// <summary>The player stands inside the building (footstep surface, indoor sounds).</summary>
+        public static bool PlayerIndoors => instance && instance.IsIndoors;
+        /// <summary>The player's camera, indoors or out (the campus night fog draws on it).</summary>
+        public static Camera GameplayCamera => instance ? instance.gameplayCamera : null;
+        /// <summary>Night on the campus: from nightFromHour of the shift clock (the afternoon arrival stays clear).</summary>
+        public static bool IsNight
+        {
+            get
+            {
+                if (!instance) return false;
+                if (!instance.shiftClock) instance.shiftClock = FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>();
+                var clock = instance.shiftClock;
+                return clock && (clock.CurrentPhase == NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.ENDED ||
+                                 clock.CurrentGameHour >= instance.nightFromHour);
+            }
+        }
+        [Tooltip("Shift hour from which the campus counts as night (outdoor darkness fog).")]
+        [SerializeField, Range(17f, 21f)] private float nightFromHour = 18.75f;
+        private NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager shiftClock;        /// <summary>The gameplay camera when it can see the interior, including from just outside.</summary>
+        public static Camera FogCamera => instance && instance.indoorMapVisible ? instance.gameplayCamera : null;
+        internal static Bounds FogWorldBounds => instance ? instance.indoorBounds : default;
+
+        internal static int CopyFogZones(Vector4[] centers, Vector4[] extents)
+        {
+            if (!instance || instance.fogSwitches == null) return 0;
+            int count = 0;
+            for (int i = 0; i < instance.fogSwitches.Length && count < centers.Length; i++)
+            {
+                LightSwitchInteract lightSwitch = instance.fogSwitches[i];
+                Bounds zone = instance.fogBounds[i];
+                if (!lightSwitch || !lightSwitch.isActiveAndEnabled || zone.size == Vector3.zero) continue;
+                Vector3 center = zone.center;
+                Vector3 size = zone.extents;
+                centers[count] = new Vector4(center.x, center.y, center.z, lightSwitch.LightsOn ? 0f : 1f);
+                extents[count++] = new Vector4(size.x, size.y, size.z, 0f);
+            }
+            return count;
+        }
 
         private void OnEnable()
         {
@@ -118,12 +169,38 @@ namespace NightShiftJanitor.Core
                 playerRenderers = player.GetComponentsInChildren<Renderer>(true);
                 indoorRenderers = indoorRoot ? indoorRoot.GetComponentsInChildren<Renderer>(true) : System.Array.Empty<Renderer>();
                 indoorLights = indoorRoot ? indoorRoot.GetComponentsInChildren<Light>(true) : System.Array.Empty<Light>();
+                fogSwitches = FindObjectsByType<LightSwitchInteract>(FindObjectsSortMode.None);
+                fogBounds = new Bounds[fogSwitches.Length];
+                var rooms = FindObjectsByType<NightShiftJanitor.Gameplay.Stress.ClassroomHidingDoor>(FindObjectsSortMode.None);
+                for (int i = 0; i < fogSwitches.Length; i++)
+                {
+                    if (!fogSwitches[i].TryGetFogBounds(out fogBounds[i]) || !indoorBounds.Contains(fogBounds[i].center))
+                    { fogBounds[i] = default; continue; }
+                    // A classroom's lamps sit in the middle of the room: the dark zone is the whole room, walls and
+                    // corners included, so it also sinks into black when looked at from the corridor.
+                    foreach (var door in rooms)
+                    {
+                        Bounds roof = door ? door.Shelter : default;
+                        Vector3 c = fogBounds[i].center;
+                        if (roof.size == Vector3.zero || c.x < roof.min.x || c.x > roof.max.x || c.z < roof.min.z || c.z > roof.max.z) continue;
+                        Bounds lamps = fogBounds[i];
+                        fogBounds[i] = new Bounds(new Vector3(roof.center.x, lamps.center.y, roof.center.z),
+                            new Vector3(roof.size.x + 0.4f, lamps.size.y, roof.size.z + 0.4f));
+                        break;
+                    }
+                }
                 // A single indoor probe group otherwise extrapolates its warm light onto distant outdoor objects.
                 foreach (var root in outdoorRoots)
                     if (root)
                         foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.lightProbeUsage = LightProbeUsage.Off;
             }
             bool destinationIndoors = indoorBounds.Contains(player.position);
+            bool mapVisible = indoorBounds.SqrDistance(player.position) <= 35f * 35f;
+            if (!initialized || mapVisible != indoorMapVisible)
+            {
+                indoorMapVisible = mapVisible;
+                foreach (var r in indoorRenderers) if (r) r.forceRenderingOff = !mapVisible;
+            }
             if (initialized && destinationIndoors == indoors) return;
             initialized = true;
             indoors = destinationIndoors;
@@ -151,9 +228,6 @@ namespace NightShiftJanitor.Core
                 RenderSettings.fogDensity = 0f;
             }
             if (gameplayCamera) gameplayCamera.farClipPlane = indoors ? indoorFarClip : outdoorFarClip;
-            // The indoor map is physically hundreds of metres from the campus; don't submit it in outdoor views.
-            if (indoorRenderers != null)
-                foreach (var r in indoorRenderers) if (r) r.forceRenderingOff = !indoors;
             if (playerRenderers != null)
                 foreach (var r in playerRenderers) if (r) r.lightProbeUsage = indoors ? LightProbeUsage.BlendProbes : LightProbeUsage.Off;
         }

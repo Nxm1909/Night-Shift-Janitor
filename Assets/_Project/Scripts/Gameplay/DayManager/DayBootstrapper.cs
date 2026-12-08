@@ -26,7 +26,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
     /// </summary>
     [AddComponentMenu("Night Shift Janitor/TimeShift/Day Bootstrapper")]
     [DefaultExecutionOrder(-10000)]
-    public sealed class DayBootstrapper : MonoBehaviour
+    public sealed partial class DayBootstrapper : MonoBehaviour
     {
         [Header("Day Configuration")]
         [SerializeField] private DayConfigRegistry registry;
@@ -49,6 +49,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private Material _classroomCanOutline;
         private Material _classroomStainChromaMaterial;
         private readonly List<TaskInteractable> _classroomStains = new();
+        // Day difficulty (task counts, where they go, whether stains bleed). Null for saves from before it existed.
+        private DaySpawnPlanner _spawnPlanner;
+        private readonly List<GameObject> _litterClones = new();
+        private readonly Dictionary<Transform, (Vector3 Position, Quaternion Rotation)> _authoredLitter = new();
         private bool _classroomStainsConfigured;
 
         [Serializable]
@@ -243,6 +247,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             int day = GetCurrentDay();
             InjectDay(day);
+            BeginSaveFlow();
 
             if (_startGameplayOnNextLoad)
             {
@@ -306,9 +311,68 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 run.usesExpandedCanPool = true;
                 run.usesProgressiveCanSchedule = true;
             }
-            DailyCanTaskSetup.Configure(day, _mission, schedule, _classroomCanOutline, run?.canScheduleSeed ?? 0);
+            _spawnPlanner = null;
+            if (schedule == DailyCanTaskSetup.CanSchedule.Progressive && classroomStainFloor != null)
+            {
+                int seed = run?.canScheduleSeed ?? 1;
+                _spawnPlanner = new DaySpawnPlanner(DayDifficulty.For(day, seed), seed, classroomStainArea, classroomStainFloor,
+                    FindObjectsByType<AbnormalArea>(FindObjectsInactive.Include, FindObjectsSortMode.None));
+            }
+            DailyCanTaskSetup.Configure(day, _mission, schedule, _classroomCanOutline, run?.canScheduleSeed ?? 0, _spawnPlanner);
             bool resume = data?.gameplay?.hasResumeState == true;
             ConfigureClassroomStains(day, run, resume);
+            ConfigureLitter(day);
+        }
+
+        /// <summary>
+        /// Sweeping: the authored litter piles plus copies as the day plan asks for more, each placed in the first
+        /// classroom (authored spot) or on a free floor spot in another classroom or a hallway.
+        /// </summary>
+        private void ConfigureLitter(int day)
+        {
+            foreach (GameObject clone in _litterClones) if (clone != null) { clone.SetActive(false); Destroy(clone); }
+            _litterClones.Clear();
+            if (classroomTrashRoot == null || _spawnPlanner == null) return;
+            var authored = new List<TaskInteractable>();
+            foreach (TaskInteractable task in classroomTrashRoot.GetComponentsInChildren<TaskInteractable>(true))
+                if (task.Objective == ObjectiveId.SweepTrash &&
+                    !PersistentWorldObject.EnsureIdentity(task.gameObject).StableId.StartsWith("r:")) authored.Add(task);
+            if (authored.Count == 0) return;
+            authored.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            foreach (TaskInteractable task in authored)
+            {
+                Transform t = task.transform;
+                if (!_authoredLitter.ContainsKey(t)) _authoredLitter[t] = (t.position, t.rotation);
+                t.SetPositionAndRotation(_authoredLitter[t].Position, _authoredLitter[t].Rotation);
+            }
+            int count = Mathf.Max(1, _spawnPlanner.Plan.Litter);
+            for (int i = 0; i < Mathf.Max(count, authored.Count); i++)
+            {
+                if (i >= count) { authored[i].gameObject.SetActive(false); continue; }
+                TaskInteractable source = authored[i % authored.Count];
+                GameObject pile = source.gameObject;
+                if (i >= authored.Count)
+                {
+                    pile = Instantiate(source.gameObject, source.transform.parent);
+                    pile.name = source.name + " (day " + day + " #" + i + ")";
+                    PersistentWorldObject.EnsureIdentity(pile).SetRuntimeId($"litter:{day}:{i}");
+                    _litterClones.Add(pile);
+                }
+                int tier = _spawnPlanner.NextTier();
+                Vector3 authoredPosition = _authoredLitter[source.transform].Position;
+                if (tier == 0 && i < authored.Count) _spawnPlanner.Reserve(authoredPosition);
+                else if (_spawnPlanner.TryTake(tier, 1.8f, out Vector3 spot) || _spawnPlanner.TryTake(0, 1.8f, out spot))
+                {
+                    // Same height above the floor as the authored pile.
+                    float lift = classroomStainFloor.Raycast(new Ray(authoredPosition + Vector3.up * .8f, Vector3.down), out var below, 3f)
+                        ? authoredPosition.y - below.point.y : .01f;
+                    pile.transform.SetPositionAndRotation(spot + Vector3.up * lift,
+                        Quaternion.AngleAxis(_spawnPlanner.NextInt(360), Vector3.up) * _authoredLitter[source.transform].Rotation);
+                }
+                string id = PersistentWorldObject.EnsureIdentity(pile).StableId;
+                pile.SetActive(!PersistentWorldObject.IsRemoved(id));
+            }
+            _mission?.SetObjectiveTarget(ObjectiveId.SweepTrash, count);
         }
 
         private void ConfigureClassroomStains(int day, RunSaveData run, bool resume)
@@ -334,13 +398,25 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             bool legacyShift = resume && run != null && run.waterStainSeed == 0;
             if (!legacyShift && run != null && run.waterStainSeed == 0)
                 run.waterStainSeed = Guid.NewGuid().GetHashCode() | 1;
-            int stainCount = legacyShift ? 1 : Mathf.Max(1, day) + 2;
+            int stainCount = legacyShift ? 1 : _spawnPlanner != null ? _spawnPlanner.Plan.Stains : Mathf.Max(1, day) + 2;
+            bool bloodToday = _spawnPlanner != null ? _spawnPlanner.Plan.BloodAfterStains : day == 1;
             var random = new System.Random(unchecked(day * 48611 ^ (run?.waterStainSeed ?? 0)));
             float maximumStainSize = classroomStainArtwork.Max(a => Mathf.Max(a.sprite.bounds.size.x, a.sprite.bounds.size.y)) *
                 DailyPuddleTaskSetup.MaximumArtworkScale;
             var sizeRandom = new System.Random(unchecked(day * 748796257 ^ (run?.waterStainSeed ?? 0)));
+            // The day plan decides how many stains go to the first classroom; the rest go to other rooms / hallways.
+            var tiers = new List<int>();
+            for (int i = 0; i < stainCount; i++) tiers.Add(_spawnPlanner != null ? _spawnPlanner.NextTier() : 0);
+            int inClassroom = tiers.FindAll(t => t == 0).Count;
             List<Vector3> positions = DailyPuddleTaskSetup.SelectPositions(classroomStainArea, classroomStainFloor,
-                stainCount, random, day == 1 ? classroomStainBleeding : null, maximumStainSize);
+                inClassroom, random, bloodToday ? classroomStainBleeding : null, maximumStainSize);
+            if (_spawnPlanner != null)
+            {
+                foreach (Vector3 point in positions) _spawnPlanner.Reserve(point);
+                foreach (int tier in tiers)
+                    if (tier != 0 && _spawnPlanner.TryTake(tier, maximumStainSize * 1.42f + .2f, out Vector3 spot))
+                        positions.Add(spot);
+            }
             if (positions.Count < stainCount)
                 Debug.LogWarning($"[Classroom Water Stains] Found {positions.Count} of {stainCount} clear floor positions.", this);
 
@@ -362,7 +438,14 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 float artworkScale = DailyPuddleTaskSetup.RandomArtworkScale(sizeRandom);
                 float size = Mathf.Max(artwork.sprite.bounds.size.x, artwork.sprite.bounds.size.y) * artworkScale;
                 TaskInteractable stain = DailyPuddleTaskSetup.Create(transform, classroomPuddle, _mission,
-                    completed => _abnormalDirector?.ArmGeneratedObjectiveEncounter(classroomPuddle, completed),
+                    completed =>
+                    {
+                        // Not every day: only when today's plan says so, and only for a stain under the classroom
+                        // ceiling the bleeding event was set up for.
+                        if (bloodToday && completed != null &&
+                            classroomStainArea.Contains(completed.transform.position + Vector3.up * .3f))
+                            _abnormalDirector?.ArmGeneratedObjectiveEncounter(classroomPuddle, completed);
+                    },
                     positions[index], artwork.sprite, material, random.Next(360), id,
                     size, artwork.removeNeutralBackground, artworkScale);
                 _classroomStains.Add(stain);
@@ -409,10 +492,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
             manager.CompletePendingRestore();
             EnterGameplay(!manager.Data.gameplay.hasResumeState);
+            ResetAutosaveTimer();
             return true;
         }
 
-        public bool SaveCurrent(out string error)
+        /// <param name="kind">Why the game is saved: the shift-start checkpoint, or the player's save and quit.</param>
+        public bool SaveCurrent(SaveKind kind, out string error)
         {
             PlayerDataManager manager = PlayerDataManager.Instance;
             if (manager == null)
@@ -428,7 +513,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
             PlayerSaveData candidate = manager.CreateSaveCandidate();
             if (!_saveBridge.TryCapture(candidate, out error)) return false;
-            return manager.TrySaveGame(candidate, out error);
+            return manager.TrySaveGame(candidate, kind, out error);
         }
 
         public bool CanSaveCurrent(out string reason)
@@ -465,11 +550,34 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (_abnormalDirector != null) _abnormalDirector.SetGameplayPaused(false);
             AudioListener.pause = false;
             Time.timeScale = _timeScaleBeforePause > 0f ? _timeScaleBeforePause : 1f;
-            if (showDaySplash && daySplashUI != null) daySplashUI.Show(GetCurrentDay());
+            if (showDaySplash && daySplashUI != null) ShowDaySplashWhenShiftStarts();
             if (screenFader != null) StartCoroutine(screenFader.FadeIn());
             _stressEffects?.SetGameplaySessionActive(true);
             GameplaySessionStarted?.Invoke();
             FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.TryBegin();
+        }
+
+        /// <summary>
+        /// "Ca làm ngày X" appears when the shift clock starts (the player steps out of the elevator onto the work
+        /// floor), not while the day loads and the arrival plays.
+        /// </summary>
+        private void ShowDaySplashWhenShiftStarts()
+        {
+            if (shiftTimeManager == null)
+            {
+                daySplashUI.Show(GetCurrentDay());
+                return;
+            }
+            shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
+            // A shift already running (or over) has no start left to announce.
+            if (shiftTimeManager.CurrentPhase == NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.PREPARING)
+                shiftTimeManager.ShiftStarted += ShowDaySplashOnShiftStart;
+        }
+
+        private void ShowDaySplashOnShiftStart()
+        {
+            if (shiftTimeManager != null) shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
+            if (daySplashUI != null) daySplashUI.Show(GetCurrentDay());
         }
 
         private void ReleaseMenuCamera()
@@ -520,6 +628,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnDestroy()
         {
+            EndSaveFlow();
+            if (shiftTimeManager != null) shiftTimeManager.ShiftStarted -= ShowDaySplashOnShiftStart;
             if (_classroomCanOutline != null) Destroy(_classroomCanOutline);
             if (_classroomStainChromaMaterial != null) Destroy(_classroomStainChromaMaterial);
         }

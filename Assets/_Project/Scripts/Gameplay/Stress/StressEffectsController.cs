@@ -74,11 +74,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField, Min(0f)] private float stressVisionFadeSeconds = 0.8f;
 
         [Header("Game over sequence")]
-        [SerializeField, Min(0f)] private float blinkCloseSeconds = 0.18f;
-        [SerializeField, Min(0f)] private float blinkHoldSeconds = 0.12f;
-        [SerializeField, Min(0f)] private float blinkOpenSeconds = 0.3f;
         [SerializeField, Min(0f)] private float fallDurationSeconds = 1.2f;
-        [SerializeField, Range(-180f, 180f)] private float faceDownPitch = 85f;
+        [Tooltip("Swaying and drooping eyelids before a stress faint collapses.")]
+        [SerializeField, Min(0f)] private float faintDizzySeconds = 1.4f;
+        [Tooltip("Lying on the floor while the eyes close, before the black.")]
+        [SerializeField, Min(0f)] private float faintLyingSeconds = 1.1f;
         [SerializeField, Min(0f)] private float finalFadeSeconds = 0.45f;
 
         private float _normalFieldOfView;
@@ -225,8 +225,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             Shader.SetGlobalFloat(DistortionSpeedId, distortionSpeed);
         }
 
+        private EncounterCinematic _deathCinematic;
         private void OnDisable()
         {
+            _deathCinematic?.Dispose();_deathCinematic=null;
             DeathVideoUI.Stop();
             if (_videoFall != null) { StopCoroutine(_videoFall); _videoFall = null; }
             if (stressSystem != null)
@@ -260,6 +262,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 {
                     playerCamera.transform.localRotation = _cameraRotationBeforeFall;
                     playerCamera.transform.localPosition = _cameraPositionBeforeFall;
+                    RestoreOwnBody();
+                    HorrorScreens.RestoreGameplayHud(this);
                 }
             }
 
@@ -309,9 +313,27 @@ namespace NightShiftJanitor.Gameplay.Stress
             EvaluateStress(change.Current, change.Source);
         }
 
-        private void HandleFainted(StressChange change)
+        private void HandleFainted(StressChange change) => BeginDeath(change.Source);
+
+        /// <summary>
+        /// Stress reached the end. A stress faint collapses; a kill that already played its own death (the Snatcher's
+        /// bite ends on black) stays black instead of showing the player standing again and fainting.
+        /// </summary>
+        private void BeginDeath(Object source)
         {
-            BeginFaintSequence(hint: DeathHint(change.Source));
+            if (source is WeepingAngelEncounter || source is WeepingAngelController)
+            {
+                SetCanvasGroup(blinkOverlay, 1f, false);
+                BeginFaintSequence(hint: DeathHint(source), capture: StayDark());
+                return;
+            }
+            BeginFaintSequence(hint: DeathHint(source));
+        }
+
+        private IEnumerator StayDark()
+        {
+            SetCanvasGroup(blinkOverlay, 1f, false);
+            yield return WaitUnscaled(.6f);
         }
 
         private void EvaluateStress(int stress, Object source = null)
@@ -342,7 +364,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             if (stress >= faintedThreshold)
             {
-                BeginFaintSequence(hint: DeathHint(source));
+                BeginDeath(source);
             }
         }
 
@@ -393,6 +415,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
+            _deathCinematic = new EncounterCinematic(this, FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             _faintSequenceStarted = true;
             _previousTimeScale = Time.timeScale;
             _capturedTimeScale = true;
@@ -451,14 +474,105 @@ namespace NightShiftJanitor.Gameplay.Stress
             yield return ShowGameOver(hint);
         }
 
+        /// <summary>
+        /// Fainting from stress, as first-person horror games stage a collapse: the world swims and the eyelids droop
+        /// (dizziness), the knees give way, the body topples sideways from the knees with gravity, hits the floor and
+        /// settles, and the eyes close in a few failing blinks before the black.
+        /// </summary>
         private IEnumerator FaintSequenceRoutine(string hint)
         {
             SetCanvasGroup(blinkOverlay, 0f, false);
-            yield return FadeCanvasGroup(blinkOverlay, 1f, blinkCloseSeconds);
-            yield return WaitUnscaled(blinkHoldSeconds);
-            yield return FadeCanvasGroup(blinkOverlay, 0f, blinkOpenSeconds);
+            HorrorScreens.HideGameplayHud(this);
+            yield return Dizzy(faintDizzySeconds);
             yield return FallCamera();
+            yield return EyesFailing(faintLyingSeconds);
             yield return ShowGameOver(hint);
+        }
+
+        /// <summary>Swaying, sagging view with drooping eyelids before the collapse.</summary>
+        private IEnumerator Dizzy(float duration)
+        {
+            if (playerCamera == null || duration <= 0f) yield break;
+            Transform view = playerCamera.transform;
+            Vector3 start = view.position;
+            Vector3 forward = FlatForward(view);
+            float pitch0 = PitchOf(view, forward);
+            float height = EyeHeight(view);
+            for (float elapsed = 0f; elapsed < duration; elapsed += FaintDelta)
+            {
+                float t = elapsed / duration;
+                float ramp = t * t * (3f - 2f * t);
+                float roll = Mathf.Sin(elapsed * 2.3f) * 7f * ramp + Mathf.Sin(elapsed * 5.1f) * 1.2f * ramp;
+                float yaw = Mathf.Sin(elapsed * 1.15f) * 4f * ramp;
+                float pitch = pitch0 + 12f * ramp + Mathf.Sin(elapsed * 1.7f) * 2f * ramp;
+                view.SetPositionAndRotation(start - Vector3.up * (height * .06f * ramp),
+                    Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(pitch, yaw, roll));
+                // Eyelids droop and fight back, heavier each time.
+                float lid = Mathf.Max(Mathf.Pow(Mathf.Max(0f, Mathf.Sin(elapsed * Mathf.PI * 1.4f)), 1.5f) * Mathf.Lerp(.35f, .9f, t),
+                    .25f * ramp);
+                SetCanvasGroup(blinkOverlay, lid, false);
+                yield return null;
+            }
+        }
+
+        /// <summary>Lying on the floor: the eyes close in two slow, failing blinks.</summary>
+        private IEnumerator EyesFailing(float duration)
+        {
+            if (duration <= 0f) yield break;
+            float[] keys = { 0f, .55f, .2f, .85f, .5f, 1f };
+            for (float elapsed = 0f; elapsed < duration; elapsed += FaintDelta)
+            {
+                float x = elapsed / duration * (keys.Length - 1);
+                int i = Mathf.Min(keys.Length - 2, Mathf.FloorToInt(x));
+                SetCanvasGroup(blinkOverlay, Mathf.Lerp(keys[i], keys[i + 1], Mathf.SmoothStep(0f, 1f, x - i)), false);
+                yield return null;
+            }
+        }
+
+        private float FaintDelta => Time.unscaledDeltaTime * (_deathCinematic?.SkipRequested == true ? 20f : 1f);
+
+        private static Vector3 FlatForward(Transform view)
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
+            if (forward.sqrMagnitude < .001f) forward = Vector3.ProjectOnPlane(view.up, Vector3.up);
+            return forward.normalized;
+        }
+
+        private static float PitchOf(Transform view, Vector3 flatForward) =>
+            Vector3.SignedAngle(flatForward, view.forward, Vector3.Cross(Vector3.up, flatForward));
+
+        private float FloorBelow(Transform view)
+        {
+            float floorY = view.position.y - 1.6f;
+            var body = playerController != null ? playerController.GetComponent<CharacterController>() : null;
+            if (body != null) floorY = body.bounds.min.y;
+            float closest = float.PositiveInfinity;
+            foreach (var hit in Physics.RaycastAll(view.position, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (playerController != null && hit.transform.IsChildOf(playerController.transform)) continue;
+                if (hit.normal.y < 0.5f || hit.distance >= closest) continue;
+                closest = hit.distance;
+                floorY = hit.point.y;
+            }
+            return floorY;
+        }
+
+        private float EyeHeight(Transform view) => Mathf.Max(.5f, view.position.y - FloorBelow(view));
+
+        // The player's own body stays standing while the view collapses: hide it so the floor view shows no legs.
+        private readonly List<Renderer> _hiddenBody = new List<Renderer>();
+
+        private void HideOwnBody()
+        {
+            if (playerController == null || _hiddenBody.Count > 0) return;
+            foreach (Renderer renderer in playerController.GetComponentsInChildren<Renderer>(false))
+                if (renderer.enabled) { renderer.enabled = false; _hiddenBody.Add(renderer); }
+        }
+
+        private void RestoreOwnBody()
+        {
+            foreach (Renderer renderer in _hiddenBody) if (renderer != null) renderer.enabled = true;
+            _hiddenBody.Clear();
         }
 
         private IEnumerator ShowGameOver(string hint)
@@ -496,7 +610,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.unscaledDeltaTime * (_deathCinematic?.SkipRequested == true ? 20f : 1f);
                 canvasGroup.alpha = Mathf.Lerp(start, target, Mathf.SmoothStep(0f, 1f, elapsed / duration));
                 yield return null;
             }
@@ -509,11 +623,16 @@ namespace NightShiftJanitor.Gameplay.Stress
             float elapsed = 0f;
             while (elapsed < duration)
             {
-                elapsed += Time.unscaledDeltaTime;
+                elapsed += Time.unscaledDeltaTime * (_deathCinematic?.SkipRequested == true ? 20f : 1f);
                 yield return null;
             }
         }
 
+        /// <summary>
+        /// The collapse itself: the knees buckle (the eye drops about 40% with the head bowing), then the body topples
+        /// sideways from the knees on an arc, accelerating like a fall, hits the floor with a small rebound and settles
+        /// lying on its side. It falls to the side with room, never into a wall.
+        /// </summary>
         private IEnumerator FallCamera()
         {
             if (playerCamera == null)
@@ -521,46 +640,77 @@ namespace NightShiftJanitor.Gameplay.Stress
                 yield break;
             }
 
-            Transform cameraTransform = playerCamera.transform;
-            Quaternion start = cameraTransform.localRotation;
-            Vector3 startPosition = cameraTransform.localPosition;
-            Vector3 startEuler = start.eulerAngles;
-            // A first-person collapse lowers the viewpoint to the floor and rolls it onto its side.
-            float floorY = playerController != null ? playerController.transform.position.y : cameraTransform.position.y - 1.6f;
-            var body = playerController != null ? playerController.GetComponent<CharacterController>() : null;
-            if (body != null) floorY = body.bounds.min.y;
-            float closest = float.PositiveInfinity;
-            foreach (var hit in Physics.RaycastAll(cameraTransform.position, Vector3.down, 4f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                if (playerController != null && hit.transform.IsChildOf(playerController.transform)) continue;
-                if (hit.normal.y < 0.5f || hit.distance >= closest) continue;
-                closest = hit.distance;
-                floorY = hit.point.y;
-            }
-            Vector3 landing = cameraTransform.position;
-            landing.y = Mathf.Min(landing.y, floorY + 0.4f);
-            Vector3 targetPosition = cameraTransform.parent != null ? cameraTransform.parent.InverseTransformPoint(landing) : landing;
-            Quaternion target = Quaternion.Euler(Mathf.Min(faceDownPitch, 20f), startEuler.y, 78f);
-            if (fallDurationSeconds <= 0f)
-            {
-                cameraTransform.localRotation = target;
-                cameraTransform.localPosition = targetPosition;
-                yield break;
-            }
+            Transform view = playerCamera.transform;
+            Vector3 forward = FlatForward(view);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            float floorY = FloorBelow(view);
+            float height = Mathf.Max(.5f, view.position.y - floorY);
+            Vector3 eye = view.position;
+            float pitchStart = PitchOf(view, forward);
+            float rollStart = Vector3.SignedAngle(Vector3.ProjectOnPlane(Vector3.up, view.forward), view.up, view.forward);
+            float side = Room(eye, right, height) >= Room(eye, -right, height) ? 1f : -1f;
+            HideOwnBody();
 
-            float elapsed = 0f;
-            while (elapsed < fallDurationSeconds)
+            // 1. knees buckle
+            Vector3 knelt = new Vector3(eye.x, floorY + height * .6f, eye.z) + forward * (height * .05f);
+            const float buckle = .38f;
+            for (float elapsed = 0f; elapsed < buckle; elapsed += FaintDelta)
             {
-                elapsed += Time.unscaledDeltaTime;
-                float progress = Mathf.Clamp01(elapsed / fallDurationSeconds);
-                float drop = progress * progress;
-                cameraTransform.localPosition = Vector3.Lerp(startPosition, targetPosition, drop);
-                cameraTransform.localRotation = Quaternion.Slerp(start, target, Mathf.SmoothStep(0f, 1f, progress));
+                float t = elapsed / buckle;
+                float drop = t * t * (3f - 2f * t);
+                view.SetPositionAndRotation(Vector3.Lerp(eye, knelt, drop),
+                    Quaternion.LookRotation(forward, Vector3.up) *
+                    Quaternion.Euler(Mathf.Lerp(pitchStart, 28f, drop), 0f, Mathf.Lerp(rollStart, -side * 8f, drop)));
                 yield return null;
             }
 
-            cameraTransform.localRotation = target;
-            cameraTransform.localPosition = targetPosition;
+            // 2. topple from the knees: the head swings down on an arc under gravity
+            Vector3 pivot = new Vector3(knelt.x, floorY + height * .22f, knelt.z);
+            Vector3 arm = knelt - pivot;
+            float ground = height * .17f;
+            float reach = Mathf.Clamp((ground - (pivot.y - floorY)) / arm.magnitude, -1f, 1f);
+            float tilt = Mathf.Acos(reach) * Mathf.Rad2Deg;     // ~97°: the head ends a hand above the floor
+            Quaternion kneltView = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(28f, 0f, -side * 8f);
+            float topple = Mathf.Max(.2f, fallDurationSeconds * .46f);
+            Vector3 landed = knelt; Quaternion landedView = kneltView;
+            for (float elapsed = 0f; elapsed <= topple; elapsed += FaintDelta)
+            {
+                float t = Mathf.Min(1f, elapsed / topple);
+                float angle = tilt * t * t;                      // accelerating, like falling
+                Quaternion body = Quaternion.AngleAxis(-side * angle, forward) * Quaternion.AngleAxis(angle * .18f, right);
+                landed = pivot + body * arm;
+                // The head turns with the body but keeps facing along the floor, as a person lands on the cheek.
+                landedView = Quaternion.AngleAxis(-side * angle * .82f, forward) * Quaternion.AngleAxis(-angle * .12f, right) * kneltView;
+                view.SetPositionAndRotation(landed, landedView);
+                if (t >= 1f) break;
+                yield return null;
+            }
+
+            // 3. impact: a short rebound with a shake, then still
+            const float impact = .24f;
+            for (float elapsed = 0f; elapsed < impact; elapsed += FaintDelta)
+            {
+                float t = elapsed / impact;
+                float rebound = Mathf.Sin(t * Mathf.PI) * (1f - t);
+                Vector3 shake = Random.insideUnitSphere * (height * .012f * (1f - t));
+                view.SetPositionAndRotation(landed + Vector3.up * (height * .035f * rebound) + shake,
+                    Quaternion.AngleAxis(side * 5f * rebound, forward) * landedView * Quaternion.Euler(Random.Range(-1.5f, 1.5f) * (1f - t), 0f, 0f));
+                yield return null;
+            }
+            view.SetPositionAndRotation(landed, landedView);
+        }
+
+        /// <summary>Free floor to one side, up to a fallen body's length.</summary>
+        private float Room(Vector3 eye, Vector3 direction, float height)
+        {
+            float distance = height;
+            Vector3 low = eye - Vector3.up * (height * .5f);
+            foreach (var hit in Physics.SphereCastAll(low, height * .12f, direction, height, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (playerController != null && hit.transform.IsChildOf(playerController.transform)) continue;
+                distance = Mathf.Min(distance, hit.distance);
+            }
+            return distance;
         }
 
         private void UpdateAudio(AudioSource source, bool shouldPlay, float maxVolume, float fadeSeconds, ref float currentVolume, float deltaTime)

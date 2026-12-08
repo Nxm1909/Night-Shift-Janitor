@@ -32,6 +32,9 @@ namespace NightShiftJanitor.Core
 
         [Tooltip("Prefab khi hiển thị trên tay nhân vật")]
         [SerializeField] private GameObject heldPrefab;
+        [SerializeField] private AudioClip pickupSfx;
+        [Tooltip("Played when the dropped item hits the floor. Empty = the shared drop sound.")]
+        [SerializeField] private AudioClip dropSfx;
 
         [Header("--- Sử dụng ---")]
         [FormerlySerializedAs("useSettings")]
@@ -45,6 +48,8 @@ namespace NightShiftJanitor.Core
         public Sprite Icon => icon;
         public GameObject HeldPrefab => heldPrefab;
         public GameObject WorldPrefab => worldPrefab;
+        public AudioClip PickupSfx => pickupSfx;
+        public AudioClip DropSfx => dropSfx;
         public bool IsDropable => isDropable;
         public ItemUseSettings UseSettings
         {

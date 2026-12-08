@@ -28,7 +28,7 @@ namespace NightShiftJanitor.Core
         [SerializeField] private float minPitchAngle = -65f;
         [SerializeField] private float maxPitchAngle = 70f;
         [Tooltip("While a cutscene steers the body, the head may only turn this far left/right of it (a real neck turns ~70-80°).")]
-        [SerializeField, Range(0f, 180f)] private float freeLookYawLimit = 75f;
+        [SerializeField, Range(0f, 180f)] private float freeLookYawLimit = 90f;
 
         [Header("Camera FOV")]
         [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
@@ -67,6 +67,9 @@ namespace NightShiftJanitor.Core
         private bool _scriptedView;
         private bool _scriptedFreeLook;
         private float _freeLookYaw;
+        private float _freeLookHeading;
+        private Vector3 _standingEyeLocalPosition;
+        private Vector3 _freeLookRestCameraLocalPosition;
         private bool _freeLookBodyWasVisible;
         private PlayerMovement _movement;
         private PlayerController _controller;
@@ -84,6 +87,8 @@ namespace NightShiftJanitor.Core
         private bool _cameraMotionApplied;
 
         public Transform PlayerCamera => playerCamera;
+        /// <summary>The humanoid Animator of the first-person body (null without one).</summary>
+        public Animator BodyAnimator { get; private set; }
         public bool IsFocusing => _focusRoutine != null;
         public float SensitivityMultiplier => _sensitivityMultiplier;
         public float CameraPitch => _cameraPitch;
@@ -142,18 +147,25 @@ namespace NightShiftJanitor.Core
                     bool isHeadPart = partName.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       partName.IndexOf("Hair", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (isHeadPart)
+                    {
                         renderer.gameObject.layer = bodyLayer;
+                        AddShadowTwin(renderer);
+                    }
                 }
                 view.cullingMask &= ~(1 << bodyLayer);
                 view.fieldOfView = baseFov;
             }
 
             _cameraHolder = playerCamera != null && playerCamera.parent != transform ? playerCamera.parent : null;
+            if(playerCamera)_standingEyeLocalPosition=transform.InverseTransformPoint(playerCamera.position);
             if (firstPersonBody != null)
             {
                 Animator bodyAnimator = firstPersonBody.GetComponentInChildren<Animator>(true);
                 if (bodyAnimator != null && bodyAnimator.isHuman)
+                {
                     _headBone = bodyAnimator.GetBoneTransform(HumanBodyBones.Head);
+                    BodyAnimator = bodyAnimator;
+                }
             }
             _animationPresenter = GetComponent<Animation.PlayerAnimationPresenter>();
             if (_headBone) _restHeadRotation = Quaternion.Inverse(transform.rotation) * _headBone.rotation;
@@ -173,6 +185,7 @@ namespace NightShiftJanitor.Core
 
         private void OnDisable()
         {
+            if(_scriptedFreeLook)SetScriptedFreeLook(false);
             ClearCameraMotion();
             if (_cameraHolder) _cameraHolder.localRotation = _holderRestRotation;
             _bodyActionPitch = 0f;
@@ -224,7 +237,8 @@ namespace NightShiftJanitor.Core
                 mouseX *= mouseSensXPushingRatio;
             }
 
-            if (invertY)
+            // Settings > Controls can invert the mouse on top of the authored default.
+            if (invertY != GameSettings.InvertY)
             {
                 _cameraPitch += mouseY;
             }
@@ -236,7 +250,7 @@ namespace NightShiftJanitor.Core
             _cameraPitch = Mathf.Clamp(_cameraPitch, minPitchAngle, maxPitchAngle);
             if (_scriptedFreeLook)
             {
-                _freeLookYaw += mouseX;
+                _freeLookYaw = _freeLookHeading + Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw)+mouseX,-freeLookYawLimit,freeLookYawLimit);
                 ApplyScriptedFreeLook();
                 return;
             }
@@ -304,10 +318,18 @@ namespace NightShiftJanitor.Core
                 }
                 else if (_freeLookBodyWasVisible) view.cullingMask |= mask;
             }
-            if (active) _freeLookYaw = playerCamera.eulerAngles.y;
+            if (active)
+            {
+                _freeLookRestCameraLocalPosition=playerCamera.localPosition;
+                _freeLookHeading=transform.eulerAngles.y;
+                _freeLookYaw=_freeLookHeading;
+                _cameraPitch=0f;
+                _smoothedLookInput=Vector2.zero;_lookInputVelocity=Vector2.zero;
+            }
             else
             {
                 transform.rotation = Quaternion.Euler(0f, _freeLookYaw, 0f);
+                playerCamera.localPosition=_freeLookRestCameraLocalPosition;
                 playerCamera.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
             }
             _scriptedFreeLook = active;
@@ -315,16 +337,30 @@ namespace NightShiftJanitor.Core
 
         private void ApplyScriptedFreeLook()
         {
-            if (playerCamera == null) return;
-            // The route keeps turning the body, so re-clamp against its current heading every frame.
-            float bodyYaw = transform.eulerAngles.y;
-            _freeLookYaw = bodyYaw + Mathf.Clamp(Mathf.DeltaAngle(bodyYaw, _freeLookYaw), -freeLookYawLimit, freeLookYawLimit);
-            playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+            if (playerCamera != null)
+            {
+                // Match the normal animated eye socket instead of the prefab's
+                // pre-animation pose, which can sit behind the character's neck.
+                if(followHeadBone&&_headBone&&_cameraHolder)
+                {
+                    _cameraHolder.position=_headBone.position+transform.TransformVector(headEyeOffset);
+                    playerCamera.position=_cameraHolder.TransformPoint(_freeLookRestCameraLocalPosition);
+                }
+                else playerCamera.position=transform.TransformPoint(_standingEyeLocalPosition);
+                playerCamera.rotation = Quaternion.Euler(_cameraPitch, _freeLookYaw, 0f);
+            }
+        }
+
+        public void SetScriptedLookHeading(Vector3 direction)
+        {
+            if(!_scriptedFreeLook||Vector3.ProjectOnPlane(direction,Vector3.up).sqrMagnitude<.001f)return;
+            _freeLookHeading=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
+            _freeLookYaw=_freeLookHeading+Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw),-freeLookYawLimit,freeLookYawLimit);
         }
 
         private void LateUpdate()
         {
-            if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !IsFocusing)
+            if (followHeadBone && _headBone != null && _cameraHolder != null && !_scriptedView && !_scriptedFreeLook && !IsFocusing)
             {
                 _cameraHolder.position = _headBone.position + transform.TransformVector(headEyeOffset);
             }
@@ -333,7 +369,7 @@ namespace NightShiftJanitor.Core
             if (_cameraHolder && _headBone)
             {
                 float targetBend = 0f;
-                if (!_scriptedView && !IsFocusing && _animationPresenter && _animationPresenter.IsBodyActionActive)
+                if (!_scriptedView && !_scriptedFreeLook && !IsFocusing && _animationPresenter && _animationPresenter.IsBodyActionActive)
                 {
                     Quaternion delta = Quaternion.Inverse(_restHeadRotation) * Quaternion.Inverse(transform.rotation) * _headBone.rotation;
                     targetBend = Mathf.Clamp(Mathf.DeltaAngle(0f, delta.eulerAngles.x), -25f, 55f);
@@ -347,7 +383,7 @@ namespace NightShiftJanitor.Core
             bool grounded = _movement.IsGrounded;
             Vector3 velocity = transform.InverseTransformDirection(_movement.CurrentVelocity);
             bool controlsUnavailable = _controller != null && (!_controller.isActiveAndEnabled || _controller.HasScriptedControls);
-            if (locomotionMotion <= 0f || _scriptedView || IsFocusing || controlsUnavailable)
+            if (locomotionMotion <= 0f || !GameSettings.CameraBob || _scriptedView || IsFocusing || controlsUnavailable)
             {
                 _stepWeight = 0f;
                 _sprintMotion = 0f;
@@ -441,6 +477,35 @@ namespace NightShiftJanitor.Core
         {
             Cursor.lockState = isLocked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !isLocked;
+        }
+            /// <summary>
+        /// The head and hair sit on a layer the first-person camera skips (the eye is inside them), and in URP what
+        /// the camera skips casts no shadow: the player's shadow had no head. A shadows-only twin on a visible layer
+        /// puts the head back into the shadow without ever drawing it in front of the eye.
+        /// </summary>
+        private static void AddShadowTwin(Renderer source)
+        {
+            if (source == null || source.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off) return;
+            var twin = new GameObject(source.name + " (shadow)");
+            twin.layer = 0;   // Default: drawn by the camera, so its shadow is cast
+            twin.transform.SetParent(source.transform, false);
+            Renderer copy;
+            if (source is SkinnedMeshRenderer skin)
+            {
+                var skinned = twin.AddComponent<SkinnedMeshRenderer>();
+                skinned.sharedMesh = skin.sharedMesh; skinned.bones = skin.bones; skinned.rootBone = skin.rootBone;
+                skinned.localBounds = skin.localBounds; skinned.updateWhenOffscreen = true;
+                copy = skinned;
+            }
+            else if (source.TryGetComponent(out MeshFilter filter))
+            {
+                twin.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+                copy = twin.AddComponent<MeshRenderer>();
+            }
+            else { Destroy(twin); return; }
+            copy.sharedMaterials = source.sharedMaterials;
+            copy.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            copy.receiveShadows = false;
         }
     }
 }

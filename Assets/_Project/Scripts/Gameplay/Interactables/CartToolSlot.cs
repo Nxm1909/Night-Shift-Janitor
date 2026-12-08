@@ -50,6 +50,7 @@ public sealed class CartToolSlot : MonoBehaviour, IInteractable
             pickup.SetPickupRoot(storedTool);
             pickup.AssignRuntimeSaveId(System.Guid.NewGuid().ToString("N"));
         }
+        NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.ToolRack, socket.position);
         return true;
     }
 }

@@ -23,6 +23,7 @@ namespace NightShiftJanitor.Gameplay
 
         private DayBootstrapper _gameplay;
         private bool _hasGreeted;
+        private int _purchasesThisVisit;
 
         /// <summary>The shopkeeper's upper body (this object's own collider); the shop view frames it on the right.</summary>
         public Vector3 KeeperFocusPoint => TryGetComponent(out Collider keeper)
@@ -31,7 +32,38 @@ namespace NightShiftJanitor.Gameplay
 
         public static event Action<ShopStation> OnShopOpened;
 
+        /// <summary>The station whose shop window is open (set by ShopUIController), null when none is.</summary>
+        public static ShopStation Serving { get; internal set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Serving = null;
+
+        private void Awake() => SetUpKeeperLook();
+
         private void Start() => _gameplay = FindAnyObjectByType<DayBootstrapper>();
+
+        /// <summary>
+        /// The shopkeeper follows the player with his head when they are near, like the guard, and turns a little
+        /// toward them while the shop window is open. Bones come from ProceduralCharacterBody (1 spine, 2 chest,
+        /// 3 head), else by name.
+        /// </summary>
+        private void SetUpKeeperLook()
+        {
+            Transform[] bones = TryGetComponent(out ProceduralCharacterBody body) ? body.Bones : null;
+            Transform head = Bone(bones, 3, "Head");
+            if (head == null) return;
+            if (!TryGetComponent(out NpcLookAtPlayer look)) look = gameObject.AddComponent<NpcLookAtPlayer>();
+            look.Configure(head, Bone(bones, 2, "Chest"), Bone(bones, 1, "Spine"));
+            look.Engaged = () => Serving == this;
+        }
+
+        private Transform Bone(Transform[] bones, int index, string name)
+        {
+            if (bones != null && index < bones.Length && bones[index] != null) return bones[index];
+            foreach (Transform bone in GetComponentsInChildren<Transform>(true))
+                if (string.Equals(bone.name, name, StringComparison.OrdinalIgnoreCase)) return bone;
+            return null;
+        }
 
         private void Update()
         {
@@ -50,16 +82,23 @@ namespace NightShiftJanitor.Gameplay
             PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Kính chào quý khách", "Welcome to the shop"),false));
         }
 
-        internal static void ThankForPickup(string runtimeId)
+        /// <summary>
+        /// The shop window closed (ShopUIController): the shopkeeper thanks the player once if anything was bought
+        /// during this visit, instead of on every purchased item picked up from the counter.
+        /// </summary>
+        internal void FinishVisit()
         {
-            if (runtimeId != null && runtimeId.StartsWith(PurchaseIdPrefix, StringComparison.Ordinal))
-                PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair("Cảm ơn quý khách đã mua hàng", "Thank you for your purchase"),false));
+            if (_purchasesThisVisit <= 0) return;
+            _purchasesThisVisit = 0;
+            PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair(
+                "Cảm ơn quý khách đã mua hàng. Hẹn gặp lại!", "Thank you for your purchase. Come again!"),false));
         }
 
         public void Interact(GameObject interactor)
         {
             if (itemForSale.Length != 0)
             {                    
+                _purchasesThisVisit = 0;
                 // Fire event for ui to listen
                 OnShopOpened?.Invoke(this);
                 _hasGreeted=true;
@@ -84,6 +123,7 @@ namespace NightShiftJanitor.Gameplay
                 spawnPosition = new Vector3(tableCollider.bounds.center.x, tableCollider.bounds.max.y, tableCollider.bounds.center.z);
             }
 
+            _purchasesThisVisit++;
             GameObject spawnedItem = Instantiate(itemDataSO.WorldPrefab, spawnPosition, _tableTransform.rotation);
             WorldItemPickup pickup = spawnedItem.GetComponentInChildren<WorldItemPickup>(true);
             if (pickup != null) pickup.AssignRuntimeSaveId(PurchaseIdPrefix + Guid.NewGuid().ToString("N"));
@@ -94,8 +134,8 @@ namespace NightShiftJanitor.Gameplay
                 spawnedItem.transform.position += Vector3.up * (spawnPosition.y - itemCollider.bounds.min.y);
             }
             PlayerDialogueUI.ShowConversation(GameLocalization.Pair("Chủ cửa hàng","Shopkeeper"),(GameLocalization.Pair(
-                $"Của chú hết ${itemDataSO.Price}. Đồ ở trên bàn, chú nhớ lấy nhé.",
-                $"That's ${itemDataSO.Price}. Your item's on the counter. Don't forget to pick it up."),false));
+                $"Của chú hết {NightShiftJanitor.UI.HudStyle.Money(itemDataSO.Price)}. Đồ ở trên bàn, chú nhớ lấy nhé.",
+                $"That's {NightShiftJanitor.UI.HudStyle.Money(itemDataSO.Price)}. Your item's on the counter. Don't forget to pick it up."),false));
         }
     }
 }

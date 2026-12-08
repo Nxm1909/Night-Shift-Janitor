@@ -21,4 +21,4 @@ Cloud commands apply during an active shift. Commands wait while gameplay is pau
 
 Marce ON now requests the current classroom encounter's Rage scare after the introduction is complete and the current conversation/visit has ended. It uses a safe spawn near the player and yields to an active Smilly chase or another reserved encounter. The scare ends using its authored duration; Marce OFF dismisses an active Rage appearance without resetting introduction progress.
 
-Current-day and campaign progress plus the existing blink metrics retain their configured feeds. The scene regression test requires every authored LightSwitchInteract to have exactly one binding and validates all event references.
+Current-day and campaign progress retain their configured feeds. The scene regression test requires every authored LightSwitchInteract to have exactly one binding and validates all event references.

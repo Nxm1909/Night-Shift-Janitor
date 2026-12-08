@@ -87,7 +87,8 @@ namespace NightShiftJanitor.UI
             HideSetting(controls, "ControlsSection");
             AddSettingsRow(controls, 0, "SensitivityLabel", _sensitivitySlider.transform, .84f);
             Place(_sensitivityInput.transform, .85f, .824f, .975f, .94f);
-            Place(controls.Find("SensitivityRange"), .51f, .738f, .97f, .795f);
+            // The value box shows the number; the range caption would sit on the row below.
+            HideSetting(controls, "SensitivityRange");
             Transform audio = _settingsPages[(int)SettingsPage.Audio].transform;
             HideSetting(audio, "AudioSection");
             HideSetting(audio, "AudioRule");
@@ -99,32 +100,27 @@ namespace NightShiftJanitor.UI
 
             Transform display = _settingsPages[(int)SettingsPage.Display].transform;
             HideSetting(display, "DisplaySection");
-            const float displayPitch = .16f;
-            AddSettingsRow(display, 0, "ResolutionLabel", _resolutionDropdown.transform, pitch: displayPitch);
-            AddSettingsRow(display, 1, "BrightnessLabel", _brightnessSlider.transform, pitch: displayPitch);
-            (_curvatureSlider, _curvatureValue) = AddDisplaySlider(display, 2, displayPitch, "Curvature",
+            // The disabled "Graphics • buy for $200" joke slider is not a setting.
+            HideSetting(display, "GraphicsLabel");
+            HideSetting(display, "Slider");
+            const float displayPitch = DisplayRowPitch;
+            AddSettingsRow(display, 1, "ResolutionLabel", _resolutionDropdown.transform, pitch: displayPitch);
+            AddSettingsRow(display, 4, "BrightnessLabel", _brightnessSlider.transform, pitch: displayPitch);
+            (_curvatureSlider, _curvatureValue) = AddDisplaySlider(display, 5, displayPitch, "Curvature",
                 L("Độ cong màn hình CRT", "CRT screen curvature"), DisplayCurvature.Default, value =>
                 {
                     _draftCurvature = value;
                     DisplayCurvature.Set(value);
                 });
-            (_vhsSlider, _vhsValue) = AddDisplaySlider(display, 3, displayPitch, "Vhs",
+            (_vhsSlider, _vhsValue) = AddDisplaySlider(display, 6, displayPitch, "Vhs",
                 L("Mức hiệu ứng VHS", "VHS intensity"), DisplayVhs.DefaultStrength, value =>
                 {
                     _draftVhs = value;
                     DisplayVhs.Strength = value;
                 });
             RefreshDisplaySliders();
-            AddSettingsRow(display, 4, "LanguageLabel", _languageDropdown.transform, pitch: displayPitch);
-            AddSettingsRow(display, 5, "GraphicsLabel", display.Find("Slider"), pitch: displayPitch);
 
-            Transform gameplayPage = _settingsPages[gameplay].transform;
-            _webcamBlinkLabel.transform.SetParent(gameplayPage, false);
-            _webcamBlinkToggle.transform.SetParent(gameplayPage, false);
-            _snatcherLabel.transform.SetParent(gameplayPage, false);
-            _snatcherToggle.transform.SetParent(gameplayPage, false);
-            AddSettingsRow(gameplayPage, 0, _webcamBlinkLabel.name, _webcamBlinkToggle.transform);
-            AddSettingsRow(gameplayPage, 1, _snatcherLabel.name, _snatcherToggle.transform);
+            LayoutSettingsOptions(_settingsPages[gameplay].transform, display, controls);
         }
 
         private (Slider, Text) AddDisplaySlider(Transform page, int row, float pitch, string name,
@@ -141,7 +137,7 @@ namespace NightShiftJanitor.UI
             AddSettingsRow(page, row, name + "Label", slider.transform, .86f, pitch);
             float top = .975f - row * pitch;
             Text label = AddText(page, name + "Percent", string.Empty, SettingsValueSize, PrimaryText,
-                new Vector2(.87f, top - .14f), new Vector2(.975f, top - .015f), TextAnchor.MiddleRight);
+                new Vector2(.87f, top - RowHeight(pitch) + .015f), new Vector2(.975f, top - .015f), TextAnchor.MiddleRight);
             slider.onValueChanged.AddListener(value =>
             {
                 if (!_settingsEditing) return;
@@ -185,7 +181,7 @@ namespace NightShiftJanitor.UI
             {
                 Button tab = _settingsTabs[i];
                 var label = tab.GetComponentInChildren<Text>(true);
-                label.text = CategoryName((SettingsPage)i);
+                label.text = CategoryName((SettingsPage)i).ToUpperInvariant();
                 tab.GetComponent<HorrorMenuCursor>()?.SetSelected(i == (int)active);
                 if (_settingsTabIndicators[i] != null) _settingsTabIndicators[i].enabled = false;
             }
@@ -241,21 +237,25 @@ namespace NightShiftJanitor.UI
                 && (control == null || !control.gameObject.activeSelf)) return;
 
             float top = .975f - row * pitch;
-            GameObject surface = Rect(labelName + "Row", page, new Vector2(0f, top - .157f), new Vector2(1f, top - .155f),
+            float height = RowHeight(pitch);
+            GameObject surface = Rect(labelName + "Row", page, new Vector2(0f, top - height - .002f), new Vector2(1f, top - height),
                 Vector2.zero, Vector2.zero, SettingsRowRule);
             surface.GetComponent<Image>().raycastTarget = false;
             surface.transform.SetAsFirstSibling();
 
-            Place(labelTransform, .025f, top - .145f, .49f, top - .01f);
+            Place(labelTransform, .025f, top - height + .01f, .49f, top - .01f);
             if (labelTransform != null && labelTransform.TryGetComponent(out Text label))
             {
                 label.alignment = TextAnchor.MiddleLeft;
                 label.color = PrimaryText;
                 SetMenuTextSize(label, SettingsValueSize);
             }
-            float padding = control is RectTransform r && r.GetComponent<Slider>() != null ? .045f : .019f;
-            Place(control, .515f, top - .155f + padding, controlRight, top - padding);
+            float padding = (control is RectTransform r && r.GetComponent<Slider>() != null ? .045f : .019f) * height / .155f;
+            Place(control, .515f, top - height + padding, controlRight, top - padding);
         }
+
+        /// <summary>A row's height for the given spacing: the full .155 when it fits, less on a denser page.</summary>
+        private static float RowHeight(float pitch) => Mathf.Min(.155f, pitch - .006f);
 
         private static void SetMenuTextSize(Text label, int size)
         {

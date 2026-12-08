@@ -103,6 +103,7 @@ namespace NightShiftJanitor.Core
             if (jumpRequested && grounded)
             {
                 _velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                NightShiftJanitor.Audio.GameSfx.Play(NightShiftJanitor.Audio.SfxId.PlayerJump);
             }
 
             // Apply gravity

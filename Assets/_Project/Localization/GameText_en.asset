@@ -611,6 +611,62 @@ MonoBehaviour:
     m_Localized: Pick up 3 cans and put them in the trash bin
     m_Metadata:
       m_Items: []
+  - m_Id: 22063215562395648
+    m_Localized: '[E] Call the elevator'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144384
+    m_Localized: Special Coca-Cola
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144385
+    m_Localized: An ice-cold cola
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144386
+    m_Localized: Classroom North B
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144387
+    m_Localized: Central lobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144388
+    m_Localized: Cross hallway by the elevator
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144389
+    m_Localized: Cross hallway at the far end
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144390
+    m_Localized: Long hallway, elevator side
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144391
+    m_Localized: Long hallway, far side
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144392
+    m_Localized: Restroom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144393
+    m_Localized: Building XV lobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144394
+    m_Localized: Behind building E
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144395
+    m_Localized: Parking lot
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144396
+    m_Localized: Building H lobby (AHB)
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

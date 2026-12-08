@@ -23,6 +23,9 @@ namespace NightShiftJanitor.Gameplay.Items
         [Tooltip("How far the beam may leave the flashlight's own axis while it tracks the crosshair.")]
         [SerializeField, Range(0f, 45f)] private float maxBeamDeviation = 8f;
 
+        // The follow lag is soft-limited to 5-6 degrees; past ~2.5x that the shown sway no longer changes.
+        private const float MaxHeldLag = 15f;
+
         public bool IsOn { get; private set; }
         public Light BeamLight => flashlight;
         /// <summary>Beam intensity before close-range dimming.</summary>
@@ -140,9 +143,13 @@ namespace NightShiftJanitor.Gameplay.Items
                 if (direction.sqrMagnitude <= 0.0001f) direction = crosshairRay.direction;
 
                 // Filter the emitted rotation in world space so a change in hit depth cannot snap the beam.
+                Quaternion lensAxis = LensRestRotation();
                 Quaternion targetRotation = Quaternion.LookRotation(direction, _aimCamera.transform.up);
                 _beamRotation = firstFrame ? targetRotation : Quaternion.Slerp(_beamRotation, targetRotation,
                     1f - Mathf.Exp(-deltaTime / aimFollowTime));
+                // Bound the filter itself: a lag far past what can be shown would hold the beam pinned at the limit
+                // after a fast turn and then let it go all at once.
+                _beamRotation = Quaternion.RotateTowards(lensAxis, _beamRotation, maxBeamDeviation * 2f);
                 _hasBeamRotation = true;
                 Quaternion emittedRotation = _beamRotation;
                 if (_playerLook != null)
@@ -151,9 +158,9 @@ namespace NightShiftJanitor.Gameplay.Items
                     emittedRotation *= Quaternion.Euler(_heldStep.x * beamStepSway,
                         _heldStep.y * beamStepSway * 0.55f, 0f);
                 }
-                // The beam may only fine-tune toward the crosshair; it never leaves the flashlight's own axis.
-                Quaternion lensAxis = LensRestRotation();
-                lens.rotation = Quaternion.RotateTowards(lensAxis, emittedRotation, maxBeamDeviation);
+                // The beam may only fine-tune toward the crosshair; it never leaves the flashlight's own axis. The limit
+                // is soft, so the delayed beam eases into it instead of sticking to it.
+                lens.rotation = SwayMath.SoftLimitAround(lensAxis, emittedRotation, maxBeamDeviation);
             }
 
             // Dim against the surface the emitted light is actually sweeping over.
@@ -189,9 +196,10 @@ namespace NightShiftJanitor.Gameplay.Items
             }
 
             _followRotation = Quaternion.Slerp(_followRotation, view.rotation, 1f - Mathf.Exp(-deltaTime / aimFollowTime));
+            _followRotation = Quaternion.RotateTowards(view.rotation, _followRotation, MaxHeldLag);
             Vector3 lag = (Quaternion.Inverse(view.rotation) * _followRotation).eulerAngles;
-            float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, lag.x), -5f, 5f) * swayAmount;
-            float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, lag.y), -6f, 6f) * swayAmount;
+            float pitch = SwayMath.SoftLimit(Mathf.DeltaAngle(0f, lag.x), 5f) * swayAmount;
+            float yaw = SwayMath.SoftLimit(Mathf.DeltaAngle(0f, lag.y), 6f) * swayAmount;
             float step = _heldStep.x * swayAmount;
 
             Vector3 offset = view.right * (yaw * 0.002f - step * 0.009f)
@@ -219,10 +227,12 @@ namespace NightShiftJanitor.Gameplay.Items
             if (!aimArmWithView || _holdingArm == null || _holdingForearm == null || _holdingHand == null) return;
             if (_animationPresenter != null && _animationPresenter.IsBodyActionActive)
             {
-                _hasArmAimPitch = false;   // pick-ups and cleaning keep their authored arm motion
+                // Pick-ups and cleaning keep their authored arm motion; afterwards the aim eases back in from level
+                // instead of snapping to the view pitch.
+                _armAimPitch = 0f;
+                _hasArmAimPitch = true;
                 return;
             }
-
             Transform body = _playerLook.transform;
             float viewPitch = PitchOf(_aimCamera.transform.forward, body.up);
             _armAimPitch = _hasArmAimPitch

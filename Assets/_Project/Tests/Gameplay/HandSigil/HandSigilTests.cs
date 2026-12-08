@@ -257,6 +257,115 @@ namespace NightShiftJanitor.Gameplay.Editor
             Assert.That(special.UseSettings.ColaInteractionMultiplier, Is.EqualTo(5f).Within(0.001f));
         }
 
+        // ── webcam pen: confirm, then pinch ───────────────────────────────────
+
+        /// <summary>A right hand, palm to the camera (0..1, y up): index raised, other fingers curled, thumb at
+        /// <paramref name="thumbTip"/> (hand size, wrist to middle knuckle, is 0.2).</summary>
+        static Vector2[] PenHand(Vector2 thumbTip) => new[]
+        {
+            new Vector2(0.5f, 0.2f),                                                                    // 0 wrist
+            new Vector2(0.42f, 0.25f), new Vector2(0.38f, 0.3f), new Vector2(0.4f, 0.35f), thumbTip,    // thumb
+            new Vector2(0.45f, 0.4f), new Vector2(0.45f, 0.48f), new Vector2(0.45f, 0.53f), new Vector2(0.45f, 0.58f), // index
+            new Vector2(0.5f, 0.4f), new Vector2(0.5f, 0.46f), new Vector2(0.51f, 0.42f), new Vector2(0.5f, 0.38f),     // middle
+            new Vector2(0.55f, 0.39f), new Vector2(0.55f, 0.45f), new Vector2(0.555f, 0.41f), new Vector2(0.55f, 0.37f), // ring
+            new Vector2(0.6f, 0.37f), new Vector2(0.6f, 0.42f), new Vector2(0.6f, 0.39f), new Vector2(0.6f, 0.36f),     // little
+        };
+
+        static readonly Vector2[] Pointing = PenHand(new Vector2(0.45f, 0.36f));   // thumb tucked: gap 1.1 hands
+        static readonly Vector2[] Pinched = PenHand(new Vector2(0.46f, 0.57f));    // tips touching: gap 0.07
+        static readonly Vector2[] Loose = PenHand(new Vector2(0.45f, 0.49f));      // opening: gap 0.45 (firm < 0.4 < exit)
+
+        static SigilPenGesture.Change Feed(SigilPenGesture pen, Vector2[] hand, ref float time, int frames = 1)
+        {
+            var change = SigilPenGesture.Change.None;
+            for (int i = 0; i < frames; i++)
+            {
+                time += 1f / 30f;
+                var step = pen.Observe(hand, 1f, time);
+                if (step != SigilPenGesture.Change.None) change = step;
+            }
+            return change;
+        }
+
+        static SigilPenGesture ReadyPen(ref float time)
+        {
+            var pen = new SigilPenGesture();
+            Feed(pen, Pointing, ref time, 15);
+            Assert.That(pen.Phase, Is.EqualTo(PenPhase.Ready), "a raised index held ~0.35 s confirms the pen");
+            return pen;
+        }
+
+        [Test]
+        public void PenPinchWithoutConfirmationNeverDraws()
+        {
+            var pen = new SigilPenGesture();
+            float time = 0f;
+            Assert.That(Feed(pen, Pinched, ref time, 60), Is.EqualTo(SigilPenGesture.Change.None));
+            Assert.That(pen.Phase, Is.EqualTo(PenPhase.Idle));
+        }
+
+        [Test]
+        public void PenRaisedIndexThenPinchStartsAFirmStroke()
+        {
+            float time = 0f;
+            var pen = ReadyPen(ref time);
+            Assert.That(Feed(pen, Pinched, ref time, 2), Is.EqualTo(SigilPenGesture.Change.StrokeStarted));
+            Assert.That(pen.Phase, Is.EqualTo(PenPhase.Drawing));
+            Assert.That(pen.Firm, Is.True);
+        }
+
+        [Test]
+        public void PenOpeningEndsTheStrokeAtOnceAndNeedsANewConfirmation()
+        {
+            float time = 0f;
+            var pen = ReadyPen(ref time);
+            Feed(pen, Pinched, ref time, 5);
+            Assert.That(Feed(pen, Pointing, ref time), Is.EqualTo(SigilPenGesture.Change.StrokeEnded), "one open frame lifts the pen");
+            Assert.That(pen.Phase, Is.Not.EqualTo(PenPhase.Drawing));
+            Assert.That(Feed(pen, Pinched, ref time, 10), Is.EqualTo(SigilPenGesture.Change.None), "no stroke without a new confirmation");
+        }
+
+        [Test]
+        public void PenLoosePinchKeepsNoInkAndSoonEndsTheStroke()
+        {
+            float time = 0f;
+            var pen = ReadyPen(ref time);
+            Feed(pen, Pinched, ref time, 5);
+            Assert.That(Feed(pen, Loose, ref time), Is.EqualTo(SigilPenGesture.Change.None));
+            Assert.That(pen.Firm, Is.False, "ink taken while the fingers open is not kept");
+            Assert.That(Feed(pen, Loose, ref time, 8), Is.EqualTo(SigilPenGesture.Change.StrokeEnded));
+        }
+
+        [Test]
+        public void PenLosingTheHandEndsTheStroke()
+        {
+            float time = 0f;
+            var pen = ReadyPen(ref time);
+            Feed(pen, Pinched, ref time, 3);
+            Assert.That(pen.ObserveNoHand(time + 0.1f), Is.EqualTo(SigilPenGesture.Change.None), "a short dropout is bridged");
+            Assert.That(pen.ObserveNoHand(time + 0.5f), Is.EqualTo(SigilPenGesture.Change.StrokeEnded));
+        }
+
+        // ── held-item sway ────────────────────────────────────────────────────
+
+        [Test]
+        public void SoftLimitIsLinearThenEasesIntoTheLimitWithoutAKink()
+        {
+            Assert.That(SwayMath.SoftLimit(2f, 8f), Is.EqualTo(2f).Within(1e-5f));
+            Assert.That(SwayMath.SoftLimit(-3f, 8f), Is.EqualTo(-3f).Within(1e-5f));
+            Assert.That(SwayMath.SoftLimit(100f, 8f), Is.InRange(7.99f, 8f));
+            float previous = 0f, previousSlope = 1f;
+            for (float x = 0.05f; x < 30f; x += 0.05f)
+            {
+                float y = SwayMath.SoftLimit(x, 8f);
+                float slope = (y - previous) / 0.05f;
+                Assert.That(y, Is.GreaterThanOrEqualTo(previous), "monotonic");
+                Assert.That(previousSlope - slope, Is.LessThan(0.05f), $"no sudden drop in slope at {x}");
+                previous = y;
+                previousSlope = slope;
+            }
+        }
+
         // ── GPU frame sampling ────────────────────────────────────────────────
 
         /// <summary>

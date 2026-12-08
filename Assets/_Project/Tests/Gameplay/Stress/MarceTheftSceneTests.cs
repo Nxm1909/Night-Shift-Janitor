@@ -164,8 +164,11 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
 
             var pickup = Object.FindObjectsByType<WorldItemPickup>(FindObjectsSortMode.None)
                 .Single(p => p.RuntimeSaveId == stolen.stolenRuntimeId);
+            var stolenItem = pickup.ItemData;
             pickup.Interact(inventory.gameObject);
-            Assert.That(inventory.ContainsItem(pickup.ItemData), Is.True);
+            float pickedBy = Time.realtimeSinceStartup + 4f;   // a pick-up from the floor waits for its animation
+            while (!inventory.ContainsItem(stolenItem) && Time.realtimeSinceStartup < pickedBy) yield return null;
+            Assert.That(inventory.ContainsItem(stolenItem), Is.True);
             Vector3 threshold = (Vector3)door.GetType().GetProperty("ThresholdCenter", Private).GetValue(door);
             threshold.y = hidingSpot.y;
             PlacePlayer(inventory, threshold - door.Inward);

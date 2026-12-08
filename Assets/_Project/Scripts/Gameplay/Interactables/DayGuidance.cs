@@ -32,6 +32,7 @@ public sealed class DayGuidance : MonoBehaviour
 
     private ClassroomHidingDoor _classroomDoor;
     private GuidanceTarget _flashlightTarget;
+    private GuidanceTarget _cartTarget;
     private GuidanceTarget _cabinTarget;
     private GuidanceTarget _callTarget;
     private GuidanceTarget _rideTarget;
@@ -40,12 +41,18 @@ public sealed class DayGuidance : MonoBehaviour
     private PlayerDialogueUI _classroomDialogue;
     private int _stage = CartStage;
     private float _nextRefresh;
+    // A saved completed push is already ready. Only a new first push starts the
+    // one-second gameplay timer; RestoreStage and releasing the cart preserve it.
+    private float _firstCartDoorReadyAt = float.NegativeInfinity;
+    private ElevatorTeleporter[] _elevators;
+    private bool _handInGuided;
 
     public int Stage => _stage;
 
     public void RestoreStage(int stage)
     {
         _stage = Mathf.Clamp(stage, CartStage, LightSwitchStage);
+        _nextRefresh=0f;
         _classroomDialogue = null;
         RestoreClassroomDoor();
     }
@@ -59,6 +66,8 @@ public sealed class DayGuidance : MonoBehaviour
 
     private void Start()
     {
+        _elevators=FindObjectsByType<ElevatorTeleporter>(FindObjectsSortMode.None);
+        if(cart!=null)_cartTarget=Guide(cart.gameObject,GuidanceRole.Cart);
         if (flashlight != null)
             _flashlightTarget = Guide(flashlight.PersistenceRoot, GuidanceRole.Flashlight);
 
@@ -109,6 +118,11 @@ public sealed class DayGuidance : MonoBehaviour
         return target;
     }
 
+    internal void PreparePowerCheckOutline(LightSwitchInteract lightSwitch)
+    {
+        Guide(lightSwitch.gameObject, GuidanceRole.PowerCheck);
+    }
+
     private void ResolveClassroomDoor()
     {
         if (_classroomDoor != null || classroomDoors == null || classroomLightSwitch == null || elevator == null)
@@ -126,11 +140,13 @@ public sealed class DayGuidance : MonoBehaviour
     private void OnEnable()
     {
         if (elevator != null) elevator.Travelled += OnTravelled;
+        PushableCart.PushingStateChanged+=OnCartPushingChanged;
     }
 
     private void OnDisable()
     {
         if (elevator != null) elevator.Travelled -= OnTravelled;
+        PushableCart.PushingStateChanged-=OnCartPushingChanged;
         foreach (var target in GuidanceTarget.Targets) target.SetHighlighted(false);
     }
 
@@ -138,6 +154,36 @@ public sealed class DayGuidance : MonoBehaviour
     {
         if (mission != null && mission.IsAccepted && _stage < ClassroomStage)
             _stage = ClassroomStage;
+        _nextRefresh=0f;
+    }
+
+    private void OnCartPushingChanged(bool pushing)
+    {
+        var run=PlayerDataManager.Instance?.Data?.run;
+        // Cart use is a gameplay fact, independent of which cabin was used or whether
+        // the guard / hallway dialogue has finished advancing the tutorial.
+        if(pushing&&cart&&cart.IsPushedBy(PlayerInputs.Instance?.transform)&&run?.currentDay==1&&!run.firstWorkCartPushed&&mission?.IsAccepted==true)
+        {
+            run.firstWorkCartPushed=true;
+            _firstCartDoorReadyAt=Time.time+1f;
+            _nextRefresh=0f;
+        }
+    }
+
+    private void RefreshWorldProgress()
+    {
+        if (mission?.IsAccepted != true) return;
+        bool onWorkFloor = shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS &&
+            (classroomDoors == null || classroomDoors.PlayerOnHuntFloor);
+        // OnTravelled is subscribed to the configured cabin only. The player may
+        // arrive through another cabin, or restore an older elevator guidance stage.
+        if (cart != null && cart.IsPushedBy(PlayerInputs.Instance?.transform))
+            OnCartPushingChanged(true);
+        var run=PlayerDataManager.Instance?.Data?.run;
+        // The first push already proves arrival at the work cart. Do not wait for
+        // a floor trigger, the guard's return trip, or narrative progress.
+        if ((onWorkFloor || run?.currentDay==1&&run.firstWorkCartPushed) && _stage < ClassroomStage)
+            _stage=ClassroomStage;
     }
 
     private void Update()
@@ -145,9 +191,18 @@ public sealed class DayGuidance : MonoBehaviour
         if (Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + 0.15f;
         ResolveClassroomDoor();
+        RefreshWorldProgress();
+
+        // The shift can be handed in (every task done, or The Thing escaped): the notebook was used to accept the
+        // shift, so mark it as not yet used again and outline it until the player hands the shift in there.
+        bool handIn = CanHandInShift;
+        if (handIn && !_handInGuided)
+            foreach (var target in GuidanceTarget.Targets)
+                if (target != null && target.Role == GuidanceRole.Note) target.ResetInteraction();
+        _handInGuided = handIn;
 
         GuidanceTarget selected = null;
-        if (mission != null && mission.IsAccepted && !mission.AreAllObjectivesCompleted)
+        if (!handIn && mission != null && mission.IsAccepted && !mission.AreAllObjectivesCompleted)
             selected = SelectTarget();
 
         foreach (var target in GuidanceTarget.Targets)
@@ -158,12 +213,17 @@ public sealed class DayGuidance : MonoBehaviour
     private GuidanceTarget SelectTarget()
     {
         var orientation=PlayerDataManager.Instance?.Data?.run;
-        if(orientation?.currentDay==1&&orientation.guardOrientationStep>0&&orientation.guardOrientationStep<3)return null;
+        if(_stage<ClassroomStage&&orientation?.currentDay==1&&orientation.guardOrientationStep>0&&orientation.guardOrientationStep<3)return null;
         if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&_stage==CartStage)_stage=ElevatorStage;
-        if(orientation?.currentDay==1&&orientation.guardOrientationStep==3&&elevator!=null&&PlayerInputs.Instance!=null&&
+        if(_stage<ClassroomStage&&orientation?.currentDay==1&&orientation.guardOrientationStep==3&&elevator!=null&&PlayerInputs.Instance!=null&&
             PlayerInputs.Instance.TryGetComponent<CharacterController>(out var tutorialBody)&&elevator.IsInsideCabin(tutorialBody.bounds.center))
             return elevator.DoorController?.IsRideReserved==true?null:_rideTarget;
         if (_stage == CartStage) _stage = ElevatorStage;
+
+        if(orientation?.currentDay==1&&_stage==ClassroomStage&&!orientation.firstWorkCartPushed)
+        {
+            return CanRevealCart() ? _cartTarget : null;
+        }
 
         if (_stage == ElevatorStage || _stage == RideButtonStage)
         {
@@ -189,23 +249,29 @@ public sealed class DayGuidance : MonoBehaviour
         if (_stage == ClassroomStage)
         {
             var cabinDoor = elevator != null ? elevator.DoorController : null;
-            if ((cabinDoor != null && cabinDoor.IsRideReserved) ||
-                (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS))
+            bool firstCartPushed=orientation?.currentDay==1&&orientation.firstWorkCartPushed;
+            if (firstCartPushed && Time.time < _firstCartDoorReadyAt) return null;
+            if (!firstCartPushed && ((cabinDoor != null && cabinDoor.IsRideReserved) ||
+                (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS)))
                 return null;
 
             if (blackout || (_classroomDoor == null && door != null && door.IsOpen))
                 _stage = ObjectiveStage;
-            else if (_classroomDoor != null && PlayerIsInsideClassroom())
+            else if (_classroomDoor != null && (PlayerIsInsideClassroom() || classroomSmilly?.HasEntered==true&&_classroomDoor.IsOpen))
             {
                 if (classroomSmilly?.IsMarceMeetingActive == true) return null;
                 if (classroomLightSwitch != null && !classroomLightSwitch.LightsOn)
                 {
                     _stage = LightSwitchStage;
-                    // The thought stays up until the lights come on; the switch is highlighted meanwhile.
-                    _classroomDialogue = PlayerDialogueUI.ShowThoughtUntil(
-                        () => _stage != LightSwitchStage || classroomLightSwitch == null || classroomLightSwitch.LightsOn,
-                        GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
-                        GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
+                    // On day one Smilly's encounter plays its own look-around and lines for the dark room.
+                    if (classroomSmilly == null || (PlayerDataManager.Instance?.Data?.run?.smillyClassroomIntroductionSeen!=true && !classroomSmilly.IsIntroductionPending &&
+                        !classroomSmilly.IsIntroductionDialoguePlaying && !classroomSmilly.IsVisible))
+                    {
+                        _classroomDialogue = PlayerDialogueUI.ShowThoughtUntil(
+                            () => _stage != LightSwitchStage || classroomLightSwitch == null || classroomLightSwitch.LightsOn,
+                            GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
+                            GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
+                    }
                 }
                 else _stage = ObjectiveStage;
             }
@@ -233,6 +299,20 @@ public sealed class DayGuidance : MonoBehaviour
         return _classroomDoor.IsInside(position) && _classroomDoor.BelongsToRoomAt(position);
     }
 
+    private bool CanRevealCart()
+    {
+        var player=PlayerInputs.Instance;
+        if(player==null||!player.TryGetComponent<CharacterController>(out var body))return false;
+        foreach(var cabin in _elevators)
+            if(cabin&&cabin.IsInsideCabin(body.bounds.center))
+                return cabin.DoorController!=null&&cabin.DoorController.IsOpen&&!cabin.DoorController.IsAnimating;
+        return true;
+    }
+
+    private bool CanHandInShift => mission != null && mission.IsAccepted && shift != null &&
+        shift.CurrentPhase == ShiftPhase.IN_PROGRESS &&
+        (mission.AreAllObjectivesCompleted || CartReturnZone.EscapedTheThingToday);
+
     private bool ShouldHighlight(GuidanceTarget target, GuidanceTarget selected)
     {
         if (target == null || target.IsCleaningTarget) return false;
@@ -241,10 +321,10 @@ public sealed class DayGuidance : MonoBehaviour
         if (target.TryGetComponent<ElectricalCabinetRepair>(out var cabinet))
             return !string.IsNullOrEmpty(cabinet.InteractionPrompt) && PlayerInputs.Instance != null && PlayerInputs.Instance.IsInteractHeld;
         var orientation=PlayerDataManager.Instance?.Data?.run;
-        if(orientation?.currentDay==1&&orientation.guardOrientationStep==1)
+        if(_stage<ClassroomStage&&orientation?.currentDay==1&&orientation.guardOrientationStep==1)
             return mission!=null&&!mission.IsAccepted&&target.Role==GuidanceRole.Note&&target.IsAvailable;
-        if(orientation?.currentDay==1&&orientation.guardOrientationStep==2)
-            return target.Role==GuidanceRole.Cart&&target.IsAvailable;
+        if(_stage<ClassroomStage&&orientation?.currentDay==1&&orientation.guardOrientationStep==2)return false;
+        if (CanHandInShift) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (mission == null || mission.AreAllObjectivesCompleted) return false;
         if (!mission.IsAccepted) return target.Role == GuidanceRole.Note && target.IsAvailable;
         if (selected != null) return target == selected;

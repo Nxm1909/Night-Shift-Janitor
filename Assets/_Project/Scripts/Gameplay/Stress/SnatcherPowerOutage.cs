@@ -32,7 +32,21 @@ namespace NightShiftJanitor.Gameplay.Stress
         [SerializeField] private GuidanceTarget cabinetGuidance;
         [Header("Once Per Shift")]
         [SerializeField] private bool automatic = true;
-        [SerializeField, Range(18f, 30f)] private float startHour = 20f;
+        [Tooltip("Days with the Snatcher power cut. Day 2 is Marce's night: no second outage in a row.")]
+        [SerializeField] private int[] outageDays = { 1, 3 };
+        private bool OutageDay => outageDays == null || outageDays.Length == 0 || System.Array.IndexOf(outageDays, CurrentDay) >= 0;
+        [SerializeField, Range(18f, 30f)] private float startHour = 20.5f;
+        [SerializeField, Range(18f, 30f)] private float latestStartHour = 21f;
+        [SerializeField, Min(0f)] private float maximumEventGameMinutes = 30f;
+        public float ScheduledStartHour
+        {
+            get
+            {
+                int seed = PlayerDataManager.Instance?.Data?.run?.canScheduleSeed ?? 0;
+                var random = new System.Random(unchecked(seed * 397 ^ CurrentDay * 7919));
+                return Mathf.Lerp(startHour, Mathf.Max(startHour, latestStartHour), (float)random.NextDouble());
+            }
+        }
         [Header("Repair Hunt")]
         [SerializeField, Range(.1f, 1f), Tooltip("Snatcher speed during this outage only; normal/night hunts keep their own speed.")]
         private float repairHuntSpeedMultiplier = .55f;
@@ -60,6 +74,10 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _cueElapsed, _retryAt;
         private bool _powerWasCut;
         private bool _ending;
+        private ClassroomHidingDoor[] _roomDoors;
+        private NavMeshPath _switchPath;
+        private LightSwitchInteract _guidedSwitch;
+        private float _nextSwitchSearch;
         private string _lastObjective;
         private int CurrentDay => PlayerDataManager.Instance?.Data?.run?.currentDay ?? bootstrapper?.CurrentDay ?? 1;
         private bool GameplayRunning => bootstrapper != null && bootstrapper.IsGameplayActive &&
@@ -97,8 +115,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                 RefreshObjective();
                 return;
             }
-            if (!automatic || !GameplayRunning || CompletedDay == CurrentDay || Time.time < _retryAt ||
-                !GameplayOptions.SnatcherEnabled || shift.CurrentGameHour < startHour ||
+            if (!automatic || !OutageDay || !GameplayRunning || CompletedDay == CurrentDay || Time.time < _retryAt ||
+                !GameplayOptions.SnatcherEnabled || shift.CurrentGameHour < ScheduledStartHour ||
                 nightHunt == null || !nightHunt.PlayerOnHuntFloor || nightHunt.HasBlackoutThisShift || nightHunt.IsActive ||
                 player == null || player.HasScriptedControls || mission == null || !mission.IsAccepted ||
                 classroomIntroduction != null && (classroomIntroduction.IsIntroductionPending || classroomIntroduction.IsLightScareActive) ||
@@ -106,6 +124,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             _retryAt = Time.time + 2f;
             TryBegin(out _);
         }
+
+        public bool HasPendingScheduledOutage => isActiveAndEnabled && automatic && OutageDay && !IsRunning &&
+            GameplayOptions.SnatcherEnabled && CompletedDay != CurrentDay && shift != null &&
+            shift.CurrentPhase == ShiftPhase.IN_PROGRESS && shift.CurrentGameHour >= ScheduledStartHour;
 
         public float EffectiveImpactTime => appearanceSfx != null
             ? Mathf.Clamp(breakerImpactSeconds, 0f, Mathf.Max(0f, appearanceSfx.length - .01f)) : 0f;
@@ -127,7 +149,12 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (marce.IsCloudAbnormalActive) { reason = "Marce's encounter is active."; return false; }
             if (!HasRestroomPath(out _))
             { reason = "The restroom spawn must have a complete NavMesh path to the player."; return false; }
+            foreach (var lightSwitch in powerSwitches)
+                if (lightSwitch != null && lightSwitch.IsSmillyBlackout)
+                { reason = "A classroom light scare is still active."; return false; }
             if (!director.TryReserveExternalEncounter(this, out reason)) return false;
+            shift.BeginEventTimeBudget(this, maximumEventGameMinutes);
+            HudVisibility.HideClock(this);
             Active = this;
             _activeDay = CurrentDay;
             _stage = Stage.AppearanceCue;
@@ -170,6 +197,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             for (int i = 0; i < fixtureLights.Length; i++)
                 if (fixtureLights[i] != null) _fixtureStates[i] = fixtureLights[i].enabled;
             _switchStates = new bool[powerSwitches.Length];
+            var dayGuidance = FindFirstObjectByType<DayGuidance>();
             for (int i = 0; i < powerSwitches.Length; i++)
             {
                 var lightSwitch = powerSwitches[i];
@@ -178,6 +206,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 lightSwitch.SetLights(false);
                 lightSwitch.SetPowerCut(true);
                 lightSwitch.SetPowerCheckAvailable(true);
+                dayGuidance?.PreparePowerCheckOutline(lightSwitch);
                 if (lightSwitch.TryGetComponent(out GuidanceTarget target)) target.ResetInteraction();
                 lightSwitch.PowerChecked += OnPowerChecked;
             }
@@ -185,6 +214,9 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (fixtureLights[i] != null) fixtureLights[i].enabled = false;
             _powerWasCut = true;
             _stage = Stage.CheckLights;
+            _roomDoors = FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None);
+            _switchPath ??= new NavMeshPath();
+            _nextSwitchSearch = 0f;
             _dialogue = PlayerDialogueUI.ShowThought(
                 GameLocalization.Pair("Chuyện gì đây?", "What just happened?"),
                 GameLocalization.Pair("Nghe như cầu dao tổng vừa bị gạt xuống...", "That sounded like the main breaker being switched off..."));
@@ -231,16 +263,74 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!_powerWasCut || target == null) return false;
             if (target == cabinetGuidance) return _stage == Stage.CheckingDialogue || CanRepair;
-            return _stage == Stage.CheckLights && target.TryGetComponent(out LightSwitchInteract lightSwitch) &&
-                System.Array.IndexOf(powerSwitches, lightSwitch) >= 0;
+            return _stage == Stage.CheckLights && _guidedSwitch != null &&
+                target.TryGetComponent(out LightSwitchInteract lightSwitch) && lightSwitch == _guidedSwitch;
         }
 
         private void RefreshGuidance()
         {
+            if (_stage == Stage.CheckLights && (Time.time >= _nextSwitchSearch || _guidedSwitch == null))
+            {
+                _guidedSwitch = FindClosestSwitch();
+                _nextSwitchSearch = Time.time + .25f;
+            }
+            else if (_stage != Stage.CheckLights) _guidedSwitch = null;
             cabinetGuidance?.SetHighlighted(_stage == Stage.CheckingDialogue || CanRepair);
             foreach (var lightSwitch in powerSwitches)
                 if (lightSwitch != null && lightSwitch.TryGetComponent(out GuidanceTarget target))
-                    target.SetHighlighted(_stage == Stage.CheckLights);
+                    target.SetHighlighted(lightSwitch == _guidedSwitch);
+        }
+
+        private LightSwitchInteract FindClosestSwitch()
+        {
+            Vector3 playerPosition = player.transform.position;
+            bool onNavMesh = NavMesh.SamplePosition(playerPosition, out var start, 2.5f, NavMesh.AllAreas);
+            LightSwitchInteract nearest = null;
+            LightSwitchInteract closestWithPath = null;
+            float nearestDistance = float.PositiveInfinity;
+            float bestPath = float.PositiveInfinity;
+            foreach (var candidate in powerSwitches)
+            {
+                if (candidate == null || !candidate.isActiveAndEnabled || !candidate.CanCheckPower ||
+                    !candidate.TryGetComponent(out GuidanceTarget _) ||
+                    !CanEnterSwitchRoom(candidate, playerPosition)) continue;
+
+                Vector3 target = candidate.transform.position;
+                float distance = Vector3.Distance(playerPosition, target);
+                if (distance < nearestDistance)
+                {
+                    nearest = candidate;
+                    nearestDistance = distance;
+                }
+                if (!onNavMesh || !NavMesh.SamplePosition(target, out var end, 2.5f, NavMesh.AllAreas) ||
+                    !NavMesh.CalculatePath(start.position, end.position, NavMesh.AllAreas, _switchPath) ||
+                    _switchPath.status != NavMeshPathStatus.PathComplete) continue;
+
+                float length = Vector3.Distance(end.position, target);
+                Vector3 previous = start.position;
+                foreach (var corner in _switchPath.corners)
+                {
+                    length += Vector3.Distance(previous, corner);
+                    previous = corner;
+                }
+                if (length >= bestPath) continue;
+                bestPath = length;
+                closestWithPath = candidate;
+            }
+            return closestWithPath != null ? closestWithPath : nearest;
+        }
+
+        private bool CanEnterSwitchRoom(LightSwitchInteract lightSwitch, Vector3 playerPosition)
+        {
+            bool inClassroom = false;
+            foreach (var door in _roomDoors)
+            {
+                if (door == null || !door.IsPrimaryLeaf || !door.BelongsToRoomAt(lightSwitch.transform.position)) continue;
+                inClassroom = true;
+                if (!door.IsLocked && (door.BelongsToRoomAt(playerPosition) || door.IsOpen || !door.IsBlockedInside))
+                    return true;
+            }
+            return !inClassroom;
         }
 
         private void RefreshObjective()
@@ -296,6 +386,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             mission?.SetPowerOutageActive(false);
             _stage = Stage.Idle;
             if (Active == this) Active = null;
+            shift?.EndEventTimeBudget(this);
+            HudVisibility.ShowClock(this);
             director?.ReleaseExternalEncounter(this);
             _lastObjective = null;
             hud?.SetPowerOutageObjective(null);

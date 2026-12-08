@@ -36,6 +36,26 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
 
     private bool _hasClassroomOutline;
 
+    /// <summary>Every enabled pickup in the world (for the blackout glow).</summary>
+    public static readonly System.Collections.Generic.List<WorldItemPickup> Active = new();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => Active.Clear();
+
+    private void OnEnable()
+    {
+        if (!Active.Contains(this)) Active.Add(this);
+        var regions=FindFirstObjectByType<RoomLightingRegions>();
+        if(regions)regions.RegisterMovingObject(PersistenceRoot);
+    }
+    private void OnDisable() => Active.Remove(this);
+
+    /// <summary>
+    /// Small things a player carries and may drop (flashlight, teddy, Python book, cola, keys...): they glow while the
+    /// breaker is down so they can be found in the dark. Cleaning tools (broom, mop) and trash never do.
+    /// </summary>
+    public bool GlowsInDarkness => itemData != null && !IsCleaningPickup && itemData.ItemType != ItemType.Trash;
+
     private void Start()
     {
         if (IsCleaningPickup || worldOutlineMaterial == null) return;
@@ -79,11 +99,22 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
         PersistentWorldObject.EnsureIdentity(PersistenceRoot).SetRuntimeId(runtimeId);
     }
 
-    public string InteractionPrompt => !CanInteract ? string.Empty : itemData != null
+    public string InteractionPrompt => !CanInteract || _pickingUp ? string.Empty : itemData != null
         ? NightShiftJanitor.Localization.GameLocalization.Format("[E] Nhặt {0}", itemData.ItemName) :
         NightShiftJanitor.Localization.GameLocalization.Text("[E] để nhặt vật phẩm");
     public float HoldDuration => holdDuration;
 
+    private bool _pickingUp, _grabbed, _wasLit;
+    private readonly System.Collections.Generic.List<Behaviour> _hiddenBehaviours = new();
+    private readonly System.Collections.Generic.List<Renderer> _hiddenRenderers = new();
+    private readonly System.Collections.Generic.List<Collider> _hiddenColliders = new();
+    private readonly System.Collections.Generic.List<Rigidbody> _frozenBodies = new();
+
+    /// <summary>
+    /// E starts a pick-up (PlayerPickupController): the item stays in the world while the player bends down, leaves it
+    /// when the hand reaches it, and lands in the hotbar, already in hand, only when the animation is over.
+    /// A full hotbar refuses before anything plays.
+    /// </summary>
     public void Interact(GameObject interactor)
     {
         if (itemData == null)
@@ -93,35 +124,84 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
         }
 
         //Return if not correct required item
-        if (!CanInteract) return;
-
-        if(interactor.TryGetComponent<InventorySystem>(out var inventory))
+        if (!CanInteract || _pickingUp || interactor == null) return;
+        if (!interactor.TryGetComponent<InventorySystem>(out var inventory)) return;
+        if (!inventory.CanAddItem(itemData))
         {
-            // A flashlight dropped while on comes back lit.
-            DroppedFlashlightLight droppedBeam = GetComponentInParent<DroppedFlashlightLight>();
-            bool wasLit = droppedBeam != null && droppedBeam.IsLit;
-
-            //Add vao trong inventory
-            bool isAdded = inventory.TryAddItem(itemData, 1);
-            
-            if (isAdded == true)
-            {
-                if (wasLit) inventory.KeepFlashlightLit(itemData);
-                if (itemData.ItemType == ItemType.Trash && interactor.TryGetComponent<PlayerInteraction>(out var interaction))
-                    interaction.PlayTrashPickupSound(PersistenceRoot.transform.position);
-                if(objectiveId != ObjectiveId.None && itemData.ItemType != ItemType.Trash)
-                {
-                    MissionEvents.ReportProgress(objectiveId, 1);
-                }
-                if (PersistentWorldObject.MarkRemoved(PersistenceRoot))
-                    ShopStation.ThankForPickup(runtimeSaveId);
-                Destroy(pickupRoot != null ? pickupRoot : gameObject);
-            }
-            else
-            {
-                Debug.Log("Inventory is full");
-            }
+            Debug.Log("Inventory is full");
+            return;
         }
 
+        if (!interactor.TryGetComponent(out PlayerPickupController picker))
+            picker = interactor.AddComponent<PlayerPickupController>();
+        picker.Begin(this, inventory);
+    }
+
+    internal void MarkPickingUp() => _pickingUp = true;
+
+    /// <summary>The hand reaches the item: it leaves the world (hidden, no collisions) but is not added yet.</summary>
+    internal void Grab(GameObject interactor)
+    {
+        if (_grabbed) return;
+        _grabbed = true;
+        // A flashlight dropped while on comes back lit (read before its beam is hidden).
+        DroppedFlashlightLight droppedBeam = GetComponentInParent<DroppedFlashlightLight>();
+        _wasLit = droppedBeam != null && droppedBeam.IsLit;
+        if (itemData.PickupSfx != null)
+            NightShiftJanitor.Audio.GameSfx.PlayPickup(itemData.PickupSfx, PersistenceRoot.transform.position);
+        else if (itemData.ItemType == ItemType.Trash && interactor != null && interactor.TryGetComponent<PlayerInteraction>(out var interaction))
+            interaction.PlayTrashPickupSound(PersistenceRoot.transform.position);
+        else NightShiftJanitor.Audio.GameSfx.Play(IsCleaningPickup ? NightShiftJanitor.Audio.SfxId.ToolPickup : NightShiftJanitor.Audio.SfxId.ItemPickup);
+        SetHiddenInWorld(true);
+    }
+
+    /// <summary>The pick-up is over: into the hotbar and straight into the hand. False (item back in the world) if it no
+    /// longer fits.</summary>
+    internal bool Complete(InventorySystem inventory)
+    {
+        if (inventory == null || !inventory.TryAddItemToHand(itemData))
+        {
+            Debug.Log("Inventory is full");
+            CancelPickup();
+            return false;
+        }
+        if (_wasLit) inventory.KeepFlashlightLit(itemData);
+        if (objectiveId != ObjectiveId.None && itemData.ItemType != ItemType.Trash)
+            MissionEvents.ReportProgress(objectiveId, 1);
+        PersistentWorldObject.MarkRemoved(PersistenceRoot);
+        Destroy(pickupRoot != null ? pickupRoot : gameObject);
+        return true;
+    }
+
+    /// <summary>Puts the item back as it was (the pick-up was interrupted).</summary>
+    internal void CancelPickup()
+    {
+        SetHiddenInWorld(false);
+        _pickingUp = _grabbed = false;
+    }
+
+    private void SetHiddenInWorld(bool hidden)
+    {
+        if (hidden)
+        {
+            foreach (Renderer renderer in PersistenceRoot.GetComponentsInChildren<Renderer>())
+                if (renderer.enabled) { renderer.enabled = false; _hiddenRenderers.Add(renderer); }
+            foreach (Collider collider in PersistenceRoot.GetComponentsInChildren<Collider>())
+                if (collider.enabled) { collider.enabled = false; _hiddenColliders.Add(collider); }
+            foreach (Light light in PersistenceRoot.GetComponentsInChildren<Light>())
+                if (light.enabled) { light.enabled = false; _hiddenBehaviours.Add(light); }
+            // Without colliders a falling body would drop through the floor.
+            foreach (Rigidbody body in PersistenceRoot.GetComponentsInChildren<Rigidbody>())
+                if (!body.isKinematic) { body.isKinematic = true; _frozenBodies.Add(body); }
+            return;
+        }
+        foreach (Renderer renderer in _hiddenRenderers) if (renderer != null) renderer.enabled = true;
+        foreach (Collider collider in _hiddenColliders) if (collider != null) collider.enabled = true;
+        foreach (Behaviour behaviour in _hiddenBehaviours) if (behaviour != null) behaviour.enabled = true;
+        foreach (Rigidbody body in _frozenBodies) if (body != null) body.isKinematic = false;
+        _hiddenRenderers.Clear();
+        _hiddenColliders.Clear();
+        _hiddenBehaviours.Clear();
+        _frozenBodies.Clear();
     }
 }

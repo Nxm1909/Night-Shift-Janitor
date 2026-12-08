@@ -46,10 +46,12 @@ namespace NightShiftJanitor.UI
         }
 
         /// <summary>
-        /// Turns the card into a cassette: numbered spine, paper label (title, badge, save time, stats), two reels.
-        /// Safe to call again on the same card.
+        /// Turns the card into a cassette: labelled spine ("01", "A"...), paper label (title, badge, save time, stats),
+        /// two reels. Safe to call again on the same card.
         /// </summary>
-        public void ApplyTapeStyle(int index, string stats)
+        public void ApplyTapeStyle(int index, string stats) => ApplyTapeStyle((index + 1).ToString("00"), stats);
+
+        public void ApplyTapeStyle(string spineLabel, string stats)
         {
             _tape = true;
             if (button != null) button.transition = Selectable.Transition.None;
@@ -68,7 +70,7 @@ namespace NightShiftJanitor.UI
             spine.transform.SetSiblingIndex(0);
             Text number = HorrorScreens.Label(spine.transform, "TapeNumber", font, 30, new Color32(242, 242, 238, 150), TextAnchor.MiddleCenter);
             Stretch(number.rectTransform, Vector2.zero, Vector2.one);
-            number.text = (index + 1).ToString("00");
+            number.text = spineLabel;
 
             Image paper = transform.Find("ReadingSurface")?.GetComponent<Image>();
             if (paper != null)

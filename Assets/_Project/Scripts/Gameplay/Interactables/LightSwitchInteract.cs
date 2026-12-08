@@ -69,6 +69,23 @@ namespace NightShiftJanitor.Gameplay
         public bool SwitchOn => _lightsOn;
         internal bool CanCheckPower => _powerCut && _canCheckPower;
         internal bool IsPowerInterrupted => _powerCut || _temporaryPowerCut;
+
+        // Switches whose power the main breaker has cut (snatcher outage, night-hunt blackout).
+        private static readonly HashSet<LightSwitchInteract> BreakerCut = new HashSet<LightSwitchInteract>();
+        /// <summary>True while the main breaker is down somewhere: the building's lights are off.</summary>
+        public static bool AnyBreakerCut => BreakerCut.Count > 0;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetBreakerState() => BreakerCut.Clear();
+
+        private void TrackBreaker()
+        {
+            if (_powerCut && isActiveAndEnabled) BreakerCut.Add(this);
+            else BreakerCut.Remove(this);
+        }
+
+        private void OnEnable() => TrackBreaker();
+        private void OnDisable() => BreakerCut.Remove(this);
         internal bool IsSmillyBlackout => _smillyBlackout;
         public int ControlledGroupCount => controlledLightGroups.Length;
         public event System.Action<bool> LightsChanged;
@@ -82,6 +99,7 @@ namespace NightShiftJanitor.Gameplay
             _powerCut = false;
             _temporaryPowerCut = false;
             _canCheckPower = false;
+            TrackBreaker();
             SetLights(startWithLightsOn);
         }
 
@@ -90,6 +108,7 @@ namespace NightShiftJanitor.Gameplay
             if (_powerCut == powerCut) return;
             bool previous = LightsOn;
             _powerCut = powerCut;
+            TrackBreaker();
             ApplyLightState(previous);
         }
 
@@ -101,6 +120,38 @@ namespace NightShiftJanitor.Gameplay
         internal bool LightsAreInside(Bounds room) =>
             _controlledLights.Count > 0 && _controlledLights.TrueForAll(light =>
                 light != null && room.Contains(light.transform.position));
+
+        internal bool TryGetFogBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool hasLight = false;
+            foreach (Light light in _controlledLights)
+            {
+                if (light == null || light.type == LightType.Directional) continue;
+                if (hasLight) bounds.Encapsulate(light.transform.position);
+                else
+                {
+                    bounds = new Bounds(light.transform.position, Vector3.zero);
+                    hasLight = true;
+                }
+            }
+            if (!hasLight) return false;
+            // The lamps hang along the middle of a corridor or room: reach out from each one to the walls around it,
+            // so the zone covers the floor, the walls and the doors on both sides, not only a strip under the lamps.
+            Vector3[] directions = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+            foreach (Light light in _controlledLights)
+            {
+                if (light == null || light.type == LightType.Directional) continue;
+                Vector3 origin = light.transform.position + Vector3.down * 2f;
+                foreach (Vector3 direction in directions)
+                    if (Physics.Raycast(origin, direction, out RaycastHit hit, 6f, ~0, QueryTriggerInteraction.Ignore))
+                        bounds.Encapsulate(hit.point + direction * 0.3f);
+            }
+            Vector3 extents = bounds.extents;
+            bounds.extents = new Vector3(Mathf.Max(1.8f, extents.x + 0.35f),
+                extents.y + 3.5f, Mathf.Max(1.8f, extents.z + 0.35f));
+            return true;
+        }
 
         // The fixture flickers locally without changing the saved switch setting or publishing flicker pulses.
         internal void SetSmillyBlackout(bool dark)

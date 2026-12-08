@@ -24,8 +24,12 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     [SerializeField] private ScreenFader fader;
     [SerializeField] private LightSwitchInteract[] hallwayLights;
     [SerializeField] private AudioSource footsteps;
+    [Tooltip("One isolated foot strike, played at the hunt animation's left/right contacts (phases 0 and 0.5).")]
+    [SerializeField] private AudioClip footstepSfx;
     [SerializeField] private Light killFill;
     [SerializeField, Min(.01f)] private float blinkSeconds = .15f;
+    [Tooltip("Power outage, before the breaker repair: unseen it creeps up to this distance from the player and waits.")]
+    [SerializeField, Min(0f)] private float outageStalkDistance = 6f;
     [Header("Audio")]
     [Tooltip("High-pitched scream when it appears during the night hunt. Empty = The Thing's scream, pitched up.")]
     [SerializeField] private AudioClip spawnScream;
@@ -49,7 +53,8 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     private bool[] _lightStates;
     private bool _flashlightWasOn;
     private bool _active;
-    private bool _footstepsPaused;
+    private bool _trackingFootsteps;
+    private int _lastFootstepHalfCycle;
     private bool _warning;
     private bool _ownsControls;
     private bool _playerWasEnabled;
@@ -139,8 +144,9 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         _huntMode = false;
         _powerOutageOwner = owner;
         _outageAwakened = false;
-        brain.ResetEncounter();
-        brain.SetPaused(true);
+        brain.BeginEncounter();             // it may creep while unseen (stalkDistance), not bite
+        brain.stalkDistance = outageStalkDistance;
+        brain.holdCatch = true;
         return true;
     }
 
@@ -148,7 +154,9 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     {
         if (!_active || _powerOutageOwner != owner || _outageAwakened) return;
         _outageAwakened = true;
-        brain.BeginEncounter();
+        // Already stalking: from now on it may close in and bite (no reset, which would snap it to a new pose).
+        brain.stalkDistance = 0f;
+        brain.holdCatch = false;
     }
 
     public void EndPowerOutage(Component owner)
@@ -347,7 +355,11 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         bool paused = bootstrapper.IsGameplayPaused || Time.timeScale <= 0f;
         if (_powerOutageOwner != null)
         {
-            brain.SetPaused(paused || !_outageAwakened);
+            // Before the repair it already obeys the angel rule: unseen it creeps closer, but it keeps its distance
+            // and cannot bite until the player starts on the breaker.
+            brain.SetPaused(paused);
+            brain.stalkDistance = _outageAwakened ? 0f : outageStalkDistance;
+            if (!_outageAwakened) brain.holdCatch = true;
             _flashlight = CurrentFlashlight();
             brain.observationLight = _flashlight != null ? _flashlight.BeamLight : null;
             return;
@@ -370,18 +382,34 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_active || footsteps == null) return;
-        if (!_warning && brain.IsMoving && Time.timeScale > 0f && !AudioListener.pause)
+        if(footsteps==null)return;
+        var animator=brain!=null?brain.animator:null;
+        bool moving=_active&&!_warning&&brain!=null&&brain.IsMoving&&animator!=null&&
+            Time.timeScale>0f&&!AudioListener.pause;
+        if(!moving||!animator.isActiveAndEnabled||footstepSfx==null)
         {
-            if (_footstepsPaused) footsteps.UnPause();
-            else if (!footsteps.isPlaying) footsteps.Play();
-            _footstepsPaused = false;
+            if(footsteps.isPlaying)footsteps.Stop();
+            _trackingFootsteps=false;
+            return;
         }
-        else if (footsteps.isPlaying)
+        var state=animator.GetCurrentAnimatorStateInfo(0);
+        if(!state.IsName(brain.huntState))
         {
-            footsteps.Pause();
-            _footstepsPaused = true;
+            if(footsteps.isPlaying)footsteps.Stop();
+            _trackingFootsteps=false;
+            return;
         }
+        // Both hunt blend clips share foot contacts at 0 and 0.5. Animator time
+        // already includes its speed / rage multiplier and freezes when observed.
+        int halfCycle=Mathf.FloorToInt(state.normalizedTime*2f);
+        bool strike=_trackingFootsteps&&halfCycle>_lastFootstepHalfCycle;
+        _lastFootstepHalfCycle=halfCycle;
+        _trackingFootsteps=true;
+        if(!strike)return;
+        footsteps.loop=false;
+        footsteps.clip=footstepSfx;
+        footsteps.pitch=1f;
+        footsteps.Play();
     }
 
     private void BeginKill()
@@ -403,7 +431,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         if (_interaction != null) _interaction.enabled = false;
         if (_itemUse != null) _itemUse.enabled = false;
         if (footsteps != null) footsteps.Stop();
-        _footstepsPaused = false;
+        _trackingFootsteps = false;
     }
 
     private void Blackout()
@@ -438,7 +466,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
             brain.gameObject.SetActive(false);
         }
         if (footsteps != null) footsteps.Stop();
-        _footstepsPaused = false;
+        _trackingFootsteps = false;
         if (_lightStates != null)
             for (int i = 0; i < hallwayLights.Length; i++) if (hallwayLights[i] != null) hallwayLights[i].SetLights(_lightStates[i]);
         if (_flashlight != null && !_huntMode && _powerOutageOwner == null) _flashlight.SetLit(_flashlightWasOn);

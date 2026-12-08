@@ -19,8 +19,8 @@ namespace NightShiftJanitor.Gameplay
         public bool Next(Vector3 goal, out Vector3 point)
         {
             var start = body.transform.position;
-            if ((goal-destination).sqrMagnitude>.01f || Time.time>=nextPlan || cursor>=route.Count ||
-                !Clear(start,route[cursor],out _))
+            if ((goal-destination).sqrMagnitude>.01f ||
+                (Time.time>=nextPlan && (cursor>=route.Count || !Clear(start,route[cursor],out _))))
             {
                 destination=goal; nextPlan=Time.time+.5f; route.Clear();cursor=0;
                 Plan(start,goal);
@@ -37,7 +37,7 @@ namespace NightShiftJanitor.Gameplay
             return !c || !c.enabled || c.isTrigger || c.transform.IsChildOf(body.transform) ||
                 c.transform.IsChildOf(player) || c.bounds.max.y<=floor+body.stepOffset+.06f;
         }
-        private bool Clear(Vector3 from,Vector3 to,out Collider obstruction)
+        internal bool Clear(Vector3 from,Vector3 to,out Collider obstruction)
         {
             obstruction=null;
             Vector3 delta=Vector3.ProjectOnPlane(to-from,Vector3.up);
@@ -114,9 +114,54 @@ namespace NightShiftJanitor.Gameplay
                     cost[i]=candidate;previous[i]=current;
                 }
             }
-            if(previous[1]<0)return;
+            if(previous[1]<0){PlanGrid(start,goal);return;}
             for(int i=1;i!=0;i=previous[i])route.Add(nodes[i]);
             route.Reverse();
+        }
+
+        // Fallback for long walls / carports where corner visibility alone has no route.
+        // Eight neighbours per cell keep physics queries bounded instead of connecting every pair.
+        private void PlanGrid(Vector3 start, Vector3 goal)
+        {
+            const float cell = .9f;
+            const int budget = 5000;
+            Vector2Int origin = Vector2Int.zero;
+            var open = new List<Vector2Int>{origin};
+            var costs = new Dictionary<Vector2Int,float>{{origin,0f}};
+            var previous = new Dictionary<Vector2Int,Vector2Int>();
+            var positions = new Dictionary<Vector2Int,Vector3>{{origin,start}};
+            var closed = new HashSet<Vector2Int>();
+            float limit = Vector3.Distance(start,goal) + 24f;
+            for (int visited=0; open.Count>0 && visited<budget; visited++)
+            {
+                int best=0;
+                float Score(Vector2Int key) => costs[key]+Vector3.Distance(positions[key],goal);
+                for(int i=1;i<open.Count;i++)if(Score(open[i])<Score(open[best]))best=i;
+                var current=open[best];open.RemoveAt(best);closed.Add(current);
+                Vector3 at=positions[current];
+                if(Clear(at,goal,out _))
+                {
+                    route.Add(goal);
+                    for(var key=current;key!=origin;key=previous[key])route.Add(positions[key]);
+                    route.Reverse();return;
+                }
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
+                {
+                    if(x==0&&z==0)continue;
+                    var key=current+new Vector2Int(x,z);
+                    if(closed.Contains(key))continue;
+                    var point=start+new Vector3(key.x*cell,0,key.y*cell);
+                    if(Vector3.Distance(point,start)>limit)continue;
+                    float floor=Floor(at);
+                    if(!Physics.Raycast(new Vector3(point.x,floor+body.stepOffset+.2f,point.z),Vector3.down,
+                        out var ground,body.stepOffset+.8f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)||ground.normal.y<.65f)continue;
+                    point.y=ground.point.y-(body.center.y-body.height*.5f)*body.transform.lossyScale.y;
+                    float cost=costs[current]+Vector3.Distance(at,point);
+                    if(costs.TryGetValue(key,out float old)&&old<=cost||!Clear(at,point,out _))continue;
+                    costs[key]=cost;positions[key]=point;previous[key]=current;
+                    if(!open.Contains(key))open.Add(key);
+                }
+            }
         }
     }
 }

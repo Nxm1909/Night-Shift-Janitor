@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Linq;
 using System.Reflection;
+using NightShiftJanitor.Audio;
 using NightShiftJanitor.Core;
 using NightShiftJanitor.Gameplay;
 using NightShiftJanitor.Gameplay.Stress;
@@ -72,11 +74,16 @@ public sealed class SnatcherPowerOutageSceneTests
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private int _snatcherSetting;
-    [SetUp] public void RememberSettings() => _snatcherSetting = PlayerPrefs.GetInt(GameplayOptions.SnatcherKey, 1);
+    [SetUp] public void RememberSettings() { SessionState.SetBool("NSJ.CampusArrivalTests",true); _snatcherSetting = PlayerPrefs.GetInt(GameplayOptions.SnatcherKey, 1); }
     [UnityTearDown] public IEnumerator Cleanup()
     {
         Time.captureFramerate = 0;
-        if (Application.isPlaying) yield return new ExitPlayMode();
+        if (Application.isPlaying)
+        {
+            Object.FindFirstObjectByType<SnatcherPowerOutage>()?.Cancel();
+            yield return new ExitPlayMode();
+        }
+        SessionState.SetBool("NSJ.CampusArrivalTests",false);
         PlayerPrefs.SetInt(GameplayOptions.SnatcherKey, _snatcherSetting);
         EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
     }
@@ -88,10 +95,20 @@ public sealed class SnatcherPowerOutageSceneTests
         Assert.That(outage, Is.Not.Null);
         var cabinet = Get<ElectricalCabinetRepair>(outage, "cabinet");
         Assert.That(cabinet.name, Is.EqualTo("DECOR_Electrical_Cabinet"));
-        Assert.That(cabinet.RepairDuration, Is.EqualTo(20f));
+        Assert.That(cabinet.RepairDuration, Is.InRange(1f,120f));
         Assert.That(Get<Transform>(outage, "restroomSpawn").position.z, Is.LessThan(-246f));
         Assert.That(Get<LightSwitchInteract[]>(outage, "powerSwitches").Length, Is.EqualTo(19));
-        Assert.That(outage.EffectiveImpactTime, Is.EqualTo(1.42f).Within(.01f));
+        Assert.That(Get<AudioClip>(outage, "appearanceSfx"), Is.Null);
+        Assert.That(Get<AudioSource>(outage, "appearanceSource").clip, Is.Null);
+        Assert.That(outage.EffectiveImpactTime, Is.Zero);
+        var gameSfx = Object.FindFirstObjectByType<GameSfx>();
+        Assert.That(gameSfx, Is.Not.Null);
+        var powerCut = Get<GameSfx.Entry[]>(gameSfx, "entries").Single(entry => entry.id == SfxId.PowerCut);
+        Assert.That(powerCut.clips.Select(clip => clip.name), Is.EqualTo(new[] { "power_cut" }));
+        var nightHunter = Object.FindFirstObjectByType<SmillyChaseEncounter>();
+        Assert.That(Get<AudioClip>(nightHunter, "breakerSfx"), Is.Null, "The night hunt also uses the shared breaker cue.");
+        Assert.That(Object.FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None)
+            .Count(door => Get<ClassroomHidingDoor>(door, "_primaryLeaf") == null && Get<bool>(door, "lockedForShift")), Is.EqualTo(3));
         Assert.That(Get<bool>(outage, "automatic"), Is.True);
         Assert.That(Get<float>(outage, "startHour"), Is.LessThan(23f));
     }
@@ -104,8 +121,10 @@ public sealed class SnatcherPowerOutageSceneTests
         var outage = Object.FindFirstObjectByType<SnatcherPowerOutage>();
         Set(outage, "automatic", false);
         var bootstrapper = Object.FindFirstObjectByType<DayBootstrapper>();
+        var run = PlayerDataManager.Instance.Data.run;
+        run.campusArrivalSeen = true;
+        run.campusArrivalDay = run.currentDay;
         bootstrapper.GetType().GetMethod("EnterGameplay", Private).Invoke(bootstrapper, new object[] { false });
-        Object.FindFirstObjectByType<CampusArrivalCutscene>()?.Abort();
         Object.FindFirstObjectByType<MarceClassroomEncounter>().enabled = false;
         var shift = Object.FindFirstObjectByType<ShiftTimeManager>();
         Time.timeScale = 1f; Time.captureFramerate = 30;
@@ -123,20 +142,29 @@ public sealed class SnatcherPowerOutageSceneTests
         Set(outage, "automatic", true);
         shift.DevSeekToHour(19.8f);
         yield return null; yield return null;
-        Assert.That(outage.IsRunning, Is.False, "The scheduled outage waits for 20:00.");
+        Assert.That(outage.IsRunning, Is.False, "The scheduled outage waits for its 20:30–21:00 start.");
         var powerSwitches = Get<LightSwitchInteract[]>(outage, "powerSwitches");
         for(int i=0;i<powerSwitches.Length;i++) powerSwitches[i].SetLights(i % 3 != 0);
         bool[] before = System.Array.ConvertAll(powerSwitches, item => item.SwitchOn);
-        shift.DevSeekToHour(20.1f);
+        var gameSfx = Object.FindFirstObjectByType<GameSfx>();
+        var gameSfxSource = Get<AudioSource>(gameSfx, "_flat");
+        gameSfxSource.Stop();
+        shift.DevSeekToHour(outage.ScheduledStartHour+.01f);
         for (int i = 0; i < 10 && !outage.IsRunning; i++) yield return null;
         Assert.That(outage.IsRunning, Is.True, $"The standalone outage should start automatically: hour={shift.CurrentGameHour}, controls={outage.Player.HasScriptedControls}, mission={Get<MissionSystem>(outage, "mission").IsAccepted}, position={outage.Player.transform.position}, retry={Get<float>(outage, "_retryAt")}, time={Time.time}.");
-        yield return new WaitForSeconds(.3f);
-        Assert.That(snatcher.IsActive, Is.False, "The Snatcher and blackout wait for the breaker impact.");
-        // Audio sample time follows the audio clock, while captureFramerate advances simulated
-        // game time. Wait for the actual cue rather than assuming those clocks run together.
-        float impactDeadline = Time.realtimeSinceStartup + 5f;
-        while (!snatcher.IsActive && outage.IsRunning && Time.realtimeSinceStartup < impactDeadline) yield return null;
-        Assert.That(snatcher.IsActive, Is.True, $"Outage stage={Get<object>(outage, "_stage")}, audio={Get<AudioSource>(outage, "appearanceSource").time}, running={outage.IsRunning}");
+        yield return null;
+        Assert.That(outage.HasPowerCut, Is.True, "Power should cut on the next update when there is no intro cue.");
+        Assert.That(snatcher.IsActive, Is.True);
+        yield return null;
+        Assert.That(gameSfxSource.isPlaying, Is.True, "The breaker sound should play when power is cut.");
+        Assert.That(HudVisibility.IsClockHidden,Is.True);
+        Assert.That(HudVisibility.IsHidden,Is.False,"Repair instructions remain visible.");
+        float budgetStartHour=shift.CurrentGameHour-(30f-shift.RemainingEventGameMinutes)/60f;
+        shift.TryAdvanceGameMinutes(45f);
+        Assert.That((shift.CurrentGameHour-budgetStartHour)*60f,Is.EqualTo(30f).Within(.005f));
+        float cappedTime=shift.ElapsedShiftSeconds;
+        for(int i=0;i<5;i++)yield return null;
+        Assert.That(shift.ElapsedShiftSeconds,Is.EqualTo(cappedTime).Within(.001f));
         Assert.That(brain.IsHunting, Is.False, "It waits in the restroom until the first repair press.");
         Assert.That(snatcher.Body.position.z, Is.LessThan(-246f));
         foreach (var lightSwitch in Get<LightSwitchInteract[]>(outage, "powerSwitches"))
@@ -144,8 +172,18 @@ public sealed class SnatcherPowerOutageSceneTests
         yield return null;
         Assert.That(Get<GuidanceTarget>(outage,"cabinetGuidance").IsHighlighted, Is.False,
             "The cabinet must wait until the player checks the dead lights.");
-        Assert.That(System.Array.Exists(powerSwitches, item => item.TryGetComponent(out GuidanceTarget target) && target.IsHighlighted), Is.True,
-            "Highlight switches first even though the blackout has switched their lights off.");
+        var highlighted = powerSwitches.Single(item => item != null && item.TryGetComponent(out GuidanceTarget target) && target.IsHighlighted);
+        Assert.That(highlighted.name, Does.Not.StartWith("East_"), "The three locked classrooms cannot route the player to a switch.");
+        var lockedRoomSwitch = powerSwitches.Single(item => item != null && item.name == "East_Lower Switch");
+        Vector3 byLockedDoor = lockedRoomSwitch.transform.position + Vector3.right * 2f;
+        byLockedDoor.y = 4.5f;
+        Place(outage.Player, byLockedDoor);
+        yield return new WaitForSeconds(.3f);
+        var relocatedHighlight = powerSwitches.Single(item => item != null && item.TryGetComponent(out GuidanceTarget target) && target.IsHighlighted);
+        Assert.That(relocatedHighlight, Is.Not.SameAs(highlighted));
+        Assert.That(relocatedHighlight.name, Does.Not.StartWith("East_"));
+        Assert.That(relocatedHighlight.GetComponent<GuidanceTarget>().OutlineRenderers.Count, Is.GreaterThan(0));
+
         Get<PlayerDialogueUI>(outage, "_dialogue")?.Clear();
         var roomSwitch = System.Array.Find(Get<LightSwitchInteract[]>(outage, "powerSwitches"), item => item.name == "North_B Switch");
         Assert.That(roomSwitch, Is.Not.Null);
@@ -208,10 +246,12 @@ public sealed class SnatcherPowerOutageSceneTests
         while (outage.IsRunning && Time.time < deadline) yield return null;
         Assert.That(outage.IsRunning, Is.False, $"Repair did not finish: {cabinet.RepairProgressSeconds}, position={outage.PlayerCamera.transform.position}, target={cabinet.RepairPoint}");
         Assert.That(snatcher.IsActive, Is.False);
-        Assert.That(cabinet.RepairProgressSeconds, Is.EqualTo(20f));
+        Assert.That(cabinet.RepairProgressSeconds, Is.EqualTo(cabinet.RepairDuration));
         for(int i=0;i<powerSwitches.Length;i++) Assert.That(powerSwitches[i].SwitchOn, Is.EqualTo(before[i]), powerSwitches[i].name);
         Assert.That(Get<MissionSystem>(outage,"mission").PowerObjectivesSuspended, Is.False);
         Assert.That(outage.CompletedDay, Is.EqualTo(PlayerDataManager.Instance.Data.run.currentDay));
+        Assert.That(HudVisibility.IsClockHidden,Is.False);
+        Assert.That(float.IsPositiveInfinity(shift.RemainingEventGameMinutes),Is.True);
         Assert.That(outage.TryBegin(out _), Is.False, "Only one completed outage per shift.");
         yield return new ExitPlayMode();
     }

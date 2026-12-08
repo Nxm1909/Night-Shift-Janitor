@@ -633,6 +633,62 @@ MonoBehaviour:
     m_Localized: "Nh\u1EB7t 3 lon n\u01B0\u1EDBc b\u1ECF v\xE0o th\xF9ng r\xE1c"
     m_Metadata:
       m_Items: []
+  - m_Id: 22063215562395648
+    m_Localized: "[E] G\u1ECDi thang m\xE1y"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144384
+    m_Localized: "Coca cola \u0111\u1EB7c bi\u1EC7t"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144385
+    m_Localized: "c\xF4 c\xE0 c\u1ED1 la"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144386
+    m_Localized: "Ph\xF2ng h\u1ECDc North B"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144387
+    m_Localized: "S\u1EA3nh gi\u1EEFa"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144388
+    m_Localized: "H\xE0nh lang ngang g\u1EA7n thang m\xE1y"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144389
+    m_Localized: "H\xE0nh lang ngang cu\u1ED1i t\u1EA7ng"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144390
+    m_Localized: "H\xE0nh lang d\u1ECDc ph\xEDa thang m\xE1y"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144391
+    m_Localized: "H\xE0nh lang d\u1ECDc ph\xEDa xa"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144392
+    m_Localized: "Nh\xE0 v\u1EC7 sinh"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144393
+    m_Localized: "S\u1EA3nh t\xF2a XV"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144394
+    m_Localized: "S\xE2n sau t\xF2a E"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144395
+    m_Localized: "B\xE3i xe"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22063215600144396
+    m_Localized: "S\u1EA3nh t\xF2a H (AHB)"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -6,8 +6,9 @@ namespace NightShiftJanitor.Gameplay.Stress
     internal static class TheThingCaptureAnimation
     {
         private const float ReachSeconds = 0.26f;
-        private const float PullSeconds = 0.62f;
-        private const float TurnSeconds = 0.48f;
+        private const float PullSeconds = 0.42f;
+        private const float FaceSeconds = 0.55f;
+        private const float TurnSeconds = 0.34f;
         private const float ThrowSeconds = 0.42f;
         private const float WindUpSeconds = 0.36f;
         private const float StrikeSeconds = 0.18f;
@@ -15,6 +16,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public static IEnumerator Play(Transform hunter, Animator animator, CharacterController body, Transform camera,
             ClassroomHidingDoor door, AudioClip strikeSfx, float strikeVolume)
         {
+            using var cinematic = new EncounterCinematic(hunter, Object.FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             Transform victim = body.transform;
             Vector3 originalPosition = victim.position;
             Vector3 originalHunterPosition = hunter.position;
@@ -25,6 +27,9 @@ namespace NightShiftJanitor.Gameplay.Stress
             bool animatorWasEnabled = animator != null && animator.enabled;
             var arm = new CaptureArm(animator);
             float footOffset = victim.position.y - body.bounds.min.y;
+            Vector3 eyeOffset = camera != null ? camera.position - victim.position : Vector3.up * 2.4f;
+            // Its face, not its chest: the head bone, or high on its body when the rig has none.
+            Vector3 Face() => arm.Head != null ? arm.Head.position : hunter.position + Vector3.up * 3.9f;
             Vector3 grabDirection = Vector3.ProjectOnPlane(victim.position - hunter.position, Vector3.up).normalized;
             if (grabDirection.sqrMagnitude < 0.01f) grabDirection = hunter.forward;
             Vector3 pickup = originalPosition;
@@ -57,32 +62,51 @@ namespace NightShiftJanitor.Gameplay.Stress
             Vector3 step = throwDirection * stepDistance;
             Quaternion faceHunter = Quaternion.LookRotation(-throwDirection);
             Quaternion lyingBack = faceHunter * Quaternion.Euler(-82f, 0f, 0f);
-            Vector3 watch = hunter.position + Vector3.up * 3.25f;
             body.enabled = false;
+            float shake = 0f;
             if (animator != null) animator.enabled = false;
 
             bool completed = false;
             try
             {
-                for (float time = 0f; time < ReachSeconds; time += Time.unscaledDeltaTime)
+                for (float time = 0f; time < ReachSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
                     float t = Mathf.SmoothStep(0f, 1f, time / ReachSeconds);
                     hunter.rotation = Quaternion.Slerp(originalHunterRotation, grabRotation, t);
-                    AimView(camera, watch, 12f);
+                    AimView(camera, Face(), 12f);
                     arm.Reach(originalPosition + Vector3.up * 1.1f, t, 19f * t, hunter.right);
                     yield return null;
                 }
-                for (float time = 0f; time < PullSeconds; time += Time.unscaledDeltaTime)
+                shake = 1f;   // the grab
+                // Yanked up in front of its face: fast, slowing at the end (no lazy linear lift).
+                Quaternion faceGrip = Quaternion.LookRotation(-grabDirection);
+                Vector3 FaceHold(float distance) => Face() + grabDirection * distance - eyeOffset;
+                for (float time = 0f; time < PullSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
-                    float t = Mathf.SmoothStep(0f, 1f, time / PullSeconds);
-                    Vector3 position = Vector3.Lerp(originalPosition, lift, t);
-                    Quaternion faceGrip = Quaternion.LookRotation(-grabDirection);
+                    float x = Mathf.Clamp01(time / PullSeconds), t = 1f - (1f - x) * (1f - x) * (1f - x);
+                    Vector3 via = door != null ? Vector3.Lerp(originalPosition, lift, Mathf.Clamp01(t * 1.6f)) : originalPosition;
+                    Vector3 position = Vector3.Lerp(via, FaceHold(.95f), door != null ? Mathf.Clamp01(t * 1.6f - .6f) : t);
                     victim.SetPositionAndRotation(position, Quaternion.Slerp(originalRotation, faceGrip, t));
-                    AimView(camera, watch, 14f);
+                    AimView(camera, Face(), 22f);
+                    shake = Mathf.MoveTowards(shake, .55f, Time.unscaledDeltaTime * 1.5f);
+                    Shake(camera, shake);
                     arm.Reach(position + Vector3.up * 1.1f, 1f, Mathf.Lerp(19f, 4f, t), hunter.right);
                     yield return null;
                 }
-                for (float time = 0f; time < TurnSeconds; time += Time.unscaledDeltaTime)
+                // Face to face: it holds the player up and pulls closer while they struggle.
+                lift = FaceHold(.95f);
+                for (float time = 0f; time < FaceSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
+                {
+                    float t = Mathf.SmoothStep(0f, 1f, time / FaceSeconds);
+                    Vector3 position = Vector3.Lerp(lift, FaceHold(.72f), t);
+                    victim.SetPositionAndRotation(position, faceGrip);
+                    AimView(camera, Face(), 30f);
+                    Shake(camera, .5f + .25f * Mathf.Sin(time * 31f));
+                    arm.Reach(position + Vector3.up * 1.1f, 1f, 4f + 3f * t, hunter.right);
+                    yield return null;
+                }
+                lift = victim.position;
+                for (float time = 0f; time < TurnSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
                     float t = Mathf.SmoothStep(0f, 1f, time / TurnSeconds);
                     hunter.rotation = Quaternion.Slerp(grabRotation, throwRotation, t);
@@ -90,35 +114,37 @@ namespace NightShiftJanitor.Gameplay.Stress
                     front.y = Mathf.Lerp(lift.y, heldInFront.y, t);
                     Vector3 position = Vector3.Lerp(lift, front, t);
                     victim.SetPositionAndRotation(position, Quaternion.LookRotation(-hunter.forward));
-                    AimView(camera, watch, 16f);
+                    AimView(camera, Face(), 16f);
+                    Shake(camera, .3f * (1f - t));
                     arm.Reach(position + Vector3.up * 1.1f, 1f, 4f, hunter.right);
                     yield return null;
                 }
                 hunter.rotation = throwRotation;
-                for (float time = 0f; time < ThrowSeconds; time += Time.unscaledDeltaTime)
+                for (float time = 0f; time < ThrowSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
                     float t = Mathf.Clamp01(time / ThrowSeconds);
                     Vector3 position = Vector3.Lerp(heldInFront, landing, t);
                     position.y = Mathf.Lerp(heldInFront.y, landing.y, t * t);
                     victim.SetPositionAndRotation(position, Quaternion.Slerp(faceHunter, lyingBack, t));
-                    AimView(camera, watch, 16f, Mathf.Sin(t * Mathf.PI * 0.75f) * 28f);
-                    arm.Reach(Vector3.Lerp(heldInFront + Vector3.up * 1.1f, watch + throwDirection * 0.4f, t),
+                    AimView(camera, Face(), 16f, Mathf.Sin(t * Mathf.PI * 0.75f) * 28f);
+                    arm.Reach(Vector3.Lerp(heldInFront + Vector3.up * 1.1f, hunter.position + Vector3.up * 3.25f + throwDirection * 0.4f, t),
                         1f, Mathf.Lerp(4f, 16f, t), hunter.right);
                     yield return null;
                 }
                 victim.SetPositionAndRotation(landing, lyingBack);
-                for (float time = 0f; time < WindUpSeconds; time += Time.unscaledDeltaTime)
+                Shake(camera, 1.4f);   // hitting the floor
+                for (float time = 0f; time < WindUpSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
                     float t = Mathf.Clamp01(time / WindUpSeconds);
                     hunter.position = originalHunterPosition + step * Mathf.SmoothStep(0f, 1f, t);
-                    Vector3 focus = hunter.position + Vector3.up * 3.25f;
+                    Vector3 focus = Face();
                     AimView(camera, focus, 17f, Mathf.Lerp(20f, 5f, t));
                     arm.Reach(focus + Vector3.up * (0.65f * t), 1f, Mathf.Lerp(16f, 8f, t), hunter.right);
                     yield return null;
                 }
                 hunter.position = originalHunterPosition + step;
-                watch += step;
-                for (float time = 0f; time < StrikeSeconds; time += Time.unscaledDeltaTime)
+                Vector3 watch = Face();
+                for (float time = 0f; time < StrikeSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
                     float t = Mathf.Clamp01(time / StrikeSeconds);
                     arm.Reach(Vector3.Lerp(watch + Vector3.up * 0.65f, chest, t), 1f,
@@ -127,6 +153,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     yield return null;
                 }
                 arm.Reach(chest, 1f, 48f, hunter.right);
+                Shake(camera, 2.2f);   // the blow; the screen cuts to black right after
                 if (strikeSfx != null) AudioSource.PlayClipAtPoint(strikeSfx, hunter.position, strikeVolume);
                 yield return new WaitForSecondsRealtime(0.15f);
                 completed = true;
@@ -157,6 +184,14 @@ namespace NightShiftJanitor.Gameplay.Stress
             return distance;
         }
 
+        /// <summary>A jolt on top of the aimed view: random rotation of <paramref name="amount"/> × a few degrees.</summary>
+        private static void Shake(Transform view, float amount)
+        {
+            if (view == null || amount <= 0f) return;
+            view.rotation *= Quaternion.Euler(Random.Range(-3f, 3f) * amount, Random.Range(-3f, 3f) * amount,
+                Random.Range(-4f, 4f) * amount);
+        }
+
         private static void AimView(Transform view, Vector3 focus, float speed, float roll = 0f)
         {
             if (view == null || (focus - view.position).sqrMagnitude < 0.01f) return;
@@ -173,6 +208,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             private readonly Transform _wrist;
             private readonly Transform _torso;
             private readonly Transform _hips;
+            public Transform Head { get; }
             private readonly Quaternion _shoulderRest;
             private readonly Quaternion _elbowRest;
             private readonly Quaternion _wristRest;
@@ -190,6 +226,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     if (bone.name == "Bone.015") _wrist = bone;
                     if (bone.name == "Bone") _torso = bone;
                     if (bone.name == "Bone.005") _hips = bone;
+                    if (bone.name == "Bone.004") Head = bone;
                 }
                 if (_torso != null) _torsoRest = _torso.localRotation;
                 if (_hips != null)

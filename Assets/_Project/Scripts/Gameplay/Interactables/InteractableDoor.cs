@@ -32,6 +32,7 @@ namespace NightShiftJanitor.Gameplay
         {
             if (IsOpen) return;
             IsOpen = true;
+            NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.DoorOpen, transform.position);
             _elapsed = 0;
             _opening = true;
         }

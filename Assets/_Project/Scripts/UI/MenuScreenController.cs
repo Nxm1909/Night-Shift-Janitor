@@ -49,7 +49,10 @@ namespace NightShiftJanitor.UI
         private Button _settingsBackButton;
         private Button _mainNewGameButton;
         private Button _pauseResumeButton;
-        private Button _saveButton;
+        private Button _saveButton, _saveGameButton;
+        /// <summary>The slot screen is open to save into a player slot (from the pause menu), not to load.</summary>
+        private bool _slotsForSaving;
+        private SaveSlotInfo[] _slotLayout;
         private GameObject _focusBeforeDialog;
         private Selectable _pointerHoverSelectable;
         private readonly Dictionary<Button, string> _loadCardIds = new Dictionary<Button, string>();
@@ -72,15 +75,6 @@ namespace NightShiftJanitor.UI
         private float _draftVolume;
         private float _draftBrightness;
         private float _committedBrightness;
-        // Gameplay switches (Controls page): webcam eye detection and the Snatcher.
-        private bool _draftWebcamBlink = true;
-        private bool _committedWebcamBlink = true;
-        private bool _draftSnatcher = true;
-        private bool _committedSnatcher = true;
-        private Button _webcamBlinkToggle;
-        private Button _snatcherToggle;
-        private Text _webcamBlinkLabel;
-        private Text _snatcherLabel;
         private Slider _brightnessSlider;
         private readonly List<Canvas> _settingsHiddenHUD = new();
         private readonly List<bool> _settingsHUDStates = new();
@@ -127,6 +121,8 @@ namespace NightShiftJanitor.UI
         public void Initialize(DayBootstrapper bootstrapper)
         {
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(PlayerPrefs.GetInt("NSJ.Settings.Language", 0));
+            // "Snatcher hunts" is no longer a player setting: an old saved OFF must not keep it out of the game.
+            PlayerPrefs.DeleteKey(NightShiftJanitor.Gameplay.GameplayOptions.SnatcherKey);
             NightShiftJanitor.Localization.GameLocalization.Changed += RefreshLanguage;
             _bootstrapper = bootstrapper;
             AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat("NSJ.Settings.Volume", 100f) / 100f);
@@ -278,14 +274,20 @@ namespace NightShiftJanitor.UI
                 _sensitivityInput == null || _soundSlider == null)
                 throw new InvalidOperationException("MenuScreenView prefab is missing a required named control.");
 
+            // "Lưu trò chơi" (save into one of the three player slots) is made from the "Lưu và thoát" button.
+            _saveGameButton = Instantiate(_saveButton, _saveButton.transform.parent);
+            _saveGameButton.name = "PauseSaveGame";
+            _saveGameButton.onClick = new Button.ButtonClickedEvent();
+            if (_saveGameButton.TryGetComponent(out EventTrigger copiedTrigger)) DestroyImmediate(copiedTrigger);
+            BindButton(_saveGameButton, OpenSaveSlots);
+
             BindStaticButtons();
             BindSettingsControls();
-            EnsureGameplayToggles();
             LayoutSettings();
             LayoutMainMenuButtons();
             RefreshLocalizedTexts();
             _horrorPause = new HorrorPauseView(_pausePanel, _pauseCard, _availability,
-                _pauseResumeButton, FindButton("PauseSettings"), _saveButton, FindButton("PauseReturn"));
+                _pauseResumeButton, _saveGameButton, FindButton("PauseSettings"), _saveButton, FindButton("PauseReturn"));
             _horrorPause.Apply();
             StyleHorrorLoadPanel();
             foreach (var button in _mainPanel.GetComponentsInChildren<Button>(true))
@@ -333,7 +335,7 @@ namespace NightShiftJanitor.UI
             BindButton(FindButton("MainSettings"), () => OpenSettings(false));
             BindButton(FindButton("MainQuit"), ConfirmQuit);
             BindButton(_loadButton, LoadSelected);
-            BindButton(_loadBackButton, ShowMain);
+            BindButton(_loadBackButton, CloseSlots);
             BindButton(FindButton("SettingsDefaults"), ResetSettings);
             BindButton(FindButton("SettingsApply"), ApplySettings);
             BindButton(_settingsBackButton, CloseSettings);
@@ -342,7 +344,7 @@ namespace NightShiftJanitor.UI
             BindButton(FindButton("SettingsTabDisplay"), () => SelectSettingsPage(SettingsPage.Display));
             BindButton(_pauseResumeButton, Resume);
             BindButton(FindButton("PauseSettings"), () => OpenSettings(true));
-            BindButton(_saveButton, SaveCurrent);
+            BindButton(_saveButton, SaveAndQuit);
             BindButton(FindButton("PauseReturn"), ConfirmReturn);
             BindButton(FindButton("GameOverReturn"), () => _bootstrapper?.ReturnToMenu());
         }
@@ -356,8 +358,8 @@ namespace NightShiftJanitor.UI
             SetButtonLabel("MainSettings", L("Cài đặt", "Settings"));
             SetButtonLabel("MainQuit", L("Thoát trò chơi", "Quit Game"));
             MatchMainMenuLabelSizes();
-            SetText("LoadGamePanel/Header", L("TẢI TRÒ CHƠI", "LOAD GAME"));
-            SetButtonLabel("LoadSelected", L("Phát băng đã chọn", "Play Selected Tape"));
+            SetText("LoadGamePanel/Header", _slotsForSaving ? L("LƯU TRÒ CHƠI", "SAVE GAME") : L("TẢI TRÒ CHƠI", "LOAD GAME"));
+            SetButtonLabel("LoadSelected", _slotsForSaving ? L("Ghi vào băng đã chọn", "Record on Selected Tape") : L("Phát băng đã chọn", "Play Selected Tape"));
             SetButtonLabel("LoadBack", L("Quay lại", "Back"));
             SetText("SettingsPanel/Header", L("CÀI ĐẶT", "SETTINGS"));
             SetButtonLabel("SettingsTabControls", L("Điều khiển", "Controls"));
@@ -370,8 +372,7 @@ namespace NightShiftJanitor.UI
             SetText("SettingsPanel/AudioPage/SoundLabel", L("Âm lượng tổng", "Master volume"));
             SetText("SettingsPanel/DisplayPage/DisplaySection", L("MÀN HÌNH", "SCREEN"));
             SetText("SettingsPanel/DisplayPage/ResolutionLabel", L("Độ phân giải", "Resolution"));
-            SetText("SettingsPanel/DisplayPage/LanguageLabel", L("Ngôn ngữ", "Language"));
-            SetText("SettingsPanel/DisplayPage/GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"));
+            SetText("SettingsPanel/GameplayPage/LanguageLabel", L("Ngôn ngữ", "Language"));
             SetText("SettingsPanel/DisplayPage/BrightnessLabel", L("\u0110\u1ed9 s\u00e1ng", "Brightness"));
             SetText("SettingsPanel/AudioPage/AudioNote", L("MỨC ÂM LƯỢNG ĐƯỢC LƯU KHI ÁP DỤNG", "VOLUME IS SAVED WHEN APPLIED"));
             SetButtonLabel("SettingsDefaults", L("Mặc định", "Defaults"));
@@ -380,96 +381,14 @@ namespace NightShiftJanitor.UI
             SetText("PauseMenu/PausePanel/Header", L("TẠM DỪNG", "PAUSED"));
             SetButtonLabel("PauseResume", L("Tiếp tục", "Resume"));
             SetButtonLabel("PauseSettings", L("Cài đặt", "Settings"));
-            SetButtonLabel("PauseSave", L("Lưu trò chơi", "Save Game"));
-            SetButtonLabel("PauseReturn", L("Trở về menu", "Return to Menu"));
+            SetButtonLabel("PauseSaveGame", L("Lưu trò chơi", "Save Game"));
+            SetButtonLabel("PauseSave", L("Lưu và thoát", "Save & Quit"));
+            SetButtonLabel("PauseReturn", L("Về màn hình chính", "Quit to Main Menu"));
             SetText("GameOverMenu/GameOverTitle", L("CA TRỰC KẾT THÚC", "SHIFT OVER"));
             SetText("GameOverMenu/GameOverMessage", string.Empty);
-            SetButtonLabel("GameOverReturn", L("Trở về menu", "Return to Menu"));
-            RefreshGameplayToggles();
-        }
-
-        // ── Gameplay switches (Settings > Controls) ─────────────────────────────
-
-        /// <summary>Older MenuScreenView prefabs lack these rows; add them under the mouse sensitivity row.</summary>
-        private void EnsureGameplayToggles()
-        {
-            Transform page = _settingsPages[0] != null ? _settingsPages[0].transform : null;
-            if (page == null) return;
-            _webcamBlinkToggle = page.Find("WebcamBlinkToggle")?.GetComponent<Button>();
-            _snatcherToggle = page.Find("SnatcherToggle")?.GetComponent<Button>();
-            _webcamBlinkLabel = page.Find("WebcamBlinkLabel")?.GetComponent<Text>();
-            _snatcherLabel = page.Find("SnatcherLabel")?.GetComponent<Text>();
-            if (_webcamBlinkToggle == null || _snatcherToggle == null || _webcamBlinkLabel == null || _snatcherLabel == null)
-            {
-                // AddButton already wired the click sound; only the actions are missing.
-                BuildGameplayToggles(page);
-                _webcamBlinkToggle.onClick.AddListener(ToggleWebcamBlink);
-                _snatcherToggle.onClick.AddListener(ToggleSnatcher);
-            }
-            else
-            {
-                BindButton(_webcamBlinkToggle, ToggleWebcamBlink);
-                BindButton(_snatcherToggle, ToggleSnatcher);
-            }
-            RefreshGameplayToggles();
-        }
-
-        private void BuildGameplayToggles(Transform page)
-        {
-            foreach (string stale in new[] { "WebcamBlinkToggle", "SnatcherToggle", "WebcamBlinkLabel", "SnatcherLabel" })
-            {
-                Transform old = page.Find(stale);
-                if (old != null) Destroy(old.gameObject);
-            }
-            _webcamBlinkLabel = AddText(page, "WebcamBlinkLabel", string.Empty, 26, SecondaryText,
-                new Vector2(0, .13f), new Vector2(.64f, .25f), TextAnchor.MiddleLeft);
-            _webcamBlinkToggle = AddButton(page, string.Empty, new Vector2(.68f, .135f), new Vector2(.98f, .245f),
-                Vector2.zero, Vector2.zero, null);
-            _webcamBlinkToggle.name = "WebcamBlinkToggle";
-            _snatcherLabel = AddText(page, "SnatcherLabel", string.Empty, 26, SecondaryText,
-                new Vector2(0, 0), new Vector2(.64f, .12f), TextAnchor.MiddleLeft);
-            _snatcherToggle = AddButton(page, string.Empty, new Vector2(.68f, .005f), new Vector2(.98f, .115f),
-                Vector2.zero, Vector2.zero, null);
-            _snatcherToggle.name = "SnatcherToggle";
-            foreach (Button toggle in new[] { _webcamBlinkToggle, _snatcherToggle })
-            {
-                Text label = toggle.GetComponentInChildren<Text>(true);
-                if (label == null) continue;
-                label.alignment = TextAnchor.MiddleCenter;
-                label.fontSize = 40;
-            }
-        }
-
-        private void RefreshGameplayToggles()
-        {
-            bool webcam = _settingsEditing ? _draftWebcamBlink : NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled;
-            bool snatcher = _settingsEditing ? _draftSnatcher : NightShiftJanitor.Gameplay.GameplayOptions.SnatcherEnabled;
-            if (_webcamBlinkLabel != null)
-                _webcamBlinkLabel.text = L("Nhận diện nhắm mắt (webcam)", "Webcam eye detection");
-            if (_snatcherLabel != null)
-                _snatcherLabel.text = L("Snatcher đi săn", "Snatcher hunts");
-            SetToggleLabel(_webcamBlinkToggle, webcam);
-            SetToggleLabel(_snatcherToggle, snatcher);
-        }
-
-        private void SetToggleLabel(Button toggle, bool on)
-        {
-            Text label = toggle != null ? toggle.GetComponentInChildren<Text>(true) : null;
-            if (label != null) label.text = on ? L("BẬT", "ON") : L("TẮT", "OFF");
-        }
-
-        private void ToggleWebcamBlink()
-        {
-            _settingsEditing = true;
-            _draftWebcamBlink = !_draftWebcamBlink;
-            RefreshGameplayToggles();
-        }
-
-        private void ToggleSnatcher()
-        {
-            _settingsEditing = true;
-            _draftSnatcher = !_draftSnatcher;
-            RefreshGameplayToggles();
+            SetButtonLabel("GameOverReturn", L("Về màn hình chính", "Quit to Main Menu"));
+            RefreshRetryButton();
+            RefreshSettingsOptions();
         }
 
         private void SetText(string path, string value)
@@ -758,6 +677,10 @@ namespace NightShiftJanitor.UI
             _loadBackButton.name = "LoadBack";
         }
 
+        /// <summary>
+        /// The four tapes, always all shown: the autosave ("A") and the player slots 01..03; an empty one reads "TRỐNG".
+        /// Loading: tapes with a save. Saving (pause menu): the player slots only.
+        /// </summary>
         private void RefreshLoadCards()
         {
             if (_loadPanel == null) return;
@@ -766,40 +689,36 @@ namespace NightShiftJanitor.UI
             for (int i = container.childCount - 1; i >= 0; i--)
                 Destroy(container.GetChild(i).gameObject);
             _loadCardIds.Clear();
-            if (!SaveManager.TryGetSaveSlots(out SaveSlotInfo[] slots, out string loadError))
+            try { _slotLayout = SaveManager.GetSlotLayout(); }
+            catch (Exception exception)
             {
-                AddText(container, "LoadError", L("Không thể đọc danh sách bản lưu.", "Could not read the save list."), 22, ErrorText,
-                    Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
-                if (_loadButton != null) _loadButton.interactable = false;
-                Debug.LogWarning($"[MenuScreenController] Could not list save slots: {loadError}");
-                return;
+                Debug.LogWarning($"[MenuScreenController] Could not list save slots: {exception.Message}");
+                _slotLayout = new SaveSlotInfo[SaveManager.ManualSlotCount + 1];
             }
-            SaveSlotInfo firstLoadable = Array.Find(slots, item => !item.Completed);
-            _selectedSaveId = firstLoadable != null ? firstLoadable.SaveId : null;
-            if (_loadButton != null) _loadButton.interactable = !string.IsNullOrEmpty(_selectedSaveId);
-            if (slots.Length == 0)
+            _selectedSaveId = DefaultSlotId();
+            if (_view == null || _view.SaveSlotTemplate == null)
             {
-                AddText(container, "EmptyState", L("Chưa có bản lưu có thể tải", "No saves are available"), 23, SecondaryText,
-                    Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+                Debug.LogError("[MenuScreenController] MenuScreenView is missing its SaveSlotCard prefab.");
+                UpdateLoadCardSelection();
                 return;
             }
 
-            int shown = Mathf.Min(3, slots.Length);
-            for (int i = 0; i < shown; i++)
+            for (int i = 0; i < _slotLayout.Length; i++)
             {
-                SaveSlotInfo slot = slots[i];
-                // Cassette label: "NGÀY 03 · 00:13" for a mid-shift save, "NGÀY 01 · ĐẦU CA" for a day checkpoint.
-                string title = string.Format(L("NGÀY {0:00} · {1}", "DAY {0:00} · {1}"), slot.Day,
-                    slot.HasResumeState ? slot.GameTime : L("ĐẦU CA", "SHIFT START"));
-                string detail = string.Format(L("Lưu lúc {0:dd/MM/yyyy HH:mm}", "Saved {0:yyyy-MM-dd HH:mm}"), slot.SavedAtLocal);
-                string stats = string.Format(L("Căng thẳng {0}%", "Stress {0}%"), slot.Stress) + "\n" + HudStyle.Money(slot.Money);
-                string badge = slot.Completed ? L("ĐÃ HOÀN THÀNH", "COMPLETED") :
-                    slot.SourceVersion < PlayerSaveData.CurrentSaveVersion ? L("BẢN LƯU CŨ", "OLDER SAVE") :
-                    i == 0 ? L("MỚI NHẤT", "LATEST") : string.Empty;
-                if (_view == null || _view.SaveSlotTemplate == null)
+                SaveSlotInfo slot = _slotLayout[i];
+                string id = SlotId(i);
+                string title = L("TRỐNG", "EMPTY"), detail = string.Empty, stats = string.Empty;
+                string badge = i == 0 ? L("TỰ ĐỘNG LƯU", "AUTOSAVE") : string.Empty;
+                if (slot != null)
                 {
-                    Debug.LogError("[MenuScreenController] MenuScreenView is missing its SaveSlotCard prefab.");
-                    continue;
+                    // Cassette label: "NGÀY 03 · ĐẦU NGÀY", "NGÀY 03 · VÀO CA 22:00" or "NGÀY 03 · 00:13".
+                    string when = !slot.HasResumeState ? L("ĐẦU NGÀY", "DAY START")
+                        : slot.Kind == SaveKind.ShiftStart ? L("VÀO CA ", "SHIFT START ") + slot.GameTime
+                        : slot.GameTime;
+                    title = string.Format(L("NGÀY {0:00} · {1}", "DAY {0:00} · {1}"), slot.Day, when);
+                    detail = string.Format(L("Lưu lúc {0:dd/MM/yyyy HH:mm}", "Saved {0:yyyy-MM-dd HH:mm}"), slot.SavedAtLocal);
+                    stats = string.Format(L("Căng thẳng {0}%", "Stress {0}%"), slot.Stress) + "\n" + HudStyle.Money(slot.Money);
+                    if (slot.Completed) badge = L("ĐÃ HOÀN THÀNH", "COMPLETED");
                 }
 
                 SaveSlotCardView cardView = Instantiate(_view.SaveSlotTemplate, container, false);
@@ -809,20 +728,48 @@ namespace NightShiftJanitor.UI
                 cardRect.anchorMin = new Vector2(0, 1);
                 cardRect.anchorMax = new Vector2(1, 1);
                 cardRect.pivot = new Vector2(.5f, 1);
-                cardRect.anchoredPosition = new Vector2(0, -i * 216f);
-                cardRect.sizeDelta = new Vector2(0, 190);
-                cardView.ApplyTapeStyle(i, stats);
-                cardView.Set(title, badge, detail, !slot.Completed, slot.SaveId == _selectedSaveId);
+                cardRect.anchoredPosition = new Vector2(0, -i * 166f);
+                cardRect.sizeDelta = new Vector2(0, 150);
+                cardView.ApplyTapeStyle(i == 0 ? "A" : i.ToString("00"), stats);
+                bool usable = CanUseSlot(i);
+                cardView.Set(title, badge, detail, usable, id == _selectedSaveId);
                 Button card = cardView.Button;
+                int index = i;
                 BindButton(card, () =>
                 {
-                    if (slot.Completed) return;
-                    _selectedSaveId = slot.SaveId;
+                    if (!CanUseSlot(index)) return;
+                    _selectedSaveId = SlotId(index);
                     UpdateLoadCardSelection();
-                    ShowStatus(L("Đã chọn bản lưu.", "Save selected."), false);
                 });
-                _loadCardIds[card] = slot.SaveId;
+                _loadCardIds[card] = id;
             }
+            UpdateLoadCardSelection();
+        }
+
+        private static string SlotId(int slot) => slot == 0 ? SaveManager.AutosaveId : SaveManager.ManualSlotId(slot);
+
+        /// <summary>Loading: a tape with an unfinished save. Saving: a player slot (01..03), empty or not.</summary>
+        private bool CanUseSlot(int slot)
+        {
+            if (_slotLayout == null || slot < 0 || slot >= _slotLayout.Length) return false;
+            if (_slotsForSaving) return slot > 0;
+            return _slotLayout[slot] != null && !_slotLayout[slot].Completed;
+        }
+
+        /// <summary>Loading: the newest save. Saving: the first empty player slot, else slot 01.</summary>
+        private string DefaultSlotId()
+        {
+            if (_slotsForSaving)
+            {
+                for (int slot = 1; slot < _slotLayout.Length; slot++)
+                    if (_slotLayout[slot] == null) return SlotId(slot);
+                return SlotId(1);
+            }
+            int newest = -1;
+            for (int slot = 0; slot < _slotLayout.Length; slot++)
+                if (CanUseSlot(slot) && (newest < 0 || _slotLayout[slot].SavedAtUtcTicks > _slotLayout[newest].SavedAtUtcTicks))
+                    newest = slot;
+            return newest >= 0 ? SlotId(newest) : null;
         }
 
         private void UpdateLoadCardSelection()
@@ -833,7 +780,8 @@ namespace NightShiftJanitor.UI
                 SaveSlotCardView card = pair.Key.GetComponent<SaveSlotCardView>();
                 if (card != null) card.SetSelected(pair.Value == _selectedSaveId);
             }
-            if (_loadButton != null) _loadButton.interactable = !string.IsNullOrEmpty(_selectedSaveId);
+            if (_loadButton != null)
+                _loadButton.interactable = !string.IsNullOrEmpty(_selectedSaveId) && CanUseSlot(SaveManager.SlotOf(_selectedSaveId));
         }
 
         private void BuildSettingsPanel()
@@ -912,7 +860,6 @@ namespace NightShiftJanitor.UI
             });
             AddText(_settingsPages[0].transform, "SensitivityRange", "0.01 – 10", 22, SecondaryText,
                 new Vector2(0, .27f), new Vector2(.82f, .40f), TextAnchor.MiddleLeft);
-            BuildGameplayToggles(_settingsPages[0].transform);
 
             AddText(_settingsPages[1].transform, "AudioSection", L("MIXER", "MIXER"), 30, PrimaryText,
                 new Vector2(0, .80f), new Vector2(1, .98f), TextAnchor.MiddleLeft);
@@ -997,9 +944,9 @@ namespace NightShiftJanitor.UI
             _pauseResumeButton = AddButton(_pauseCard.transform, L("Tiếp tục", "Resume"), new Vector2(.12f, .64f), new Vector2(.88f, .75f), Vector2.zero, Vector2.zero, Resume);
             _pauseResumeButton.name = "PauseResume";
             AddButton(_pauseCard.transform, L("Cài đặt", "Settings"), new Vector2(.12f, .50f), new Vector2(.88f, .61f), Vector2.zero, Vector2.zero, () => OpenSettings(true)).name = "PauseSettings";
-            _saveButton = AddButton(_pauseCard.transform, L("Lưu trò chơi", "Save Game"), new Vector2(.12f, .36f), new Vector2(.88f, .47f), Vector2.zero, Vector2.zero, SaveCurrent);
+            _saveButton = AddButton(_pauseCard.transform, L("Lưu và thoát", "Save & Quit"), new Vector2(.12f, .36f), new Vector2(.88f, .47f), Vector2.zero, Vector2.zero, SaveAndQuit);
             _saveButton.name = "PauseSave";
-            AddButton(_pauseCard.transform, L("Trở về menu", "Return to Menu"), new Vector2(.12f, .22f), new Vector2(.88f, .33f), Vector2.zero, Vector2.zero, ConfirmReturn).name = "PauseReturn";
+            AddButton(_pauseCard.transform, L("Về màn hình chính", "Quit to Main Menu"), new Vector2(.12f, .22f), new Vector2(.88f, .33f), Vector2.zero, Vector2.zero, ConfirmReturn).name = "PauseReturn";
             _availability = AddText(_pauseCard.transform, "SaveAvailability", string.Empty, 15, SecondaryText,
                 new Vector2(.1f, .07f), new Vector2(.9f, .18f), TextAnchor.MiddleCenter);
         }
@@ -1011,7 +958,7 @@ namespace NightShiftJanitor.UI
                 new Vector2(.15f, .58f), new Vector2(.85f, .76f), TextAnchor.MiddleCenter, FontStyle.Bold);
             AddText(_gameOverPanel.transform, "GameOverMessage", string.Empty, 28, PrimaryText,
                 new Vector2(.15f, .44f), new Vector2(.85f, .58f), TextAnchor.MiddleCenter);
-            AddButton(_gameOverPanel.transform, L("Trở về menu", "Return to Menu"), new Vector2(.36f, .30f), new Vector2(.64f, .40f), Vector2.zero, Vector2.zero,
+            AddButton(_gameOverPanel.transform, L("Về màn hình chính", "Quit to Main Menu"), new Vector2(.36f, .30f), new Vector2(.64f, .40f), Vector2.zero, Vector2.zero,
                 () => _bootstrapper?.ReturnToMenu()).name = "GameOverReturn";
         }
 
@@ -1053,17 +1000,32 @@ namespace NightShiftJanitor.UI
         {
             SelectSettingsPage(SettingsPage.None);
             if (_titleBackground != null) _titleBackground.SetActive(true);
+            _slotsForSaving = false;
             SetPanels(_mainPanel);
             RefreshLoadCards();
             ShowStatus(string.Empty, false);
             if (PlayerInputs.Instance != null) PlayerInputs.Instance.SwitchUIActionMap();
         }
 
-        private void OpenLoad()
+        private void OpenLoad() => OpenSlots(false);
+
+        /// <summary>Pause menu "Lưu trò chơi": the same four tapes, to record on a player slot.</summary>
+        private void OpenSaveSlots() => OpenSlots(true);
+
+        private void OpenSlots(bool saving)
         {
-            RefreshLoadCards();
+            _slotsForSaving = saving;
+            SetText("LoadGamePanel/Header", saving ? L("LƯU TRÒ CHƠI", "SAVE GAME") : L("TẢI TRÒ CHƠI", "LOAD GAME"));
+            SetButtonLabel("LoadSelected", saving ? L("Ghi vào băng đã chọn", "Record on Selected Tape") : L("Phát băng đã chọn", "Play Selected Tape"));
+            if (saving && _titleBackground != null) _titleBackground.SetActive(false);
             SetPanels(_loadPanel);
+            RefreshLoadCards();
             ShowStatus(string.Empty, false);
+        }
+
+        private void CloseSlots()
+        {
+            if (_slotsForSaving) ShowPause(); else ShowMain();
         }
 
         private void OpenSettings(bool fromPause)
@@ -1083,9 +1045,8 @@ namespace NightShiftJanitor.UI
             _draftVolume = _committedVolume;
             _draftBrightness = _committedBrightness;
             _draftLanguage = _committedLanguage;
-            _committedWebcamBlink = _draftWebcamBlink = NightShiftJanitor.Gameplay.GameplayOptions.WebcamBlinkEnabled;
-            _committedSnatcher = _draftSnatcher = NightShiftJanitor.Gameplay.GameplayOptions.SnatcherEnabled;
-            RefreshGameplayToggles();
+            LoadSettingsOptions();
+            RefreshSettingsOptions();
             _previousWidth = Screen.width;
             _previousHeight = Screen.height;
             if (_resolutionDropdown != null)
@@ -1131,7 +1092,7 @@ namespace NightShiftJanitor.UI
                    Mathf.Abs(_draftVhs - _committedVhs) > .01f ||
                    Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
                    Mathf.Abs(_draftVolume - _committedVolume) > .1f || _draftLanguage != _committedLanguage ||
-                   _draftWebcamBlink != _committedWebcamBlink || _draftSnatcher != _committedSnatcher ||
+                   SettingsOptionsDirty() ||
                    (_resolutions.Count > 0 && _draftResolution >= 0 && _draftResolution < _resolutions.Count &&
                     (_resolutions[_draftResolution].width != _previousWidth || _resolutions[_draftResolution].height != _previousHeight));
         }
@@ -1144,8 +1105,7 @@ namespace NightShiftJanitor.UI
             _draftCurvature = _committedCurvature;
             _draftVhs = _committedVhs;
             _draftLanguage = _committedLanguage;
-            _draftWebcamBlink = _committedWebcamBlink;
-            _draftSnatcher = _committedSnatcher;
+            DiscardSettingsOptions();
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
             AudioListener.volume = _committedVolume / 100f;
@@ -1159,8 +1119,8 @@ namespace NightShiftJanitor.UI
 
         private void BeginNewGame()
         {
-            Confirm(L("Trò chơi mới tạo một bản lưu. Game giữ ba bản gần nhất; bản cũ nhất có thể bị xóa.",
-                "A new game creates a save. The game keeps the three most recent saves and may remove the oldest."),
+            Confirm(L("Bắt đầu trò chơi mới? Bản tự động lưu sẽ bị ghi đè.",
+                "Start a new game? The autosave will be overwritten."),
                 L("Bắt đầu", "Start"), () =>
                 {
                     string error = null;
@@ -1169,13 +1129,23 @@ namespace NightShiftJanitor.UI
                         SetPanels(null);
                         ShowStatus(string.Empty, false);
                     }
-            else ShowStatus(LocalizeRuntimeMessage(error, L("Không thể bắt đầu trò chơi.", "Could not start the game.")), true);
+            else ShowStatus(LocalizeRuntimeMessage(error, L("Chưa bắt đầu được trò chơi, hãy thử lại.", "The game couldn't start. Please try again.")), true);
                 }, L("Hủy", "Cancel"), null);
         }
 
         private void LoadSelected()
         {
             if (string.IsNullOrEmpty(_selectedSaveId)) return;
+            int slot = SaveManager.SlotOf(_selectedSaveId);
+            if (!CanUseSlot(slot)) return;
+            if (_slotsForSaving)
+            {
+                if (_slotLayout[slot] == null) { SaveSelectedSlot(slot); return; }
+                Confirm(string.Format(L("Ghi đè băng {0:00}?", "Record over tape {0:00}?"), slot),
+                    L("Ghi đè", "Overwrite"), () => SaveSelectedSlot(slot),
+                    L("Hủy", "Cancel"), () => SetPanels(_loadPanel));
+                return;
+            }
             string error = null;
             if (_bootstrapper != null && _bootstrapper.LoadGame(_selectedSaveId, out error))
             {
@@ -1185,8 +1155,22 @@ namespace NightShiftJanitor.UI
             else
             {
                 RefreshLoadCards();
-                ShowStatus(LocalizeRuntimeMessage(error, L("Không thể tải bản lưu. Hãy chọn bản khác hoặc kiểm tra dữ liệu của bản lưu.", "Could not load the save. Select another slot or check the save data.")), true);
+                ShowStatus(LocalizeRuntimeMessage(error, L("Không mở được bản lưu này. Hãy chọn bản lưu khác.", "This save couldn't be opened. Pick another one.")), true);
             }
+        }
+
+        /// <summary>Records the game on player slot 1..3, then back to the pause menu ("ĐANG LƯU" shows on the HUD).</summary>
+        private void SaveSelectedSlot(int slot)
+        {
+            string error = null;
+            if (_bootstrapper != null && _bootstrapper.SaveToSlot(slot, out error))
+            {
+                ShowPause();
+                return;
+            }
+            SetPanels(_loadPanel);
+            RefreshLoadCards();
+            ShowStatus(LocalizeRuntimeMessage(error, L("Chưa lưu được, hãy thử lại sau giây lát.", "Couldn't save. Try again in a moment.")), true);
         }
 
         private void ApplySettings()
@@ -1220,10 +1204,8 @@ namespace NightShiftJanitor.UI
                 PlayerPrefs.SetInt("NSJ.Settings.ResolutionWidth", _resolutions[_draftResolution].width);
                 PlayerPrefs.SetInt("NSJ.Settings.ResolutionHeight", _resolutions[_draftResolution].height);
             }
-            NightShiftJanitor.Gameplay.GameplayOptions.Apply(_draftWebcamBlink, _draftSnatcher);
+            CommitSettingsOptions();
             PlayerPrefs.Save();
-            _committedWebcamBlink = _draftWebcamBlink;
-            _committedSnatcher = _draftSnatcher;
             _committedSensitivity = _draftSensitivity;
             _committedVolume = _draftVolume;
             _committedBrightness = _draftBrightness;
@@ -1245,8 +1227,7 @@ namespace NightShiftJanitor.UI
             _draftBrightness = 50f;
             _draftCurvature = DisplayCurvature.Default;
             _draftVhs = DisplayVhs.DefaultStrength;
-            _draftWebcamBlink = true;
-            _draftSnatcher = true;
+            ResetSettingsOptions();
             DisplayBrightness.Set(50f);
             DisplayCurvature.Set(_draftCurvature);
             DisplayVhs.Strength = _draftVhs;
@@ -1273,37 +1254,21 @@ namespace NightShiftJanitor.UI
                 }, L("Hủy", "Cancel"), null);
         }
 
+        /// <summary>"Về màn hình chính" (Quit to Main Menu): nothing is written. Asks first, like most games.</summary>
         private void ConfirmReturn()
         {
-            // Return resumes from the existing snapshot; it does not create another save.
-            if (_bootstrapper != null && PlayerDataManager.Instance != null &&
-                PlayerDataManager.Instance.HasSavedSession)
-            {
-                _bootstrapper.ReturnToMenu();
-                return;
-            }
-            string reason = string.Empty;
-            bool canSave = _bootstrapper != null && _bootstrapper.CanSaveCurrent(out reason);
-            string message = L("Bạn muốn trở về menu như thế nào?", "How would you like to return to the menu?");
-            if (!canSave)
-                message += "\n\n" + LocalizeRuntimeMessage(reason, L("Hiện chưa thể lưu ở trạng thái này.", "Saving is unavailable in the current state."));
-            Confirm(message,
-                L("Lưu và trở về", "Save & Return"), () =>
-                {
-                    string error = null;
-                    if (_bootstrapper != null && _bootstrapper.SaveCurrent(out error))
-                        _bootstrapper.ReturnToMenu();
-                    else { ShowPause(); SetStatus(LocalizeRuntimeMessage(error, L("Chưa thể lưu lúc này.", "Save is unavailable."))); }
-                }, L("Trở về không lưu", "Return Without Saving"), () => _bootstrapper?.ReturnToMenu(),
-                L("Hủy", "Cancel"), ShowPause, canSave);
+            Confirm(L("Về màn hình chính? Tiến trình chưa lưu sẽ mất.", "Quit to the main menu? Unsaved progress will be lost."),
+                L("Thoát", "Quit"), () => _bootstrapper?.ReturnToMenu(),
+                L("Hủy", "Cancel"), ShowPause);
         }
 
-        private void SaveCurrent()
+        /// <summary>Writes the autosave, then the title screen.</summary>
+        private void SaveAndQuit()
         {
             string error = null;
-            if (_bootstrapper != null && _bootstrapper.SaveCurrent(out error))
-                SetStatus(L("Đã lưu trò chơi.", "Game saved."));
-            else SetStatus(LocalizeRuntimeMessage(error, L("Chưa thể lưu lúc này.", "Save is unavailable.")));
+            if (_bootstrapper != null && _bootstrapper.SuspendAndReturnToMenu(out error)) return;
+            ShowPause();
+            SetStatus(LocalizeRuntimeMessage(error, L("Chưa lưu được, hãy thử lại sau giây lát.", "Couldn't save. Try again in a moment.")));
         }
 
         private void Resume()
@@ -1361,12 +1326,20 @@ namespace NightShiftJanitor.UI
             if (_titleBackground != null) _titleBackground.SetActive(false);
             SetPanels(_pausePanel);
             _horrorPause?.Refresh();
-            string reason = string.Empty;
-            bool canSave = _bootstrapper != null && _bootstrapper.CanSaveCurrent(out reason);
-            if (_saveButton != null) _saveButton.interactable = canSave;
-            if (_availability != null)
-                _availability.text = canSave ? L("Có thể lưu tại thời điểm này.", "Saving is available now.") :
-                    LocalizeRuntimeMessage(reason, L("Hiện chưa thể lưu ở trạng thái này.", "Saving is unavailable in the current state."));
+            RefreshSaveOption();
+        }
+
+        /// <summary>"Lưu trò chơi" and "Lưu và thoát" always work; the line under the options only shows a failed save.</summary>
+        private void RefreshSaveOption()
+        {
+            foreach (Button save in new[] { _saveGameButton, _saveButton })
+            {
+                if (save == null) continue;
+                save.gameObject.SetActive(true);
+                save.interactable = _bootstrapper != null;
+            }
+            if (_availability != null) _availability.text = string.Empty;
+            _horrorPause?.LayoutOptions();
         }
 
         public void ShowGameOver(string hint = null)
@@ -1380,16 +1353,96 @@ namespace NightShiftJanitor.UI
             Text tip = panel.Find("GameOverMessage")?.GetComponent<Text>();
             if (tip != null) tip.text = message;
             SetPanels(_gameOverPanel);
+            Button retry = RefreshRetryButton();
+            KeepButtonsBelowTip(tip, retry);
+            var returnButton = panel.Find("GameOverReturn");
+            if (returnButton != null)
+            {
+                foreach (var label in returnButton.GetComponentsInChildren<Text>(true))
+                { label.alignment = TextAnchor.MiddleCenter; label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one; label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero; }
+                foreach (var label in returnButton.GetComponentsInChildren<TMPro.TMP_Text>(true))
+                { label.alignment = TMPro.TextAlignmentOptions.Center; label.margin = Vector4.zero; label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one; label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero; }
+            }
 
             if (EventSystem.current != null)
             {
+                string focus = retry != null && retry.interactable ? "GameOverRetry" : "GameOverReturn";
                 foreach (Button button in _gameOverPanel.GetComponentsInChildren<Button>())
                 {
-                    if (button.name != "GameOverReturn") continue;
+                    if (button.name != focus) continue;
                     EventSystem.current.SetSelectedGameObject(button.gameObject);
                     break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Game Over's "play again" button, made from the return button and placed above it: it loads the latest
+        /// checkpoint of the day (the shift start, else the start of the day). Hidden when there is none.
+        /// </summary>
+        private Button RefreshRetryButton()
+        {
+            if (_gameOverPanel == null) return null;
+            Button back = FindButtonIn(_gameOverPanel.transform, "GameOverReturn");
+            if (back == null) return null;
+            Button retry = FindButtonIn(_gameOverPanel.transform, "GameOverRetry");
+            if (retry == null)
+            {
+                retry = Instantiate(back, back.transform.parent, false);
+                retry.name = "GameOverRetry";
+                retry.onClick = new Button.ButtonClickedEvent();
+                // The copied hover triggers have lost their code listeners; BindButton adds fresh ones.
+                if (retry.TryGetComponent(out EventTrigger copiedTrigger)) DestroyImmediate(copiedTrigger);
+                var from = (RectTransform)back.transform;
+                var to = (RectTransform)retry.transform;
+                to.anchoredPosition = from.anchoredPosition + new Vector2(0f, from.rect.height + 18f);
+                BindButton(retry, () => _bootstrapper?.RetryFromCheckpoint());
+            }
+            bool can = _bootstrapper != null && _bootstrapper.TryGetRetryPoint(out _);
+            retry.gameObject.SetActive(can);
+            Text label = retry.GetComponentInChildren<Text>(true);
+            if (label != null)
+                label.text = L("Chơi lại", "Retry");
+            return can ? retry : null;
+        }
+
+        private bool _gameOverButtonsLowered;
+
+        /// <summary>
+        /// "Chơi lại" is stacked above the return button, right where the tip line sits: move both buttons down
+        /// until the top one clears the (wrapped) tip with a gap. Done once; the panel is reused.
+        /// </summary>
+        private void KeepButtonsBelowTip(Text tip, Button retry)
+        {
+            if (_gameOverButtonsLowered || tip == null || string.IsNullOrEmpty(tip.text)) return;
+            Button back = FindButtonIn(_gameOverPanel.transform, "GameOverReturn");
+            // Measure against "Chơi lại" even while it is hidden: it may show on a later game over.
+            Button top = FindButtonIn(_gameOverPanel.transform, "GameOverRetry") ?? back;
+            retry = top != back ? top : retry;
+            if (top == null) return;
+            Canvas.ForceUpdateCanvases();
+            var corners = new Vector3[4];
+            RectTransform tipRect = tip.rectTransform;
+            tipRect.GetWorldCorners(corners);
+            // The text itself may be taller than its box once wrapped: measure its real height.
+            float scale = tipRect.lossyScale.y;
+            float tipBottom = (corners[0].y + corners[1].y) * 0.5f - tip.preferredHeight * 0.5f * scale;
+            ((RectTransform)top.transform).GetWorldCorners(corners);
+            float topEdge = corners[1].y;
+            float gap = 22f * scale;
+            float overlap = topEdge + gap - tipBottom;
+            if (overlap <= 0f) return;
+            float local = overlap / Mathf.Max(0.0001f, ((RectTransform)top.transform.parent).lossyScale.y);
+            foreach (Button button in new[] { retry, back })
+                if (button != null) ((RectTransform)button.transform).anchoredPosition -= new Vector2(0f, local);
+            _gameOverButtonsLowered = true;
+        }
+
+        private static Button FindButtonIn(Transform root, string name)
+        {
+            foreach (Button button in root.GetComponentsInChildren<Button>(true))
+                if (button.name == name) return button;
+            return null;
         }
 
         public void ShowCompletionNotice()
@@ -1399,15 +1452,16 @@ namespace NightShiftJanitor.UI
 
         public void ShowCheckpointSaveFailure(Action retry, Action returnWithoutSaving)
         {
-            Confirm(L("Không thể ghi điểm lưu cho ngày mới. Bạn có thể thử lại hoặc trở về menu mà không lưu.",
-                    "The day checkpoint could not be written. Retry or return to the menu without saving."),
+            Confirm(L("Chưa lưu được ngày mới. Thử lại, hoặc về màn hình chính và chơi lại ngày này sau.",
+                    "The new day couldn't be saved. Try again, or quit to the main menu and replay this day later."),
                 L("Thử lại", "Retry"), retry,
-                L("Trở về không lưu", "Return Without Saving"), returnWithoutSaving);
+                L("Về màn hình chính", "Quit to Main Menu"), returnWithoutSaving);
         }
 
         private void HandleCancel()
         {
             if (FindAnyObjectByType<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
+            if (ControlsTutorialCard.IsOpen) return;
             if (_dialog != null && _dialog.activeSelf)
             {
                 Button cancel = _dialog.GetComponent<DialogCancel>().button;
@@ -1425,7 +1479,7 @@ namespace NightShiftJanitor.UI
                 CloseSettings();
                 return;
             }
-            if (_loadPanel.activeSelf) { ShowMain(); return; }
+            if (_loadPanel.activeSelf) { CloseSlots(); return; }
             if (_gameOverPanel != null && _gameOverPanel.activeSelf) return;
             ShopUIController shop = FindAnyObjectByType<ShopUIController>();
             if (shop != null && shop.IsOpen) { shop.CloseForCancel(); return; }
@@ -1581,38 +1635,24 @@ namespace NightShiftJanitor.UI
             _status.color = error ? ErrorText : SecondaryText;
         }
 
+        /// <summary>A short, already player-facing line under the pause options (or in the menu status).</summary>
         private void SetStatus(string message)
         {
-            string localized = LocalizeRuntimeMessage(message, message);
-            if (_availability != null) _availability.text = localized;
-            else ShowStatus(localized, true);
+            if (_availability != null) _availability.text = message;
+            else ShowStatus(message, true);
         }
 
+        /// <summary>
+        /// What the player reads when a save, a load or a new game fails: always plain words, never the technical
+        /// reason, which goes to the Console for the developers instead.
+        /// </summary>
         private string LocalizeRuntimeMessage(string message, string fallback)
         {
             if (string.IsNullOrWhiteSpace(message)) return fallback;
-            switch (message)
-            {
-                case "Player data manager is unavailable.": return L("Không tìm thấy bộ quản lý dữ liệu trò chơi.", "Player data manager is unavailable.");
-                case "The gameplay save bridge is unavailable.": return L("Hệ thống lưu dữ liệu màn chơi chưa sẵn sàng.", "The gameplay save bridge is unavailable.");
-                case "Could not write a new save.": return L("Không thể tạo bản lưu mới.", "Could not write a new save.");
-                case "The selected save could not be read.": return L("Không thể đọc bản lưu đã chọn.", "The selected save could not be read.");
-                case "The save could not be written.": return L("Không thể ghi bản lưu.", "The save could not be written.");
-                case "Saving is only available during gameplay.": return L("Chỉ có thể lưu khi đang chơi.", "Saving is only available during gameplay.");
-                case "Saving is unavailable during this shift transition.": return L("Không thể lưu khi ca trực đang chuyển trạng thái.", "Saving is unavailable during this shift transition.");
-                case "The next day is loading. Wait for the transition to finish.": return L("Đang chuyển sang ngày tiếp theo. Hãy chờ hoàn tất.", "The next day is loading. Wait for the transition to finish.");
-                case "Saving is unavailable during a faint or Game Over sequence.": return L("Không thể lưu khi nhân vật đang ngất hoặc ở màn hình kết thúc.", "Saving is unavailable during a faint or Game Over sequence.");
-                case "Saving is unavailable during a jumpscare.": return L("Không thể lưu trong lúc jumpscare.", "Saving is unavailable during a jumpscare.");
-                case "Saving is unavailable while an abnormal event is active or resetting.": return L("Không thể lưu khi sự kiện bất thường đang diễn ra hoặc kết thúc.", "Saving is unavailable while an abnormal event is active or resetting.");
-                case "Saving is unavailable while an interaction is resolving.": return L("Không thể lưu khi tương tác đang được xử lý.", "Saving is unavailable while an interaction is resolving.");
-                case "Finish or cancel the current interaction before saving.": return L("Hãy hoàn tất hoặc hủy tương tác hiện tại trước khi lưu.", "Finish or cancel the current interaction before saving.");
-                case "A gameplay system required for a complete save is unavailable.": return L("Một hệ thống cần thiết để lưu đầy đủ hiện chưa sẵn sàng.", "A gameplay system required for a complete save is unavailable.");
-                case "The save is missing required gameplay state.": return L("Bản lưu thiếu trạng thái cần thiết của màn chơi.", "The save is missing required gameplay state.");
-                case "The saved gameplay state is invalid or does not match this scene.": return L("Dữ liệu màn chơi không hợp lệ hoặc không khớp với cảnh hiện tại.", "The saved gameplay state is invalid or does not match this scene.");
-                case "The saved world state does not match this scene.": return L("Dữ liệu thế giới không khớp với cảnh hiện tại.", "The saved world state does not match this scene.");
-                case "This run is already completed and cannot be resumed.": return L("Ca trực này đã hoàn thành và không thể tiếp tục tải.", "This run is already completed and cannot be resumed.");
-                default: return fallback;
-            }
+            if (message == "This run is already completed and cannot be resumed.")
+                return L("Ca trực này đã kết thúc, không thể chơi tiếp.", "This run is already over and cannot be continued.");
+            Debug.LogWarning($"[Save] {message}", this);
+            return fallback;
         }
 
         private void HideHUDForSettings(bool hidden)
@@ -1638,7 +1678,7 @@ namespace NightShiftJanitor.UI
 
         private void SetPanels(GameObject active)
         {
-            HideHUDForSettings(active != null && active == _settingsPanel);
+            HideHUDForSettings(active != null && (active == _settingsPanel || (active == _loadPanel && _slotsForSaving)));
             if (_mainPanel != null) _mainPanel.SetActive(_mainPanel == active);
             if (_loadPanel != null) _loadPanel.SetActive(_loadPanel == active);
             if (_settingsPanel != null) _settingsPanel.SetActive(_settingsPanel == active);

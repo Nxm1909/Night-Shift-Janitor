@@ -65,6 +65,7 @@ public sealed class WeepingAngelObservationTests
     [Test]
     public void CameraVisibilityAloneDoesNotCountWhenBeamFacesAway()
     {
+        beam.enabled = false;   // only the offset flashlight lights the scene in this test
         var lightObject = new GameObject("Offset flashlight");
         lightObject.transform.SetParent(cameraObject.transform, false);
         var separateBeam = lightObject.AddComponent<Light>();
@@ -76,6 +77,24 @@ public sealed class WeepingAngelObservationTests
         Assert.That(brain.IsObserved(), Is.False);
         lightObject.transform.rotation = Quaternion.identity;
         Assert.That(brain.IsObserved(), Is.True);
+    }
+
+    [Test]
+    public void ALampThatIsOnRevealsItFarAwayAndALampThatIsOffDoesNot()
+    {
+        beam.enabled = false;
+        var lampObject = new GameObject("Corridor lamp");
+        lampObject.transform.position = new Vector3(0, 3f, 14f);
+        var lamp = lampObject.AddComponent<Light>();
+        lamp.type = LightType.Point;
+        lamp.range = 8f;
+        try
+        {
+            Assert.That(brain.IsObserved(), Is.True, "Standing under a lit lamp 15 m away it can be seen: it must not move.");
+            lamp.enabled = false;
+            Assert.That(brain.IsObserved(), Is.False, "With the lamp off it is back in the dark.");
+        }
+        finally { Object.DestroyImmediate(lampObject); }
     }
 
     [Test]

@@ -20,6 +20,7 @@ MonoBehaviour:
   isDropable: 1
   worldPrefab: {fileID: 2372335776550860992, guid: c93860c04c9b4cf4fa4c834db8f98fd8, type: 3}
   heldPrefab: {fileID: 6567814940845237292, guid: 922789e5adfebd64983b260cda4a4679, type: 3}
+  pickupSfx: {fileID: 8300000, guid: 3a61953479e41e92d4e6e05117713673, type: 3}
   legacyUseSettings:
     kind: 0
     prompt: "[E] S\u1EED d\u1EE5ng {itemName}"

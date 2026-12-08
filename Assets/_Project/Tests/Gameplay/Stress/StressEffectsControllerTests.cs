@@ -62,6 +62,7 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
             _controller.SetGameplaySessionActive(true);
             _stressSystem.SetStress(100);
             Assert.That(_controller.IsFaintSequenceStarted, Is.True);
+            _controller.enabled = false;
             yield return new ExitPlayMode();
             CleanupHarness();
         }
@@ -129,9 +130,8 @@ namespace NightShiftJanitor.Gameplay.Stress.Editor
         private void ConfigureShortFaintSequence()
         {
             SerializedObject effects = new(_controller);
-            effects.FindProperty("blinkCloseSeconds").floatValue = 0.25f;
-            effects.FindProperty("blinkHoldSeconds").floatValue = 0.1f;
-            effects.FindProperty("blinkOpenSeconds").floatValue = 0.25f;
+            effects.FindProperty("faintDizzySeconds").floatValue = 0.3f;
+            effects.FindProperty("faintLyingSeconds").floatValue = 0.2f;
             effects.FindProperty("fallDurationSeconds").floatValue = 0.45f;
             effects.FindProperty("finalFadeSeconds").floatValue = 0.2f;
             effects.ApplyModifiedPropertiesWithoutUndo();

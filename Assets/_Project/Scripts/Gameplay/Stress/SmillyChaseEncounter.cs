@@ -294,6 +294,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 !OnlyLightsRemain(mission.ObjectiveStates))) return false;
             if (!NavMesh.SamplePosition(_spawnPosition, out var spawn, 3f, NavMesh.AllAreas)) return false;
             if (abnormalDirector != null && !abnormalDirector.TryReserveExternalEncounter(this)) return false;
+            if (!shift.TryBeginEncounter(this)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
             _chaserRenderers = chaser.GetComponentsInChildren<Renderer>();
@@ -622,6 +623,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             }
             if (chaser != null) chaser.SetActive(false);
             abnormalDirector?.ReleaseExternalEncounter(this);
+            shift?.EndEncounter(this);
         }
 
         public void ResetEncounter()
@@ -759,7 +761,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             foreach (var roof in roofs) ClassroomHidingDoor.Install(this, roof, verticalScale, _blackoutDoorOutline);
             foreach (var door in authoredDoors) door.BindAuthoredDoor(this, _blackoutDoorOutline);
             _classroomDoors = System.Array.FindAll(huntMap.GetComponentsInChildren<ClassroomHidingDoor>(),
-                door => door.IsPrimaryLeaf);
+                door => door.IsPrimaryLeaf && !door.IsLocked);
             Physics.SyncTransforms();
             _huntCabinCenter = cabin.center;
             Vector3 cabinMin = cabin.min;
@@ -803,6 +805,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             glow.intensity = 38f;
             glow.range = 22f;
             glow.shadows = LightShadows.Soft;
+            // A point light fills six shadow maps. A light made in code gets the High tier (six 1024 maps), more than
+            // the whole 2048 additional-light atlas holds, so URP shrank every shadow and warned each time the number
+            // of shadowed lights changed. The tier has no setter: write the serialized field.
+            JsonUtility.FromJsonOverwrite("{\"m_AdditionalLightsShadowResolutionTier\":" +
+                UnityEngine.Rendering.Universal.UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierLow + "}",
+                UnityEngine.Rendering.Universal.LightExtensions.GetUniversalAdditionalLightData(glow));
 
             // The classroom doors are installed above (before the hunt navigation is built).
             // The Snatcher borrows The Thing's scream (pitched up) and kill sound when it has none of its own.
@@ -811,9 +819,22 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!ShouldPlayNightReveal) SpawnWarningNote();
         }
 
+        private MarceClassroomEncounter _pendingMarce;
+        private SnatcherPowerOutage _scheduledOutage;
+        private bool AnotherMajorEncounterPending()
+        {
+            if (!_scheduledOutage) _scheduledOutage=FindFirstObjectByType<SnatcherPowerOutage>();
+            if (_scheduledOutage && _scheduledOutage.HasPendingScheduledOutage) return true;
+            if (!_pendingMarce) _pendingMarce=FindFirstObjectByType<MarceClassroomEncounter>();
+            if (_pendingMarce && _pendingMarce.BlocksSmilly) return true;
+            if (requiredLights != null)
+                foreach(var lightSwitch in requiredLights)
+                    if(lightSwitch != null && lightSwitch.IsSmillyBlackout) return true;
+            return false;
+        }
         private bool TryStartNightHunt()
         {
-            if (SnatcherPowerOutage.Active != null) return false;
+            if (SnatcherPowerOutage.Active != null || AnotherMajorEncounterPending() || !shift.CanStartEncounter(this)) return false;
             var run = Run;
             if (_phase != ChasePhase.Idle || !GameplayRunning || !IsPlayerInHuntArea ||
                 shift.CurrentGameHour < huntStartHour ||
@@ -821,6 +842,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _hunterVisual == null || !NavMesh.SamplePosition(_spawnPosition, out var spawn, 5f, HuntFilter))
                 return false;
 
+            if (!shift.TryBeginEncounter(this)) return false;
             chaser.transform.SetPositionAndRotation(spawn.position, _spawnRotation);
             chaser.SetActive(true);
             agent.enabled = true;
@@ -828,6 +850,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 agent.enabled = false;
                 chaser.SetActive(false);
+                shift.EndEncounter(this);
                 return false;
             }
             agent.updateRotation = false;
@@ -1244,6 +1267,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             var run = Run;
             if (_powerCutDay == day || run?.theThingBlackoutDay == day) return;
+            if (AnotherMajorEncounterPending() || !shift.TryBeginEncounter(this)) return;
 
             _powerCutDay = day;
             if (run != null) run.theThingBlackoutDay = day;
@@ -1957,7 +1981,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             stress.UnlockIncreases(this);
             if (source != null) source.Stop();
-            abnormalDirector?.ReleaseExternalEncounter(this);
+            // Patrol and door checks are still part of the same hunt.
+            // Finish owns releasing both encounter reservations.
         }
 
     }
