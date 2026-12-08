@@ -122,7 +122,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
             ShiftPhase restoredPhase = (ShiftPhase)data.phase;
 
-            _clock.Restore(data.elapsedSeconds, restoredPhase == ShiftPhase.IN_PROGRESS);
+            // The day's shift length may have been retuned since the save: keep the same point of the shift
+            // (the same in-game hour), not the same number of seconds.
+            float elapsed = data.elapsedSeconds / data.shiftDurationSeconds * _clock.Duration;
+            _clock.Restore(elapsed, restoredPhase == ShiftPhase.IN_PROGRESS);
             _phase = restoredPhase;
             _workFloorReached = data.workFloorReached || restoredPhase == ShiftPhase.IN_PROGRESS;
             eventChannel.PublishPhaseChanged(_phase);
@@ -135,11 +138,11 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         {
             if (data == null || !data.captured || _clock == null ||
                 !IsFinite(data.elapsedSeconds) || !IsFinite(data.shiftDurationSeconds) ||
-                !IsFinite(data.startHour) || !IsFinite(data.endHour) ||
-                Mathf.Abs(data.shiftDurationSeconds - _clock.Duration) > .01f ||
-                data.elapsedSeconds < 0f || (!continueAfterEnd && data.elapsedSeconds > data.shiftDurationSeconds) ||
-                Mathf.Abs(data.startHour - ShiftStartHour) > .01f || Mathf.Abs(data.endHour - ShiftEndHour) > .01f)
+                !IsFinite(data.startHour) || !IsFinite(data.endHour) || data.shiftDurationSeconds <= 0f ||
+                data.elapsedSeconds < 0f || (!continueAfterEnd && data.elapsedSeconds > data.shiftDurationSeconds + .01f))
                 return false;
+            // A different shift length or start/end hour than the save (the day was retuned) is fine:
+            // RestoreState keeps the same point of the shift.
 
             ShiftPhase restoredPhase = (ShiftPhase)data.phase;
             return restoredPhase == ShiftPhase.PREPARING || restoredPhase == ShiftPhase.IN_PROGRESS;

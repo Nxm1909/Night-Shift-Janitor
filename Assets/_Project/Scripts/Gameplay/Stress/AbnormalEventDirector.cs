@@ -190,35 +190,37 @@ namespace NightShiftJanitor.Gameplay.Stress
                 data.attemptIndex < 0 || data.recentEventIds.Count > Mathf.Max(1, recentEventWindow))
                 return false;
 
+            // The day's event list may have changed since the save (an event added, removed or moved in the scene).
+            // Saved entries for events that are no longer scheduled today are ignored, and today's events the save
+            // does not know start fresh (see RestoreSaveData), so retuning a day never makes its saves unloadable.
             Dictionary<string, AbnormalEvent> available = BuildSaveEventMap(day, out error);
-            if (available == null || available.Count != data.events.Count) return false;
+            if (available == null) return false;
             HashSet<string> restoredIds = new HashSet<string>(System.StringComparer.Ordinal);
             foreach (AbnormalEventSaveData saved in data.events)
             {
                 if (saved == null || string.IsNullOrWhiteSpace(saved.eventId) || !restoredIds.Add(saved.eventId) ||
-                    !available.TryGetValue(saved.eventId, out AbnormalEvent item) || !item.CanRestoreSaveData(saved))
+                    (available.TryGetValue(saved.eventId, out AbnormalEvent item) && !item.CanRestoreSaveData(saved)))
                 {
-                    error = "An abnormal-event save entry does not match this scene.";
+                    error = "An abnormal-event save entry is invalid.";
                     return false;
                 }
             }
 
             foreach (string id in data.recentEventIds)
             {
-                if (string.IsNullOrWhiteSpace(id) || !available.ContainsKey(id))
+                if (string.IsNullOrWhiteSpace(id))
                 {
-                    error = "The abnormal-event history does not match this scene.";
+                    error = "The abnormal-event history is invalid.";
                     return false;
                 }
             }
 
-            HashSet<string> knownEncounters = GetObjectiveEncounterSaveIds(day);
             HashSet<string> consumed = new HashSet<string>(System.StringComparer.Ordinal);
             foreach (string id in data.consumedEncounterIds)
             {
-                if (string.IsNullOrWhiteSpace(id) || !consumed.Add(id) || !knownEncounters.Contains(id))
+                if (string.IsNullOrWhiteSpace(id) || !consumed.Add(id))
                 {
-                    error = "A completed abnormal encounter does not match this scene.";
+                    error = "The completed abnormal encounters are invalid.";
                     return false;
                 }
             }
@@ -231,10 +233,16 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (!CanRestoreSaveData(data, day, out _)) return false;
             Dictionary<string, AbnormalEvent> available = BuildSaveEventMap(day, out _);
-            foreach (AbnormalEventSaveData saved in data.events)
-                available[saved.eventId].RestoreSaveData(saved);
+            var savedById = new Dictionary<string, AbnormalEventSaveData>(System.StringComparer.Ordinal);
+            foreach (AbnormalEventSaveData saved in data.events) savedById[saved.eventId] = saved;
+            foreach (KeyValuePair<string, AbnormalEvent> pair in available)
+                pair.Value.RestoreSaveData(savedById.TryGetValue(pair.Key, out AbnormalEventSaveData saved)
+                    ? saved : new AbnormalEventSaveData { eventId = pair.Key });
 
-            if (!_selectionHistory.RestoreIds(data.recentEventIds, id => available.TryGetValue(id, out AbnormalEvent item) ? item : null))
+            var recent = new List<string>();
+            foreach (string id in data.recentEventIds)
+                if (available.ContainsKey(id)) recent.Add(id);
+            if (!_selectionHistory.RestoreIds(recent, id => available.TryGetValue(id, out AbnormalEvent item) ? item : null))
                 return false;
 
             HashSet<string> consumed = new HashSet<string>(data.consumedEncounterIds, System.StringComparer.Ordinal);
@@ -280,16 +288,6 @@ namespace NightShiftJanitor.Gameplay.Stress
                 result.Add(id, item);
             }
             error = null;
-            return result;
-        }
-
-        private HashSet<string> GetObjectiveEncounterSaveIds(int day)
-        {
-            HashSet<string> result = new HashSet<string>(System.StringComparer.Ordinal);
-            AbnormalDayProfile profile = FindObjectiveProfile(day);
-            if (profile?.objectiveEncounters == null) return result;
-            foreach (ObjectiveEncounterRule rule in profile.objectiveEncounters)
-                if (rule != null) result.Add(GetObjectiveEncounterSaveId(day, rule));
             return result;
         }
 
