@@ -222,12 +222,12 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
             else if (menuCamera != null)
                 menuCamera.enabled = false;
-            _player = FindAnyObjectByType<PlayerController>();
-            _movement = FindAnyObjectByType<PlayerMovement>();
-            _stressEffects = FindAnyObjectByType<StressEffectsController>();
-            _abnormalDirector = FindAnyObjectByType<AbnormalEventDirector>();
-            _inventory = FindAnyObjectByType<InventorySystem>();
-            _mission = FindAnyObjectByType<MissionSystem>();
+            _player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
+            _movement = NightShiftJanitor.Core.SceneLookup.Find<PlayerMovement>();
+            _stressEffects = NightShiftJanitor.Core.SceneLookup.Find<StressEffectsController>();
+            _abnormalDirector = NightShiftJanitor.Core.SceneLookup.Find<AbnormalEventDirector>();
+            _inventory = NightShiftJanitor.Core.SceneLookup.Find<InventorySystem>();
+            _mission = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
             _menu = new GameObject("MenuScreenUI").AddComponent<MenuScreenController>();
             _menu.transform.SetParent(transform, false);
             _menu.ConfigureViewPrefab(menuViewPrefab);
@@ -635,7 +635,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             {
                 if (!_gameplayActive || _paused || (_stressEffects != null &&
                     (_stressEffects.IsFaintSequenceStarted || _stressEffects.IsGameOverVisible))) return false;
-                return FindAnyObjectByType<DayTransitionController>()?.IsTransitioning != true;
+                return NightShiftJanitor.Core.SceneLookup.Find<DayTransitionController>()?.IsTransitioning != true;
             }
         }
 
@@ -657,7 +657,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             if (screenFader != null) StartCoroutine(screenFader.FadeIn());
             _stressEffects?.SetGameplaySessionActive(true);
             GameplaySessionStarted?.Invoke();
-            FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.TryBegin();
+            NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.TryBegin();
         }
 
         /// <summary>

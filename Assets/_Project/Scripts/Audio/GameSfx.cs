@@ -177,7 +177,7 @@ namespace NightShiftJanitor.Audio
 
         private void Start()
         {
-            _mission = FindFirstObjectByType<MissionSystem>();
+            _mission = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
             if (_mission != null)
             {
                 _mission.OnObjectiveUpdated += OnObjectiveUpdated;
@@ -186,7 +186,7 @@ namespace NightShiftJanitor.Audio
                 _mission.StateRestored += RememberCompletedObjectives;
                 RememberCompletedObjectives();
             }
-            _stress = FindFirstObjectByType<StressSystem>();
+            _stress = NightShiftJanitor.Core.SceneLookup.Find<StressSystem>();
             if (_stress != null)
             {
                 _stress.StressLevelChanged += OnStressLevelChanged;
@@ -205,7 +205,7 @@ namespace NightShiftJanitor.Audio
                 door.DoorClosing += closing;
                 _doors.Add((door, opened, closing));
             }
-            _player = FindFirstObjectByType<PlayerController>();
+            _player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
             _movement = _player != null ? _player.GetComponent<PlayerMovement>() : null;
             _powerWasCut = LightSwitchInteract.AnyBreakerCut;
         }

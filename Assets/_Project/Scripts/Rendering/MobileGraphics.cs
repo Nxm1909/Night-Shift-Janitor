@@ -39,6 +39,21 @@ namespace NightShiftJanitor.Rendering
         // ---- Diagnostics (Settings > Display > Graphics: hold the title) --------------------------------------------
 
         private readonly Dictionary<int, bool> _postProcessingDefault = new Dictionary<int, bool>();
+        private readonly Dictionary<int, bool> _hdrDefault = new Dictionary<int, bool>();
+        private Volume _bloomOff;
+
+        /// <summary>A top-priority global volume that zeroes bloom (URP then skips its passes) while HDR/bloom is off.</summary>
+        private void CreateBloomOverride()
+        {
+            var go = new GameObject("Mobile Bloom Off");
+            go.transform.SetParent(transform, false);
+            _bloomOff = go.AddComponent<Volume>();
+            _bloomOff.isGlobal = true;
+            _bloomOff.priority = 10000f;
+            _bloomOff.profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            _bloomOff.profile.Add<Bloom>(true).intensity.Override(0f);
+            _bloomOff.enabled = false;
+        }
         public static bool DiagnosticStopNaN { get; private set; } = true;
         public static bool DiagnosticPostProcessing { get; private set; } = true;
 
@@ -109,8 +124,10 @@ namespace NightShiftJanitor.Rendering
             if (!Application.isEditor) _asset = QualitySettings.renderPipeline as UniversalRenderPipelineAsset ??
                                                 GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
             _detailLayer = LayerMask.NameToLayer(DetailLayerName);
+            CreateBloomOverride();
             ApplyOptions();
             GameGraphics.Changed += ApplyOptions;
+            GameSettings.DisplayChanged += ApplyFrameCap;   // the menu re-applies the player's cap
             SceneManager.sceneLoaded += OnSceneLoaded;
             RenderPipelineManager.beginCameraRendering += OnBeginCamera;
             Application.lowMemory += OnLowMemory;
@@ -120,6 +137,7 @@ namespace NightShiftJanitor.Rendering
         private void OnDestroy()
         {
             GameGraphics.Changed -= ApplyOptions;
+            GameSettings.DisplayChanged -= ApplyFrameCap;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
             Application.lowMemory -= OnLowMemory;
@@ -145,8 +163,9 @@ namespace NightShiftJanitor.Rendering
         private void ApplyOptions()
         {
             _maxScale = GameGraphics.RenderScale;
-            _dynamic = GameGraphics.DynamicResolution && _maxScale > .5f;
-            _minScale = _dynamic ? Mathf.Max(.5f, _maxScale - .25f) : _maxScale;
+            _dynamic = GameGraphics.DynamicResolution;
+            // The floor is 40 %: on weak GPUs that is what holds 30 FPS in the heaviest rooms.
+            _minScale = _dynamic ? Mathf.Max(.4f, _maxScale - .25f) : _maxScale;
             _scale = _maxScale;
             _overBudgetSeconds = _underBudgetSeconds = 0f;
             _probeFailures = 0;
@@ -158,7 +177,11 @@ namespace NightShiftJanitor.Rendering
                 _ => AntialiasingMode.None,
             };
             BuildCullDistances();
-            _configuredCameras.Clear();   // cameras pick up the new cull distances and anti-aliasing
+            _configuredCameras.Clear();   // cameras pick up the new cull distances, anti-aliasing and HDR
+            // CRT off: no CRT pass and no extra UI camera (the player's own curvature setting is kept).
+            NightShiftJanitor.UI.DisplayCurvature.ForcedOff = !GameGraphics.ScreenCurvature;
+            if (_bloomOff != null) _bloomOff.enabled = !GameGraphics.HdrBloom;
+            ApplyFrameCap();
             if (_asset == null) return;
 
             int shadows = Mathf.Clamp(GameGraphics.ShadowLevel, 0, MainShadowSize.Length - 1);
@@ -167,7 +190,7 @@ namespace NightShiftJanitor.Rendering
             _asset.additionalLightsShadowmapResolution = ExtraShadowSize[shadows];
             _asset.shadowCascadeCount = Cascades[shadows];
             _asset.renderScale = _scale;
-            _asset.upscalingFilter = _scale < .999f || _dynamic ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Auto;
+            _asset.upscalingFilter = UpscalerFor(_scale);
             foreach (ScriptableRendererData data in _asset.rendererDataList)
             {
                 if (data == null) continue;
@@ -189,7 +212,7 @@ namespace NightShiftJanitor.Rendering
             if (Time.unscaledTime >= _nextLightScan) ConfigureLights();
             if (_asset == null || !_dynamic) return;
             // Up to 90 FPS the resolution follows the cap; above that (120 / unlimited) picture quality wins.
-            float target = 1f / Mathf.Clamp(Application.targetFrameRate > 0 ? Application.targetFrameRate : 60, 15, 90);
+            float target = 1f / (SteadyThirty ? 30 : Mathf.Clamp(Application.targetFrameRate > 0 ? Application.targetFrameRate : 60, 15, 90));
             float dt = Time.unscaledDeltaTime;
             if (dt <= 0f || dt > .5f) return;   // loading hitch or app resumed
 
@@ -225,7 +248,30 @@ namespace NightShiftJanitor.Rendering
         private void SetScale(float scale)
         {
             _scale = Mathf.Clamp(Mathf.Round(scale * 20f) / 20f, _minScale, _maxScale);
-            if (_asset != null) _asset.renderScale = _scale;
+            if (_asset == null) return;
+            _asset.renderScale = _scale;
+            _asset.upscalingFilter = UpscalerFor(_scale);
+        }
+
+        /// <summary>
+        /// FSR (two extra passes at the panel's full resolution) only pays off from 70 % up; below that, on the weak
+        /// GPUs that run such scales, the plain bilinear upscale folded into the final blit is the faster choice.
+        /// </summary>
+        private UpscalingFilterSelection UpscalerFor(float scale) =>
+            scale >= .999f && !_dynamic ? UpscalingFilterSelection.Auto
+            : scale >= .7f ? UpscalingFilterSelection.FSR : UpscalingFilterSelection.Linear;
+
+        /// <summary>
+        /// Very low = a steady 30 FPS: the frame cap drops to 30 (smooth pacing, cooler phone) and the dynamic
+        /// resolution aims for it. Other presets keep the player's cap.
+        /// </summary>
+        private static bool SteadyThirty => GameGraphics.Preset == GameGraphics.VeryLow;
+
+        private static void ApplyFrameCap()
+        {
+            // Very low holds an even 30 (no 30/45/60 judder, less heat); other levels use the player's cap.
+            int cap = GameSettings.MobileFrameTarget;
+            Application.targetFrameRate = SteadyThirty ? Mathf.Min(cap, 30) : cap;
         }
 
         // ---- Culling -------------------------------------------------------------------------------------------
@@ -248,8 +294,11 @@ namespace NightShiftJanitor.Rendering
             if (camera.TryGetComponent(out UniversalAdditionalCameraData data) && data.renderType == CameraRenderType.Base)
             {
                 data.antialiasing = _antiAliasing;
-                // A NaN/Inf pixel from half-precision maths must not be smeared into blocks by bloom.
-                data.stopNaN = DiagnosticStopNaN;
+                // A NaN/Inf pixel from half-precision maths must not be smeared into blocks by bloom (no bloom: no pass).
+                data.stopNaN = DiagnosticStopNaN && GameGraphics.HdrBloom;
+                // HDR off: an 8-bit colour buffer, half the memory traffic of every pass on bandwidth-starved GPUs.
+                _hdrDefault.TryAdd(camera.GetInstanceID(), camera.allowHDR);
+                camera.allowHDR = GameGraphics.HdrBloom && _hdrDefault[camera.GetInstanceID()];
                 _postProcessingDefault.TryAdd(camera.GetInstanceID(), data.renderPostProcessing);
                 data.renderPostProcessing = DiagnosticPostProcessing && _postProcessingDefault[camera.GetInstanceID()];
             }

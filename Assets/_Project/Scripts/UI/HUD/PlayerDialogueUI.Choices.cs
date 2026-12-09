@@ -41,8 +41,8 @@ namespace NightShiftJanitor.UI
         {
             if(_interactionDepth++>0)return;
             HudVisibility.Hide(this);
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this,true);
-            FindAnyObjectByType<PlayerInteraction>()?.CancelCurrentInteraction();
+            NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.SetCinematicPaused(this,true);
+            NightShiftJanitor.Core.SceneLookup.Find<PlayerInteraction>()?.CancelCurrentInteraction();
             foreach(var hotbar in FindObjectsByType<HotbarUI>(FindObjectsInactive.Include,FindObjectsSortMode.None))
             {
                 if(!hotbar.gameObject.activeInHierarchy)continue;
@@ -56,7 +56,7 @@ namespace NightShiftJanitor.UI
         {
             if(_interactionDepth<=0||--_interactionDepth>0)return;
             HudVisibility.Show(this);
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this,false);
+            NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.SetCinematicPaused(this,false);
             foreach(var state in _hiddenHotbars)if(state.Group)
             {state.Group.alpha=state.Alpha;state.Group.interactable=state.Interactable;state.Group.blocksRaycasts=state.Blocks;}
             _hiddenHotbars.Clear();if(_frame)_frame.rectTransform.anchoredPosition=new Vector2(0,220);
@@ -108,7 +108,7 @@ namespace NightShiftJanitor.UI
             if(!IsChoosing)return;var callback=_choiceResult;_choiceResult=null;if(_choicesRoot){_choicesRoot.SetActive(false);Destroy(_choicesRoot);}_choicesRoot=null;RestoreChoiceInput();callback(-1);
         }
         private void RestoreChoiceInput()
-        {var inputs=PlayerInputs.Instance;var game=FindAnyObjectByType<DayBootstrapper>();if(inputs&&!PlayerInputs.MenuEntryRequested&&Time.timeScale>0&&game?.IsGameplayActive!=false&&game?.IsGameplayPaused!=true&&FindAnyObjectByType<ShiftTimeManager>()?.CurrentPhase!=ShiftPhase.ENDED)inputs.SwitchPlayerActionMap();}
+        {var inputs=PlayerInputs.Instance;var game=NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();if(inputs&&!PlayerInputs.MenuEntryRequested&&Time.timeScale>0&&game?.IsGameplayActive!=false&&game?.IsGameplayPaused!=true&&NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.CurrentPhase!=ShiftPhase.ENDED)inputs.SwitchPlayerActionMap();}
         private void UpdateChoicesAndWarning()
         {
             if(_npcWarning){float remaining=_warningUntil-Time.time;_npcWarning.gameObject.SetActive(remaining>0);_npcWarning.alpha=Mathf.Clamp01(remaining/.8f);}

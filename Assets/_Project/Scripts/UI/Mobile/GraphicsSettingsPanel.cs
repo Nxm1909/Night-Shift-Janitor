@@ -16,7 +16,7 @@ namespace NightShiftJanitor.UI
     public sealed class GraphicsSettingsPanel : MonoBehaviour
     {
         private const int SortingOrder = 210;
-        private const float RowHeight = 66f, PanelWidth = 1240f;
+        private const float RowHeight = 58f, PanelWidth = 1240f;
         private static readonly Color Dim = new Color32(242, 242, 238, 70);
 
         private static GraphicsSettingsPanel _open;

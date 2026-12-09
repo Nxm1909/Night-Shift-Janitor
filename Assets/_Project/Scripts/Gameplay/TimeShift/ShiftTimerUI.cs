@@ -75,7 +75,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void RefreshDay()
         {
             if (dayText == null) return;
-            var bootstrapper = FindAnyObjectByType<DayBootstrapper>();
+            var bootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             int dayNumber = bootstrapper != null ? Mathf.Max(1, bootstrapper.CurrentDay) : 1;
             dayText.text = NightShiftJanitor.Localization.GameLocalization.Pair($"NGÀY {dayNumber:D2}", $"DAY {dayNumber:D2}");
         }

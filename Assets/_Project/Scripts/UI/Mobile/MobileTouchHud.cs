@@ -260,7 +260,7 @@ namespace NightShiftJanitor.UI
             if (Time.unscaledTime >= _nextSlotSearch && (_slots.Length == 0 || _slots[0] == null))
             {
                 _nextSlotSearch = Time.unscaledTime + 1f;
-                HotbarUI hotbar = FindFirstObjectByType<HotbarUI>();
+                HotbarUI hotbar = NightShiftJanitor.Core.SceneLookup.Find<HotbarUI>();
                 _slots = hotbar != null ? hotbar.GetComponentsInChildren<SlotUI>(true) : Array.Empty<SlotUI>();
             }
         }

@@ -113,6 +113,10 @@ namespace NightShiftJanitor.Editor.Mobile
             asset.supportsHDR = true;
             asset.renderScale = 1f;
             asset.upscalingFilter = UpscalingFilterSelection.Auto;
+            // No shader reads the opaque copy, and every depth user (fog, style, SSAO) requests
+            // depth itself, so skip the per-frame full-screen copies on tile GPUs.
+            asset.supportsCameraOpaqueTexture = false;
+            asset.supportsCameraDepthTexture = false;
             asset.shadowDistance = 20f;
             asset.shadowCascadeCount = 4;
             asset.mainLightShadowmapResolution = 2048;

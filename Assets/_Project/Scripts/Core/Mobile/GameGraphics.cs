@@ -6,7 +6,8 @@ namespace NightShiftJanitor.Core
     /// <summary>The individual graphics settings (mobile Settings &gt; Display &gt; Graphics).</summary>
     public enum GraphicsOption
     {
-        RenderScale, DynamicResolution, Shadows, AntiAliasing, AmbientOcclusion, PostEffects, DetailDistance, TextureQuality
+        RenderScale, DynamicResolution, Shadows, AntiAliasing, AmbientOcclusion, PostEffects, DetailDistance, TextureQuality,
+        ScreenCurvature, HdrBloom,
     }
 
     /// <summary>
@@ -58,6 +59,8 @@ namespace NightShiftJanitor.Core
                 new Choice("Gần", "Near"), new Choice("Vừa", "Medium"), new Choice("Xa", "Far"), new Choice("Tối đa", "Max")),
             new OptionInfo(GraphicsOption.TextureQuality, "Chất lượng texture", "Texture quality",
                 new Choice("Thấp", "Low"), new Choice("Trung bình", "Medium"), new Choice("Cao", "High")),
+            new OptionInfo(GraphicsOption.ScreenCurvature, "Màn hình cong CRT", "CRT screen curvature", Off, On),
+            new OptionInfo(GraphicsOption.HdrBloom, "HDR và Bloom", "HDR and bloom", Off, On),
         };
 
         public static readonly Choice[] PresetNames =
@@ -69,12 +72,12 @@ namespace NightShiftJanitor.Core
         /// <summary>Preset values, one row per preset, in <see cref="GraphicsOption"/> order.</summary>
         private static readonly int[][] Presets =
         {
-            //            scale dyn shadow aa ssao vhs detail tex
-            new[] { 0, 1, 0, 0, 0, 0, 0, 0 },   // Very low: 50% dynamic, no shadows, no SSAO/VHS, near props, 1/4 textures
-            new[] { 2, 1, 1, 0, 0, 0, 0, 1 },   // Low: 70% dynamic, low shadows, half textures
-            new[] { 3, 1, 2, 0, 0, 1, 1, 2 },   // Balanced: 80% dynamic, medium shadows, VHS on
-            new[] { 4, 0, 3, 0, 1, 1, 2, 2 },   // High: 90% fixed, high shadows, SSAO
-            new[] { 5, 0, 4, 0, 1, 1, 3, 2 },   // Ultra = PC: native resolution, PC shadows, everything drawn
+            //      scale dyn shadow aa ssao vhs detail tex crt hdr
+            new[] { 0, 1, 0, 0, 0, 0, 0, 0, 0, 0 },   // Very low: 50% dynamic, no shadows/SSAO/VHS/CRT/bloom, 1/4 textures, 30 FPS
+            new[] { 2, 1, 1, 0, 0, 0, 0, 1, 1, 0 },   // Low: 70% dynamic, low shadows, half textures, no bloom
+            new[] { 3, 1, 2, 0, 0, 1, 1, 2, 1, 1 },   // Balanced: 80% dynamic, medium shadows, VHS on
+            new[] { 4, 0, 3, 0, 1, 1, 2, 2, 1, 1 },   // High: 90% fixed, high shadows, SSAO
+            new[] { 5, 0, 4, 0, 1, 1, 3, 2, 1, 1 },   // Ultra = PC: native resolution, PC shadows, everything drawn
         };
 
         [Serializable] private sealed class Data { public int preset = DefaultPreset; public int[] values; }
@@ -156,6 +159,8 @@ namespace NightShiftJanitor.Core
         public static float DetailDistance => Get(GraphicsOption.DetailDistance) switch { 0 => 30f, 1 => 45f, 2 => 70f, _ => 0f };
         /// <summary>Mip levels skipped: 2 (quarter), 1 (half), 0 (full).</summary>
         public static int TextureMipLimit => 2 - Get(GraphicsOption.TextureQuality);
+        public static bool ScreenCurvature => Get(GraphicsOption.ScreenCurvature) == 1;
+        public static bool HdrBloom => Get(GraphicsOption.HdrBloom) == 1;
 
         private static void Load()
         {
@@ -167,8 +172,13 @@ namespace NightShiftJanitor.Core
             try
             {
                 var data = JsonUtility.FromJson<Data>(json);
-                if (data?.values == null || data.values.Length != _values.Length) return;
-                for (int i = 0; i < _values.Length; i++) _values[i] = Mathf.Clamp(data.values[i], 0, Options[i].Choices.Length - 1);
+                if (data?.values == null || data.values.Length == 0) return;
+                // Settings saved before newer options existed: keep them, and fill the new options from the preset
+                // they matched (or the default) so nothing the player chose is lost.
+                int[] baseline = data.values.Length < _values.Length && data.preset >= VeryLow && data.preset <= Ultra
+                    ? PresetValues(data.preset) : PresetValues(DefaultPreset);
+                for (int i = 0; i < _values.Length; i++)
+                    _values[i] = Mathf.Clamp(i < data.values.Length ? data.values[i] : baseline[i], 0, Options[i].Choices.Length - 1);
                 _preset = MatchPreset(_values);
             }
             catch (ArgumentException) { }

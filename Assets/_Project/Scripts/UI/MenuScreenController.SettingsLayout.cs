@@ -150,7 +150,7 @@ namespace NightShiftJanitor.UI
         private void RefreshDisplaySliders()
         {
             if (_curvatureSlider == null || _vhsSlider == null) return;
-            UpdatePercent(_curvatureSlider, _curvatureValue, _settingsEditing ? _draftCurvature : DisplayCurvature.Current);
+            UpdatePercent(_curvatureSlider, _curvatureValue, _settingsEditing ? _draftCurvature : DisplayCurvature.UserValue);
             UpdatePercent(_vhsSlider, _vhsValue, _settingsEditing ? _draftVhs : DisplayVhs.Strength);
         }
 

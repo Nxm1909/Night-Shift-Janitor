@@ -43,7 +43,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private void Update()
         {
             if(moving||!CurrentLocation||CurrentLocation==homeStop||Time.deltaTime<=0f)return;
-            var game=FindFirstObjectByType<DayBootstrapper>();
+            var game=NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
             if(CurrentLocation.HasActorsInCabin||CurrentLocation.DoorController?.HasAutomaticCloseHold==true)
             {_returnRemaining=autoReturnDelaySeconds;return;}

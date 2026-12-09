@@ -40,7 +40,7 @@ namespace NightShiftJanitor.Gameplay
 
         private void Awake() => SetUpKeeperLook();
 
-        private void Start() => _gameplay = FindAnyObjectByType<DayBootstrapper>();
+        private void Start() => _gameplay = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
 
         /// <summary>
         /// The shopkeeper follows the player with his head when they are near, like the guard, and turns a little

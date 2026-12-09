@@ -16,7 +16,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public static IEnumerator Play(Transform hunter, Animator animator, CharacterController body, Transform camera,
             ClassroomHidingDoor door, AudioClip strikeSfx, float strikeVolume)
         {
-            using var cinematic = new EncounterCinematic(hunter, Object.FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
+            using var cinematic = new EncounterCinematic(hunter, NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             Transform victim = body.transform;
             Vector3 originalPosition = victim.position;
             Vector3 originalHunterPosition = hunter.position;

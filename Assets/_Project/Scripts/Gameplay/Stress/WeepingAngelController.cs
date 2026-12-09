@@ -462,7 +462,7 @@ public class WeepingAngelController : MonoBehaviour
 
     IEnumerator Kill()
     {
-        killCinematic=new NightShiftJanitor.Gameplay.Stress.EncounterCinematic(this,FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
+        killCinematic=new NightShiftJanitor.Gameplay.Stress.EncounterCinematic(this,NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
         state = State.Killing;
         agent.isStopped = true; agent.velocity = Vector3.zero;
         FacePlayer();

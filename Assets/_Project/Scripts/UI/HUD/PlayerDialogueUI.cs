@@ -309,7 +309,7 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < lines.Length; i++)
             {
                 if (i == 1 && _secondLineInteractable != null)
-                    FindAnyObjectByType<PlayerInteraction>()?.SetTemporaryTarget(_secondLineInteractable);
+                    NightShiftJanitor.Core.SceneLookup.Find<PlayerInteraction>()?.SetTemporaryTarget(_secondLineInteractable);
 
                 if (_lookTargets != null && i < _lookTargets.Length)
                 {
@@ -533,7 +533,7 @@ namespace NightShiftJanitor.UI
             _lookPoints = null;
             _usesLookPoints = null;
             if (_secondLineInteractable != null)
-                FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
+                NightShiftJanitor.Core.SceneLookup.Find<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
             _secondLineInteractable = null;
             SetBlackout(false);
             if (_group != null) _group.alpha = 0;

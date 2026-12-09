@@ -99,7 +99,7 @@ namespace NightShiftJanitor.Gameplay
         /// </summary>
         private void Start()
         {
-            var shift = FindFirstObjectByType<ShiftTimeManager>();
+            var shift = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             if (shift != null && shift.CurrentPhase == ShiftPhase.IN_PROGRESS) Relocate();
             else ApplyRewardLock();
         }

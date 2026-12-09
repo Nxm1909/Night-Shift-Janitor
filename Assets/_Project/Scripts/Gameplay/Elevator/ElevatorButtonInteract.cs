@@ -113,7 +113,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private IEnumerator TravelWithDoorAnimation(Transform passenger)
         {
-            if (!_npcRide) FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this, true);
+            if (!_npcRide) NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.SetCinematicPaused(this, true);
             if (_sourceDoor.IsOpen) yield return _sourceDoor.CloseDoorsRoutine();
             if (_destinationDoor.IsOpen) yield return _destinationDoor.CloseDoorsRoutine();
 
@@ -210,7 +210,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void ReleaseRide()
         {
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this, false);
+            NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.SetCinematicPaused(this, false);
             if(_service)_service.Release();_service=null;
             if (_sourceDoor != null) _sourceDoor.ReleaseRide();
             if (_destinationDoor != null) _destinationDoor.ReleaseRide();

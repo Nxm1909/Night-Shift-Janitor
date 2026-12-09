@@ -823,9 +823,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         private SnatcherPowerOutage _scheduledOutage;
         private bool AnotherMajorEncounterPending()
         {
-            if (!_scheduledOutage) _scheduledOutage=FindFirstObjectByType<SnatcherPowerOutage>();
+            if (!_scheduledOutage) _scheduledOutage=NightShiftJanitor.Core.SceneLookup.Find<SnatcherPowerOutage>();
             if (_scheduledOutage && _scheduledOutage.HasPendingScheduledOutage) return true;
-            if (!_pendingMarce) _pendingMarce=FindFirstObjectByType<MarceClassroomEncounter>();
+            if (!_pendingMarce) _pendingMarce=NightShiftJanitor.Core.SceneLookup.Find<MarceClassroomEncounter>();
             if (_pendingMarce && _pendingMarce.BlocksSmilly) return true;
             if (requiredLights != null)
                 foreach(var lightSwitch in requiredLights)

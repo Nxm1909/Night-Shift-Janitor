@@ -92,7 +92,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (classroomEncounter != null) return;
             if (player == null)
             {
-                var controller = FindAnyObjectByType<NightShiftJanitor.Core.PlayerController>();
+                var controller = NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Core.PlayerController>();
                 if (controller != null) player = controller.transform;
             }
             var unique = new HashSet<GameObject>(characters);
@@ -228,7 +228,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             {
                 _state.completed = true;
                 ReleaseExternalReservation();
-                var effects = FindAnyObjectByType<StressEffectsController>();
+                var effects = NightShiftJanitor.Core.SceneLookup.Find<StressEffectsController>();
                 if (effects == null || !effects.PlayMarcileDeath(deathVideo, deathVideoMaterial))
                     Debug.LogError("[Marcile] Assign the death video, green-screen material and stress effects controller.", this);
             }
@@ -292,7 +292,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 rejectionReason = "Marce requires all seven character references.";
                 return false;
             }
-            SmillyChaseEncounter chase = FindAnyObjectByType<SmillyChaseEncounter>();
+            SmillyChaseEncounter chase = NightShiftJanitor.Core.SceneLookup.Find<SmillyChaseEncounter>();
             if (chase != null && chase.IsActive)
             {
                 rejectionReason = "Smilly chase is already active.";
@@ -409,7 +409,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             yield return new WaitForSeconds(3.5f);
             yield return new WaitForSeconds(UnityEngine.Random.Range(2f, 5f));
-            if (CanPlay) FindAnyObjectByType<RushJumpscareOverlay>()?.Play();
+            if (CanPlay) NightShiftJanitor.Core.SceneLookup.Find<RushJumpscareOverlay>()?.Play();
             _sadJumpscare = null;
         }
 
@@ -418,7 +418,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             yield return new WaitForSeconds(2.5f);
             if (CanPlay)
             {
-                StressEffectsController effects = FindAnyObjectByType<StressEffectsController>();
+                StressEffectsController effects = NightShiftJanitor.Core.SceneLookup.Find<StressEffectsController>();
                 if (effects == null || !effects.PlayMarcileDeath(deathVideo, deathVideoMaterial))
                     Debug.LogError("[Marcile] Assign the death video, green-screen material and stress effects controller.", this);
             }

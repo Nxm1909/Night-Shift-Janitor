@@ -78,7 +78,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 yield return StartCoroutine(screenFader.FadeOut());
 
             PlayerDataManager manager = PlayerDataManager.Instance;
-            DayBootstrapper bootstrapper = FindAnyObjectByType<DayBootstrapper>();
+            DayBootstrapper bootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             if (manager == null || bootstrapper == null)
             {
                 Debug.LogError("[DayTransitionController] Day checkpoint cannot be written because a required manager is missing.");

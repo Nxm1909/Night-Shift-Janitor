@@ -96,15 +96,24 @@ namespace NightShiftJanitor.Core
             PlayerPrefs.SetInt(TextSpeedKey, TextSpeed);
         }
 
+        /// <summary>The frame rate the player picked on mobile; "unlimited" asks for the panel's top refresh rate,
+        /// since Android never renders faster than the display.</summary>
+        public static int MobileFrameTarget
+        {
+            get
+            {
+                int cap = FrameCaps[Mathf.Clamp(FrameCap, 0, FrameCaps.Length - 1)];
+                return cap > 0 ? cap : DisplayMaxRefreshRate;
+            }
+        }
+
         private static void ApplyDisplay()
         {
             if (MobilePlatform.IsMobile)
             {
                 // Mobile ignores vSyncCount and always presents on the display refresh; the target sets the pace.
                 QualitySettings.vSyncCount = 0;
-                int mobileCap = FrameCaps[Mathf.Clamp(FrameCap, 0, FrameCaps.Length - 1)];
-                // Android never renders faster than the panel: "unlimited" asks for its top refresh rate.
-                Application.targetFrameRate = mobileCap > 0 ? mobileCap : DisplayMaxRefreshRate;
+                Application.targetFrameRate = MobileFrameTarget;
                 DisplayChanged?.Invoke();
                 return;
             }

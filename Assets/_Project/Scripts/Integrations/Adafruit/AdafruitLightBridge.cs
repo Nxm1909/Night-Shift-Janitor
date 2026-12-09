@@ -370,7 +370,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private void ResolveGameplaySaveBridge()
         {
             if (_saveBridge == null && bootstrapper != null) _saveBridge = bootstrapper.SaveBridge;
-            if (missionSystem == null) missionSystem = FindAnyObjectByType<MissionSystem>();
+            if (missionSystem == null) missionSystem = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
         }
 
         private void SubscribeMissionProgress()
@@ -868,7 +868,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             else if (!desired) text = $"{encounter}: chưa tắt được lúc này";
             else
             {
-                if (_shiftTime == null) _shiftTime = FindFirstObjectByType<ShiftTimeManager>();
+                if (_shiftTime == null) _shiftTime = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
                 ShiftPhase phase = _shiftTime != null ? _shiftTime.CurrentPhase : ShiftPhase.PREPARING;
                 string why = phase == ShiftPhase.PREPARING ? "ca chưa bắt đầu (đi thang máy lên tầng 10 trước)"
                     : phase == ShiftPhase.ENDED ? "ca đã kết thúc"

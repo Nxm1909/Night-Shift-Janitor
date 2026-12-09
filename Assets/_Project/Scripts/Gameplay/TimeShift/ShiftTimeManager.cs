@@ -180,7 +180,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void Awake()
         {
-            _encounterDirector = FindFirstObjectByType<AbnormalEventDirector>();
+            _encounterDirector = NightShiftJanitor.Core.SceneLookup.Find<AbnormalEventDirector>();
             if (shiftConfig == null)
             {
                 Debug.LogError("[ShiftTimeManager] ShiftConfig is not assigned.", this);

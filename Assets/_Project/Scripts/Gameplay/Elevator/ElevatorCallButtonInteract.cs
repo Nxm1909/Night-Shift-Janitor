@@ -74,7 +74,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             }
             if(!doorController.TryReserveRide()){ReleaseCall();yield break;}
             _reservedTarget=doorController;
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this, true);
+            NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.SetCinematicPaused(this, true);
             // Always yield once so StartCoroutine cannot retain an already completed handle.
             yield return null;
             if(service&&!service.IsAt(stop))
@@ -102,7 +102,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void ReleaseCall()
         {
-            FindFirstObjectByType<ShiftTimeManager>()?.SetCinematicPaused(this, false);
+            NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>()?.SetCinematicPaused(this, false);
             if(_reservedTarget)_reservedTarget.ReleaseRide();
             if(_reservedSource)_reservedSource.ReleaseRide();
             if(_service)_service.Release();

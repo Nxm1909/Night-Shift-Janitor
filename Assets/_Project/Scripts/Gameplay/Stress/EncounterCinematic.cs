@@ -21,7 +21,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             this.owner = owner;
             this.clock = clock;
-            bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
+            bootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             clock?.SetCinematicPaused(owner, true);
             HudVisibility.Hide(owner);
         }

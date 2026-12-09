@@ -1038,7 +1038,7 @@ namespace NightShiftJanitor.UI
             _committedVolume = Mathf.Clamp(AudioListener.volume * 100f, 0f, 100f);
             _committedLanguage = Language;
             _committedBrightness = DisplayBrightness.Current;
-            _committedCurvature = _draftCurvature = DisplayCurvature.Current;
+            _committedCurvature = _draftCurvature = DisplayCurvature.UserValue;
             _committedVhs = _draftVhs = DisplayVhs.Strength;
             _draftBrightness = _committedBrightness;
             _draftSensitivity = _committedSensitivity;
@@ -1485,7 +1485,7 @@ namespace NightShiftJanitor.UI
 
         private void HandleCancel()
         {
-            if (FindAnyObjectByType<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
+            if (NightShiftJanitor.Core.SceneLookup.Find<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
             if (ControlsTutorialCard.IsOpen) return;
             if (TouchLayoutEditor.IsOpen || GraphicsSettingsPanel.IsOpen) return;   // they close themselves on back
             if (_dialog != null && _dialog.activeSelf)
@@ -1507,11 +1507,11 @@ namespace NightShiftJanitor.UI
             }
             if (_loadPanel.activeSelf) { CloseSlots(); return; }
             if (_gameOverPanel != null && _gameOverPanel.activeSelf) return;
-            ShopUIController shop = FindAnyObjectByType<ShopUIController>();
+            ShopUIController shop = NightShiftJanitor.Core.SceneLookup.Find<ShopUIController>();
             if (shop != null && shop.IsOpen) { shop.CloseForCancel(); return; }
-            HandSigilPanel sigil = FindAnyObjectByType<HandSigilPanel>();
+            HandSigilPanel sigil = NightShiftJanitor.Core.SceneLookup.Find<HandSigilPanel>();
             if (sigil != null && sigil.IsOpen) { sigil.CloseForCancel(); return; }
-            MissionPreview missionPreview = FindAnyObjectByType<MissionPreview>();
+            MissionPreview missionPreview = NightShiftJanitor.Core.SceneLookup.Find<MissionPreview>();
             if (missionPreview != null && missionPreview.IsOpen) { missionPreview.Close(); return; }
             if (_bootstrapper != null && _bootstrapper.IsGameplayActive)
             {
