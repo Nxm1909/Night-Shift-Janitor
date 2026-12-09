@@ -1,4 +1,5 @@
 using System;
+using NightShiftJanitor.AR.Gestures;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -62,20 +63,31 @@ namespace NightShiftJanitor.AR
         public HoldButton TiltUp { get; private set; }
         public HoldButton TiltDown { get; private set; }
         public event Action ZoomIn, ZoomOut, Replace, Rescan, ToggleHands, ToggleDebug, SaveFrame, PlayAgain, ResetView;
+        /// <summary>ĐÈN tapped: flashlight on / off.</summary>
+        public event Action ToggleLight;
+        /// <summary>Mobile game: bring the hidden code in front of the player.</summary>
+        public event Action ShowQrHere;
         /// <summary>After a scan: show the map on the QR code, or on a table the player chooses.</summary>
         public event Action PlaceOnQr, PlaceOnTable;
 
         Font _font;
         Sprite _circle;
-        Text _title, _stats, _hint, _gesture, _result, _handsLabel, _debug;
+        Text _title, _stats, _hint, _gesture, _result, _handsLabel, _debug, _lightLabel, _rescanLabel, _resultButtonLabel, _huntText;
+        GameObject _huntPanel;
+        Image _huntFill, _lightButton, _flash;
+        RectTransform _arrow;
+        float _flashUntil, _flashAlpha;
+        Color _flashColour;
         GameObject _scanFrame, _playControls, _resultPanel, _gesturePanel, _debugPanel, _choicePanel, _locatingPanel;
         Text _locatingText;
         Image _locatingFill;
         Image _progressFill;
         GameObject _progress;
         readonly Image[] _bars = new Image[4];
-        readonly RectTransform[] _dots = new RectTransform[21];
+        // The hand skeleton, drawn like the PC hand sigil (glowing bones and joints) over the whole camera image.
         RectTransform _dotLayer;
+        SoftLineLayer _bones, _joints;
+        readonly Vector2[] _skeletonPoints = new Vector2[GestureFeatures.LandmarkCount];
         RectTransform _safe;
         Rect _appliedSafeArea;
 
@@ -105,12 +117,8 @@ namespace NightShiftJanitor.AR
 
             _dotLayer = Rect("Landmarks", root, Vector2.zero, Vector2.one, Color.clear);
             _dotLayer.SetAsFirstSibling();   // the hand overlay maps to the whole camera image, under the controls
-            for (int i = 0; i < _dots.Length; i++)
-            {
-                var dot = Rect("Dot" + i, _dotLayer, Vector2.zero, Vector2.zero, i == 4 || i == 8 ? Color.yellow : Accent, _circle);
-                dot.sizeDelta = new Vector2(18, 18);
-                _dots[i] = dot;
-            }
+            _bones = HandSkeleton.BonesLayer(SkeletonImage("Bones"));
+            _joints = HandSkeleton.JointsLayer(SkeletonImage("Joints"));
             _dotLayer.gameObject.SetActive(false);
 
             var top = Rect("TopBar", _safe, new Vector2(0, 1), Vector2.one, Panel);
@@ -145,8 +153,16 @@ namespace NightShiftJanitor.AR
             clean.pivot = new Vector2(1, 0);
             clean.sizeDelta = new Vector2(240, 240);
             clean.anchoredPosition = new Vector2(-Design.x * 0.03f, Design.y * 0.08f);
-            Label(clean, "Text", "DỌN\n(giữ)", 44, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            Label(clean, "Text", "TRỪ TÀ\n(giữ)", 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             CleanButton = clean.gameObject.AddComponent<HoldButton>();
+
+            var light = Rect("Light", controls, new Vector2(1, 0), new Vector2(1, 0), new Color(0.95f, 0.8f, 0.3f, 0.75f), _circle);
+            light.pivot = new Vector2(1, 0);
+            light.sizeDelta = new Vector2(170, 170);
+            light.anchoredPosition = new Vector2(-Design.x * 0.03f - 260f, Design.y * 0.08f);
+            _lightButton = light.GetComponent<Image>();
+            _lightLabel = Label(light, "Text", "ĐÈN", 34, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            light.gameObject.AddComponent<Button>().onClick.AddListener(() => ToggleLight?.Invoke());
 
             Button(controls, "+", new Vector2(0.9f, 0.62f), new Vector2(0.98f, 0.76f), () => ZoomIn?.Invoke(), Right);
             Button(controls, "−", new Vector2(0.9f, 0.46f), new Vector2(0.98f, 0.6f), () => ZoomOut?.Invoke(), Right);
@@ -157,9 +173,9 @@ namespace NightShiftJanitor.AR
             TiltUp = HoldRect(controls, "Nghiêng ↑", new Vector2(0.02f, 0.5f), new Vector2(0.11f, 0.61f), Left);
             TiltDown = HoldRect(controls, "Nghiêng ↓", new Vector2(0.12f, 0.5f), new Vector2(0.21f, 0.61f), Left);
             Button(controls, "Góc gốc", new Vector2(0.22f, 0.5f), new Vector2(0.3f, 0.73f), () => ResetView?.Invoke(), Left);
-            Button(controls, "Quét khu khác", new Vector2(0.21f, 0.76f), new Vector2(0.39f, 0.87f), () => Rescan?.Invoke(), TopLeft);
+            _rescanLabel = Button(controls, "Quét khu khác", new Vector2(0.21f, 0.76f), new Vector2(0.39f, 0.87f), () => Rescan?.Invoke(), TopLeft);
             _handsLabel = Button(controls, "", new Vector2(0.62f, 0.76f), new Vector2(0.8f, 0.87f), () => ToggleHands?.Invoke(), TopRight);
-            Button(controls, "Điểm khớp", new Vector2(0.81f, 0.76f), new Vector2(0.98f, 0.87f), () => ToggleDebug?.Invoke(), TopRight);
+            Button(controls, "Chẩn đoán", new Vector2(0.81f, 0.76f), new Vector2(0.98f, 0.87f), () => ToggleDebug?.Invoke(), TopRight);
 
             _gesturePanel = Pin(Rect("Gesture", controls, new Vector2(0.62f, 0.5f), new Vector2(0.88f, 0.75f), Panel), Right).gameObject;
             var gp = (RectTransform)_gesturePanel.transform;
@@ -177,7 +193,7 @@ namespace NightShiftJanitor.AR
                 Label(gp, "Name" + i, names[i], 26, TextAnchor.MiddleCenter, new Vector2(x0, 0.02f), new Vector2(x0 + 0.2f, 0.2f));
             }
 
-            // developer diagnostics, shown with "Điểm khớp"
+            // developer diagnostics, shown with "Chẩn đoán"
             _debugPanel = Pin(Rect("Debug", controls, new Vector2(0.62f, 0.3f), new Vector2(0.88f, 0.49f), Color.clear), Right).gameObject;
             var dp = (RectTransform)_debugPanel.transform;
             var debugBox = Rect("Text", dp, new Vector2(0, 0.42f), Vector2.one, Panel);
@@ -194,7 +210,7 @@ namespace NightShiftJanitor.AR
             _resultPanel = Pin(Rect("Result", _safe, new Vector2(0.28f, 0.22f), new Vector2(0.72f, 0.82f), new Color(0.02f, 0.04f, 0.05f, 0.92f)), Centre).gameObject;
             var rp = (RectTransform)_resultPanel.transform;
             _result = Label(rp, "Text", "", 48, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.95f));
-            Button(rp, "Quét khu khác", new Vector2(0.2f, 0.06f), new Vector2(0.8f, 0.24f), () => PlayAgain?.Invoke());
+            _resultButtonLabel = Button(rp, "Quét khu khác", new Vector2(0.2f, 0.06f), new Vector2(0.8f, 0.24f), () => PlayAgain?.Invoke());
             _resultPanel.SetActive(false);
 
             // after a scan: where to show the map
@@ -219,7 +235,78 @@ namespace NightShiftJanitor.AR
             Button(lp, "Tự chọn chỗ đặt", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => PlaceOnTable?.Invoke());
             Button(lp, "Quét lại", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
             _locatingPanel.SetActive(false);
+
+            // mobile game: looking for the code hidden in the room
+            _huntPanel = Pin(Rect("Hunt", _safe, new Vector2(0.2f, 0.15f), new Vector2(0.8f, 0.24f), Color.clear), Bottom).gameObject;
+            var hp = (RectTransform)_huntPanel.transform;
+            var huntBar = Rect("Bar", hp, new Vector2(0f, 0.62f), new Vector2(0.58f, 0.9f), new Color(1, 1, 1, 0.2f));
+            _huntFill = Rect("Fill", huntBar, Vector2.zero, Vector2.one, Accent).GetComponent<Image>();
+            _huntFill.type = Image.Type.Filled;
+            _huntFill.fillMethod = Image.FillMethod.Horizontal;
+            _huntFill.sprite = MakeWhiteSprite();
+            var huntBox = Rect("Text", hp, new Vector2(0f, 0f), new Vector2(0.58f, 0.58f), Panel);
+            _huntText = Label(huntBox, "Text", "", 30, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            Button(hp, "Hiện mã\ntrước mặt", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => ShowQrHere?.Invoke());
+            Button(hp, "Thoát", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
+            _huntPanel.SetActive(false);
+
+            _arrow = Rect("Finder Arrow", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(1f, 0.25f, 0.2f, 0.9f), MakeArrowSprite(64));
+            _arrow.sizeDelta = new Vector2(120, 120);
+            _arrow.GetComponent<Image>().raycastTarget = false;
+            _arrow.gameObject.SetActive(false);
+
+            _flash = Rect("Flash", root, Vector2.zero, Vector2.one, Color.clear).GetComponent<Image>();
+            _flash.raycastTarget = false;
+            _flash.gameObject.SetActive(false);
             SetMode(false, false, false);
+        }
+
+        /// <summary>Inside the mobile game: leave instead of scanning another zone.</summary>
+        public void SetEmbedded(bool embedded)
+        {
+            _rescanLabel.text = embedded ? "Thoát" : "Quét khu khác";
+            _resultButtonLabel.text = embedded ? "Quay lại game" : "Quét khu khác";
+        }
+
+        public void ShowHunt(bool on)
+        {
+            _huntPanel.SetActive(on);
+            if (!on) _arrow.gameObject.SetActive(false);
+        }
+
+        public void SetHuntProgress(float progress, string text)
+        {
+            _huntFill.fillAmount = Mathf.Clamp01(progress);
+            _huntText.text = text;
+        }
+
+        /// <summary>Arrow near the screen edge pointing where the hidden code is (degrees, 0 = right, 90 = up).</summary>
+        public void SetFinderArrow(bool visible, float degrees)
+        {
+            _arrow.gameObject.SetActive(visible);
+            if (!visible) return;
+            var root = (RectTransform)transform;
+            Vector2 half = root.rect.size * 0.5f - new Vector2(140f, 140f);
+            float a = degrees * Mathf.Deg2Rad;
+            var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            float scale = Mathf.Min(half.x / Mathf.Max(Mathf.Abs(dir.x), 1e-3f), half.y / Mathf.Max(Mathf.Abs(dir.y), 1e-3f));
+            _arrow.anchoredPosition = dir * scale;
+            _arrow.localRotation = Quaternion.Euler(0f, 0f, degrees - 90f);
+        }
+
+        public void SetLight(bool on, float battery)
+        {
+            _lightLabel.text = $"ĐÈN\n{Mathf.RoundToInt(battery * 100f)}%";
+            _lightButton.color = on ? new Color(1f, 0.88f, 0.35f, 0.95f) : new Color(0.35f, 0.33f, 0.28f, 0.75f);
+        }
+
+        /// <summary>A red flash over the whole screen (a scare).</summary>
+        public void Flash(Color colour)
+        {
+            _flashColour = colour;
+            _flashAlpha = colour.a;
+            _flashUntil = Time.unscaledTime + 0.6f;
+            _flash.gameObject.SetActive(true);
         }
 
         public void ShowPlaceChoice(bool on) => _choicePanel.SetActive(on);
@@ -239,6 +326,8 @@ namespace NightShiftJanitor.AR
             _resultPanel.SetActive(result);
             _choicePanel.SetActive(false);
             _locatingPanel.SetActive(false);
+            _huntPanel.SetActive(false);
+            _arrow.gameObject.SetActive(false);
             if (!playing) _dotLayer.gameObject.SetActive(false);
         }
 
@@ -276,17 +365,42 @@ namespace NightShiftJanitor.AR
             SetMode(false, false, true);
         }
 
-        /// <summary>landmarks: normalised camera-image coordinates (x right, y down), drawn full screen.</summary>
+        /// <summary>landmarks: normalised camera-image coordinates (x right, y down), drawn full screen as the hand
+        /// skeleton of the PC hand sigil.</summary>
         public void SetLandmarks(bool visible, Vector2[] landmarks)
         {
-            _dotLayer.gameObject.SetActive(visible);
-            if (!visible) return;
-            for (int i = 0; i < _dots.Length; i++)
-            {
-                var p = landmarks[i];
-                _dots[i].anchorMin = _dots[i].anchorMax = new Vector2(p.x, 1f - p.y);
-                _dots[i].anchoredPosition = Vector2.zero;
-            }
+            _dotLayer.gameObject.SetActive(visible && landmarks != null);
+            if (!visible || landmarks == null) return;
+            Vector2 size = _dotLayer.rect.size;
+            float aspect = size.y > 1f ? size.x / size.y : 16f / 9f;
+            _bones.Prepare(aspect, size.x);
+            _joints.Prepare(aspect, size.x);
+            _bones.Clear();
+            _joints.Clear();
+            for (int i = 0; i < _skeletonPoints.Length; i++)
+                _skeletonPoints[i] = new Vector2(landmarks[i].x, 1f - landmarks[i].y);
+            HandSkeleton.Draw(_bones, _joints, _skeletonPoints);
+            _bones.Flush();
+            _joints.Flush();
+        }
+
+        RawImage SkeletonImage(string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(RawImage));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(_dotLayer, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            var image = go.GetComponent<RawImage>();
+            image.raycastTarget = false;
+            return image;
+        }
+
+        void OnDestroy()
+        {
+            _bones?.Dispose();
+            _joints?.Dispose();
         }
 
         RectTransform Rect(string name, RectTransform parent, Vector2 min, Vector2 max, Color color, Sprite sprite = null)
@@ -360,6 +474,29 @@ namespace NightShiftJanitor.AR
         void Update()
         {
             if (_safe != null && Screen.safeArea != _appliedSafeArea) ApplySafeArea();
+            if (_flash != null && _flash.gameObject.activeSelf)
+            {
+                float left = _flashUntil - Time.unscaledTime;
+                if (left <= 0f) _flash.gameObject.SetActive(false);
+                else _flash.color = new Color(_flashColour.r, _flashColour.g, _flashColour.b, _flashAlpha * left / 0.6f);
+            }
+        }
+
+        /// <summary>A triangle pointing up.</summary>
+        static Sprite MakeArrowSprite(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float v = (y + 0.5f) / size;                // 0 bottom .. 1 tip
+                float halfWidth = (1f - v) * 0.5f;
+                float u = Mathf.Abs((x + 0.5f) / size - 0.5f);
+                float edge = (halfWidth - u) * size;
+                texture.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(edge)));
+            }
+            texture.Apply();
+            return Sprite.Create(texture, new UnityEngine.Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
         }
 
         void ApplySafeArea()

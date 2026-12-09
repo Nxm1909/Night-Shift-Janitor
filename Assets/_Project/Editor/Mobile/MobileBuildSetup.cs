@@ -30,9 +30,13 @@ namespace NightShiftJanitor.Editor.Mobile
         private const string PcAsset = "Assets/Settings/PC_RPAsset.asset";
         public const string MobileRenderer = "Assets/Settings/Mobile_Game_Renderer.asset";
         public const string MobileAsset = "Assets/Settings/Mobile_Game_RPAsset.asset";
+        private const string ArRenderer = "Assets/_Project/AR/Settings/AR_Renderer.asset";
         private const string ArProfile = "Assets/Settings/Build Profiles/Android AR.asset";
         public const string GameProfile = "Assets/Settings/Build Profiles/Android Game.asset";
         private const string GameScene = "Assets/Scenes/MainScene.unity";
+        /// <summary>The AR minigame, loaded on top of the game when the shift's QR code is tapped (MobileArMinigame).</summary>
+        private const string ArScene = "Assets/_Project/AR/Scenes/ARMinigame.unity";
+        private const string ArCoreSettingsPath = "Assets/XR/Settings/ARCoreSettings.asset";
         public const string ApkPath = "Builds/Android/NightShiftJanitor.apk";
         private const string GamePackage = "com.nightshiftjanitor.game";
         private const string GameDefine = "NSJ_MOBILE";
@@ -98,8 +102,12 @@ namespace NightShiftJanitor.Editor.Mobile
             var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(MobileAsset);
             var assetSo = new SerializedObject(asset);
             SerializedProperty list = assetSo.FindProperty("m_RendererDataList");
-            list.arraySize = 1;
+            // Renderer 1: the AR camera of the AR minigame (camera picture only, no horror passes); ArCameraTuning
+            // picks it by name when the AR scene is loaded on top of the game.
+            var arRenderer = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(ArRenderer);
+            list.arraySize = arRenderer != null ? 2 : 1;
             list.GetArrayElementAtIndex(0).objectReferenceValue = renderer;
+            if (arRenderer != null) list.GetArrayElementAtIndex(1).objectReferenceValue = arRenderer;
             SetInt(assetSo, "m_DefaultRendererIndex", 0);
             SetBool(assetSo, "m_FsrOverrideSharpness", true);
             SetFloat(assetSo, "m_FsrSharpness", .85f);
@@ -383,7 +391,7 @@ namespace NightShiftJanitor.Editor.Mobile
                 throw new Exception("Could not copy " + ArProfile);
             var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(GameProfile);
             profile.overrideGlobalScenes = true;
-            profile.scenes = new[] { new EditorBuildSettingsScene(GameScene, true) };
+            profile.scenes = GameScenes();
             profile.scriptingDefines = new[] { GameDefine };
             var so = new SerializedObject(profile);
             SetBool(so, "m_HasScriptingDefines", true);
@@ -483,8 +491,9 @@ namespace NightShiftJanitor.Editor.Mobile
 
         /// <summary>
         /// Builds the game APK with the Android Game profile. Android player settings are set for the game only
-        /// for the duration of the build (package, landscape, Vulkan, frame timing for the dynamic resolution,
-        /// no ARCore start-up), then put back exactly as the AR app needs them.
+        /// for the duration of the build (package, landscape, GLES 3, frame timing for the dynamic resolution,
+        /// ARCore optional and not started at launch), then put back exactly as the AR app needs them. The ARCore
+        /// loader stays in the build: MobileArMinigame starts ARCore only while the AR minigame is open.
         /// </summary>
         [MenuItem(MenuRoot + "Build Android Game APK")]
         public static string BuildApk()
@@ -517,9 +526,18 @@ namespace NightShiftJanitor.Editor.Mobile
             bool xrInit = xr != null && xr.InitManagerOnStart;
             bool arcore = xr != null && xr.Manager != null && xr.Manager.activeLoaders.Any(l => l != null && l.GetType().Name == "ARCoreLoader");
             const string ArCoreLoader = "UnityEngine.XR.ARCore.ARCoreLoader";
+            var arCoreSettings = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(ArCoreSettingsPath);
+            var requirement = arCoreSettings != null ? new SerializedObject(arCoreSettings).FindProperty("m_Requirement") : null;
+            int arCoreRequirement = requirement != null ? requirement.intValue : 0;
+            EditorBuildSettingsScene[] profileScenes = profile.scenes;
+            bool profileOverride = profile.overrideGlobalScenes;
 
             try
             {
+                profile.overrideGlobalScenes = true;
+                profile.scenes = GameScenes();
+                // ARCore optional (0 = required, 1 = optional): phones without ARCore still install and play the game
+                SetArCoreRequirement(arCoreSettings, 1);
                 PlayerSettings.SetApplicationIdentifier(android, GamePackage);
                 PlayerSettings.productName = "Night Shift Janitor";
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -548,7 +566,7 @@ namespace NightShiftJanitor.Editor.Mobile
                 if (xr != null)
                 {
                     xr.InitManagerOnStart = false;
-                    if (arcore) XRPackageMetadataStore.RemoveLoader(xr.Manager, ArCoreLoader, BuildTargetGroup.Android);
+                    if (!arcore) XRPackageMetadataStore.AssignLoader(xr.Manager, ArCoreLoader, BuildTargetGroup.Android);
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(ApkPath)!);
@@ -587,14 +605,35 @@ namespace NightShiftJanitor.Editor.Mobile
                 if (xr != null)
                 {
                     xr.InitManagerOnStart = xrInit;
-                    if (arcore) XRPackageMetadataStore.AssignLoader(xr.Manager, ArCoreLoader, BuildTargetGroup.Android);
+                    if (!arcore) XRPackageMetadataStore.RemoveLoader(xr.Manager, ArCoreLoader, BuildTargetGroup.Android);
                     EditorUtility.SetDirty(xr);
                 }
+                SetArCoreRequirement(arCoreSettings, arCoreRequirement);
+                profile.scenes = profileScenes;
+                profile.overrideGlobalScenes = profileOverride;
+                EditorUtility.SetDirty(profile);
                 AssetDatabase.SaveAssets();
             }
         }
 
         // ---- Helpers ---------------------------------------------------------------------------------------
+
+        private static EditorBuildSettingsScene[] GameScenes() => new[]
+        {
+            new EditorBuildSettingsScene(GameScene, true),
+            new EditorBuildSettingsScene(ArScene, true),
+        };
+
+        private static void SetArCoreRequirement(UnityEngine.Object settings, int value)
+        {
+            if (settings == null) return;
+            var so = new SerializedObject(settings);
+            SerializedProperty property = so.FindProperty("m_Requirement");
+            if (property == null || property.intValue == value) return;
+            property.intValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(settings);
+        }
 
         private static void SetInt(SerializedObject so, string name, int value)
         {

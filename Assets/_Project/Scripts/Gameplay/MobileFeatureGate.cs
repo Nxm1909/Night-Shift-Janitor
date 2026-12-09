@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 namespace NightShiftJanitor.Gameplay
 {
     /// <summary>
-    /// The mobile version is the core game only. The hand sigil (PC webcam bridge), the AR task QR codes and their
-    /// Docker sync (the AR minigame is its own app) and the Adafruit light bridge stay on PC. They are switched off
+    /// The mobile version leaves out the hand sigil (PC webcam bridge), the Docker sync of the AR task (the AR minigame
+    /// runs inside the mobile game, MobileArMinigame) and the Adafruit light bridge; they stay on PC. They are switched off
     /// right after each scene loads, before any of them runs Start, so nothing is placed or connected.
     /// </summary>
     public static class MobileFeatureGate
@@ -27,7 +27,6 @@ namespace NightShiftJanitor.Gameplay
         private static void DisablePcOnlyFeatures()
         {
             Disable<HandSigilWall>();
-            Disable<ArQrBoard>();
             Disable<ArSyncHost>();
             Disable<AdafruitLightBridge>();
         }

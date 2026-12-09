@@ -3,9 +3,9 @@ using UnityEngine;
 namespace NightShiftJanitor.AR
 {
     /// <summary>
-    /// The little janitor walking on the AR mini map. Built from primitives so the AR build needs no
-    /// extra character asset. Moves in the area's local space (real-scale metres) and slides along the
-    /// baked colliders of the map.
+    /// The janitor walking on the AR mini map: the game's own character model (walk / sweep animations) when one is
+    /// assigned, else a chibi built from primitives. Moves in the area's local space (real-scale metres) and slides
+    /// along the baked colliders of the map.
     /// </summary>
     public sealed class ChibiJanitor : MonoBehaviour
     {
@@ -21,8 +21,11 @@ namespace NightShiftJanitor.AR
         float _cleanPhase;
         Transform _root;
         Material _material;
+        Animator _animator;
+        static readonly int SpeedId = Animator.StringToHash("Speed");
+        static readonly int SweepId = Animator.StringToHash("Sweep");
 
-        public static ChibiJanitor Create(Transform areaRoot, float height, Material material)
+        public static ChibiJanitor Create(Transform areaRoot, float height, Material material, GameObject model = null)
         {
             var go = new GameObject("Chibi Janitor");
             go.transform.SetParent(areaRoot, false);
@@ -30,15 +33,20 @@ namespace NightShiftJanitor.AR
             chibi._root = areaRoot;
             chibi._material = material;
             chibi.Height = height;
-            chibi.Build();
+            chibi.Build(model);
             return chibi;
         }
 
-        void Build()
+        void Build(GameObject model)
         {
             float h = Height;
             _body = new GameObject("Body").transform;
             _body.SetParent(transform, false);
+            if (model != null)
+            {
+                ArModel.Spawn(model, _body, h, out _animator);
+                return;
+            }
             var uniform = new Color(0.16f, 0.36f, 0.62f);
             var skin = new Color(1f, 0.82f, 0.68f);
             var cap = new Color(0.95f, 0.75f, 0.15f);
@@ -69,6 +77,7 @@ namespace NightShiftJanitor.AR
             Vector3 local = _root.InverseTransformDirection(worldDirection);
             local.y = 0f;
             float amount = Mathf.Min(local.magnitude, 1f);
+            if (_animator != null) _animator.SetFloat(SpeedId, amount < 0.05f ? 0f : Mathf.Lerp(0.35f, 0.75f, amount), 0.1f, deltaTime);
             if (amount < 0.05f)
             {
                 _walkPhase = 0f;
@@ -83,7 +92,7 @@ namespace NightShiftJanitor.AR
             next.z = Mathf.Clamp(next.z, Walkable.yMin, Walkable.yMax);
             transform.localPosition = KeepOnFloor(transform.localPosition, next);
             _walkPhase += deltaTime * 14f * amount;
-            _body.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(_walkPhase)) * Height * 0.06f, 0f);
+            if (_animator == null) _body.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(_walkPhase)) * Height * 0.06f, 0f);
         }
 
         /// <summary>Stays on the reachable floor: tries the whole step, then each axis alone (sliding along the edge).</summary>
@@ -120,8 +129,14 @@ namespace NightShiftJanitor.AR
             return Vector3.zero;
         }
 
+        /// <summary>Banishing pose: the sweep animation of the model, or the chibi's broom.</summary>
         public void PlayClean(bool cleaning, float deltaTime)
         {
+            if (_animator != null)
+            {
+                _animator.SetBool(SweepId, cleaning);
+                return;
+            }
             if (!cleaning)
             {
                 _broom.localRotation = Quaternion.Slerp(_broom.localRotation, Quaternion.identity, deltaTime * 10f);

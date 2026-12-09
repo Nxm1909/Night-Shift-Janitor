@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace NightShiftJanitor.UI
+namespace NightShiftJanitor.AR.Gestures
 {
     /// <summary>
     /// Glowing lines rasterised on the CPU into a texture that a RawImage shows (the same path as the webcam picture):
@@ -9,7 +9,7 @@ namespace NightShiftJanitor.UI
     /// Points are normalised 0..1 in the image (x right, y up); widths are UI units of the image's RectTransform.
     /// Only the touched area is cleared and recomposed, the texture is uploaded when something changed.
     /// </summary>
-    internal sealed class SoftLineLayer
+    public sealed class SoftLineLayer
     {
         const int TextureWidth = 640;
 
@@ -52,7 +52,7 @@ namespace NightShiftJanitor.UI
             _w = TextureWidth;
             _h = height;
             _texture = new Texture2D(_w, _h, TextureFormat.RGBA32, false)
-                { name = "HandSigilLines", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
+                { name = "HandSkeletonLines", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
             _pixels = new Color32[_w * _h];
             _outer = new float[_w * _h];
             _inner = new float[_w * _h];

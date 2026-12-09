@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NightShiftJanitor.AR;
+using NightShiftJanitor.Core;
 using NightShiftJanitor.Core.Interfaces;
 using NightShiftJanitor.Gameplay.TimeShift;
 using NightShiftJanitor.Localization;
@@ -15,7 +16,8 @@ namespace NightShiftJanitor.Gameplay
     /// A small QR code stuck on a surface of the map (no board, no text) that only darkens the surface, so it is easy to miss.
     /// Every shift it moves to one of the hand-picked ArQrSpot places of its group (tenth floor or schoolyard); the code
     /// carries that spot's zone id, so the phone opens the mini map of the place where the code was found.
-    /// [E] shows a clean black-on-white copy full screen for the phone to scan.
+    /// [E] shows a clean black-on-white copy full screen for the phone to scan. In the mobile game the code opens the AR
+    /// exorcism on this phone instead (MobileArMinigame); once played it is gone for the rest of the shift.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ArQrBoard : MonoBehaviour, IInteractable
@@ -50,9 +52,14 @@ namespace NightShiftJanitor.Gameplay
         private bool _placed;   // placed for this shift (hidden until then)
 
         public string AreaId => areaId;
+        public string AreaName => areaName;
         public string Group => group;
+        /// <summary>Placed at this shift's spot (codes stay hidden until the shift starts).</summary>
+        public bool Placed => _placed;
         public float HoldDuration => 0f;
-        public string InteractionPrompt => !isActiveAndEnabled ? string.Empty : _shown == this
+        public string InteractionPrompt => !isActiveAndEnabled ? string.Empty
+            : MobilePlatform.IsMobile ? GameLocalization.Pair("Mở nhiệm vụ AR", "Open the AR task")
+            : _shown == this
             ? GameLocalization.Pair("[E] Đóng mã AR", "[E] Close AR code")
             : GameLocalization.Pair("[E] Xem mã nhiệm vụ AR", "[E] Show AR task code");
 
@@ -125,6 +132,11 @@ namespace NightShiftJanitor.Gameplay
 
         public void Interact(GameObject interactor)
         {
+            if (MobilePlatform.IsMobile)
+            {
+                if (!UsedThisShift) MobileArMinigame.TryLaunch(this);
+                return;
+            }
             if (_shown == this)
             {
                 Hide();
@@ -197,9 +209,27 @@ namespace NightShiftJanitor.Gameplay
         /// minigame cannot be replayed for money: no decal and nothing to interact with. Before the shift starts the code
         /// is not placed yet and stays hidden too.
         /// </summary>
+        /// <summary>The AR task is done for this shift: the PC reward was paid, or (mobile) the minigame was played.</summary>
+        public static bool UsedThisShift
+        {
+            get
+            {
+                if (ArSyncHost.CodesHiddenToday) return true;
+                if (!MobilePlatform.IsMobile) return false;
+                var run = PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data?.run : null;
+                return run != null && run.arRewardDay == Mathf.Max(1, run.currentDay);
+            }
+        }
+
+        /// <summary>Every code re-checks whether it is still shown this shift.</summary>
+        public static void RefreshAll()
+        {
+            foreach (var board in FindObjectsByType<ArQrBoard>(FindObjectsInactive.Include, FindObjectsSortMode.None)) board.ApplyRewardLock();
+        }
+
         private void ApplyRewardLock()
         {
-            bool hidden = !_placed || ArSyncHost.CodesHiddenToday;
+            bool hidden = !_placed || UsedThisShift;
             if (codeSurface != null) codeSurface.enabled = !hidden;
             foreach (var trigger in GetComponents<Collider>()) trigger.enabled = !hidden;
             if (hidden && _shown == this) Hide();

@@ -24,12 +24,6 @@ namespace NightShiftJanitor.UI
     /// </summary>
     public sealed class HandSigilPanel : MonoBehaviour
     {
-        static readonly int[][] Bones =
-        {
-            new[] { 0, 1, 2, 3, 4 }, new[] { 0, 5, 6, 7, 8 }, new[] { 9, 10, 11, 12 },
-            new[] { 13, 14, 15, 16 }, new[] { 0, 17, 18, 19, 20 }, new[] { 5, 9, 13, 17 }
-        };
-        static readonly int[] Tips = { 4, 8, 12, 16, 20 };
         static readonly Color Gold = new Color(1f, 0.78f, 0.35f);
 
         [SerializeField] private WebcamHandTracker tracker;
@@ -308,14 +302,7 @@ namespace NightShiftJanitor.UI
         }
 
         /// <summary>MediaPipe's hand: 21 joints (wrist, 4 per finger), the finger bones and the palm.</summary>
-        private void DrawSkeleton()
-        {
-            var points = tracker.ViewLandmarks;
-            foreach (var bone in Bones)
-                for (int k = 1; k < bone.Length; k++) _bones.Segment(points[bone[k - 1]], points[bone[k]]);
-            for (int i = 0; i < points.Length; i++) _joints.Dot(points[i], i == 0 ? 1.5f : 1f);
-            foreach (int tip in Tips) _joints.Dot(points[tip], 1.35f);
-        }
+        private void DrawSkeleton() => HandSkeleton.Draw(_bones, _joints, tracker.ViewLandmarks);
 
         private void DrawPenRing(Vector2 centre)
         {
@@ -688,8 +675,8 @@ namespace NightShiftJanitor.UI
             _video = RawImageIn("Camera", videoFrame, Vector2.zero, Vector2.one);
             _video.uvRect = new Rect(1f, 0f, -1f, 1f);   // mirror
             _videoRect = _video.rectTransform;
-            _bones = Polyline("Bones", _videoRect, 7f, 2.2f, new Color(1f, 1f, 1f, 0.3f), new Color(0.95f, 0.95f, 0.93f, 0.85f));
-            _joints = Polyline("Joints", _videoRect, 13f, 6.5f, new Color(0.93f, 0.28f, 0.23f, 0.6f), new Color(1f, 0.97f, 0.93f, 1f));
+            _bones = HandSkeleton.BonesLayer(RawImageIn("Bones", _videoRect, Vector2.zero, Vector2.one));
+            _joints = HandSkeleton.JointsLayer(RawImageIn("Joints", _videoRect, Vector2.zero, Vector2.one));
             var cameraLabel = Label("CameraLabel", videoFrame, new Vector2(0f, 1f), new Vector2(1f, 1f), font, 18f,
                 GameLocalization.Pair("TAY CỦA BẠN", "YOUR HAND"), TextAlignmentOptions.TopLeft);
             cameraLabel.rectTransform.pivot = new Vector2(0f, 1f);
