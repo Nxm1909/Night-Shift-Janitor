@@ -140,7 +140,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     public bool TrySpawnForPowerOutage(Vector3 position, Component owner, out string reason)
     {
         if (owner == null) { reason = "Missing power outage owner."; return false; }
-        if (!TrySpawnForHunt(position, null, out reason, playSpawnScream: false)) return false;
+        if (!TrySpawnForHunt(position, null, out reason, playSpawnScream: true)) return false;
         _huntMode = false;
         _powerOutageOwner = owner;
         _outageAwakened = false;

@@ -144,6 +144,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
                 hunter.position = originalHunterPosition + step;
                 Vector3 watch = Face();
+                if (strikeSfx != null) AudioSource.PlayClipAtPoint(strikeSfx, hunter.position, strikeVolume);
                 for (float time = 0f; time < StrikeSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {
                     float t = Mathf.Clamp01(time / StrikeSeconds);
@@ -154,8 +155,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 }
                 arm.Reach(chest, 1f, 48f, hunter.right);
                 Shake(camera, 2.2f);   // the blow; the screen cuts to black right after
-                if (strikeSfx != null) AudioSource.PlayClipAtPoint(strikeSfx, hunter.position, strikeVolume);
-                yield return new WaitForSecondsRealtime(0.15f);
+                yield return new WaitForSecondsRealtime(0.25f);
                 completed = true;
             }
             finally

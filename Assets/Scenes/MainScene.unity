@@ -71638,7 +71638,7 @@ MonoBehaviour:
     pitchJitter: 0
   - id: 16
     clips:
-    - {fileID: 8300000, guid: 5aa2a62a0769ecc4093b37e82176f176, type: 3}
+    - {fileID: 8300000, guid: 5698bdbc6f25250488daf0d807ed399a, type: 3}
     volume: 0.95
     pitchJitter: 0
   - id: 17
@@ -83279,7 +83279,7 @@ MonoBehaviour:
   killFill: {fileID: 1740049149}
   blinkSeconds: 0.15
   outageStalkDistance: 6
-  spawnScream: {fileID: 8300000, guid: bacfe1417e994d1e9d38312bfb948d90, type: 3}
+  spawnScream: {fileID: 8300000, guid: 531fc67c35fb48cf81c01e50f4f0a949, type: 3}
   spawnScreamVolume: 1
   fallbackScreamPitch: 1.75
   killSfx: {fileID: 8300000, guid: 5aae54c47f8c0294d83987357d5ec4d5, type: 3}
@@ -172346,7 +172346,7 @@ MonoBehaviour:
   stress: {fileID: 1568236650}
   abnormalDirector: {fileID: 1345436553}
   source: {fileID: 2077709689}
-  scream: {fileID: 8300000, guid: 3a3785867da44a343800ac9ce0447a59, type: 3}
+  scream: {fileID: 8300000, guid: cc1f7641d4c2e5c4499bc52514dc06b2, type: 3}
   chaseMusicSource: {fileID: 2077709689}
   chaseMusic: {fileID: 8300000, guid: 8910da033cc2436459f17ad786723256, type: 3}
   navigationData: {fileID: 0}
@@ -172367,7 +172367,7 @@ MonoBehaviour:
   noiseSearchSeconds: 1.4
   sightScreamSeconds: 0.85
   breakerSfx: {fileID: 0}
-  captureSfx: {fileID: 8300000, guid: 1713729e2cd1f2d4dbf351d94805244c, type: 3}
+  captureSfx: {fileID: 8300000, guid: 282134b67c8697b409ecde5f02b1cc7f, type: 3}
   regularDoorSfx: {fileID: 8300000, guid: 4b7c72d7d6f44de2a0ef4c118ab41fae, type: 3}
   regularDoorVolume: 0.7
   hideDoorOpenSfx: {fileID: 8300000, guid: b33ee934863b42688c0fa1110292aed1, type: 3}
