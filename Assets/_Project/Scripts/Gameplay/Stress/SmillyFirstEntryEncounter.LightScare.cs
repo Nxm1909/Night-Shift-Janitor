@@ -263,7 +263,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             targetSwitch.GetComponent<GuidanceTarget>()?.SetHighlighted(false);
             if (!targetSwitch.IsSmillyBlackout) _scareThought?.Clear();
 
-            if (targetSwitch.IsSmillyBlackout && CanPlayClassroomScare()) yield return PlayCameraScare();
+            if (targetSwitch.IsSmillyBlackout && CanPlayCloudScare(targetSwitch)) yield return PlayCameraScare();
             FinishLightScare();
         }
 
@@ -323,6 +323,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool CanPlayClassroomScare() => !PlayerDefeated && !classroomPlayer.HasScriptedControls &&
             classroomSwitch.IsSmillyBlackout && !classroomSwitch.IsPowerInterrupted &&
             hunt?.IsActive != true && hunt?.IsLightSweepStage != true && PlayerInsideClassroom();
+
+        private bool CanPlayCloudScare(LightSwitchInteract targetSwitch) => !PlayerDefeated &&
+            !classroomPlayer.HasScriptedControls && targetSwitch != null &&
+            targetSwitch.IsSmillyBlackout && !targetSwitch.IsPowerInterrupted &&
+            hunt?.IsActive != true && hunt?.IsLightSweepStage != true;
 
         private bool PlayerInScareRoom()
         {
