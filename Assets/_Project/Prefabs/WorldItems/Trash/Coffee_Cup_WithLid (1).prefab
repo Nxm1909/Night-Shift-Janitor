@@ -101,7 +101,7 @@ GameObject:
   - component: {fileID: 5156382281904747715}
   - component: {fileID: 7869602589364498701}
   - component: {fileID: 8118394482088797631}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Coffee_Cup_WithLid (1)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -138,10 +138,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TrashItem
   itemData: {fileID: 0}
   runtimeSaveId: 
+  expandedCanPoolPosition: 0
   pickupRoot: {fileID: 0}
   holdDuration: 0.4
   objectiveId: 0
   requiredItem: {fileID: 0}
+  worldOutlineMaterial: {fileID: 0}
 --- !u!65 &8118394482088797631
 BoxCollider:
   m_ObjectHideFlags: 0
