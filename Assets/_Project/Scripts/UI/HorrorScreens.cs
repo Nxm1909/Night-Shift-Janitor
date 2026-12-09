@@ -233,12 +233,13 @@ namespace NightShiftJanitor.UI
 
         private static void Apply()
         {
+            Canvas[] canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (string name in new[] { "HUD", "TimerUI" })
             {
                 bool visible = !IsHidden && (name != "TimerUI" || ClockOwners.Count == 0);
-                GameObject hud = GameObject.Find(name);
-                if (hud == null || !hud.TryGetComponent(out Canvas _)) continue;
-                if (!hud.TryGetComponent(out CanvasGroup group)) group = hud.AddComponent<CanvasGroup>();
+                Canvas hud = System.Array.Find(canvases, c => c != null && c.name == name);
+                if (hud == null) continue;
+                if (!hud.TryGetComponent(out CanvasGroup group)) group = hud.gameObject.AddComponent<CanvasGroup>();
                 group.alpha = visible ? 1f : 0f;
                 group.blocksRaycasts = visible;
             }

@@ -70,9 +70,11 @@ namespace NightShiftJanitor.Gameplay
     {
         private readonly Collider _floor;
         private readonly AbnormalArea _firstClassroom;
+        private readonly Bounds? _firstClassroomInterior;
         private readonly List<Bounds>[] _regions = { new(), new(), new() };
         private readonly List<Vector3>[] _free = { new(), new(), new() };
         private readonly List<Vector3> _taken = new();
+        private readonly List<AbnormalArea> _hallways = new();
         private readonly System.Random _random;
         private readonly List<Bounds> _furniture;
         public DayPlan Plan { get; }
@@ -83,6 +85,9 @@ namespace NightShiftJanitor.Gameplay
             Plan = plan;
             _floor = floor;
             _firstClassroom = firstClassroom;
+            _firstClassroomInterior = DailyPuddleTaskSetup.TryGetFirstClassroomBounds(out Bounds interiorBounds)
+                ? interiorBounds
+                : null;
             _random = new System.Random(unchecked(seed ^ plan.Day * 15485863));
             _furniture = FindFurniture(floor != null ? floor.gameObject.scene : default);
             if (firstClassroom != null) _regions[0].AddRange(WorldBounds(firstClassroom));
@@ -97,7 +102,11 @@ namespace NightShiftJanitor.Gameplay
             }
             if (hallways != null)
                 foreach (var hall in hallways)
-                    if (hall != null && hall != firstClassroom) _regions[2].AddRange(WorldBounds(hall));
+                    if (hall != null && hall != firstClassroom)
+                    {
+                        _hallways.Add(hall);
+                        _regions[2].AddRange(WorldBounds(hall));
+                    }
             for (int tier = 0; tier < 3; tier++) Scan(tier);
         }
 
@@ -150,6 +159,8 @@ namespace NightShiftJanitor.Gameplay
                         var ray = new Ray(new Vector3(x, floorBounds.max.y + .6f, z), Vector3.down);
                         if (!_floor.Raycast(ray, out RaycastHit hit, floorBounds.size.y + 1.2f) || hit.normal.y < .95f) continue;
                         if (_firstClassroom != null && tier != 0 && _firstClassroom.Contains(hit.point + Vector3.up * .3f)) continue;
+                        if (tier == 0 && _firstClassroomInterior.HasValue && !_firstClassroomInterior.Value.Contains(hit.point + Vector3.up * .3f)) continue;
+                        if (tier == 0 && _hallways.Exists(hall => hall.Contains(hit.point + Vector3.up * .3f))) continue;
                         if (StandingRoom(hit.point)) _free[tier].Add(hit.point);
                     }
         }

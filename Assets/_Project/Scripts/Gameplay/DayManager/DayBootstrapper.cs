@@ -209,9 +209,10 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 if (_menuListener == null) _menuListener = menuCamera.gameObject.AddComponent<AudioListener>();
                 if (_gameplayListener != null) _gameplayListener.enabled = false;
                 _menuListener.enabled = true;
-                var hud = GameObject.Find("-------------UI-------------/HUD");
-                var timer = GameObject.Find("-------------UI-------------/TimerUI");
-                _hiddenGameplayCanvases = new[] { hud != null ? hud.GetComponent<Canvas>() : null, timer != null ? timer.GetComponent<Canvas>() : null };
+                Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Canvas hud = System.Array.Find(canvases, c => c != null && c.name == "HUD" && c.transform.parent != null && c.transform.parent.name == "-------------UI-------------");
+                Canvas timer = System.Array.Find(canvases, c => c != null && c.name == "TimerUI" && c.transform.parent != null && c.transform.parent.name == "-------------UI-------------");
+                _hiddenGameplayCanvases = new[] { hud, timer };
                 _gameplayCanvasStates = new bool[_hiddenGameplayCanvases.Length];
                 for (int i = 0; i < _hiddenGameplayCanvases.Length; i++)
                     if (_hiddenGameplayCanvases[i] != null)
@@ -451,8 +452,13 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             var tiers = new List<int>();
             for (int i = 0; i < stainCount; i++) tiers.Add(_spawnPlanner != null ? _spawnPlanner.NextTier() : 0);
             int inClassroom = tiers.FindAll(t => t == 0).Count;
+            Bounds? firstClassroomBounds = DailyPuddleTaskSetup.TryGetFirstClassroomBounds(out Bounds interiorBounds)
+                ? interiorBounds
+                : null;
             List<Vector3> positions = DailyPuddleTaskSetup.SelectPositions(classroomStainArea, classroomStainFloor,
-                inClassroom, random, bloodToday ? classroomStainBleeding : null, maximumStainSize);
+                inClassroom, random, bloodToday ? classroomStainBleeding : null, maximumStainSize,
+                FindObjectsByType<AbnormalArea>(FindObjectsInactive.Include, FindObjectsSortMode.None),
+                firstClassroomBounds);
             if (_spawnPlanner != null)
             {
                 foreach (Vector3 point in positions) _spawnPlanner.Reserve(point);

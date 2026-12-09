@@ -18,8 +18,22 @@ namespace NightShiftJanitor.Gameplay
         private const float MinimumSpacing = 1.5f;
         private const float SurfaceOffset = 0.015f;
 
+        internal static bool TryGetFirstClassroomBounds(out Bounds bounds)
+        {
+            SmillyFirstEntryEncounter encounter = UnityEngine.Object.FindFirstObjectByType<SmillyFirstEntryEncounter>(FindObjectsInactive.Include);
+            BoxCollider box = encounter != null ? encounter.GetComponent<BoxCollider>() : null;
+            if (box != null && box.size != Vector3.zero)
+            {
+                bounds = box.bounds;
+                return true;
+            }
+            bounds = default;
+            return false;
+        }
+
         internal static List<Vector3> SelectPositions(AbnormalArea area, Collider floor, int count, System.Random random,
-            BleedingEventController bleeding, float maximumSize = MinimumSize)
+            BleedingEventController bleeding, float maximumSize = MinimumSize, IEnumerable<AbnormalArea> excludedAreas = null,
+            Bounds? requiredBounds = null)
         {
             float clearance = Mathf.Max(Clearance, maximumSize * 0.707107f + 0.08f);
             float spacing = Mathf.Max(MinimumSpacing, maximumSize * 1.414214f + 0.2f);
@@ -39,7 +53,9 @@ namespace NightShiftJanitor.Gameplay
                         Vector3 point = area.transform.TransformPoint(new Vector3(x, region.center.y, z));
                         point.y = floorBounds.max.y + 0.5f;
                         if (!floor.Raycast(new Ray(point, Vector3.down), out RaycastHit hit, floorBounds.size.y + 1f) ||
-                            hit.normal.y < 0.95f || !HasRoomAround(hit.point, area, floor, furniture, clearance)) continue;
+                            hit.normal.y < 0.95f || IsExcluded(hit.point, area, excludedAreas) ||
+                            (requiredBounds.HasValue && !requiredBounds.Value.Contains(hit.point + Vector3.up * 0.3f)) ||
+                            !HasRoomAround(hit.point, area, floor, furniture, clearance)) continue;
                         if (bleeding != null && !bleeding.HasTaskSurface(area, floor, hit.point)) continue;
                         candidates.Add(hit.point);
                     }
@@ -57,6 +73,16 @@ namespace NightShiftJanitor.Gameplay
                 selected.Add(point);
             }
             return selected;
+        }
+
+        private static bool IsExcluded(Vector3 point, AbnormalArea primary, IEnumerable<AbnormalArea> excludedAreas)
+        {
+            if (excludedAreas == null) return false;
+            Vector3 probe = point + Vector3.up * 0.3f;
+            foreach (AbnormalArea excluded in excludedAreas)
+                if (excluded != null && excluded != primary && excluded.Contains(probe))
+                    return true;
+            return false;
         }
 
         private static bool HasRoomAround(Vector3 point, AbnormalArea area, Collider floor, List<Bounds> furniture, float clearance)
