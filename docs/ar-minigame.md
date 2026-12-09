@@ -1,4 +1,38 @@
-# Minigame AR dọn rác (AR · DL · Mobile · Docker)
+# Minigame AR trừ tà (AR · DL · Mobile · Docker)
+
+> **Cập nhật 09/12/2026:** minigame đổi từ dọn rác sang **trừ tà** và chạy **ngay trong bản game mobile** (không cần app riêng). Phần "Trừ tà" và "Trong bản game mobile" dưới đây là luật mới; các mục cũ phía sau (khu AR, điểm đặt QR, cử chỉ, Docker) vẫn đúng, chỗ nào còn nói "rác" thì nay là chỗ quái xuất hiện.
+
+## Trừ tà
+
+Map thu nhỏ của khu chứa mã QR hiện ra, lao công (model `CHR_MainChar` của game, animation đi và quét) cầm đèn pin đi trừ 3 con quái của game:
+
+| Quái | Model trong game | Luật (giống bản PC) |
+|---|---|---|
+| Smilly | `smily-horror-monster/shia lebeuofsf.fbx` | Vô hình trong bóng tối, chỉ hiện khi bị đèn soi; đi đụng phải khi nó còn vô hình là bị hù |
+| Snatcher | `Models/Snatcher/Snatcher_WeepingAngel.fbx` | Chỉ di chuyển khi **không** bị soi đèn, lao thẳng tới lao công; bị soi thì đứng im và mới trừ được |
+| Marce | `Prefabs/Characters/young-marce-rage.prefab` | Bỏ chạy khi lao công lại gần, phải dồn vào góc |
+
+- **Đèn pin:** xoè bàn tay (hoặc nút **ĐÈN**) để bật/tắt; pin tụt khi bật, hồi khi tắt, sắp hết thì chớp.
+- **Trừ tà:** nắm tay giữ (hoặc giữ nút **TRỪ TÀ**) khoảng 1,2 giây khi quái ở trong vòng tròn dưới chân nó.
+- **Tinh thần:** 3 ♥. Bị Snatcher tóm hoặc bị Smilly hù thì mất 1 (rung, chớp đỏ). Hết ♥ là thua.
+- Quái xuất hiện ở các điểm rác của khu (đã dời lên vùng đi được), càng xa lao công và xa nhau càng tốt.
+- Code: `ArMonster.cs`, `ArFlashlight.cs`, `ArModel.cs` (nạp model game, bỏ script/collider, chạy animation theo thời gian thực), `ChibiJanitor.cs` (dùng model khi có), `ArMinigameController.cs`.
+
+## Trong bản game mobile
+
+Mã QR của ca vẫn nằm ở một `ArQrSpot` như bản PC và **chỉ chơi được 1 lần mỗi ca** (giống hand sigil):
+
+1. Chạm vào mã trong game (nút **Mở nhiệm vụ AR**) → game tạm dừng, ARCore mới được khởi động (`ArXrControl`), scene `ARMinigame` được nạp chồng lên (`MobileArMinigame`). Camera, canvas, audio listener, EventSystem của game bị tắt tạm; gốc AR được dời xuống y = −2000 nên camera AR không thấy khuôn viên trường.
+2. **Mã QR ảo được giấu trong phòng thật**: ARCore dò sàn, bàn, tường; mã được dán lên một bề mặt, ưu tiên chỗ **ngoài tầm nhìn** (sau lưng, bên hông, trên tường), cách 0,6–3,5 m (`ArVirtualQr`). Không tìm được bề mặt sau 10 giây thì mã lơ lửng sau lưng người chơi. Nút **Hiện mã trước mặt** đưa mã tới ngay trước camera.
+3. Mũi tên đỏ ở mép màn hình chỉ hướng; giữ mã **trong khung, đủ gần, nhìn chính diện** khoảng 0,8 giây là quét xong.
+4. Map trừ tà mọc ra từ chỗ mã (như kệ trước mã trên tường, hoặc nằm trên sàn/bàn). Từ lúc map hiện, mã của ca này **đã dùng** (`run.arRewardDay`) và biến mất khỏi game.
+5. **Thoát** hoặc **Quay lại game** → dỡ scene AR, tắt ARCore, game chạy tiếp. Thắng thì nhận tiền thưởng (`ArSyncHost.minigameReward`) và giảm 15 stress.
+
+Build: `Night Shift > Mobile > Build Android Game APK` → `Builds/Android/NightShiftJanitor.apk`. Bản build giữ loader ARCore nhưng không khởi động XR lúc mở game, ARCore để **Optional** (máy không có ARCore vẫn cài và chơi game được, chỉ nhiệm vụ AR báo không hỗ trợ), scene `ARMinigame` được thêm vào danh sách scene. App AR riêng (profile Android AR) vẫn dùng cho bản PC: quét mã thật trên màn hình máy tính, chơi trừ tà, kết quả gửi về PC qua Docker để nhận thưởng.
+
+---
+
+# Minigame AR (tài liệu gốc)
 
 Trong game PC có **2 mã QR nhỏ** (khoảng 0,3 m, không có bảng hay chữ):
 - **Mã ở tầng 10** dán trên tường, sàn, bàn hoặc trần.
@@ -78,8 +112,9 @@ Các điểm nằm trong `AR QR Codes/Spots` của MainScene. Trong Editor, mỗ
   - Hai ô cạnh nhau có bị tường chắn giữa không.
 
   Lưới chỉ giữ vùng liền mạch nơi chibi xuất phát. Rác nằm ngoài vùng này (ngoài toà nhà, dưới chân tường, dưới gầm bàn) được dời tới ô gần nhất còn đi tới được, và vẫn giữ id nên đồng bộ với PC vẫn khớp. Chibi cũng không đi ra khỏi vùng này.
-   - **Cử chỉ tay: BẬT/TẮT** để bật hoặc tắt nhận diện tay. **Điểm khớp** để hiện 21 điểm khớp, dùng khi demo.
-   - Khi bật **Điểm khớp**, ô chẩn đoán hiện backend, chế độ `track`/`detect`, điểm lòng bàn tay, điểm "có tay", ms mỗi lượt và FPS. Nút **Lưu khung** lưu đúng ảnh mà model nhìn thấy vào `Android/data/com.nightshiftjanitor.ar/files/hand-frames/` (lấy về bằng `adb pull`) để làm dữ liệu test.
+   - **Cử chỉ tay: BẬT/TẮT** để bật hoặc tắt nhận diện tay. Khi bật, bộ xương tay 21 khớp (giống bảng vẽ sigil trên PC) luôn hiện đè lên camera, được làm mượt bằng bộ lọc 1€.
+   - Ảnh đưa vào model được tự cân sáng (AutoLevels, giống bản PC) và ngưỡng nhận tay được hạ (lòng bàn tay 0,4, giữ tay đang theo 0,3) để chơi được trong phòng tối.
+   - Nút **Chẩn đoán** hiện ô chẩn đoán: backend, chế độ `track`/`detect`, điểm lòng bàn tay, điểm "có tay", ms mỗi lượt và FPS. Nút **Lưu khung** lưu đúng ảnh mà model nhìn thấy vào `Android/data/com.nightshiftjanitor.ar/files/hand-frames/` (lấy về bằng `adb pull`) để làm dữ liệu test.
 
 Ghi chú kỹ thuật (đo trên Galaxy Tab S11, 19/11/2026):
 - Camera sau tối đa 30 fps. ARCore xuất texture 1920×1080 (16:9), nên màn hình 16:10 thấy khoảng 62°×42°. Map mặc định dài 0,28 m (zoom nhỏ nhất ×0,15) để thấy trọn map khi cầm cách bàn khoảng 45 cm. Rác cao bằng 0,75 lần chibi, tầm với của chổi ít nhất 1,6 lần chiều cao chibi, giữ 0,8 giây là dọn xong.

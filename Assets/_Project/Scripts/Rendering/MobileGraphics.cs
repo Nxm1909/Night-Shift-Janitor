@@ -26,6 +26,7 @@ namespace NightShiftJanitor.Rendering
         private UniversalRenderPipelineAsset _asset;
         private float _scale, _minScale = 1f, _maxScale = 1f;
         private bool _dynamic;
+        private bool _arMode;
         private AntialiasingMode _antiAliasing;
         private float _overBudgetSeconds, _underBudgetSeconds, _nextProbeUp;
         private int _probeFailures;
@@ -92,6 +93,23 @@ namespace NightShiftJanitor.Rendering
 
         /// <summary>Current render scale (for a debug overlay).</summary>
         public static float RenderScale => _instance != null ? _instance._scale : 1f;
+
+        /// <summary>
+        /// While the AR minigame runs the camera picture is drawn at full resolution (the dynamic resolution would blur
+        /// it); the game's scale comes back afterwards.
+        /// </summary>
+        public static void SetArMode(bool on)
+        {
+            if (_instance == null || _instance._arMode == on) return;
+            _instance._arMode = on;
+            if (_instance._asset == null) return;
+            if (on)
+            {
+                _instance._asset.renderScale = 1f;
+                _instance._asset.upscalingFilter = UpscalingFilterSelection.Auto;
+            }
+            else _instance.SetScale(_instance._scale);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Boot()
@@ -210,7 +228,7 @@ namespace NightShiftJanitor.Rendering
         private void Update()
         {
             if (Time.unscaledTime >= _nextLightScan) ConfigureLights();
-            if (_asset == null || !_dynamic) return;
+            if (_asset == null || !_dynamic || _arMode) return;
             // Up to 90 FPS the resolution follows the cap; above that (120 / unlimited) picture quality wins.
             float target = 1f / (SteadyThirty ? 30 : Mathf.Clamp(Application.targetFrameRate > 0 ? Application.targetFrameRate : 60, 15, 90));
             float dt = Time.unscaledDeltaTime;

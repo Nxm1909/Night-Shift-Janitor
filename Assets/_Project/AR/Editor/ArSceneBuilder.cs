@@ -35,6 +35,7 @@ namespace NightShiftJanitor.AR.EditorTools
         const string PrimitiveMaterialPath = "Assets/_Project/AR/Materials/ArPrimitive.mat";
         const string ZoneMaterialPath = "Assets/_Project/AR/Materials/ArZone.mat";
         const string MobileRenderer = "Assets/Settings/Mobile_Renderer.asset";
+        const string SmillyModel = "Assets/_Project/Models/Entity/smily-horror-monster/source/shia lebeuofsf.fbx";
         public const string AndroidIdentifier = "com.nightshiftjanitor.ar";
 
         [MenuItem("Night Shift/AR/Build AR Scene + Android Settings")]
@@ -107,6 +108,14 @@ namespace NightShiftJanitor.AR.EditorTools
                 Set(controller, "anchorManager", anchorManager);
                 Set(controller, "primitiveMaterial", Load<Material>(PrimitiveMaterialPath));
                 Set(controller, "zoneMaterial", Load<Material>(ZoneMaterialPath));
+                // the game's own janitor and monsters
+                Set(controller, "janitorModel", Load<GameObject>("Assets/_Project/Prefabs/Characters/CHR_MainChar.prefab"));
+                Set(controller, "smilly.model", Load<GameObject>(SmillyModel));
+                Set(controller, "smilly.loop", AssetDatabase.LoadAllAssetsAtPath(SmillyModel).OfType<AnimationClip>()
+                    .FirstOrDefault(c => c.name == "Armature|ArmatureAction"));
+                Set(controller, "snatcher.model", Load<GameObject>("Assets/_Project/Models/Snatcher/Snatcher_WeepingAngel.fbx"));
+                Set(controller, "snatcher.loop", Load<AnimationClip>("Assets/_Project/Models/Snatcher/WA_Hunt_Loop.anim"));
+                Set(controller, "marce.model", Load<GameObject>("Assets/_Project/Prefabs/Characters/young-marce-rage.prefab"));
                 Set(controller, "cameraManager", cameraManager);
                 Set(controller, "arCamera", camera);
                 Set(controller, "scanner", scanner);

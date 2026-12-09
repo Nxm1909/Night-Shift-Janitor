@@ -240,6 +240,13 @@ namespace NightShiftJanitor.UI
             _settingsPages[0] = FindObject("SettingsPanel/ControlsPage");
             _settingsPages[1] = FindObject("SettingsPanel/AudioPage");
             _settingsPages[2] = FindObject("SettingsPanel/DisplayPage");
+            // hidden test panel: hold the SETTINGS title for three seconds
+            if (_settingsPanel != null)
+                AdminPanel.AttachTrigger(_settingsPanel.transform.Find("Header")?.gameObject, () =>
+                {
+                    if (_settingsPanel.activeSelf) DiscardSettings();
+                    if (_bootstrapper != null && _bootstrapper.IsGameplayPaused) Resume();
+                });
             _settingsTabs[0] = FindButton("SettingsTabControls");
             _settingsTabs[1] = FindButton("SettingsTabAudio");
             _settingsTabs[2] = FindButton("SettingsTabDisplay");

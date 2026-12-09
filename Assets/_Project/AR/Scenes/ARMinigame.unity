@@ -491,8 +491,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4966719baa26e4b0e8231a24d9bd491a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.XR.ARFoundation::UnityEngine.XR.ARFoundation.ARCameraManager
-  m_FocusMode: 1
-  m_LightEstimationMode: 0
+  m_FocusMode: -1
+  m_LightEstimationMode: -1
   m_AutoFocus: 1
   m_ImageStabilization: 0
   m_LightEstimation: 0
@@ -539,13 +539,35 @@ MonoBehaviour:
   hands: {fileID: 750543840}
   ui: {fileID: 8773832}
   primitiveMaterial: {fileID: 2100000, guid: 2658d0b9df02411fa7f107cb53af70af, type: 2}
-  zoneMaterial: {fileID: 2100000, guid: 1df6f9ffa88d47145b00c2470b2a8438, type: 2}
+  janitorModel: {fileID: 4774546916444149355, guid: 59440057474d7164ab0690e4481bfacb, type: 3}
+  smilly:
+    model: {fileID: 919132149155446097, guid: 8df2cf82d016f504f8a2741a015c7946, type: 3}
+    loop: {fileID: 4781951162920444690, guid: 8df2cf82d016f504f8a2741a015c7946, type: 3}
+    heightScale: 1
+  snatcher:
+    model: {fileID: 919132149155446097, guid: 86fff00b57725b649b89be49a755d79b, type: 3}
+    loop: {fileID: 7400000, guid: 3326f33196413c84795871aadbd961cf, type: 2}
+    heightScale: 1.15
+  marce:
+    model: {fileID: 7583295149588773824, guid: 20dab4ea54c8c8c4fae5b8b4825baaf8, type: 3}
+    loop: {fileID: 0}
+    heightScale: 1.1
   tableSize: 0.28
   minZoom: 0.15
   maxZoom: 3
   cleanReach: 4
-  cleanSeconds: 0.8
-  trashSize: 0.75
+  cleanSeconds: 1.2
+  nerves: 3
+  qrMapScale: 2.5
+  locateTimeout: 12
+  hiddenQrSize: 0.16
+  hiddenScanSeconds: 0.8
+  surfaceWaitSeconds: 10
+  rotateSpeed: 90
+  tiltSpeed: 45
+  maxTilt: 65
+  qrStartTilt: 35
+  zoneMaterial: {fileID: 2100000, guid: 1df6f9ffa88d47145b00c2470b2a8438, type: 2}
 --- !u!114 &750543840
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -564,6 +586,16 @@ MonoBehaviour:
   handAnchors: {fileID: 4900000, guid: c71e828ba2628e04d97308996e8f8e17, type: 3}
   gestureClassifier: {fileID: 5022602860645237092, guid: 6a7bebd09526ec84a872b887561be3e7, type: 3}
   analysisSize: 480
+  backend: 512
+  autoLevels: 1
+  autoLevelsStrength: 1
+  maxSampleTaps: 2
+  palmScoreThreshold: 0.4
+  presenceThreshold: 0.5
+  trackingPresenceThreshold: 0.3
+  minCutoff: 1.2
+  beta: 0.6
+  lostGraceSeconds: 0.2
 --- !u!114 &750543841
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -833,22 +865,6 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_RaycastPrefab: {fileID: 0}
---- !u!114 &1754872167
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1754872162}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 728ad7fae8e460a4ba41265c7308d757, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.XR.ARFoundation::UnityEngine.XR.ARFoundation.ARAnchorManager
-  <trackablesChanged>k__BackingField:
-    m_PersistentCalls:
-      m_Calls: []
-  m_AnchorPrefab: {fileID: 0}
 --- !u!114 &1754872166
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -866,6 +882,22 @@ MonoBehaviour:
   m_CameraFloorOffsetObject: {fileID: 1059787346}
   m_RequestedTrackingOriginMode: 0
   m_CameraYOffset: 1.1176
+--- !u!114 &1754872167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1754872162}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 728ad7fae8e460a4ba41265c7308d757, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.ARFoundation::UnityEngine.XR.ARFoundation.ARAnchorManager
+  <trackablesChanged>k__BackingField:
+    m_PersistentCalls:
+      m_Calls: []
+  m_AnchorPrefab: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

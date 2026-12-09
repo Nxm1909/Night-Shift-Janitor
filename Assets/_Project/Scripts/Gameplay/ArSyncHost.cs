@@ -47,6 +47,13 @@ namespace NightShiftJanitor.Gameplay
         /// <summary>A minigame reward was paid: the QR codes check <see cref="CodesHiddenToday"/>.</summary>
         public static event Action RewardPaid;
 
+        /// <summary>Money paid for a finished AR minigame (also read by the mobile game, where this host is switched off).</summary>
+        public static int ConfiguredReward()
+        {
+            var host = Instance != null ? Instance : FindFirstObjectByType<ArSyncHost>(FindObjectsInactive.Include);
+            return host != null ? host.minigameReward : 0;
+        }
+
         /// <summary>True when today's AR reward is already paid and the codes must stay hidden.</summary>
         public static bool CodesHiddenToday
         {
