@@ -32,7 +32,10 @@ namespace NightShiftJanitor.Gameplay.Stress
                 lightObject.transform.SetParent(transform, false);
                 _scareLight = lightObject.AddComponent<Light>();
                 _scareLight.type = LightType.Spot;
+#if UNITY_EDITOR
+                // Editor-only API (player builds fail on it); lights made at runtime are realtime anyway.
                 _scareLight.lightmapBakeType = LightmapBakeType.Realtime;
+#endif
                 _scareLight.shadows = LightShadows.None;
                 _scareLight.spotAngle = 85f;
                 _scareLight.innerSpotAngle = 65f;

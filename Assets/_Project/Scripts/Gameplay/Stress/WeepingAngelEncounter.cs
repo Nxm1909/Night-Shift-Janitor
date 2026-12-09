@@ -300,11 +300,14 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         var agent = brain.GetComponent<NavMeshAgent>();
         if (_flashlight == null || _flashlight.BeamLight == null)
         { reason = "Equip the flashlight first."; return false; }
-        if (agent == null || brain.animator == null || !NavMesh.SamplePosition(spawnAnchor.position, out var spawn, 3f, NavMesh.AllAreas))
+        if (agent == null || brain.animator == null)
+        { reason = "Snatcher animator or navigation/spawn is unavailable."; return false; }
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        if (!NavMesh.SamplePosition(spawnAnchor.position, out var spawn, 3f, filter))
         { reason = "Snatcher animator or navigation/spawn is unavailable."; return false; }
         var path = new NavMeshPath();
-        if (!NavMesh.SamplePosition(player.transform.position, out var playerFloor, 2f, NavMesh.AllAreas) ||
-            !NavMesh.CalculatePath(spawn.position, playerFloor.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
+        if (!NavMesh.SamplePosition(player.transform.position, out var playerFloor, 2f, filter) ||
+            !NavMesh.CalculatePath(spawn.position, playerFloor.position, filter, path) || path.status != NavMeshPathStatus.PathComplete)
         { reason = "No complete navigation path to the player."; return false; }
         if (!director.TryReserveExternalEncounter(this, out reason)) return false;
         _lightStates = new bool[hallwayLights.Length];

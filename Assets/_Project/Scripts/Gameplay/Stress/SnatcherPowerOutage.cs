@@ -197,7 +197,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             for (int i = 0; i < fixtureLights.Length; i++)
                 if (fixtureLights[i] != null) _fixtureStates[i] = fixtureLights[i].enabled;
             _switchStates = new bool[powerSwitches.Length];
-            var dayGuidance = FindFirstObjectByType<DayGuidance>();
+            var dayGuidance = NightShiftJanitor.Core.SceneLookup.Find<DayGuidance>();
             for (int i = 0; i < powerSwitches.Length; i++)
             {
                 var lightSwitch = powerSwitches[i];

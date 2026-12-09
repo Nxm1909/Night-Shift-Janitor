@@ -21,7 +21,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             this.owner = owner;
             this.clock = clock;
-            bootstrapper = UnityEngine.Object.FindFirstObjectByType<DayBootstrapper>();
+            bootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             clock?.SetCinematicPaused(owner, true);
             HudVisibility.Hide(owner);
         }
@@ -31,7 +31,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             get
             {
                 if (Time.timeScale > 0f && bootstrapper?.IsGameplayPaused != true &&
-                    Time.frameCount > firstFrame && Mouse.current?.leftButton.wasPressedThisFrame == true)
+                    Time.frameCount > firstFrame &&
+                    (TouchControls.PrimaryPressedThisFrame() || TouchControls.ScreenHoldSeconds > .5f))
                     skipped = true;
                 return skipped;
             }

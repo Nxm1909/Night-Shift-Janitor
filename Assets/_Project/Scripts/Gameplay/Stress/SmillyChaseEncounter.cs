@@ -823,9 +823,9 @@ namespace NightShiftJanitor.Gameplay.Stress
         private SnatcherPowerOutage _scheduledOutage;
         private bool AnotherMajorEncounterPending()
         {
-            if (!_scheduledOutage) _scheduledOutage=FindFirstObjectByType<SnatcherPowerOutage>();
+            if (!_scheduledOutage) _scheduledOutage=NightShiftJanitor.Core.SceneLookup.Find<SnatcherPowerOutage>();
             if (_scheduledOutage && _scheduledOutage.HasPendingScheduledOutage) return true;
-            if (!_pendingMarce) _pendingMarce=FindFirstObjectByType<MarceClassroomEncounter>();
+            if (!_pendingMarce) _pendingMarce=NightShiftJanitor.Core.SceneLookup.Find<MarceClassroomEncounter>();
             if (_pendingMarce && _pendingMarce.BlocksSmilly) return true;
             if (requiredLights != null)
                 foreach(var lightSwitch in requiredLights)
@@ -1740,6 +1740,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// up to the gap between the leaves, cracks one leaf open and leans the head out to look down the corridor
         /// to that side. S steps back into the room.
         /// </summary>
+        private const string TouchPeekLeftId = "hide.peekLeft", TouchPeekRightId = "hide.peekRight", TouchStepBackId = "hide.stepBack";
+
         private void UpdateHidingView()
         {
             if (_hidingCamera == null) return;
@@ -1748,8 +1750,12 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (!_revealPeek)
             {
                 Keyboard keyboard = Keyboard.current;
-                bool leftHeld = keyboard?.aKey.isPressed == true;
-                bool rightHeld = keyboard?.dKey.isPressed == true;
+                // Touch: hold-to-peek context buttons stand in for A / D, STEP BACK for S.
+                TouchControls.Request(TouchPeekLeftId, GameLocalization.Pair("< HÉ CỬA TRÁI", "< PEEK LEFT"), hold: true);
+                TouchControls.Request(TouchPeekRightId, GameLocalization.Pair("HÉ CỬA PHẢI >", "PEEK RIGHT >"), hold: true);
+                TouchControls.Request(TouchStepBackId, GameLocalization.Pair("LÙI VÀO LỚP", "STEP BACK"));
+                bool leftHeld = keyboard?.aKey.isPressed == true || TouchControls.Held(TouchPeekLeftId);
+                bool rightHeld = keyboard?.dKey.isPressed == true || TouchControls.Held(TouchPeekRightId);
                 // A looks left, D looks right: open the leaf whose gap faces that way.
                 float keySide = leftHeld != rightHeld ? (leftHeld ? -1f : 1f) : 0f;
                 ClassroomHidingDoor requestedLeaf = keySide != 0f ? PeekLeafFor(keySide, right) : null;
@@ -1769,7 +1775,8 @@ namespace NightShiftJanitor.Gameplay.Stress
                     _stancePitch = Mathf.Clamp(_stancePitch - PlayerLook.Instance.GetLookYawDelta(lookInput.y), -35f, 30f);
                 }
 
-                if (!_isPeeking && _peekBlend <= 0.05f && keyboard != null && keyboard.sKey.wasPressedThisFrame)
+                bool stepBack = (keyboard != null && keyboard.sKey.wasPressedThisFrame) | TouchControls.Pressed(TouchStepBackId);
+                if (!_isPeeking && _peekBlend <= 0.05f && stepBack)
                 {
                     StepBackFromDoor();
                     return;

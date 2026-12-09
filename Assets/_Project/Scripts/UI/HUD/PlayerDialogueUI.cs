@@ -64,7 +64,7 @@ namespace NightShiftJanitor.UI
         {
             if (Keyboard.current?.enterKey.wasPressedThisFrame == true ||
                 Keyboard.current?.numpadEnterKey.wasPressedThisFrame == true ||
-                Mouse.current?.leftButton.wasPressedThisFrame == true) AdvanceDialogue();
+                TouchControls.PrimaryPressedThisFrame()) AdvanceDialogue();
         }
 
         public bool IsPlaying => _sequence != null;
@@ -309,7 +309,7 @@ namespace NightShiftJanitor.UI
             for (int i = 0; i < lines.Length; i++)
             {
                 if (i == 1 && _secondLineInteractable != null)
-                    FindAnyObjectByType<PlayerInteraction>()?.SetTemporaryTarget(_secondLineInteractable);
+                    NightShiftJanitor.Core.SceneLookup.Find<PlayerInteraction>()?.SetTemporaryTarget(_secondLineInteractable);
 
                 if (_lookTargets != null && i < _lookTargets.Length)
                 {
@@ -533,7 +533,7 @@ namespace NightShiftJanitor.UI
             _lookPoints = null;
             _usesLookPoints = null;
             if (_secondLineInteractable != null)
-                FindAnyObjectByType<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
+                NightShiftJanitor.Core.SceneLookup.Find<PlayerInteraction>()?.ClearTemporaryTarget(_secondLineInteractable);
             _secondLineInteractable = null;
             SetBlackout(false);
             if (_group != null) _group.alpha = 0;

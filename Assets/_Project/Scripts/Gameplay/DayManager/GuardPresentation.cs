@@ -59,8 +59,8 @@ namespace NightShiftJanitor.Gameplay
         public float ArmReach => upperArm && forearm && hand
             ? Vector3.Distance(upperArm.position,forearm.position)+Vector3.Distance(forearm.position,hand.position) : 0f;
         public float HoldDuration => 0f;
-        public string InteractionPrompt => FindFirstObjectByType<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
-        public void Interact(GameObject interactor) => FindFirstObjectByType<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
+        public string InteractionPrompt => NightShiftJanitor.Core.SceneLookup.Find<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
+        public void Interact(GameObject interactor) => NightShiftJanitor.Core.SceneLookup.Find<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
         public Vector3 FingerDirection => hand ? hand.TransformDirection(fingerAxis).normalized : transform.forward;
         public void SetWalking(float speed, bool allowRun = true)
         {
@@ -228,7 +228,7 @@ namespace NightShiftJanitor.Gameplay
         {
             if(!head||Time.deltaTime<=0)return;
             ClearHeadOffset();
-            if(!lookPlayer)lookPlayer=FindFirstObjectByType<NightShiftJanitor.Core.PlayerController>();
+            if(!lookPlayer)lookPlayer=NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Core.PlayerController>();
             if(!lookView&&lookPlayer)lookView=lookPlayer.GetComponent<NightShiftJanitor.Core.PlayerLook>()?.PlayerCamera;
             Quaternion desired=Quaternion.identity;
             if(lookAtPlayer&&lookPlayer&&lookView&&

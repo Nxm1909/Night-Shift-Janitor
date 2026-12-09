@@ -57,6 +57,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private Bounds? _huntRoom;
         private float _huntRoomTime;
         private bool _huntRoomScared;
+        private LightSwitchInteract _cloudScareSwitch;
+        private bool _cloudLightScare;
 
         public bool ShowLightWarning => _warning && GameplayRunning;
         public bool IsLightScareActive => _lightScare != null;
@@ -98,7 +100,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             if (classroomPlayer == null || classroomCamera == null || classroomSwitch == null || smilly == null) return;
             if (_lightScare != null && (PlayerDefeated ||
                 (_huntScare || _sweepScare ? !PlayerInScareRoom() :
-                    hunt?.IsActive == true || hunt?.IsLightSweepStage == true || classroomSwitch.IsPowerInterrupted) ||
+                    hunt?.IsActive == true || hunt?.IsLightSweepStage == true ||
+                    (_cloudLightScare
+                        ? (_cloudScareSwitch == null || _cloudScareSwitch.IsPowerInterrupted)
+                        : classroomSwitch.IsPowerInterrupted)) ||
                 (shift != null && shift.CurrentPhase != ShiftPhase.IN_PROGRESS) ||
                 (bootstrapper != null && !bootstrapper.IsGameplayActive)))
                 CancelLightScare();
@@ -174,6 +179,94 @@ namespace NightShiftJanitor.Gameplay.Stress
             FinishLightScare();
         }
 
+        public bool SetCloudLightScareActive(bool active, out string reason)
+        {
+            reason = null;
+            if (!active)
+            {
+                CancelLightScare();
+                return true;
+            }
+            if (_lightScare != null) return true;
+            if (!Application.isPlaying || !GameplayRunning || classroomPlayer == null || classroomStress == null || smilly == null)
+            {
+                reason = "Enter an active shift before starting this manual test.";
+                return false;
+            }
+            if (PlayerDefeated) { reason = "Player is already defeated."; return false; }
+            if (SnatcherPowerOutage.Active != null || hunt?.IsActive == true || IsMarceMeetingActive || classroomPlayer.HasScriptedControls)
+            {
+                reason = "Another encounter or cutscene is currently active.";
+                return false;
+            }
+            LightSwitchInteract targetSwitch = FindNearestLightSwitch();
+            if (targetSwitch == null)
+            {
+                reason = "No light switch found near the player.";
+                return false;
+            }
+            if (shift != null && !shift.TryBeginEncounter(this))
+            {
+                reason = "Another encounter is currently active.";
+                return false;
+            }
+
+            _cloudLightScare = true;
+            _cloudScareSwitch = targetSwitch;
+            _lightScare = StartCoroutine(PlayCloudLightScare(targetSwitch));
+            return true;
+        }
+
+        private LightSwitchInteract FindNearestLightSwitch()
+        {
+            Vector3 playerPos = _playerBody != null ? _playerBody.bounds.center : classroomPlayer.transform.position;
+            LightSwitchInteract bestOn = null, bestAny = null;
+            float bestOnDist = 35f * 35f, bestAnyDist = 35f * 35f;
+            foreach (var sw in FindObjectsByType<LightSwitchInteract>(FindObjectsSortMode.None))
+            {
+                if (sw == null || !sw.isActiveAndEnabled || sw.IsPowerInterrupted) continue;
+                if (Mathf.Abs(sw.transform.position.y - playerPos.y) > 3f) continue;
+                float d = (sw.transform.position - playerPos).sqrMagnitude;
+                if (sw.LightsOn && d < bestOnDist) { bestOnDist = d; bestOn = sw; }
+                if (d < bestAnyDist) { bestAnyDist = d; bestAny = sw; }
+            }
+            return bestOn != null ? bestOn : bestAny;
+        }
+
+        private IEnumerator PlayCloudLightScare(LightSwitchInteract targetSwitch)
+        {
+            if (!targetSwitch.LightsOn) targetSwitch.SetLights(true);
+            for (int i = 0; i < 2; i++)
+            {
+                targetSwitch.SetSmillyBlackout(true);
+                yield return new WaitForSeconds(FlickerSeconds);
+                if (!targetSwitch.IsSmillyBlackout) { FinishLightScare(); yield break; }
+                targetSwitch.SetSmillyBlackout(false);
+                yield return new WaitForSeconds(FlickerSeconds);
+                if (!targetSwitch.LightsOn) { FinishLightScare(); yield break; }
+            }
+
+            targetSwitch.SetSmillyBlackout(true);
+            NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.LightsDie, targetSwitch.transform.position);
+            FindAnyObjectByType<DayGuidance>()?.PreparePowerCheckOutline(targetSwitch);
+            targetSwitch.GetComponent<GuidanceTarget>()?.SetHighlighted(true, allowUnlitSwitch: true);
+            _warning = true;
+            ShowLightScareThought();
+
+            float remaining = warningSeconds;
+            while (remaining > 0f && targetSwitch.IsSmillyBlackout)
+            {
+                if (GameplayRunning) remaining -= Time.deltaTime;
+                yield return null;
+            }
+            _warning = false;
+            targetSwitch.GetComponent<GuidanceTarget>()?.SetHighlighted(false);
+            if (!targetSwitch.IsSmillyBlackout) _scareThought?.Clear();
+
+            if (targetSwitch.IsSmillyBlackout && CanPlayCloudScare(targetSwitch)) yield return PlayCameraScare();
+            FinishLightScare();
+        }
+
         private IEnumerator PlayLightScare()
         {
             for (int i = 0; i < 2; i++)
@@ -230,6 +323,11 @@ namespace NightShiftJanitor.Gameplay.Stress
         private bool CanPlayClassroomScare() => !PlayerDefeated && !classroomPlayer.HasScriptedControls &&
             classroomSwitch.IsSmillyBlackout && !classroomSwitch.IsPowerInterrupted &&
             hunt?.IsActive != true && hunt?.IsLightSweepStage != true && PlayerInsideClassroom();
+
+        private bool CanPlayCloudScare(LightSwitchInteract targetSwitch) => !PlayerDefeated &&
+            !classroomPlayer.HasScriptedControls && targetSwitch != null &&
+            targetSwitch.IsSmillyBlackout && !targetSwitch.IsPowerInterrupted &&
+            hunt?.IsActive != true && hunt?.IsLightSweepStage != true;
 
         private bool PlayerInScareRoom()
         {
@@ -288,6 +386,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             _playerItems?.SetCinematicFlashlightSuppressed(false);
             smilly.SetActive(false);
             classroomSwitch.SetSmillyBlackout(false);
+            _cloudScareSwitch?.SetSmillyBlackout(false);
+            _cloudScareSwitch?.GetComponent<GuidanceTarget>()?.SetHighlighted(false);
             if (_huntScare) classroomStress.ForceStress(classroomStress.CurrentStress + ScareStress, this);
             else classroomStress.SetStress(classroomStress.CurrentStress + ScareStress, this);
             if (stressEffects?.IsFaintSequenceStarted == true) yield break;
@@ -320,6 +420,13 @@ namespace NightShiftJanitor.Gameplay.Stress
             _huntScare = false;
             _sweepScare = false;
             if (classroomSwitch != null) classroomSwitch.SetSmillyBlackout(false);
+            if (_cloudScareSwitch != null)
+            {
+                _cloudScareSwitch.SetSmillyBlackout(false);
+                _cloudScareSwitch.GetComponent<GuidanceTarget>()?.SetHighlighted(false);
+            }
+            _cloudScareSwitch = null;
+            _cloudLightScare = false;
             if (_stunned)
             {
                 _playerItems?.SetCinematicFlashlightSuppressed(false);

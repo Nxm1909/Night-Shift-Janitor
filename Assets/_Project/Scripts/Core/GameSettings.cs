@@ -15,12 +15,35 @@ namespace NightShiftJanitor.Core
         public const string InvertYKey = "NSJ.Settings.InvertY";
         public const string CameraBobKey = "NSJ.Settings.CameraBob";
         public const string TextSpeedKey = "NSJ.Settings.TextSpeed";
+        public const string ShowFpsKey = "NSJ.Settings.ShowFps";
 
         /// <summary>Full screen, borderless window, window.</summary>
         public static readonly FullScreenMode[] WindowModes =
             { FullScreenMode.ExclusiveFullScreen, FullScreenMode.FullScreenWindow, FullScreenMode.Windowed };
         /// <summary>Frame caps offered; 0 means no cap. Ignored while V-Sync is on.</summary>
-        public static readonly int[] FrameCaps = { 30, 60, 120, 144, 0 };
+        public static int[] FrameCaps => MobilePlatform.IsMobile ? MobileFrameCaps : PcFrameCaps;
+        private static readonly int[] PcFrameCaps = { 30, 60, 120, 144, 0 };
+        /// <summary>Phones pace by the frame rate target (V-Sync is always on there); 60 by default. 0 = unlimited:
+        /// as fast as the panel refreshes (up to 144 Hz on the Xiaomi 15T).</summary>
+        private static readonly int[] MobileFrameCaps = { 30, 60, 90, 120, 0 };
+
+        /// <summary>The highest refresh rate the display offers (the "unlimited" target on mobile).</summary>
+        public static int DisplayMaxRefreshRate
+        {
+            get
+            {
+                double best = Screen.currentResolution.refreshRateRatio.value;
+                foreach (Resolution resolution in Screen.resolutions)
+                    best = System.Math.Max(best, resolution.refreshRateRatio.value);
+                return Mathf.Clamp(Mathf.RoundToInt((float)best), 60, 240);
+            }
+        }
+
+        /// <summary>Frame-rate counter in a corner of the screen (mobile Settings &gt; Display).</summary>
+        public static bool ShowFps { get; private set; }
+        public const bool DefaultShowFps = false;
+        /// <summary>Raised after display settings change (mobile graphics re-applies its tier).</summary>
+        public static event System.Action DisplayChanged;
         public const int DefaultWindowMode = 1, DefaultFrameCap = 1, DefaultTextSpeed = 1;
         public const bool DefaultVSync = true, DefaultInvertY = false, DefaultCameraBob = true;
 
@@ -42,7 +65,14 @@ namespace NightShiftJanitor.Core
             InvertY = PlayerPrefs.GetInt(InvertYKey, DefaultInvertY ? 1 : 0) != 0;
             CameraBob = PlayerPrefs.GetInt(CameraBobKey, DefaultCameraBob ? 1 : 0) != 0;
             TextSpeed = Mathf.Clamp(PlayerPrefs.GetInt(TextSpeedKey, DefaultTextSpeed), 0, 2);
+            ShowFps = PlayerPrefs.GetInt(ShowFpsKey, DefaultShowFps ? 1 : 0) != 0;
             ApplyDisplay();
+        }
+
+        public static void SetShowFps(bool show)
+        {
+            ShowFps = show;
+            PlayerPrefs.SetInt(ShowFpsKey, show ? 1 : 0);
         }
 
         public static void SetDisplay(int windowMode, bool vSync, int frameCap)
@@ -66,8 +96,27 @@ namespace NightShiftJanitor.Core
             PlayerPrefs.SetInt(TextSpeedKey, TextSpeed);
         }
 
+        /// <summary>The frame rate the player picked on mobile; "unlimited" asks for the panel's top refresh rate,
+        /// since Android never renders faster than the display.</summary>
+        public static int MobileFrameTarget
+        {
+            get
+            {
+                int cap = FrameCaps[Mathf.Clamp(FrameCap, 0, FrameCaps.Length - 1)];
+                return cap > 0 ? cap : DisplayMaxRefreshRate;
+            }
+        }
+
         private static void ApplyDisplay()
         {
+            if (MobilePlatform.IsMobile)
+            {
+                // Mobile ignores vSyncCount and always presents on the display refresh; the target sets the pace.
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = MobileFrameTarget;
+                DisplayChanged?.Invoke();
+                return;
+            }
             QualitySettings.vSyncCount = VSync ? 1 : 0;
             int cap = FrameCaps[FrameCap];
             Application.targetFrameRate = VSync || cap <= 0 ? -1 : cap;
@@ -75,6 +124,7 @@ namespace NightShiftJanitor.Core
             // The Editor's Game View has no window mode of its own.
             if (Screen.fullScreenMode != WindowModes[WindowMode]) Screen.fullScreenMode = WindowModes[WindowMode];
 #endif
+            DisplayChanged?.Invoke();
         }
     }
 }

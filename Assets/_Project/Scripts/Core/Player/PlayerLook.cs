@@ -475,6 +475,7 @@ namespace NightShiftJanitor.Core
 
         public void SetCursorState(bool isLocked)
         {
+            if (isLocked && MobilePlatform.IsMobile) isLocked = false;   // touch: no cursor to capture
             Cursor.lockState = isLocked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !isLocked;
         }

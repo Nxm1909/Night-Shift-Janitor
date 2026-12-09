@@ -145,7 +145,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private void Awake()
         {
             stressSystem ??= GetComponent<StressSystem>();
-            if (heartbeatShift == null) heartbeatShift = FindAnyObjectByType<ShiftTimeManager>();
+            if (heartbeatShift == null) heartbeatShift = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             playerController ??= GetComponent<PlayerController>();
             playerInputs ??= GetComponent<PlayerInputs>();
 
@@ -415,7 +415,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return;
             }
 
-            _deathCinematic = new EncounterCinematic(this, FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
+            _deathCinematic = new EncounterCinematic(this, NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             _faintSequenceStarted = true;
             _previousTimeScale = Time.timeScale;
             _capturedTimeScale = true;

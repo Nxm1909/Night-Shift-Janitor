@@ -169,6 +169,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private Dictionary<string, int> _triggerIndexByTopic = new Dictionary<string, int>(StringComparer.Ordinal);
         private GameplaySaveBridge _saveBridge;
         private bool _pendingSmillyState;
+        private SmillyFirstEntryEncounter _smillyLightScare;
         private bool _hasPendingSmillyState;
         private bool _lastObservedSmillyState;
         private bool _hasObservedSmillyState;
@@ -370,7 +371,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
         private void ResolveGameplaySaveBridge()
         {
             if (_saveBridge == null && bootstrapper != null) _saveBridge = bootstrapper.SaveBridge;
-            if (missionSystem == null) missionSystem = FindAnyObjectByType<MissionSystem>();
+            if (missionSystem == null) missionSystem = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
         }
 
         private void SubscribeMissionProgress()
@@ -778,17 +779,30 @@ namespace NightShiftJanitor.Integrations.Adafruit
             {
                 bool desiredState = _pendingSmillyState;
                 _hasPendingSmillyState = false;
-                bool accepted = smillyChase != null && smillyChase.SetCloudChaseActive(desiredState);
-                bool actualState = smillyChase != null && smillyChase.IsActive;
+                if (_smillyLightScare == null) _smillyLightScare = FindAnyObjectByType<SmillyFirstEntryEncounter>();
+                string reason = null;
+                bool accepted;
+                bool actualState;
+                if (_smillyLightScare != null)
+                {
+                    accepted = _smillyLightScare.SetCloudLightScareActive(desiredState, out reason);
+                    actualState = _smillyLightScare.IsLightScareActive;
+                }
+                else
+                {
+                    accepted = smillyChase != null && smillyChase.SetCloudChaseActive(desiredState);
+                    actualState = smillyChase != null && smillyChase.IsActive;
+                }
                 _lastObservedSmillyState = actualState;
                 _hasObservedSmillyState = true;
                 if (!accepted)
                 {
-                    WarnRateLimited("smilly-state-rejected", "Smilly state request was rejected by gameplay state, navigation or encounter arbitration.");
+                    WarnRateLimited("smilly-state-rejected", "Smilly state request was rejected: " +
+                        (string.IsNullOrEmpty(reason) ? "gameplay state, navigation or encounter arbitration." : reason));
                     QueueSmillyStatePublication(actualState);
                 }
                 else if (actualState != desiredState) QueueSmillyStatePublication(actualState);
-                QueueCommandFeedback("Smilly", desiredState, accepted, actualState, null);
+                QueueCommandFeedback("Smilly", desiredState, accepted, actualState, reason);
             }
             if (_hasPendingMarceState)
             {
@@ -868,7 +882,7 @@ namespace NightShiftJanitor.Integrations.Adafruit
             else if (!desired) text = $"{encounter}: chưa tắt được lúc này";
             else
             {
-                if (_shiftTime == null) _shiftTime = FindFirstObjectByType<ShiftTimeManager>();
+                if (_shiftTime == null) _shiftTime = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
                 ShiftPhase phase = _shiftTime != null ? _shiftTime.CurrentPhase : ShiftPhase.PREPARING;
                 string why = phase == ShiftPhase.PREPARING ? "ca chưa bắt đầu (đi thang máy lên tầng 10 trước)"
                     : phase == ShiftPhase.ENDED ? "ca đã kết thúc"
@@ -939,8 +953,10 @@ namespace NightShiftJanitor.Integrations.Adafruit
 
         private void QueueSmillyStateIfChanged()
         {
-            if (!_gameplaySessionActive || !_sessionReady || smillyChase == null) return;
-            bool active = smillyChase.IsActive;
+            if (!_gameplaySessionActive || !_sessionReady) return;
+            if (_smillyLightScare == null) _smillyLightScare = FindAnyObjectByType<SmillyFirstEntryEncounter>();
+            if (_smillyLightScare == null && smillyChase == null) return;
+            bool active = _smillyLightScare != null ? _smillyLightScare.IsLightScareActive : smillyChase.IsActive;
             if (_hasObservedSmillyState && active == _lastObservedSmillyState) return;
             _lastObservedSmillyState = active;
             _hasObservedSmillyState = true;

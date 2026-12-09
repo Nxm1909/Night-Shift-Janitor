@@ -13,14 +13,45 @@ namespace NightShiftJanitor.Core
         public static PlayerInputs Instance { get; private set; }
         private InputSystem_Actions _inputActions;
 
-        public Vector2 MoveInput { get; private set; }
-        public Vector2 LookInput { get; private set; }
+        private Vector2 _actionMove, _actionLook;
+        private bool _actionSprint, _actionInteract;
+
+        /// <summary>Gameplay controls are live (not a menu): the touch HUD only feeds them then.</summary>
+        public bool GameplayInputActive => _inputActions != null && _inputActions.Player.enabled && !_uiModeRequested;
+
+        public Vector2 MoveInput
+        {
+            get
+            {
+                if (!MobilePlatform.IsMobile || !GameplayInputActive) return _actionMove;
+                Vector2 touch = TouchControls.Move;
+                return touch.sqrMagnitude > _actionMove.sqrMagnitude ? touch : _actionMove;
+            }
+            private set => _actionMove = value;
+        }
+
+        public Vector2 LookInput
+        {
+            get => MobilePlatform.IsMobile && GameplayInputActive ? _actionLook + TouchControls.LookThisFrame : _actionLook;
+            private set => _actionLook = value;
+        }
+
         public bool JumpPressed { get; private set; }
         /// <summary>C was pressed this frame: toggles crouching (consumed by the controller).</summary>
         public bool CrouchPressed { get; private set; }
         public bool AttackPressed { get; private set; }
-        public bool SprintHeld { get; private set; }
-        public bool IsInteractHeld { get; private set; }
+
+        public bool SprintHeld
+        {
+            get => _actionSprint || (MobilePlatform.IsMobile && GameplayInputActive && TouchControls.SprintToggled);
+            private set => _actionSprint = value;
+        }
+
+        public bool IsInteractHeld
+        {
+            get => _actionInteract || (MobilePlatform.IsMobile && GameplayInputActive && TouchControls.InteractHeld);
+            private set => _actionInteract = value;
+        }
         internal bool InventoryInputBlocked { get; set; }
 
         public event Action<int> OnSlotSelected;
@@ -52,8 +83,44 @@ namespace NightShiftJanitor.Core
             }
             Instance = this;
             _inputActions = new InputSystem_Actions();
+            if (MobilePlatform.IsMobile) DisablePointerGameplayBindings(_inputActions);
             _uiModeRequested = MenuEntryRequested;
         }
+
+        /// <summary>
+        /// Touch: looking comes from the HUD's look area and the flashlight from its button. Without this every
+        /// finger drag (even on the joystick) would turn the camera and every tap would toggle the flashlight.
+        /// </summary>
+        private static void DisablePointerGameplayBindings(InputSystem_Actions actions)
+        {
+            DisableBindings(actions.Player.Look, "<Pointer>/", "<Mouse>/", "<Touchscreen>/");
+            DisableBindings(actions.Player.Attack, "<Pointer>/", "<Mouse>/", "<Touchscreen>/");
+        }
+
+        private static void DisableBindings(InputAction action, params string[] prefixes)
+        {
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                string path = action.bindings[i].path;
+                if (string.IsNullOrEmpty(path)) continue;
+                foreach (string prefix in prefixes)
+                    if (path.StartsWith(prefix, StringComparison.Ordinal))
+                    {
+                        action.ApplyBindingOverride(i, string.Empty);
+                        break;
+                    }
+            }
+        }
+
+        // ---- Touch HUD buttons ---------------------------------------------------------------------------
+
+        public void PressTouchJump() { if (GameplayInputActive) JumpPressed = true; }
+        public void PressTouchCrouch() { if (GameplayInputActive) CrouchPressed = true; }
+        public void PressTouchAttack() { if (GameplayInputActive) AttackPressed = true; }
+        public void PressTouchDrop() { if (GameplayInputActive && !InventoryInputBlocked) OnDropItemPressed?.Invoke(); }
+        public void PressTouchSlot(int slot) { if (GameplayInputActive) SelectSlot(slot); }
+        /// <summary>The pause button: same as Escape / Android back.</summary>
+        public void PressTouchCancel() => OnCancelPressed?.Invoke();
         public void SwitchUIActionMap()
         {
             _uiModeRequested = true;
@@ -74,6 +141,8 @@ namespace NightShiftJanitor.Core
             _inputActions.Player.Enable();
             _inputActions.UI.Cancel.Enable();
 
+            // Touch: nothing to lock, and a locked cursor would stop the mouse from driving the HUD in the Editor.
+            if (MobilePlatform.IsMobile) return;
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
             _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
@@ -93,7 +162,7 @@ namespace NightShiftJanitor.Core
                 keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
                 _relockCursorUntilFrame = Time.frameCount + CursorRelockFrames;
 
-            if (_relockCursorUntilFrame < 0) return;
+            if (_relockCursorUntilFrame < 0 || MobilePlatform.IsMobile) return;
             if (_uiModeRequested) { _relockCursorUntilFrame = -1; return; }
 
             if (keyboard != null && keyboard.escapeKey.isPressed)
@@ -261,6 +330,7 @@ namespace NightShiftJanitor.Core
             AttackPressed = false;
             SprintHeld = false;
             IsInteractHeld = false;
+            if (MobilePlatform.IsMobile) TouchControls.ReleaseAll();
         }
 
         public static bool HasAnyPhysicalButtonPressed()
@@ -329,7 +399,11 @@ namespace NightShiftJanitor.Core
             CancelPendingDrop();
         }
 
-        private void OnHandSigilPerformed(InputAction.CallbackContext ctx) => OnHandSigilPressed?.Invoke();
+        private void OnHandSigilPerformed(InputAction.CallbackContext ctx)
+        {
+            // The hand sigil uses the PC webcam bridge; the mobile version is pure gameplay.
+            if (!MobilePlatform.IsMobile) OnHandSigilPressed?.Invoke();
+        }
 
         private void OnItemDropPerformed(InputAction.CallbackContext ctx)
         {

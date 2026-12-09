@@ -57,7 +57,7 @@ namespace NightShiftJanitor.Core
             get
             {
                 if (!instance) return false;
-                if (!instance.shiftClock) instance.shiftClock = FindFirstObjectByType<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>();
+                if (!instance.shiftClock) instance.shiftClock = NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>();
                 var clock = instance.shiftClock;
                 return clock && (clock.CurrentPhase == NightShiftJanitor.Gameplay.TimeShift.ShiftPhase.ENDED ||
                                  clock.CurrentGameHour >= instance.nightFromHour);

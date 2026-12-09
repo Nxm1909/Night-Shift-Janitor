@@ -311,7 +311,9 @@ public sealed class VHSRendererFeature : ScriptableRendererFeature
                 if (UnityEngine.Random.value < 0.01f) state.horizontalNoisePos += UnityEngine.Random.value;
                 state.horizontalNoisePos = Mathf.Repeat(state.horizontalNoisePos, 1);
                 
-                TextureDesc noiseDesc = new TextureDesc(new RenderTextureDescriptor(lrWidth, lrHeight, GraphicsFormat.R8_SNorm, 0));
+                // R8_UNorm, not R8_SNorm: the noise is 0..1 anyway, and many mobile GPUs (Mali on Vulkan) cannot render to
+                // SNORM targets, leaving garbage that the blur pass adds as black specks.
+                TextureDesc noiseDesc = new TextureDesc(new RenderTextureDescriptor(lrWidth, lrHeight, GraphicsFormat.R8_UNorm, 0));
                 noiseDesc.name = "VHS Noise";
                 noiseDesc.clearBuffer = false;
                 vhsData.noiseTex = renderGraph.CreateTexture(noiseDesc);

@@ -39,7 +39,7 @@ namespace NightShiftJanitor.Gameplay
         {
             managedMask=2u;foreach(var region in regions)managedMask|=region.mask;
             cabinMask=0;foreach(var cabin in cabins){managedMask|=cabin.mask;cabinMask|=cabin.mask;}
-            lightingMode=FindFirstObjectByType<LightingModeController>();
+            lightingMode=NightShiftJanitor.Core.SceneLookup.Find<LightingModeController>();
             // A fixed, cheap ambient probe keeps the same cabin materials from turning
             // blue outdoors or changing brightness when the player teleports indoors.
             var ambient=new SphericalHarmonicsL2();ambient.AddAmbientLight(cabinAmbient.linear);

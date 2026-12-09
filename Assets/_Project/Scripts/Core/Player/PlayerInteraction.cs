@@ -6,6 +6,9 @@ using UnityEngine.UI;
 
 public class PlayerInteraction : MonoBehaviour
 {
+    /// <summary>An interaction prompt is on screen (the touch HUD lights up its INTERACT button).</summary>
+    public static bool PromptShowing { get; private set; }
+    private string _rawPrompt, _shownPrompt;
     [SerializeField] private Transform playerCamera;
     [SerializeField] private float interactionDistance = 2f;
     [SerializeField] private LayerMask interactableLayer;
@@ -286,6 +289,14 @@ public class PlayerInteraction : MonoBehaviour
     {
         if (promptText == null) return;
         bool visible = !string.IsNullOrEmpty(message);
+        PromptShowing = visible;
+        // Touch: "[E] Pick up" becomes "Pick up" (the INTERACT button lights up instead).
+        if (visible && message != _rawPrompt)
+        {
+            _rawPrompt = message;
+            _shownPrompt = NightShiftJanitor.Core.InputPrompts.Adapt(message);
+        }
+        if (visible) message = _shownPrompt;
         if (visible && _promptBackdrop == null)
         {
             var backdrop = new GameObject("Interaction Prompt Backdrop", typeof(RectTransform), typeof(Image));

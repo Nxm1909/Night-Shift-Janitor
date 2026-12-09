@@ -46,7 +46,7 @@ namespace NightShiftJanitor.Gameplay
         {
             look=player.GetComponent<PlayerLook>();movement=player.GetComponent<PlayerMovement>();
             capsule=player.GetComponent<CharacterController>();guardCapsule=guard.GetComponent<CharacterController>();
-            shift=FindFirstObjectByType<ShiftTimeManager>();
+            shift=NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             if(!subscribed)
             {
                 if(shift)shift.ShiftStarted+=WorkFloorExited;
@@ -84,13 +84,13 @@ namespace NightShiftJanitor.Gameplay
             if(workFloorLookPending&&!IsPlaying&&CanLookAroundWorkFloor())
             {workFloorLookPending=false;PlayWorkFloorThought();return;}
             if(IsPlaying||Run?.currentDay!=1)return;
-            var game=FindFirstObjectByType<DayBootstrapper>();
+            var game=NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             if(game&&(!game.IsGameplayActive||game.IsGameplayPaused))return;
             if(OrientationStep==3&&Run.guardFlashlightGiven&&Stage=="AwaitElevator")UpdateBoardingWait();
             if(OrientationStep==1&&Stage=="AwaitNotebook"&&guard&&guard.gameObject.activeInHierarchy&&
-                FindFirstObjectByType<MissionSystem>()?.IsAccepted==true)
+                NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>()?.IsAccepted==true)
             {
-                var preview=FindFirstObjectByType<MissionPreview>();
+                var preview=NightShiftJanitor.Core.SceneLookup.Find<MissionPreview>();
                 if(!preview||!preview.IsOpen)
                 {StartOrientationSequence(AfterNotebook());return;}
             }
@@ -145,7 +145,7 @@ namespace NightShiftJanitor.Gameplay
             guard.SetGesture(GuardPresentation.Gesture.ShoulderTap,player.transform.position+Vector3.up*1.4f);
             foreach(var point in evictionPath){yield return WalkPlayer(point);if(!IsPlaying)yield break;}
             yield return new WaitForSeconds(.4f);
-            FindFirstObjectByType<StressEffectsController>()?.PlayCampusDismissal();
+            NightShiftJanitor.Core.SceneLookup.Find<StressEffectsController>()?.PlayCampusDismissal();
             Release();sequence=null;Stage="GameOver";
         }
         public string GuardInteractionPrompt => !IsPlaying&&guard&&guard.gameObject.activeSelf&&
@@ -196,7 +196,7 @@ namespace NightShiftJanitor.Gameplay
         {
             Stage="GuardAfterNotebook";
             FacePlayer();
-            if(FindFirstObjectByType<MissionSystem>()?.IsAccepted!=true)
+            if(NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>()?.IsAccepted!=true)
             {
                 yield return GuardSays(("Cậu đọc cuốn sổ và nhận ca trước nhé. Xong thì quay lại đây.","Read the logbook and sign in first, then come back to me."));
                 FinishInteractiveStage("AwaitNotebook");yield break;
@@ -337,7 +337,7 @@ namespace NightShiftJanitor.Gameplay
             if(!arrivedWorkElevator||Vector3.ProjectOnPlane(player.transform.position-arrivedWorkElevator.transform.position,Vector3.up).magnitude>120f)return false;
             if(arrivedWorkElevator.IsInsideCabin(capsule.bounds.center))return false;
             if(player.HasScriptedControls||PlayerDialogueUI.Current?.IsPlaying==true)return false;
-            var game=FindFirstObjectByType<DayBootstrapper>();
+            var game=NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             return !game||(game.IsGameplayActive&&!game.IsGameplayPaused);
         }
         private void PlayWorkFloorThought()

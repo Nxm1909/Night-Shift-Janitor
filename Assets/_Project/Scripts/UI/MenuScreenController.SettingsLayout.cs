@@ -105,14 +105,14 @@ namespace NightShiftJanitor.UI
             HideSetting(display, "Slider");
             const float displayPitch = DisplayRowPitch;
             AddSettingsRow(display, 1, "ResolutionLabel", _resolutionDropdown.transform, pitch: displayPitch);
-            AddSettingsRow(display, 4, "BrightnessLabel", _brightnessSlider.transform, pitch: displayPitch);
-            (_curvatureSlider, _curvatureValue) = AddDisplaySlider(display, 5, displayPitch, "Curvature",
+            AddSettingsRow(display, DisplayRow(4), "BrightnessLabel", _brightnessSlider.transform, pitch: displayPitch);
+            (_curvatureSlider, _curvatureValue) = AddDisplaySlider(display, DisplayRow(5), displayPitch, "Curvature",
                 L("Độ cong màn hình CRT", "CRT screen curvature"), DisplayCurvature.Default, value =>
                 {
                     _draftCurvature = value;
                     DisplayCurvature.Set(value);
                 });
-            (_vhsSlider, _vhsValue) = AddDisplaySlider(display, 6, displayPitch, "Vhs",
+            (_vhsSlider, _vhsValue) = AddDisplaySlider(display, DisplayRow(6), displayPitch, "Vhs",
                 L("Mức hiệu ứng VHS", "VHS intensity"), DisplayVhs.DefaultStrength, value =>
                 {
                     _draftVhs = value;
@@ -150,7 +150,7 @@ namespace NightShiftJanitor.UI
         private void RefreshDisplaySliders()
         {
             if (_curvatureSlider == null || _vhsSlider == null) return;
-            UpdatePercent(_curvatureSlider, _curvatureValue, _settingsEditing ? _draftCurvature : DisplayCurvature.Current);
+            UpdatePercent(_curvatureSlider, _curvatureValue, _settingsEditing ? _draftCurvature : DisplayCurvature.UserValue);
             UpdatePercent(_vhsSlider, _vhsValue, _settingsEditing ? _draftVhs : DisplayVhs.Strength);
         }
 

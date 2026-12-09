@@ -138,7 +138,7 @@ namespace NightShiftJanitor.UI
 
             int day = data != null ? data.run.currentDay : 1;
             var rows = new List<HorrorScreens.NoteRow>();
-            var missions = FindAnyObjectByType<MissionSystem>();
+            var missions = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
             if (missions != null)
             {
                 foreach (MissionObjectiveState state in missions.ObjectiveStates)
@@ -151,7 +151,7 @@ namespace NightShiftJanitor.UI
                 }
             }
 
-            var stress = FindAnyObjectByType<StressSystem>();
+            var stress = NightShiftJanitor.Core.SceneLookup.Find<StressSystem>();
             string stressValue = stress != null && stress.IsReady ? $"{Mathf.RoundToInt(stress.NormalizedStress * 100f)}%"
                 : data != null ? data.stress.currentStress.ToString() : "--";
             rows.Add(new HorrorScreens.NoteRow(GameLocalization.Pair("Căng thẳng", "Stress"), stressValue));

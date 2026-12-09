@@ -35,7 +35,7 @@ namespace NightShiftJanitor.UI
         private int CurrentDay => PlayerDataManager.Instance?.Data?.run?.currentDay ?? 1;
         private int ComputeWage()
         {
-            var clock = FindFirstObjectByType<ShiftTimeManager>();
+            var clock = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             return NightShiftJanitor.Gameplay.Economy.ShiftPay.Compute(payRates, missionSystem, CurrentDay,
                 clock != null ? clock.CurrentGameHour : 23f, _payLines);
         }
@@ -261,7 +261,7 @@ namespace NightShiftJanitor.UI
         public void Accept()
         {
             if (missionSystem == null)
-                missionSystem = FindFirstObjectByType<MissionSystem>();
+                missionSystem = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
 
             if (missionSystem == null)
             {
@@ -290,7 +290,7 @@ namespace NightShiftJanitor.UI
         public bool TryEndShiftFromNotebook()
         {
             if (!CanEndShift) return false;
-            var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
+            var shiftTimeManager = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return false;
             // The same state as pressing "end shift" on the open note: UI controls for the summary that follows.
             PlayerInputs.Instance?.SwitchUIActionMap();
@@ -301,7 +301,7 @@ namespace NightShiftJanitor.UI
         private void EndShift()
         {
             if (!CanEndShift) return;
-            var shiftTimeManager = FindFirstObjectByType<ShiftTimeManager>();
+            var shiftTimeManager = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             if (!shiftTimeManager || shiftTimeManager.CurrentPhase != ShiftPhase.IN_PROGRESS) return;
 
             // The task note is on a canvas above the end-of-day summary: put it away first, or it stays over the
@@ -324,7 +324,7 @@ namespace NightShiftJanitor.UI
                     PlayerDataManager.Instance.Data.economy.money += wage;
             }
 
-            var stress = FindFirstObjectByType<NightShiftJanitor.Gameplay.Stress.StressSystem>();
+            var stress = NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.Stress.StressSystem>();
             if (stress != null && stress.IsReady && shiftStressRelief > 0f)
             {
                 int relief = Mathf.RoundToInt(stress.MaximumStress * shiftStressRelief);

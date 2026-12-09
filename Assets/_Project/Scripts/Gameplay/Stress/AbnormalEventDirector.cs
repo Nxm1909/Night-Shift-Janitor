@@ -709,7 +709,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         {
             if (dayBootstrapper == null)
             {
-                dayBootstrapper = FindFirstObjectByType<DayBootstrapper>();
+                dayBootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             }
 
             if (playerCamera == null)

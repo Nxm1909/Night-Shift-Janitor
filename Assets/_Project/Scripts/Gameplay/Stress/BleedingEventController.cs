@@ -195,7 +195,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             BindStainCleanup();
             if (stressSystem == null)
             {
-                stressSystem = FindFirstObjectByType<StressSystem>();
+                stressSystem = NightShiftJanitor.Core.SceneLookup.Find<StressSystem>();
             }
 
             HideDropVisuals();
@@ -280,7 +280,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         public void Play()
         {
-            PlayerController player = FindFirstObjectByType<PlayerController>();
+            PlayerController player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
             if (player != null)
             {
                 BeginSession(player, true, true);
@@ -327,7 +327,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool TryPrepare(in AbnormalContext context, System.Random random)
         {
             ClearPreparedState();
-            PlayerController player = FindFirstObjectByType<PlayerController>();
+            PlayerController player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
             if (player == null || random == null)
             {
                 return false;
@@ -503,7 +503,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// </summary>
         public void PlayVisualOnly()
         {
-            PlayVisualOnly(FindFirstObjectByType<PlayerController>());
+            PlayVisualOnly(NightShiftJanitor.Core.SceneLookup.Find<PlayerController>());
         }
 
         public void PlayVisualOnly(PlayerController player)
@@ -524,7 +524,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         public void StartFullEventForDebug()
         {
             ResetEventForDebug();
-            PlayerController player = FindFirstObjectByType<PlayerController>();
+            PlayerController player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
             if (player == null)
             {
                 Debug.LogWarning($"[{nameof(BleedingEventController)}] '{name}' could not find a PlayerController for the debug event.", this);

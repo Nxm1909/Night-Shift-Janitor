@@ -45,7 +45,7 @@ public class WorldItemPickup : MonoBehaviour, IInteractable
     private void OnEnable()
     {
         if (!Active.Contains(this)) Active.Add(this);
-        var regions=FindFirstObjectByType<RoomLightingRegions>();
+        var regions=NightShiftJanitor.Core.SceneLookup.Find<RoomLightingRegions>();
         if(regions)regions.RegisterMovingObject(PersistenceRoot);
     }
     private void OnDisable() => Active.Remove(this);

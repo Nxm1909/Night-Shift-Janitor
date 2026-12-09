@@ -199,7 +199,8 @@ namespace NightShiftJanitor.UI
                 HudStyle.Money(EconomySystem.Instance != null ? EconomySystem.Instance.CurrentMoney : 0);
             SetLabel(btn_buyButton, GameLocalization.Pair("MUA", "BUY"));
             SetLabel(btn_close, GameLocalization.Pair("RỜI ĐI", "LEAVE"));
-            if (_hint != null) _hint.text = GameLocalization.Pair("ESC  RỜI ĐI   ·   ENTER  MUA",
+            if (_hint != null && NightShiftJanitor.Core.MobilePlatform.IsMobile) _hint.text = string.Empty;
+            else if (_hint != null) _hint.text = GameLocalization.Pair("ESC  RỜI ĐI   ·   ENTER  MUA",
                 "ESC  LEAVE   ·   ENTER  BUY");
         }
 

@@ -44,19 +44,19 @@ namespace NightShiftJanitor.Save
         public void Initialize(DayBootstrapper bootstrapper)
         {
             _bootstrapper = bootstrapper;
-            _player = FindAnyObjectByType<PlayerController>();
+            _player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
             _movement = _player != null ? _player.GetComponent<PlayerMovement>() : null;
             _look = _player != null ? _player.GetComponent<PlayerLook>() : null;
             _interaction = _player != null ? _player.GetComponent<PlayerInteraction>() : null;
             _effects = _player != null ? _player.GetComponent<PlayerEffectManager>() : null;
-            _stressEffects = FindAnyObjectByType<StressEffectsController>();
-            _inventory = FindAnyObjectByType<InventorySystem>();
-            _mission = FindAnyObjectByType<MissionSystem>();
-            _clock = FindAnyObjectByType<ShiftTimeManager>();
-            _stressProgression = FindAnyObjectByType<ShiftStressProgression>();
-            _stress = FindAnyObjectByType<StressSystem>();
-            _stressSaveBridge = FindAnyObjectByType<StressSaveBridge>();
-            _abnormalDirector = FindAnyObjectByType<AbnormalEventDirector>();
+            _stressEffects = NightShiftJanitor.Core.SceneLookup.Find<StressEffectsController>();
+            _inventory = NightShiftJanitor.Core.SceneLookup.Find<InventorySystem>();
+            _mission = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
+            _clock = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
+            _stressProgression = NightShiftJanitor.Core.SceneLookup.Find<ShiftStressProgression>();
+            _stress = NightShiftJanitor.Core.SceneLookup.Find<StressSystem>();
+            _stressSaveBridge = NightShiftJanitor.Core.SceneLookup.Find<StressSaveBridge>();
+            _abnormalDirector = NightShiftJanitor.Core.SceneLookup.Find<AbnormalEventDirector>();
             _itemCatalog = Resources.FindObjectsOfTypeAll<ItemDataSO>();
             _scenePath = SceneManager.GetActiveScene().path;
             CacheSceneObjects();
@@ -141,30 +141,30 @@ namespace NightShiftJanitor.Save
             reason = null;
             if (_bootstrapper == null || !_bootstrapper.IsGameplayActive)
                 reason = "Saving is only available during gameplay.";
-            else if (FindAnyObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.IsPlaying == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.CampusArrivalCutscene>()?.IsPlaying == true)
                 reason = "Wait for the arrival cutscene to finish before saving.";
             else if (_clock == null || (_clock.CurrentPhase != ShiftPhase.PREPARING && _clock.CurrentPhase != ShiftPhase.IN_PROGRESS))
                 reason = "Saving is unavailable during this shift transition.";
-            else if (FindAnyObjectByType<DayTransitionController>()?.IsTransitioning == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<DayTransitionController>()?.IsTransitioning == true)
                 reason = "The next day is loading. Wait for the transition to finish.";
             else if (ElevatorRideInProgress())
                 reason = "Wait for the elevator to reach its destination before saving.";
             else if (_stressEffects != null && (_stressEffects.IsFaintSequenceStarted || _stressEffects.IsGameOverVisible))
                 reason = "Saving is unavailable during a faint or Game Over sequence.";
-            else if (FindAnyObjectByType<RushJumpscareOverlay>()?.IsPlaying == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<RushJumpscareOverlay>()?.IsPlaying == true)
                 reason = "Saving is unavailable during a jumpscare.";
-            else if (FindAnyObjectByType<SmillyFirstEntryEncounter>()?.IsLightScareActive == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<SmillyFirstEntryEncounter>()?.IsLightScareActive == true)
                 reason = "Saving is unavailable during Smilly's light scare.";
-            else if (FindAnyObjectByType<SmillyChaseEncounter>()?.BlocksSave == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<SmillyChaseEncounter>()?.BlocksSave == true)
                 reason = "Saving is unavailable during a chase.";
-            else if (FindAnyObjectByType<MarceClassroomEncounter>()?.IsTheftBlackoutActive == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<MarceClassroomEncounter>()?.IsTheftBlackoutActive == true)
                 reason = "Wait for the lights to return before saving.";
-            else if (FindAnyObjectByType<MarceClassroomEncounter>()?.BlocksSave == true)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<MarceClassroomEncounter>()?.BlocksSave == true)
                 reason = "Finish Marce's conversation or departure before saving.";
             else if (_abnormalDirector != null && !_abnormalDirector.IsStableForSaveForDay(
                 PlayerDataManager.Instance != null ? PlayerDataManager.Instance.Data.run.currentDay : 1))
                 reason = "Saving is unavailable while an abnormal event is active or resetting.";
-            else if (FindAnyObjectByType<DeferredJumpscareInteractable>() is DeferredJumpscareInteractable deferred && deferred.IsBusy)
+            else if (NightShiftJanitor.Core.SceneLookup.Find<DeferredJumpscareInteractable>() is DeferredJumpscareInteractable deferred && deferred.IsBusy)
                 reason = "Saving is unavailable while an interaction is resolving.";
             else if (_interaction != null && _interaction.IsInteractionInProgress)
                 reason = "Finish or cancel the current interaction before saving.";
@@ -200,7 +200,7 @@ namespace NightShiftJanitor.Save
             player.rotation = _player.transform.rotation;
             player.cameraPitch = _look.CameraPitch;
             player.motorVelocity = _movement.CurrentVelocity;
-            player.hidingInClassroom = FindAnyObjectByType<SmillyChaseEncounter>()?.IsHidingInClassroom == true;
+            player.hidingInClassroom = NightShiftJanitor.Core.SceneLookup.Find<SmillyChaseEncounter>()?.IsHidingInClassroom == true;
             _clock.CaptureState(data.gameplay.clock);
             _inventory.CaptureSaveData(data.gameplay.inventory);
             _mission.CaptureSaveData(data.gameplay.mission);
@@ -281,7 +281,7 @@ namespace NightShiftJanitor.Save
                 return false;
             }
             if (gameplay.player.hidingInClassroom)
-                FindAnyObjectByType<SmillyChaseEncounter>()?.RestoreHidingSpot();
+                NightShiftJanitor.Core.SceneLookup.Find<SmillyChaseEncounter>()?.RestoreHidingSpot();
             foreach(var saved in gameplay.world.teleporters)
                 if(saved!=null&&saved.stableId!=null&&!saved.hasCabinState&&_teleporters.TryGetValue(saved.stableId,out var stop))stop.ServiceState?.InferLegacyOccupiedStop();
             error = null;
@@ -291,7 +291,7 @@ namespace NightShiftJanitor.Save
         public void ResetForNewGame()
         {
             foreach(var service in FindObjectsByType<ElevatorServiceState>(FindObjectsSortMode.None))service.ResetToHome();
-            FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(0);
+            NightShiftJanitor.Core.SceneLookup.Find<SnatcherPowerOutage>()?.RestoreCompletedDay(0);
             _progressRecordingSuppressed = true;
             RunSaveData newGameRun = PlayerDataManager.Instance?.Data?.run;
             if (newGameRun?.dailyMissionProgress != null)
@@ -352,12 +352,12 @@ namespace NightShiftJanitor.Save
 
         private bool CaptureWorld(GameplayWorldSaveData data, out string error)
         {
-            data.snatcherPowerOutageCompletedDay = FindAnyObjectByType<SnatcherPowerOutage>()?.CompletedDay ?? 0;
-            var cart = FindFirstObjectByType<PushableCart>();
+            data.snatcherPowerOutageCompletedDay = NightShiftJanitor.Core.SceneLookup.Find<SnatcherPowerOutage>()?.CompletedDay ?? 0;
+            var cart = NightShiftJanitor.Core.SceneLookup.Find<PushableCart>();
             data.cartCaptured = cart != null;
             data.cartLayoutVersion = 3;
             if (cart != null) { data.cartPosition = cart.transform.position; data.cartRotation = cart.transform.rotation; }
-            var guidance = FindFirstObjectByType<DayGuidance>();
+            var guidance = NightShiftJanitor.Core.SceneLookup.Find<DayGuidance>();
             data.guidanceStage = guidance != null ? guidance.Stage : 1;
             data.captured = false;
             data.removedObjectIds.Clear();
@@ -449,8 +449,8 @@ namespace NightShiftJanitor.Save
 
         private bool RestoreWorld(GameplayWorldSaveData data, out string error)
         {
-            FindAnyObjectByType<SnatcherPowerOutage>()?.RestoreCompletedDay(data.snatcherPowerOutageCompletedDay);
-            var cart = FindFirstObjectByType<PushableCart>();
+            NightShiftJanitor.Core.SceneLookup.Find<SnatcherPowerOutage>()?.RestoreCompletedDay(data.snatcherPowerOutageCompletedDay);
+            var cart = NightShiftJanitor.Core.SceneLookup.Find<PushableCart>();
             // Old saves put the cart at the campus entrance or the unused floor copy.
             // Keep the authored staging on the playable floor when importing them.
             bool legacyCampusCart = data.cartLayoutVersion < 3 && cart != null &&
@@ -465,7 +465,7 @@ namespace NightShiftJanitor.Save
                 var body = cart.GetComponent<Rigidbody>();
                 body.position = data.cartPosition; body.rotation = data.cartRotation;
             }
-            var guidance = FindFirstObjectByType<DayGuidance>();
+            var guidance = NightShiftJanitor.Core.SceneLookup.Find<DayGuidance>();
             if (guidance != null) guidance.RestoreStage(Mathf.Clamp(data.guidanceStage, 1, DayGuidance.LightSwitchStage));
 
             // Removed objects: runtime ids ("r:") as saved, scene ids only for objects this scene still has.

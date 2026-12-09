@@ -1038,7 +1038,7 @@ namespace NightShiftJanitor.UI
             _committedVolume = Mathf.Clamp(AudioListener.volume * 100f, 0f, 100f);
             _committedLanguage = Language;
             _committedBrightness = DisplayBrightness.Current;
-            _committedCurvature = _draftCurvature = DisplayCurvature.Current;
+            _committedCurvature = _draftCurvature = DisplayCurvature.UserValue;
             _committedVhs = _draftVhs = DisplayVhs.Strength;
             _draftBrightness = _committedBrightness;
             _draftSensitivity = _committedSensitivity;
@@ -1485,8 +1485,9 @@ namespace NightShiftJanitor.UI
 
         private void HandleCancel()
         {
-            if (FindAnyObjectByType<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
+            if (NightShiftJanitor.Core.SceneLookup.Find<CampusArrivalCutscene>()?.ConsumesSkipEscape == true) return;
             if (ControlsTutorialCard.IsOpen) return;
+            if (TouchLayoutEditor.IsOpen || GraphicsSettingsPanel.IsOpen) return;   // they close themselves on back
             if (_dialog != null && _dialog.activeSelf)
             {
                 Button cancel = _dialog.GetComponent<DialogCancel>().button;
@@ -1506,11 +1507,11 @@ namespace NightShiftJanitor.UI
             }
             if (_loadPanel.activeSelf) { CloseSlots(); return; }
             if (_gameOverPanel != null && _gameOverPanel.activeSelf) return;
-            ShopUIController shop = FindAnyObjectByType<ShopUIController>();
+            ShopUIController shop = NightShiftJanitor.Core.SceneLookup.Find<ShopUIController>();
             if (shop != null && shop.IsOpen) { shop.CloseForCancel(); return; }
-            HandSigilPanel sigil = FindAnyObjectByType<HandSigilPanel>();
+            HandSigilPanel sigil = NightShiftJanitor.Core.SceneLookup.Find<HandSigilPanel>();
             if (sigil != null && sigil.IsOpen) { sigil.CloseForCancel(); return; }
-            MissionPreview missionPreview = FindAnyObjectByType<MissionPreview>();
+            MissionPreview missionPreview = NightShiftJanitor.Core.SceneLookup.Find<MissionPreview>();
             if (missionPreview != null && missionPreview.IsOpen) { missionPreview.Close(); return; }
             if (_bootstrapper != null && _bootstrapper.IsGameplayActive)
             {
@@ -1710,7 +1711,10 @@ namespace NightShiftJanitor.UI
             if (_pausePanel != null) _pausePanel.SetActive(_pausePanel == active);
             if (_gameOverPanel != null) _gameOverPanel.SetActive(_gameOverPanel == active);
             _view?.BackgroundPresenter?.SetMenuVisible(active == _mainPanel);
-            _bootstrapper?.SetMenuAtmosphereVisible(active == _mainPanel, _view?.Find<Image>("NightShade"));
+            // Keep the low-key title lighting on the title's own sub-screens (settings, load) so they match the menu.
+            bool titleScreen = active != null && (active == _mainPanel ||
+                (active == _settingsPanel && !_settingsFromPause) || (active == _loadPanel && !_slotsForSaving));
+            _bootstrapper?.SetMenuAtmosphereVisible(titleScreen, _view?.Find<Image>("NightShade"));
             _pointerHoverSelectable = null;
             if (EventSystem.current == null) return;
             Button focus = active == _mainPanel ? _mainNewGameButton :

@@ -179,7 +179,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                         "I need to step fully inside the elevator."));
                 return false;
             }
-            var orientation=FindFirstObjectByType<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
+            var orientation=NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.CampusArrivalCutscene>();
             if(orientation&&!orientation.TryAuthorizeElevator(this,passenger))return false;
             if (chaseGate == null || !chaseGate.UsesNightHunter) return true;
             return chaseGate.TryAllowElevatorTravel();

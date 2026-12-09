@@ -147,6 +147,10 @@ namespace NightShiftJanitor.Gameplay
                 if (desks.Count == 0) return;
                 var random = new System.Random(seed);
                 var occupied = new List<Vector3>();
+                foreach (var sceneRoot in _root.gameObject.scene.GetRootGameObjects())
+                    foreach (var interactable in sceneRoot.GetComponentsInChildren<Transform>(true))
+                        if (interactable.name.Contains("Humbie", System.StringComparison.OrdinalIgnoreCase))
+                            occupied.Add(interactable.position);
                 var tabletopHeights = new Dictionary<Collider, float>();
                 Physics.SyncTransforms();
                 for (int i = 0; i < Mathf.Min(count, cans.Count); i++)
@@ -159,7 +163,7 @@ namespace NightShiftJanitor.Gameplay
                     Vector3 original = can.position;
                     Quaternion originalRotation = can.rotation;
                     var nearby = desks.FindAll(desk =>
-                        Mathf.Abs(desk.bounds.min.y - original.y) < 1.0f &&
+                        Mathf.Abs(desk.bounds.min.y - original.y) < 1.25f &&
                         Vector3.ProjectOnPlane(desk.bounds.center - original, Vector3.up).sqrMagnitude <= 8f * 8f);
                     for (int attempt = 0; attempt < 32 && nearby.Count > 0; attempt++)
                     {
@@ -177,11 +181,11 @@ namespace NightShiftJanitor.Gameplay
                             Mathf.Lerp(deskBounds.min.z + .2f, deskBounds.max.z - .2f, (float)random.NextDouble()));
                         if (!desk.Raycast(new Ray(probe, Vector3.down), out var surface, deskBounds.size.y + .5f) ||
                             surface.normal.y < .97f || Mathf.Abs(surface.point.y - tabletop) > .025f ||
-                            occupied.Exists(point => (point - surface.point).sqrMagnitude < .4f * .4f)) continue;
+                            occupied.Exists(point => Vector3.ProjectOnPlane(point - surface.point, Vector3.up).sqrMagnitude < .55f * .55f)) continue;
                         can.rotation = Quaternion.AngleAxis((float)random.NextDouble() * 360f, Vector3.up) * originalRotation;
                         Bounds canBounds = VisibleBounds(can);
                         can.position += new Vector3(surface.point.x - canBounds.center.x,
-                            surface.point.y + .008f - canBounds.min.y, surface.point.z - canBounds.center.z);
+                            surface.point.y + .002f - canBounds.min.y, surface.point.z - canBounds.center.z);
                         canBounds = VisibleBounds(can);
                         bool supported = true;
                         foreach (Vector3 offset in new[] { new Vector3(-canBounds.extents.x, 0f, -canBounds.extents.z),
@@ -192,6 +196,12 @@ namespace NightShiftJanitor.Gameplay
                                 Mathf.Abs(support.point.y - surface.point.y) > .025f) { supported = false; break; }
                         if (supported)
                         {
+                            if (can.TryGetComponent<Rigidbody>(out var rb))
+                            {
+                                rb.linearVelocity = Vector3.zero;
+                                rb.angularVelocity = Vector3.zero;
+                                rb.Sleep();
+                            }
                             occupied.Add(surface.point);
                             break;
                         }

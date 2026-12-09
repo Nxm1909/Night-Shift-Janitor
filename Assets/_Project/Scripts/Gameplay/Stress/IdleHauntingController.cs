@@ -56,11 +56,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void Awake()
         {
-            if (bootstrapper == null) bootstrapper = FindAnyObjectByType<DayBootstrapper>();
-            if (player == null) player = FindAnyObjectByType<PlayerController>();
-            if (shift == null) shift = FindAnyObjectByType<ShiftTimeManager>();
-            if (stress == null) stress = FindAnyObjectByType<StressSystem>();
-            if (director == null) director = FindAnyObjectByType<AbnormalEventDirector>();
+            if (bootstrapper == null) bootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
+            if (player == null) player = NightShiftJanitor.Core.SceneLookup.Find<PlayerController>();
+            if (shift == null) shift = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
+            if (stress == null) stress = NightShiftJanitor.Core.SceneLookup.Find<StressSystem>();
+            if (director == null) director = NightShiftJanitor.Core.SceneLookup.Find<AbnormalEventDirector>();
             if (playerCamera == null && player != null) playerCamera = player.GetComponentInChildren<Camera>();
             _nextEventAt = idleThreshold;
         }
@@ -116,6 +116,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             Mouse mouse = Mouse.current;
             Gamepad pad = Gamepad.current;
             active |= keyboard != null && keyboard.anyKey.isPressed;
+            active |= TouchControls.AnyTouchHeld;
             active |= mouse != null && (mouse.delta.ReadValue().sqrMagnitude > 0.25f
                 || mouse.scroll.ReadValue().sqrMagnitude > 0f || mouse.leftButton.isPressed
                 || mouse.rightButton.isPressed || mouse.middleButton.isPressed);

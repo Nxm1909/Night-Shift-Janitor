@@ -133,13 +133,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                 rejectionReason = "Marce models or player inventory are unavailable.";
                 return false;
             }
-            var chase = FindAnyObjectByType<SmillyChaseEncounter>();
+            var chase = NightShiftJanitor.Core.SceneLookup.Find<SmillyChaseEncounter>();
             if (chase != null && chase.IsActive)
             {
                 rejectionReason = "Smilly chase is already active.";
                 return false;
             }
-            var director = FindAnyObjectByType<AbnormalEventDirector>();
+            var director = NightShiftJanitor.Core.SceneLookup.Find<AbnormalEventDirector>();
             if (director != null && !director.TryReserveExternalEncounter(this, out rejectionReason))
                 return false;
             if (!TryFindSpawn(InventorySystem.Instance.transform))
@@ -699,7 +699,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 Bounds bounds = renderer.bounds;
                 _marce.transform.position += Vector3.up * (_marcePosition.y - bounds.min.y);
             }
-            FindFirstObjectByType<RoomLightingRegions>()?.RegisterMovingObject(_marce);
+            NightShiftJanitor.Core.SceneLookup.Find<RoomLightingRegions>()?.RegisterMovingObject(_marce);
             if (playGreeting) PlayMarceSound(spawnGreetingSfx);
             if (_stage == Stage.Haunt) return;
             _marce.layer = LayerMask.NameToLayer("Interactable");

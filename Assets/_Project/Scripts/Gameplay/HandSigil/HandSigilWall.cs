@@ -64,7 +64,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         public float Size => size;
         public bool IsShown => _current != null && decal != null && decal.enabled;
 
-        public string InteractionPrompt => IsShown ? GameLocalization.Pair("[E] Vẽ ký hiệu", "[E] Draw the sigil") : string.Empty;
+        public string InteractionPrompt => IsShown && isActiveAndEnabled ? GameLocalization.Pair("[E] Vẽ ký hiệu", "[E] Draw the sigil") : string.Empty;
         public float HoldDuration => 0f;
         public void Interact(GameObject interactor) => TryOpen();
 
@@ -462,6 +462,7 @@ namespace NightShiftJanitor.Gameplay.HandSigil
         /// <summary>Opens the drawing panel, like the AR QR code: any time the sigil is on the wall. The reward is checked on success.</summary>
         public bool TryOpen()
         {
+            if (MobilePlatform.IsMobile) return false;
             if (!IsShown || panel == null || panel.IsOpen)
                 return Refuse(panel == null ? "no HandSigilPanel assigned" : !IsShown ? "sigil hidden" : "panel already open");
             // The panel pauses the game, so it waits for the same moments the pause menu does (day transition, fainting).

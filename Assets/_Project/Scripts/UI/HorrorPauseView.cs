@@ -119,7 +119,8 @@ namespace NightShiftJanitor.UI
 
         private void RefreshTexts()
         {
-            if (_hint != null)
+            if (_hint != null && NightShiftJanitor.Core.MobilePlatform.IsMobile) _hint.text = string.Empty;
+            else if (_hint != null)
                 _hint.text = GameLocalization.Pair("ESC  TIẾP TỤC   ·   W/S  CHỌN   ·   ENTER  XÁC NHẬN",
                     "ESC  RESUME   ·   W/S  SELECT   ·   ENTER  CONFIRM");
         }
@@ -140,13 +141,13 @@ namespace NightShiftJanitor.UI
             if (_card == null) return;
             HideGameplayHud();
             RefreshTexts();
-            var bootstrapper = Object.FindAnyObjectByType<DayBootstrapper>();
+            var bootstrapper = NightShiftJanitor.Core.SceneLookup.Find<DayBootstrapper>();
             int day = bootstrapper != null ? Mathf.Max(1, bootstrapper.CurrentDay) : 1;
             if (_day != null) _day.text = GameLocalization.Pair($"NGÀY {day:D2}", $"DAY {day:D2}");
 
-            var missions = Object.FindAnyObjectByType<MissionSystem>();
+            var missions = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
             // The clock only runs once the shift is accepted and the player has reached floor 10.
-            var time = Object.FindAnyObjectByType<ShiftTimeManager>();
+            var time = NightShiftJanitor.Core.SceneLookup.Find<ShiftTimeManager>();
             bool clockRunning = time != null && time.CurrentPhase != ShiftPhase.PREPARING &&
                 missions != null && missions.IsAccepted;
             if (_clock != null) _clock.text = clockRunning ? ShiftTimerUI.FormatHour24(time.CurrentGameHour) : string.Empty;
@@ -167,7 +168,7 @@ namespace NightShiftJanitor.UI
             else rows.Add(new HorrorScreens.NoteRow(GameLocalization.Pair("Chưa nhận ca", "Shift not started"), null));
 
             rows.Add(HorrorScreens.NoteRow.Gap);
-            var stress = Object.FindAnyObjectByType<StressSystem>();
+            var stress = NightShiftJanitor.Core.SceneLookup.Find<StressSystem>();
             if (stress != null && stress.IsReady)
                 rows.Add(new HorrorScreens.NoteRow(GameLocalization.Pair("Căng thẳng", "Stress"),
                     $"{Mathf.RoundToInt(stress.NormalizedStress * 100f)}%"));

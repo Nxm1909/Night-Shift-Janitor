@@ -53,7 +53,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _playerInside = data.playerInside;
             _fired = data.fired;
             _exitPending=false;
-            _exitingPlayer=_playerInside?FindFirstObjectByType<NightShiftJanitor.Core.PlayerController>()?.GetComponent<CharacterController>():null;
+            _exitingPlayer=_playerInside?NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Core.PlayerController>()?.GetComponent<CharacterController>():null;
             return true;
         }
 
@@ -112,7 +112,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         private bool HasAcceptedMission()
         {
             if (_missionSystem == null)
-                _missionSystem = FindFirstObjectByType<MissionSystem>();
+                _missionSystem = NightShiftJanitor.Core.SceneLookup.Find<MissionSystem>();
 
             return _missionSystem != null && _missionSystem.IsAccepted;
         }

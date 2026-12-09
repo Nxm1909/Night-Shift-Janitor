@@ -13,7 +13,21 @@ namespace NightShiftJanitor.UI
     {
         internal const string PreferenceKey = "NSJ.Settings.CrtCurvature";
         internal const float Default = 35f;
+        /// <summary>The curvature in effect (0 while a low graphics setting switches the CRT pass off).</summary>
         internal static float Current { get; private set; }
+        /// <summary>The player's own setting (Settings &gt; Display), kept while the effect is forced off.</summary>
+        internal static float UserValue { get; private set; }
+        private static bool _forcedOff;
+
+        /// <summary>
+        /// Mobile low graphics: no CRT pass and no camera-space UI composition (one full-screen pass and a whole
+        /// extra UI camera less per frame). The player's setting comes back when this is cleared.
+        /// </summary>
+        internal static bool ForcedOff
+        {
+            get => _forcedOff;
+            set { _forcedOff = value; Apply(); }
+        }
         private static Rect _displayViewport;
 
         private static readonly int ShaderProperty = Shader.PropertyToID("_JanitorCrtCurvature");
@@ -49,7 +63,13 @@ namespace NightShiftJanitor.UI
 
         internal static void Set(float value)
         {
-            Current = Mathf.Clamp(value, 0f, 100f);
+            UserValue = Mathf.Clamp(value, 0f, 100f);
+            Apply();
+        }
+
+        private static void Apply()
+        {
+            Current = _forcedOff ? 0f : UserValue;
             Shader.SetGlobalFloat(ShaderProperty, Strength);
         }
 
