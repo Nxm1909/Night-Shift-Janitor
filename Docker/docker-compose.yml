@@ -1,10 +1,10 @@
-# Night Shift Janitor - sync server for the PC game and the AR phone app.
+# Night Shift Janitor - shift history server for the PC game.
 #   Set POSTGRES_PASSWORD as described in README.md, then run docker compose up -d --build.
-#   Dashboard: http://localhost:8080     MQTT: <PC LAN IP>:1883
+#   Dashboard: http://localhost:8080     MQTT: localhost:1883
 name: nsj
 
 services:
-  # MQTT broker: the PC game and the phone exchange the shift's trash state through it.
+  # MQTT broker: the PC game publishes its shift events to it.
   mqtt:
     image: eclipse-mosquitto:2.0.20
     restart: unless-stopped
@@ -20,7 +20,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Shift history: sessions, trash cleaned on the phone or picked up on the PC.
+  # Shift history: sessions and the events of each shift.
   db:
     image: postgres:16-alpine
     restart: unless-stopped

@@ -1,15 +1,11 @@
-"""Night Shift Janitor sync API.
+"""Night Shift Janitor shift history API.
 
-Subscribes to every shift on the MQTT broker (topics nsj/s/<sid>/...), stores sessions and events in Postgres,
-and serves a small REST API plus the dashboard (static/index.html).
+Subscribes to every shift the PC game publishes on the MQTT broker (topics nsj/s/<sid>/...), stores sessions and
+events in Postgres, and serves a small REST API plus the dashboard (static/index.html).
 
-Topics (JSON payloads, see docs/ar-minigame.md):
-  nsj/s/<sid>/pc              PC game events     {"type": "start", "day": 3} | {"type": "end"} | {"type": "pickup", "area", "trash"}
-  nsj/s/<sid>/state           retained, PC       {"day": 3, "open": true, "hidden": ["<trash id>", ...]}
-  nsj/s/<sid>/clean           phone              {"area", "trash", "via": "gesture"|"button", "device"}
-  nsj/s/<sid>/done            phone              {"area", "cleaned", "seconds", "gesture", "button", "device"}
-  nsj/s/<sid>/reward          PC                 {"area", "amount", "granted", "device"}   (one paid reward per day)
-  nsj/s/<sid>/phone/<device>  retained, phone    {"online": true, "area"}   (last will: {"online": false})
+Topics (JSON payloads):
+  nsj/s/<sid>/pc      PC game events   {"type": "start", "day": 3} | {"type": "end"} | {"type": "pickup", "area", "trash"}
+  nsj/s/<sid>/state   retained, PC     {"day": 3, "open": true, "hidden": ["<id>", ...]}
 """
 
 import json
@@ -52,29 +48,21 @@ def parse_topic(topic: str):
     return parts[0], parts[1], (parts[2] if len(parts) > 2 else None)
 
 
-def event_from_message(channel: str, device: str | None, data: dict):
-    """Maps a message to (kind, area, trash, via, device) for the events table, or None (state)."""
-    if channel == "pc":
-        kind = str(data.get("type", ""))
-        if kind not in ("start", "end", "pickup"):
-            return None
-        return kind, data.get("area"), data.get("trash"), None, None
-    if channel == "clean":
-        return "clean", data.get("area"), data.get("trash"), data.get("via"), data.get("device") or device
-    if channel == "done":
-        return "done", data.get("area"), None, None, data.get("device")
-    if channel == "reward":
-        return ("reward" if data.get("granted") else "reward-refused"), data.get("area"), None, None, data.get("device")
-    if channel == "phone" and device:
-        return ("phone-online" if data.get("online") else "phone-offline"), data.get("area"), None, None, device
-    return None
+def event_from_message(channel: str, data: dict):
+    """Maps a PC message to (kind, area, trash) for the events table, or None."""
+    if channel != "pc":
+        return None
+    kind = str(data.get("type", ""))
+    if kind not in ("start", "end", "pickup"):
+        return None
+    return kind, data.get("area"), data.get("trash")
 
 
 def store(topic: str, payload: bytes, retained: bool):
     parsed = parse_topic(topic)
     if parsed is None:
         return
-    sid, channel, device = parsed
+    sid, channel, _ = parsed
     # Empty payloads clear retained messages; test-* sessions come from the Unity EditMode tests.
     if not payload or sid.startswith("test-"):
         return
@@ -102,13 +90,13 @@ def store(topic: str, payload: bytes, retained: bool):
         # Retained messages are replayed every time we (re)subscribe: they were stored when they first arrived.
         if retained:
             return
-        event = event_from_message(channel, device, data)
+        event = event_from_message(channel, data)
         if event is None:
             return
-        kind, area, trash, via, dev = event
+        kind, area, trash = event
         conn.execute(
-            "INSERT INTO events (sid, kind, area, trash, via, device, payload) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (sid, kind, area, trash, via, dev, Jsonb(data)),
+            "INSERT INTO events (sid, kind, area, trash, payload) VALUES (%s, %s, %s, %s, %s)",
+            (sid, kind, area, trash, Jsonb(data)),
         )
         if kind == "start":
             conn.execute("UPDATE sessions SET started_at = now(), ended_at = NULL WHERE sid = %s", (sid,))
@@ -165,7 +153,7 @@ async def lifespan(_: FastAPI):
     pool.close()
 
 
-app = FastAPI(title="Night Shift Janitor sync API", lifespan=lifespan)
+app = FastAPI(title="Night Shift Janitor shift history API", lifespan=lifespan)
 
 
 # ── REST API ─────────────────────────────────────────────────────────────────
@@ -187,10 +175,9 @@ def health():
 
 
 SESSION_COLUMNS = """
-    s.sid, s.day, s.started_at, s.ended_at, s.last_seen, s.hidden,
-    COUNT(*) FILTER (WHERE e.kind = 'clean')  AS cleaned_ar,
-    COUNT(*) FILTER (WHERE e.kind = 'pickup') AS picked_pc,
-    COUNT(DISTINCT e.device) FILTER (WHERE e.kind = 'phone-online') AS phones
+    s.sid, s.day, s.started_at, s.ended_at, s.last_seen,
+    ROUND(EXTRACT(EPOCH FROM (s.ended_at - s.started_at)) / 60)::int AS minutes,
+    COUNT(*) FILTER (WHERE e.kind = 'pickup') AS picked
 """
 
 
@@ -212,7 +199,7 @@ def session(sid: str):
     if not rows:
         raise HTTPException(404, "unknown session")
     events = query(
-        "SELECT kind, area, trash, via, device, at FROM events WHERE sid = %s ORDER BY at DESC LIMIT 200", (sid,)
+        "SELECT kind, area, trash, at FROM events WHERE sid = %s ORDER BY at DESC LIMIT 200", (sid,)
     )
     return {**rows[0], "events": events}
 
@@ -220,7 +207,7 @@ def session(sid: str):
 @app.get("/api/events")
 def events(limit: int = 30):
     return query(
-        "SELECT sid, kind, area, trash, via, device, at FROM events ORDER BY at DESC LIMIT %s",
+        "SELECT sid, kind, area, trash, at FROM events ORDER BY at DESC LIMIT %s",
         (max(1, min(limit, 200)),),
     )
 
@@ -228,21 +215,17 @@ def events(limit: int = 30):
 @app.get("/api/stats")
 def stats():
     totals = query(
-        """SELECT (SELECT COUNT(*) FROM sessions) AS sessions,
-                  COUNT(*) FILTER (WHERE kind = 'clean')                      AS cleaned_ar,
-                  COUNT(*) FILTER (WHERE kind = 'pickup')                     AS picked_pc,
-                  COUNT(*) FILTER (WHERE kind = 'clean' AND via = 'gesture')  AS gesture,
-                  COUNT(*) FILTER (WHERE kind = 'clean' AND via = 'button')   AS button,
-                  COUNT(DISTINCT device) FILTER (WHERE kind = 'phone-online') AS phones,
-                  COUNT(*) FILTER (WHERE kind = 'done')                       AS minigames,
-                  COALESCE(SUM((payload->>'amount')::bigint) FILTER (WHERE kind = 'reward'), 0) AS rewarded
-           FROM events"""
+        """SELECT COUNT(*)                                     AS sessions,
+                  COUNT(*) FILTER (WHERE ended_at IS NOT NULL) AS finished,
+                  COALESCE(MAX(day), 0)                        AS max_day,
+                  COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (ended_at - started_at)) / 60)
+                           FILTER (WHERE ended_at IS NOT NULL))::int, 0) AS avg_minutes,
+                  (SELECT COUNT(*) FROM events WHERE kind = 'pickup') AS picked
+           FROM sessions"""
     )[0]
     areas = query(
-        """SELECT area,
-                  COUNT(*) FILTER (WHERE kind = 'clean')  AS ar,
-                  COUNT(*) FILTER (WHERE kind = 'pickup') AS pc
-           FROM events WHERE area IS NOT NULL AND kind IN ('clean', 'pickup')
+        """SELECT area, COUNT(*) AS picked
+           FROM events WHERE kind = 'pickup' AND area IS NOT NULL
            GROUP BY area ORDER BY COUNT(*) DESC"""
     )
     return {**totals, "areas": areas}
