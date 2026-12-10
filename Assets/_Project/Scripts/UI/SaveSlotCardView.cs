@@ -85,12 +85,14 @@ namespace NightShiftJanitor.UI
             }
 
             StyleText(titleText, new Vector2(0.075f, 0.50f), new Vector2(0.55f, 0.84f), 44, TextAnchor.LowerLeft, TapeInk);
-            StyleText(badgeText, new Vector2(0.45f, 0.54f), new Vector2(0.785f, 0.82f), 22, TextAnchor.UpperRight, TapeRed);
+            // Badge at the top edge of the label: the stats below grow upward, and Vietnamese stacked marks
+            // ("Căng thẳng") reached the badge's lower marks ("TỰ ĐỘNG LƯU").
+            StyleText(badgeText, new Vector2(0.45f, 0.60f), new Vector2(0.785f, 0.865f), 22, TextAnchor.UpperRight, TapeRed);
             StyleText(detailText, new Vector2(0.075f, 0.17f), new Vector2(0.60f, 0.47f), 24, TextAnchor.UpperLeft, TapeInkDim);
             Text statsText = HorrorScreens.Label(transform, "TapeStats", font, 26, TapeInk, TextAnchor.LowerRight);
-            Stretch(statsText.rectTransform, new Vector2(0.55f, 0.17f), new Vector2(0.785f, 0.55f));
+            Stretch(statsText.rectTransform, new Vector2(0.55f, 0.15f), new Vector2(0.785f, 0.60f));
             statsText.text = stats;
-            statsText.lineSpacing = 1.1f;
+            statsText.lineSpacing = 1f;
 
             for (int i = 0; i < 2; i++)
             {

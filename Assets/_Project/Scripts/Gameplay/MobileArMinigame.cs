@@ -50,11 +50,11 @@ namespace NightShiftJanitor.Gameplay
             Toast(GameLocalization.Pair("Đang mở camera AR...", "Opening the AR camera..."), 30f);
             yield return null;   // let the toast draw before ARCore blocks a moment
 
-            string error = "?";
+            ArPhrase error = new ArPhrase("?", "?");
             yield return ArXrControl.Start(e => error = e);
             if (error != null)
             {
-                Done(bootstrapper, GameLocalization.Pair("Không mở được nhiệm vụ AR: " + error, "Could not open the AR task: " + error));
+                Done(bootstrapper, FailureMessage(error));
                 yield break;
             }
 
@@ -62,6 +62,7 @@ namespace NightShiftJanitor.Gameplay
             HideToast();
             HideGame();
             MobileGraphics.SetArMode(true);
+            LinkArText(true);
             ArMinigameOutcome outcome = null;
             bool closed = false;
             ArLaunch.Begin(new ArLaunchRequest
@@ -75,6 +76,7 @@ namespace NightShiftJanitor.Gameplay
             if (load == null)
             {
                 ArLaunch.Clear();
+                LinkArText(false);
                 ArXrControl.Stop();
                 MobileGraphics.SetArMode(false);
                 RestoreGame();
@@ -89,6 +91,7 @@ namespace NightShiftJanitor.Gameplay
             if (game.IsValid()) SceneManager.SetActiveScene(game);
             if (ar.IsValid() && ar.isLoaded) yield return SceneManager.UnloadSceneAsync(ar);
             ArLaunch.Clear();
+            LinkArText(false);
             ArXrControl.Stop();
             MobileGraphics.SetArMode(false);
             RestoreGame();
@@ -99,8 +102,7 @@ namespace NightShiftJanitor.Gameplay
         static string Reward(ArMinigameOutcome outcome)
         {
             if (outcome == null) return null;
-            if (outcome.Failure != null)
-                return GameLocalization.Pair("Không mở được nhiệm vụ AR: " + outcome.Failure, "Could not open the AR task: " + outcome.Failure);
+            if (outcome.Failure != null) return FailureMessage(outcome.Failure);
             if (!outcome.Won)
                 return outcome.Started
                     ? GameLocalization.Pair("Nhiệm vụ AR thất bại. Mã QR đã biến mất đến ca sau.", "AR task failed. The QR code is gone until the next shift.")
@@ -117,6 +119,31 @@ namespace NightShiftJanitor.Gameplay
             if (stress != null && stress.IsReady) stress.SetStress(Mathf.Max(0, stress.CurrentStress - StressRelief));
             string amount = NightShiftJanitor.UI.HudStyle.Money(money);
             return GameLocalization.Pair($"Trừ tà thành công: +{amount}, bớt căng thẳng", $"Exorcism done: +{amount}, less stress");
+        }
+
+        /// <summary>Why AR could not open, all in the game's current language.</summary>
+        static string FailureMessage(ArPhrase reason) =>
+            GameLocalization.Pair("Không mở được nhiệm vụ AR: " + reason.Vietnamese, "Could not open the AR task: " + reason.English);
+
+        // ── AR texts follow the game's language ───────────────────────────────
+
+        bool _arTextLinked;
+
+        /// <summary>While the AR scene is up its texts come from GameLocalization and follow its language changes.</summary>
+        void LinkArText(bool on)
+        {
+            if (on == _arTextLinked) return;
+            _arTextLinked = on;
+            if (on)
+            {
+                ArText.Pair = GameLocalization.Pair;
+                GameLocalization.Changed += ArText.RaiseChanged;
+            }
+            else
+            {
+                GameLocalization.Changed -= ArText.RaiseChanged;
+                ArText.Pair = null;
+            }
         }
 
         /// <summary>The hidden code was found and the map is up: no more AR code this shift.</summary>
@@ -222,6 +249,7 @@ namespace NightShiftJanitor.Gameplay
 
         void OnDestroy()
         {
+            LinkArText(false);
             if (!Running) return;
             // destroyed mid-way (scene reload): never leave the game hidden or AR running
             Running = false;

@@ -37,7 +37,8 @@ namespace NightShiftJanitor.Gameplay
         private int guardPostedDay;
         private ElevatorTeleporter arrivedWorkElevator;
         private static RunSaveData Run => PlayerDataManager.Instance?.Data?.run;
-        private static string GuardName => GameLocalization.Pair("Bảo vệ", "Guard");
+        // Dialogue sources (PlayerDialogueUI.Bilingual), not translations: they follow a language switch mid-line.
+        private static string GuardName => PlayerDialogueUI.Bilingual("Bảo vệ", "Guard");
         public int OrientationStep => Run?.guardOrientationStep ?? 0;
         public Vector3[] ElevatorPath => elevatorPath;
         public Vector3[] EvictionPath => evictionPath;
@@ -108,20 +109,20 @@ namespace NightShiftJanitor.Gameplay
         {
             StopArrivalMotion();
             if(!keepGuardInFrame)yield return FocusGuard(.35f);
-            dialogue=PlayerDialogueUI.ShowConversation(GuardName,lines.Select(line=>(GameLocalization.Pair(line.Vietnamese,line.English),false)).ToArray());
+            dialogue=PlayerDialogueUI.ShowConversation(GuardName,lines.Select(line=>(PlayerDialogueUI.Bilingual(line.Vietnamese,line.English),false)).ToArray());
             while(dialogue&&dialogue.IsPlaying)yield return null;
         }
         private IEnumerator PlayerSays(string vi,string en)
         {
-            dialogue=PlayerDialogueUI.ShowConversation((GameLocalization.Pair(vi,en),true));
+            dialogue=PlayerDialogueUI.ShowConversation((PlayerDialogueUI.Bilingual(vi,en),true));
             while(dialogue&&dialogue.IsPlaying)yield return null;
         }
         private IEnumerator ChooseIdentity()
         {
             Stage="ChooseIdentity";int choice=-2;
             dialogue=PlayerDialogueUI.ShowChoices(i=>choice=i,
-                GameLocalization.Pair("Trả lời đàng hoàng","Answer politely"),
-                GameLocalization.Pair("Im lặng","Stay silent"));
+                PlayerDialogueUI.Bilingual("Trả lời đàng hoàng","Answer politely"),
+                PlayerDialogueUI.Bilingual("Im lặng","Stay silent"));
             while(choice==-2)yield return null;
             if(choice<0){Abort();yield break;}
             if(choice==1)
@@ -130,7 +131,7 @@ namespace NightShiftJanitor.Gameplay
                 yield return GuardSays(("Hỏi mà không trả lời. Cậu định làm gì ở đây?","I asked you a question. What are you doing here?"),
                     ("Không trả lời thì mời cậu ra khỏi trường.","Answer me, or I'm going to have to ask you to leave."));
                 Stage="ChooseAfterSilence";choice=-2;
-                dialogue=PlayerDialogueUI.ShowChoices(i=>choice=i,GameLocalization.Pair("Trả lời","Answer him"),GameLocalization.Pair("Tiếp tục im lặng","Keep quiet"));
+                dialogue=PlayerDialogueUI.ShowChoices(i=>choice=i,PlayerDialogueUI.Bilingual("Trả lời","Answer him"),PlayerDialogueUI.Bilingual("Tiếp tục im lặng","Keep quiet"));
                 while(choice==-2)yield return null;
                 if(choice<0){Abort();yield break;}
                 if(choice==1){_identityChoice=2;yield return PlayerSays("…","…");yield return GuardSays(("Mời cậu ra khỏi trường. Ngay.","You need to leave. Now."));yield break;}
@@ -317,7 +318,7 @@ namespace NightShiftJanitor.Gameplay
             if(Run?.currentDay!=1||OrientationStep==0||groundElevators==null||!groundElevators.Contains(lift))return true;
             if(OrientationStep<3||!Run.guardFlashlightGiven)
             {
-                if(Time.time>=nextCartReminder){nextCartReminder=Time.time+4;PlayerDialogueUI.ShowConversation(GuardName,(GameLocalization.Pair("Cậu nói chuyện với tôi và lấy đủ đồ trước đã nhé.","Talk to me and get your equipment first."),false));}
+                if(Time.time>=nextCartReminder){nextCartReminder=Time.time+4;PlayerDialogueUI.ShowConversation(GuardName,(PlayerDialogueUI.Bilingual("Cậu nói chuyện với tôi và lấy đủ đồ trước đã nhé.","Talk to me and get your equipment first."),false));}
                 return false;
             }
             if(OrientationStep==3)

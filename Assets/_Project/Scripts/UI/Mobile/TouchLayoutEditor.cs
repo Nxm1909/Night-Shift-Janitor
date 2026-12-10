@@ -256,6 +256,9 @@ namespace NightShiftJanitor.UI
             _ring.sprite = MobileTouchHud.RingSprite;
             _ring.raycastTarget = false;
             _label = MobileTouchHud.NewLabel(transform, MobileTouchHud.L(slot.LabelVi, slot.LabelEn), 24f);
+            // Keep the caption inside the disc: Vietnamese names ("DI CHUYỂN") are wider than the English ones.
+            _label.enableAutoSizing = true;
+            _label.fontSizeMin = 10f;
             SetPosition(position);
             SetScale(scale);
         }
@@ -264,7 +267,12 @@ namespace NightShiftJanitor.UI
         {
             Scale = scale;
             ((RectTransform)transform).sizeDelta = Vector2.one * Slot.Size * scale;
-            _label.fontSize = Mathf.Clamp(Slot.Size * scale * .17f, 16f, 40f);
+            float size = Slot.Size * scale;
+            _label.fontSizeMax = Mathf.Clamp(size * .17f, 16f, 40f);
+            _label.fontSize = _label.fontSizeMax;
+            // A chord well inside the ring; autosize shrinks only the captions that do not fit.
+            float inset = size * .14f;
+            _label.margin = new Vector4(inset, 0f, inset, 0f);
             SetPosition(Position);   // keep it on screen at its new size
         }
 

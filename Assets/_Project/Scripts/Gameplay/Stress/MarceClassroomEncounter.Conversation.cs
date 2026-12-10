@@ -84,8 +84,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             while(_dialogue&&_dialogue.IsPlaying){FaceMarce(Time.deltaTime);yield return null;}
             int choice=-2;
             _dialogue=PlayerDialogueUI.ShowChoices(index=>choice=index,
-                GameLocalization.Pair("Chơi với con bé một chút vậy","I'll play with her for a little while."),
-                GameLocalization.Pair("Không rảnh","I'm busy."));
+                PlayerDialogueUI.Bilingual("Chơi với con bé một chút vậy","I'll play with her for a little while."),
+                PlayerDialogueUI.Bilingual("Không rảnh","I'm busy."));
             while(choice==-2)yield return null;
             if(choice<0){ReleasePlayer();_conversation=null;yield break;}
             bool accept=choice==0;

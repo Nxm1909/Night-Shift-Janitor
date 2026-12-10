@@ -15,20 +15,20 @@ namespace NightShiftJanitor.AR
         public static bool Running => Manager != null && Manager.isInitializationComplete;
 
         /// <summary>Initialises the AR loader and starts the subsystems; <paramref name="done"/> gets null on success,
-        /// else the reason. Whether this phone really supports ARCore (or must install Google Play Services for AR) is
+        /// else the reason (in both languages, resolved where it is shown). Whether this phone really supports ARCore (or must install Google Play Services for AR) is
         /// handled by the ARSession of the AR scene: the minigame reports an unsupported device and returns to the game.</summary>
-        public static IEnumerator Start(Action<string> done)
+        public static IEnumerator Start(Action<ArPhrase> done)
         {
             var manager = Manager;
             if (manager == null)
             {
-                done("bản build này không có thiết lập XR");
+                done(new ArPhrase("bản build này không có thiết lập XR", "this build has no XR setup"));
                 yield break;
             }
             if (!manager.isInitializationComplete) yield return manager.InitializeLoader();
             if (manager.activeLoader == null)
             {
-                done("không khởi động được ARCore");
+                done(new ArPhrase("không khởi động được ARCore", "ARCore could not start"));
                 yield break;
             }
 

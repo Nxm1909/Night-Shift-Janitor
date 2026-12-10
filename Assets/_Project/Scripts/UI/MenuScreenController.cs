@@ -183,12 +183,14 @@ namespace NightShiftJanitor.UI
             // Never reopen the title screen when changing language during gameplay.
             if (_canvasRoot == null) return;
             bool load = _loadPanel != null && _loadPanel.activeSelf;
+            // Saving into a slot is opened from the pause menu (gameplay): rebuild it there, not on the title screen.
+            bool saving = load && _slotsForSaving;
             bool gameOver = _gameOverPanel != null && _gameOverPanel.activeSelf;
             bool visible = load || gameOver || (_mainPanel != null && _mainPanel.activeSelf) ||
                 (_pausePanel != null && _pausePanel.activeSelf) || (_settingsPanel != null && _settingsPanel.activeSelf);
             if (!visible) { BuildHiddenLanguage(); return; }
-            RebuildKeepingMode();
-            if (load) OpenLoad();
+            RebuildKeepingMode(load ? saving : null);
+            if (load) OpenSlots(saving);
             if (gameOver) ShowGameOver(_gameOverHint);
         }
 
@@ -204,6 +206,8 @@ namespace NightShiftJanitor.UI
         private void Build()
         {
             FinishSettingsTransition();
+            // A new view has the game-over buttons back at their authored place.
+            _gameOverButtonsLowered = false;
             if (_menuViewPrefab == null)
             {
                 const string message = "MenuScreenController needs a MenuScreenView prefab. Assign it on DayBootstrapper.";
@@ -415,18 +419,8 @@ namespace NightShiftJanitor.UI
             }
         }
 
-        private static void FitButtonLabel(Text label)
-        {
-            float width = label.rectTransform.rect.width - 8f;
-            if (width <= 0f) return;
-
-            var settings = label.GetGenerationSettings(Vector2.zero);
-            settings.horizontalOverflow = HorizontalWrapMode.Overflow;
-            settings.resizeTextForBestFit = false;
-            float preferred = label.cachedTextGeneratorForLayout.GetPreferredWidth(label.text, settings) / label.pixelsPerUnit;
-            if (preferred > width) label.fontSize = Mathf.Max(1, Mathf.FloorToInt(label.fontSize * width / preferred));
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-        }
+        /// <summary>One line, shrunk only as far as needed; refits itself after later styling or text changes.</summary>
+        private static void FitButtonLabel(Text label) => MenuLabelFit.Attach(label);
 
         private void LayoutMainMenuButtons()
         {
@@ -506,8 +500,30 @@ namespace NightShiftJanitor.UI
             {
                 _draftLanguage = value;
                 _settingsEditing = true;
-                NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
+                PreviewLanguage(value);
             });
+        }
+
+        private Coroutine _languagePreview;
+
+        /// <summary>
+        /// The language change rebuilds the whole menu, so it must not run inside the dropdown's own callback (the
+        /// dropdown would be destroyed mid-event): apply it on the next frame, then give focus back to the new
+        /// language dropdown for keyboard / gamepad users.
+        /// </summary>
+        private void PreviewLanguage(int value)
+        {
+            if (_languagePreview != null) StopCoroutine(_languagePreview);
+            _languagePreview = StartCoroutine(PreviewLanguageNextFrame(value));
+        }
+
+        private IEnumerator PreviewLanguageNextFrame(int value)
+        {
+            yield return null;
+            _languagePreview = null;
+            NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
+            if (EventSystem.current != null && _languageDropdown != null && _languageDropdown.gameObject.activeInHierarchy)
+                EventSystem.current.SetSelectedGameObject(_languageDropdown.gameObject);
         }
 
         private void BindBrightness()
@@ -898,7 +914,7 @@ namespace NightShiftJanitor.UI
             {
                 _draftLanguage = value;
                 _settingsEditing = true;
-                NightShiftJanitor.Localization.GameLocalization.SetLanguage(value);
+                PreviewLanguage(value);
             });
 
             AddText(_settingsPages[2].transform, "GraphicsLabel", L("Đồ họa  •  Mua với 200 đô", "Graphics  •  Buy for $200"), 23, SecondaryText,
@@ -976,9 +992,9 @@ namespace NightShiftJanitor.UI
             return panel;
         }
 
-        private void RebuildKeepingMode()
+        private void RebuildKeepingMode(bool? pauseMode = null)
         {
-            bool wasPause = _pausePanel != null && _pausePanel.activeSelf;
+            bool wasPause = pauseMode ?? (_pausePanel != null && _pausePanel.activeSelf);
             bool wasSettings = _settingsPanel != null && _settingsPanel.activeSelf;
             if (_canvasRoot != null)
             {
@@ -1105,8 +1121,15 @@ namespace NightShiftJanitor.UI
                     (_resolutions[_draftResolution].width != _previousWidth || _resolutions[_draftResolution].height != _previousHeight));
         }
 
+        private void CancelLanguagePreview()
+        {
+            if (_languagePreview != null) StopCoroutine(_languagePreview);
+            _languagePreview = null;
+        }
+
         private void DiscardSettings()
         {
+            CancelLanguagePreview();
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
             _draftBrightness = _committedBrightness;
@@ -1225,6 +1248,7 @@ namespace NightShiftJanitor.UI
 
         private void CommitSettings()
         {
+            CancelLanguagePreview();
             PlayerPrefs.SetFloat("NSJ.Settings.Sensitivity", _draftSensitivity);
             PlayerPrefs.SetFloat("NSJ.Settings.Volume", _draftVolume);
             PlayerPrefs.SetFloat(DisplayBrightness.PreferenceKey, _draftBrightness);
@@ -1355,6 +1379,7 @@ namespace NightShiftJanitor.UI
                 label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
                 label.alignment = anchor;
                 label.fontSize = 34;
+                MenuLabelFit.Attach(label);
             }
             HorrorMenuCursor.Attach(button, 26f);
         }
@@ -1387,7 +1412,9 @@ namespace NightShiftJanitor.UI
             if (_titleBackground != null) _titleBackground.SetActive(false);
             if (_gameOverPanel == null) BuildGameOverPanel();
 
-            string message = string.IsNullOrEmpty(hint) ? string.Empty : L("Gợi ý: ", "Tips: ") + hint;
+            // The hint was worded when the player died: show it in the language selected now.
+            string message = string.IsNullOrEmpty(hint) ? string.Empty
+                : L("Gợi ý: ", "Tips: ") + NightShiftJanitor.Localization.GameLocalization.Relocalize(hint);
             Transform panel = _gameOverPanel.transform;
             Text tip = panel.Find("GameOverMessage")?.GetComponent<Text>();
             if (tip != null) tip.text = message;
@@ -1441,7 +1468,10 @@ namespace NightShiftJanitor.UI
             retry.gameObject.SetActive(can);
             Text label = retry.GetComponentInChildren<Text>(true);
             if (label != null)
+            {
                 label.text = L("Chơi lại", "Retry");
+                FitButtonLabel(label);
+            }
             return can ? retry : null;
         }
 

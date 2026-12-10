@@ -119,7 +119,7 @@ namespace NightShiftJanitor.AR
         GestureClass _lastGesture = GestureClass.None;
         float _lightToggledAt;
         ArPhoneSync _sync;
-        string _resultText;
+        System.Func<string> _resultText;
         PlaceMode _placeMode = PlaceMode.Table;
         readonly QrTriangulator _triangulator = new QrTriangulator();
         float _locateStarted;
@@ -177,7 +177,8 @@ namespace NightShiftJanitor.AR
             ui.SaveFrame += () =>
             {
                 string path = hands.SaveDebugFrame();
-                ui.SetHint(path != null ? "Đã lưu khung: " + System.IO.Path.GetFileName(path) : "Chưa có khung hình để lưu");
+                string file = path != null ? System.IO.Path.GetFileName(path) : null;
+                ui.SetHint(file != null ? L("Đã lưu khung: " + file, "Frame saved: " + file) : L("Chưa có khung hình để lưu", "No frame to save yet"));
             };
             scanner.Scanned += OnScanned;
             scanner.Sighted += OnSighted;
@@ -227,7 +228,7 @@ namespace NightShiftJanitor.AR
             _reticle.SetActive(false);
             ui.SetMode(scanning: true, playing: false, result: false);
             ui.SetTitle("Night Shift Janitor AR", "");
-            ui.SetHint("Hướng camera vào mã QR nhiệm vụ AR trong game");
+            ui.SetHint(L("Hướng camera vào mã QR nhiệm vụ AR trong game", "Point the camera at the AR task QR code in the game"));
         }
 
         void OnScanned(ArQrPayload payload)
@@ -236,14 +237,16 @@ namespace NightShiftJanitor.AR
             var area = catalog != null ? catalog.Find(payload.AreaId) : null;
             if (area == null || area.prefab == null)
             {
-                ui.SetHint($"Mã QR của khu \"{payload.AreaId}\" chưa có map AR trong bản app này");
+                string id = payload.AreaId;
+                ui.SetHint(L($"Mã QR của khu \"{id}\" chưa có map AR trong bản app này", $"The QR code for area \"{id}\" has no AR map in this version of the app"));
                 return;
             }
             _area = area;
             StopSync();
             if (ArPhoneSync.TryStart(payload, out _sync))
             {
-                _sync.ShiftEnded += () => ui.SetHint("Ca trực trên máy tính đã kết thúc, kết quả không còn được đồng bộ");
+                _sync.ShiftEnded += () => ui.SetHint(L("Ca trực trên máy tính đã kết thúc, kết quả không còn được đồng bộ",
+                    "The shift on the PC has ended, results are no longer synced"));
                 _sync.RewardReceived += OnReward;
             }
             Vibrate();
@@ -260,8 +263,8 @@ namespace NightShiftJanitor.AR
             _reticle.SetActive(false);
             ui.SetMode(scanning: false, playing: false, result: false);
             ui.ShowPlaceChoice(true);
-            ui.SetTitle(_area.displayName, SyncStatus());
-            ui.SetHint("Chọn nơi hiện map");
+            ui.SetTitle(AreaName, SyncStatus);
+            ui.SetHint(L("Chọn nơi hiện map", "Choose where to show the map"));
         }
 
         /// <summary>Keeps reading the code while the player slides the device a little, until its 3D position is known.</summary>
@@ -277,8 +280,8 @@ namespace NightShiftJanitor.AR
             _reticle.SetActive(false);
             ui.SetMode(scanning: true, playing: false, result: false);
             ui.ShowLocating(true);
-            ui.SetTitle(_area.displayName, SyncStatus());
-            ui.SetHint("Giữ mã QR trong khung và trượt nhẹ máy sang ngang");
+            ui.SetTitle(AreaName, SyncStatus);
+            ui.SetHint(L("Giữ mã QR trong khung và trượt nhẹ máy sang ngang", "Keep the QR code in frame and slowly slide the device sideways"));
         }
 
         void OnSighted(ArQrPayload payload, QrSighting sighting)
@@ -292,12 +295,13 @@ namespace NightShiftJanitor.AR
         {
             ui.SetLocatingProgress(Mathf.Clamp01(_triangulator.SpreadDegrees / _triangulator.MinSpreadDegrees),
                 _triangulator.Count == 0
-                    ? "Chưa thấy mã QR, hướng camera vào mã"
-                    : $"Đã thấy mã {_triangulator.Count} lần · góc nhìn {_triangulator.SpreadDegrees:0.0}°/{_triangulator.MinSpreadDegrees:0}°");
+                    ? ArText.T("Chưa thấy mã QR, hướng camera vào mã", "No QR code in sight, point the camera at it")
+                    : ArText.T($"Đã thấy mã {_triangulator.Count} lần · góc nhìn {_triangulator.SpreadDegrees:0.0}°/{_triangulator.MinSpreadDegrees:0}°",
+                        $"Code seen {_triangulator.Count} times · view angle {_triangulator.SpreadDegrees:0.0}°/{_triangulator.MinSpreadDegrees:0}°"));
             if (_placingOnQr || ArTime.Now - _locateStarted < locateTimeout) return;
             _placeMode = PlaceMode.Table;
             EnterPlacing();
-            ui.SetHint("Chưa định vị được mã QR, hãy chạm lên mặt bàn để đặt map");
+            ui.SetHint(L("Chưa định vị được mã QR, hãy chạm lên mặt bàn để đặt map", "Couldn't locate the QR code, tap a table top to place the map"));
         }
 
         void PlaceOnQr(QrLocation qr)
@@ -364,11 +368,19 @@ namespace NightShiftJanitor.AR
 
         string SyncStatus()
         {
-            if (_embedded) return "Nhiệm vụ AR";
+            if (_embedded) return ArText.T("Nhiệm vụ AR", "AR task");
             if (_sync == null) return "Offline";
-            if (_sync.Connected) return $"Đồng bộ PC · ca {_sync.SessionId}";
-            return _sync.LastError != null ? $"Không kết nối được PC ({_sync.Server})" : "Đang kết nối PC...";
+            if (_sync.Connected) return ArText.T($"Đồng bộ PC · ca {_sync.SessionId}", $"PC sync · shift {_sync.SessionId}");
+            return _sync.LastError != null
+                ? ArText.T($"Không kết nối được PC ({_sync.Server})", $"Can't reach the PC ({_sync.Server})")
+                : ArText.T("Đang kết nối PC...", "Connecting to the PC...");
         }
+
+        /// <summary>The area's name in the current language.</summary>
+        string AreaName() => _area != null ? _area.DisplayName : "";
+
+        /// <summary>A text that stays on screen: resolved again when the language changes.</summary>
+        static System.Func<string> L(string vietnamese, string english) => () => ArText.T(vietnamese, english);
 
         void EnterPlacing()
         {
@@ -378,8 +390,8 @@ namespace NightShiftJanitor.AR
             hands.enabled = false;
             SetPlanesVisible(true);
             ui.SetMode(scanning: false, playing: false, result: false);
-            ui.SetTitle(_area.displayName, SyncStatus());
-            ui.SetHint("Đưa camera quét mặt bàn, rồi chạm vào màn hình để đặt map");
+            ui.SetTitle(AreaName, SyncStatus);
+            ui.SetHint(L("Đưa camera quét mặt bàn, rồi chạm vào màn hình để đặt map", "Sweep the camera over a table, then tap the screen to place the map"));
         }
 
         void Place(Pose pose, TrackableId plane)
@@ -403,7 +415,8 @@ namespace NightShiftJanitor.AR
             _area = catalog != null && request != null ? catalog.Find(request.AreaId) : null;
             if (_area == null || _area.prefab == null)
             {
-                Fail($"khu \"{request?.AreaId}\" chưa có map AR");
+                string id = request?.AreaId;
+                Fail(new ArPhrase($"khu \"{id}\" chưa có map AR", $"area \"{id}\" has no AR map"));
                 return;
             }
             if (planeManager != null) planeManager.requestedDetectionMode = PlaneDetectionMode.Horizontal | PlaneDetectionMode.Vertical;
@@ -413,15 +426,16 @@ namespace NightShiftJanitor.AR
             _qrWasOnScreen = false;
             ui.SetMode(scanning: true, playing: false, result: false);
             ui.ShowHunt(true);
-            ui.SetTitle(_area.displayName, "Nhiệm vụ AR");
-            ui.SetHint("Mã QR vừa tìm thấy đã trốn vào căn phòng của bạn. Lia camera chậm quanh phòng để tìm nó.");
+            ui.SetTitle(AreaName, L("Nhiệm vụ AR", "AR task"));
+            ui.SetHint(L("Mã QR vừa tìm thấy đã trốn vào căn phòng của bạn. Lia camera chậm quanh phòng để tìm nó.",
+                "The QR code you just found has hidden somewhere in your room. Pan the camera slowly around the room to find it."));
         }
 
         void UpdateHunting()
         {
             if (ARSession.state == ARSessionState.Unsupported)
             {
-                Fail("máy này không hỗ trợ ARCore");
+                Fail(new ArPhrase("máy này không hỗ trợ ARCore", "this device does not support ARCore"));
                 return;
             }
             float dt = ArTime.Delta;
@@ -429,8 +443,8 @@ namespace NightShiftJanitor.AR
             {
                 float waited = ArTime.Now - _huntStarted;
                 ui.SetHuntProgress(0f, ARSession.state < ARSessionState.SessionTracking
-                    ? "Đang mở camera AR..."
-                    : "Lia camera quanh phòng: sàn, mặt bàn, bức tường...");
+                    ? ArText.T("Đang mở camera AR...", "Opening the AR camera...")
+                    : ArText.T("Lia camera quanh phòng: sàn, mặt bàn, bức tường...", "Pan the camera around the room: floor, tables, walls..."));
                 ui.SetFinderArrow(false, 0f);
                 if (ARSession.state < ARSessionState.SessionTracking) return;
                 if (waited > 2.5f && TryPickSurface(waited > 6f, out var pose, out bool wall)) HideQr(pose, true, wall);
@@ -461,11 +475,11 @@ namespace NightShiftJanitor.AR
             }
             else ui.SetFinderArrow(false, 0f);
 
-            string text = !onScreen ? "Mã đang trốn đâu đó quanh bạn... đi theo mũi tên"
-                : !close ? "Thấy rồi! Lại gần mã hơn"
-                : !facing ? "Nhìn thẳng vào mặt mã"
-                : !centred ? "Đưa mã vào giữa khung"
-                : "Đang quét...";
+            string text = !onScreen ? ArText.T("Mã đang trốn đâu đó quanh bạn... đi theo mũi tên", "The code is hiding somewhere around you... follow the arrow")
+                : !close ? ArText.T("Thấy rồi! Lại gần mã hơn", "There it is! Get closer to the code")
+                : !facing ? ArText.T("Nhìn thẳng vào mặt mã", "Face the code head-on")
+                : !centred ? ArText.T("Đưa mã vào giữa khung", "Put the code in the middle of the frame")
+                : ArText.T("Đang quét...", "Scanning...");
             ui.SetHuntProgress(_huntScan, text);
             if (_huntScan >= 1f) FoundHiddenQr();
         }
@@ -672,31 +686,45 @@ namespace NightShiftJanitor.AR
             hands.enabled = false;
             ui.SetLandmarks(false, null);
             float seconds = ArTime.Now - _startTime;
-            string text = won
-                ? $"Đã trừ tà {_area.displayName}!\n\n{_banished} con quái trong {seconds:0} giây\n" +
-                  $"Bằng cử chỉ tay: {_gestureBanishes} · bằng nút: {_buttonBanishes}"
-                : $"Lao công đã hoảng loạn bỏ chạy...\n\nTrừ được {_banished}/{_monsters.Count} con quái ở {_area.displayName}";
+            int banished = _banished, total = _monsters.Count, byGesture = _gestureBanishes, byButton = _buttonBanishes;
+            var area = _area;
+            System.Func<string> text = () =>
+            {
+                string name = area.DisplayName;
+                return won
+                    ? ArText.T($"Đã trừ tà {name}!\n\n{banished} con quái trong {seconds:0} giây\n" +
+                               $"Bằng cử chỉ tay: {byGesture} · bằng nút: {byButton}",
+                               $"{name} exorcised!\n\n{banished} monsters in {seconds:0} seconds\n" +
+                               $"By hand gesture: {byGesture} · by button: {byButton}")
+                    : ArText.T($"Lao công đã hoảng loạn bỏ chạy...\n\nTrừ được {banished}/{total} con quái ở {name}",
+                               $"The janitor panicked and fled...\n\nBanished {banished}/{total} monsters in {name}");
+            };
             _resultText = text;
 
             if (_embedded)
             {
                 _outcome = Outcome(won, seconds);
-                ui.ShowResult(text + (won ? "\n\nPhần thưởng được cộng khi quay lại game." : "\n\nMã QR của ca này đã dùng."));
-                ui.SetHint("Quay lại ca trực");
+                ui.ShowResult(() => text() + (won
+                    ? "\n\n" + ArText.T("Phần thưởng được cộng khi quay lại game.", "The reward is paid when you return to the game.")
+                    : "\n\n" + ArText.T("Mã QR của ca này đã dùng.", "This shift's QR code is used up.")));
+                ui.SetHint(L("Quay lại ca trực", "Back to your shift"));
                 return;
             }
 
-            string reward;
-            if (_sync == null) reward = "Mã QR này không kèm ca trực: hãy bật đồng bộ (Docker) trên PC để nhận thưởng";
-            else if (!won) reward = "Chưa trừ hết quái nên không có thưởng";
+            System.Func<string> reward;
+            if (_sync == null) reward = L("Mã QR này không kèm ca trực: hãy bật đồng bộ (Docker) trên PC để nhận thưởng",
+                "This QR code has no shift attached: turn on sync (Docker) on the PC to get the reward");
+            else if (!won) reward = L("Chưa trừ hết quái nên không có thưởng", "Not every monster was banished, so no reward");
             else
             {
                 // the PC pays (one reward per day) and answers on the reward topic; queued if the link is down right now
                 _sync.ReportDone(_banished, seconds, _gestureBanishes, _buttonBanishes);
-                reward = _sync.Connected ? "Đang gửi kết quả về game PC để nhận thưởng..." : "Chưa kết nối được PC, sẽ gửi kết quả khi kết nối lại...";
+                reward = _sync.Connected
+                    ? L("Đang gửi kết quả về game PC để nhận thưởng...", "Sending the result to the PC game for your reward...")
+                    : L("Chưa kết nối được PC, sẽ gửi kết quả khi kết nối lại...", "Can't reach the PC yet, the result will be sent once it reconnects...");
             }
-            ui.ShowResult(_resultText + "\n\n" + reward);
-            ui.SetHint("Quay lại game trên máy tính và tiếp tục ca trực");
+            ui.ShowResult(() => text() + "\n\n" + reward());
+            ui.SetHint(L("Quay lại game trên máy tính và tiếp tục ca trực", "Go back to the game on the PC and carry on with your shift"));
         }
 
         ArMinigameOutcome Outcome(bool won, float seconds) => new ArMinigameOutcome
@@ -713,21 +741,23 @@ namespace NightShiftJanitor.AR
         void OnReward(ArSyncReward reward)
         {
             if (_phase != Phase.Result || _resultText == null || _area == null || reward.area != _area.id) return;
-            string line = reward.granted
-                ? $"Đã nhận ${reward.amount:N0} trong game PC!"
-                : "Hôm nay đã nhận thưởng minigame AR rồi, mai quay lại nhé";
-            ui.ShowResult(_resultText + "\n\n" + line);
+            var text = _resultText;
+            bool granted = reward.granted;
+            string amount = $"{reward.amount:N0}";
+            ui.ShowResult(() => text() + "\n\n" + (granted
+                ? ArText.T($"Đã nhận ${amount} trong game PC!", $"Received ${amount} in the PC game!")
+                : ArText.T("Hôm nay đã nhận thưởng minigame AR rồi, mai quay lại nhé", "Today's AR minigame reward is already claimed, come back tomorrow")));
             if (reward.granted) Vibrate(200);
         }
 
         /// <summary>AR cannot run here (mobile game): say why; the code is not used up.</summary>
-        void Fail(string reason)
+        void Fail(ArPhrase reason)
         {
             _phase = Phase.Result;
             hands.enabled = false;
             _outcome = new ArMinigameOutcome { Started = _mapShown, Failure = reason };
             ui.ShowHunt(false);
-            ui.ShowResult("Không mở được nhiệm vụ AR\n\n" + reason);
+            ui.ShowResult(() => ArText.T("Không mở được nhiệm vụ AR", "Could not open the AR task") + "\n\n" + reason.Text);
             ui.SetHint("");
         }
 
@@ -815,7 +845,7 @@ namespace NightShiftJanitor.AR
                 ui.SetLandmarks(hands.HandVisible, hands.SmoothedLandmarks);
             }
             _fps = Mathf.Lerp(_fps <= 0f ? 30f : _fps, 1f / Mathf.Max(Time.unscaledDeltaTime, 1e-4f), 0.05f);
-            ui.SetDebug(_showLandmarks, $"{hands.DebugLine}\n{hands.InferenceMilliseconds:0} ms/lượt · {_fps:0} FPS");
+            ui.SetDebug(_showLandmarks, $"{hands.DebugLine}\n{hands.InferenceMilliseconds:0} {ArText.T("ms/lượt", "ms/pass")} · {_fps:0} FPS");
             bool buttonBanish = ui.CleanButton.Held;
             bool banishing = gestureBanish || buttonBanish;
 
@@ -877,8 +907,8 @@ namespace NightShiftJanitor.AR
 
             float elapsed = ArTime.Now - _startTime;
             string status = _sync != null ? "   " + SyncStatus() : "";
-            ui.SetTitle(_area.displayName,
-                $"Quái: {_banished}/{_monsters.Count}   Tinh thần: {new string('♥', Mathf.Max(0, _nervesLeft))}   ⏱ {elapsed:0}s{status}");
+            ui.SetTitle(AreaName(),
+                $"{ArText.T("Quái", "Monsters")}: {_banished}/{_monsters.Count}   {ArText.T("Tinh thần", "Nerve")}: {new string('♥', Mathf.Max(0, _nervesLeft))}   ⏱ {elapsed:0}s{status}");
             ui.SetHint(HintFor(target, banishing, hiddenSmilly));
             if (_banished >= _monsters.Count) Finish(true);
         }
@@ -886,17 +916,29 @@ namespace NightShiftJanitor.AR
         string HintFor(ArMonster target, bool banishing, bool hiddenSmilly)
         {
             string act = hands.enabled ? "nắm tay" : "giữ nút TRỪ TÀ";
+            string actEnglish = hands.enabled ? "make a fist" : "hold BANISH";
             if (target != null)
             {
                 if (target.Kind == ArMonsterKind.Snatcher && !target.Banishable)
-                    return "Snatcher chỉ đứng im khi bị soi đèn. Soi đèn vào nó rồi " + act + "!";
-                if (target.Banishable) return banishing ? "Đang trừ tà..." : $"Trong tầm! {char.ToUpper(act[0]) + act.Substring(1)} để trừ tà {Name(target.Kind)}";
+                    return ArText.T("Snatcher chỉ đứng im khi bị soi đèn. Soi đèn vào nó rồi " + act + "!",
+                        "Snatcher only freezes in the light. Shine the light on it, then " + actEnglish + "!");
+                if (target.Banishable)
+                    return banishing
+                        ? ArText.T("Đang trừ tà...", "Banishing...")
+                        : ArText.T($"Trong tầm! {char.ToUpper(act[0]) + act.Substring(1)} để trừ tà {Name(target.Kind)}",
+                            $"In reach! {char.ToUpper(actEnglish[0]) + actEnglish.Substring(1)} to banish {Name(target.Kind)}");
             }
-            if (!_light.On && _light.Battery < 0.05f) return "Đèn hết pin, đợi một chút cho pin hồi lại";
-            if (hiddenSmilly) return "Có thứ gì đó vô hình quanh đây... bật đèn (" + (hands.enabled ? "xoè bàn tay" : "nút ĐÈN") + ") để soi";
+            if (!_light.On && _light.Battery < 0.05f)
+                return ArText.T("Đèn hết pin, đợi một chút cho pin hồi lại", "The flashlight is dead, wait a moment for it to recharge");
+            if (hiddenSmilly)
+                return ArText.T("Có thứ gì đó vô hình quanh đây... bật đèn (" + (hands.enabled ? "xoè bàn tay" : "nút ĐÈN") + ") để soi",
+                    "Something invisible is lurking nearby... turn on the light (" + (hands.enabled ? "open your hand" : "LIGHT button") + ") to see it");
             foreach (var m in _monsters)
-                if (!m.Banished && m.Kind == ArMonsterKind.Marce) return "Marce bỏ chạy khi bạn lại gần, dồn cô bé vào góc tường";
-            return hands.enabled ? "Chụm ngón cái + ngón trỏ rồi kéo tay để đi, xoè tay để bật/tắt đèn" : "Dùng joystick để đi, nút ĐÈN để soi";
+                if (!m.Banished && m.Kind == ArMonsterKind.Marce)
+                    return ArText.T("Marce bỏ chạy khi bạn lại gần, dồn cô bé vào góc tường", "Marce runs when you get close, corner her against a wall");
+            return hands.enabled
+                ? ArText.T("Chụm ngón cái + ngón trỏ rồi kéo tay để đi, xoè tay để bật/tắt đèn", "Pinch thumb + index finger and drag to walk, open your hand to toggle the light")
+                : ArText.T("Dùng joystick để đi, nút ĐÈN để soi", "Use the joystick to walk, the LIGHT button to shine");
         }
 
         static string Name(ArMonsterKind kind) => kind == ArMonsterKind.Smilly ? "Smilly" : kind == ArMonsterKind.Snatcher ? "Snatcher" : "Marce";
@@ -906,7 +948,9 @@ namespace NightShiftJanitor.AR
             _nervesLeft--;
             Vibrate(350);
             ui.Flash(new Color(0.8f, 0f, 0f, 0.55f));
-            ui.SetHint(monster.Kind == ArMonsterKind.Snatcher ? "Snatcher đã tóm được bạn trong bóng tối!" : "Smilly hiện ra ngay trước mặt!");
+            ui.SetHint(monster.Kind == ArMonsterKind.Snatcher
+                ? ArText.T("Snatcher đã tóm được bạn trong bóng tối!", "Snatcher got you in the dark!")
+                : ArText.T("Smilly hiện ra ngay trước mặt!", "Smilly appears right in your face!"));
             if (_nervesLeft <= 0) Finish(false);
         }
 
@@ -924,13 +968,13 @@ namespace NightShiftJanitor.AR
 
         static string GestureText(GestureStateMachine state)
         {
-            if (!state.HandVisible) return "Chưa thấy tay";
+            if (!state.HandVisible) return ArText.T("Chưa thấy tay", "No hand in sight");
             return state.Stable switch
             {
-                GestureClass.Pinch => "CHỤM: đang điều khiển",
-                GestureClass.Fist => "NẮM: trừ tà",
-                GestureClass.Open => "XOÈ: bật/tắt đèn",
-                _ => "Không thao tác",
+                GestureClass.Pinch => ArText.T("CHỤM: đang điều khiển", "PINCH: steering"),
+                GestureClass.Fist => ArText.T("NẮM: trừ tà", "FIST: banish"),
+                GestureClass.Open => ArText.T("XOÈ: bật/tắt đèn", "OPEN: light on/off"),
+                _ => ArText.T("Không thao tác", "No action"),
             };
         }
 

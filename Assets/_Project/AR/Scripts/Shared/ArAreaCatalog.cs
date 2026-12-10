@@ -33,6 +33,27 @@ namespace NightShiftJanitor.AR
         [Tooltip("Where the area's origin is in MainScene (world space). Used to place the QR board in the PC game.")]
         public Vector3 worldOrigin;
         public List<ArTrashPoint> trash = new List<ArTrashPoint>();
+
+        /// <summary>The name shown to the player, in the current language (<see cref="displayName"/> is Vietnamese).</summary>
+        public string DisplayName => ArText.T(displayName, EnglishName);
+
+        /// <summary>English name of a baked zone (same wording as the game's GameText table); the Vietnamese name otherwise.</summary>
+        public string EnglishName => id != null && EnglishNames.TryGetValue(id, out var name) ? name : displayName;
+
+        static readonly Dictionary<string, string> EnglishNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "phong-hoc-north-b", "Classroom North B" },
+            { "sanh-giua", "Central lobby" },
+            { "hanh-lang-ngang-gan", "Cross hallway by the elevator" },
+            { "hanh-lang-ngang-xa", "Cross hallway at the far end" },
+            { "hanh-lang-doc-thang-may", "Long hallway, elevator side" },
+            { "hanh-lang-doc-xa", "Long hallway, far side" },
+            { "nha-ve-sinh", "Restroom" },
+            { "san-toa-xv", "Building XV lobby" },
+            { "san-toa-e", "Behind building E" },
+            { "bai-xe", "Parking lot" },
+            { "san-toa-h", "Building H lobby (AHB)" },
+        };
     }
 
     /// <summary>

@@ -90,6 +90,13 @@ namespace NightShiftJanitor.Gameplay
             if (shiftEvents != null) shiftEvents.OnPhaseChanged += OnPhaseChanged;
             ArSyncHost.Changed += OnSyncChanged;
             ArSyncHost.RewardPaid += ApplyRewardLock;
+            GameLocalization.Changed += OnLanguageChanged;
+        }
+
+        /// <summary>The open full-screen code follows a language switch.</summary>
+        private void OnLanguageChanged()
+        {
+            if (_shown == this) WriteOverlayText();
         }
 
         private void OnSyncChanged()
@@ -116,6 +123,7 @@ namespace NightShiftJanitor.Gameplay
             if (shiftEvents != null) shiftEvents.OnPhaseChanged -= OnPhaseChanged;
             ArSyncHost.Changed -= OnSyncChanged;
             ArSyncHost.RewardPaid -= ApplyRewardLock;
+            GameLocalization.Changed -= OnLanguageChanged;
             if (_shown == this) Hide();
         }
 
@@ -260,6 +268,13 @@ namespace NightShiftJanitor.Gameplay
             if (_sharp == null) _sharp = MakeQrTexture(Payload, 512);
             _shown = this;
             _overlayImage.texture = _sharp;
+            WriteOverlayText();
+            _overlay.SetActive(true);
+        }
+
+        private void WriteOverlayText()
+        {
+            if (_overlayText == null) return;
             var sync = ArSyncHost.Instance;
             bool online = sync != null && sync.Online && !string.IsNullOrEmpty(sync.Server);
             string syncLine = online
@@ -270,7 +285,6 @@ namespace NightShiftJanitor.Gameplay
             _overlayText.text = GameLocalization.Pair(
                 $"NHIỆM VỤ AR – {GameLocalization.Text(areaName)}\nMở app Night Shift AR trên điện thoại và quét mã này.\n{syncLine}\n[E] để đóng",
                 $"AR TASK – {GameLocalization.Text(areaName)}\nOpen the Night Shift AR app on your phone and scan this code.\n{syncLine}\n[E] to close");
-            _overlay.SetActive(true);
         }
 
         private static void Hide()

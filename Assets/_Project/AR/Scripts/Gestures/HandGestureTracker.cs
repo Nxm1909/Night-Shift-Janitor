@@ -64,7 +64,7 @@ namespace NightShiftJanitor.AR.Gestures
             {
                 var detector = _pipeline?.Detector;
                 return detector == null ? Status
-                    : $"{backend} · {(detector.Tracking ? "track" : "detect")} · palm {detector.LastPalmScore:0.00} · có tay {detector.LastPresence:0.00}";
+                    : $"{backend} · {(detector.Tracking ? "track" : "detect")} · palm {detector.LastPalmScore:0.00} · {ArText.T("có tay", "hand")} {detector.LastPresence:0.00}";
             }
         }
 

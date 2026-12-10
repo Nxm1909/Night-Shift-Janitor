@@ -82,12 +82,14 @@ namespace NightShiftJanitor.UI
             Build();
             ApplyLayout();
             TouchLayout.Changed += ApplyLayout;
+            GameLocalization.Changed += RefreshLabels;
             TouchControls.IsOverControl = IsOverControl;
         }
 
         private void OnDestroy()
         {
             TouchLayout.Changed -= ApplyLayout;
+            GameLocalization.Changed -= RefreshLabels;
             if (_instance != this) return;
             _instance = null;
             TouchControls.IsOverControl = null;
@@ -185,6 +187,20 @@ namespace NightShiftJanitor.UI
             _controlRects.Add(rect);
             _buttons[id] = button;
             return button;
+        }
+
+        /// <summary>
+        /// Rewrites every fixed button label from its layout slot when the player switches language (the HUD is built
+        /// once at start-up and lives across scenes). USE is skipped: Update names it after the held item every frame.
+        /// </summary>
+        private void RefreshLabels()
+        {
+            foreach (var pair in _buttons)
+            {
+                if (pair.Value == null || pair.Value == _use || pair.Value.Label == null) continue;
+                TouchLayout.Slot slot = TouchLayout.Default(pair.Key);
+                pair.Value.Label.text = L(slot.LabelVi, slot.LabelEn);
+            }
         }
 
         /// <summary>Puts every control where the saved layout says (also after the layout editor saves).</summary>

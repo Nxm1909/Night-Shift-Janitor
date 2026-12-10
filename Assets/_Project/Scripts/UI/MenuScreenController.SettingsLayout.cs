@@ -75,6 +75,7 @@ namespace NightShiftJanitor.UI
                 label.alignment = TextAnchor.MiddleLeft;
                 label.rectTransform.offsetMin = new Vector2(60f, 0f);
                 label.rectTransform.offsetMax = new Vector2(-12f, 0f);
+                MenuLabelFit.Attach(label);
                 HorrorMenuCursor.Attach(tab, 30f);
                 Place(_settingsPages[index].transform, .351f, .18f, .929f, .762f);
             }
@@ -294,6 +295,8 @@ namespace NightShiftJanitor.UI
                 label.alignment = TextAnchor.MiddleLeft;
                 label.color = PrimaryText;
                 SetMenuTextSize(label, SettingsValueSize);
+                // One line in both languages: a wrapped caption would run into the next (tight) row.
+                MenuLabelFit.Attach(label);
             }
             float padding = (control is RectTransform r && r.GetComponent<Slider>() != null ? .045f : .019f) * height / .155f;
             Place(control, .515f, top - height + padding, controlRight, top - padding);
@@ -316,6 +319,7 @@ namespace NightShiftJanitor.UI
             label.horizontalOverflow = HorizontalWrapMode.Overflow;
             label.rectTransform.offsetMin = new Vector2(14f, 0f);
             label.rectTransform.offsetMax = new Vector2(-14f, 0f);
+            MenuLabelFit.Attach(label);
             HorrorMenuCursor.Attach(button, 30f);
         }
 

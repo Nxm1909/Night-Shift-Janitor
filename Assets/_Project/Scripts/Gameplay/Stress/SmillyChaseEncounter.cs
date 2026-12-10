@@ -1572,8 +1572,13 @@ namespace NightShiftJanitor.Gameplay.Stress
                 return string.Empty;
             if (_hidingDoor != null && _hidingDoor != door) return string.Empty;
             if (_hidingDoor == door)
-                return GameLocalization.Pair("[E] Ra ngoài\n[A/D] Hé cửa trái/phải\n[S] Lùi vào trong lớp",
-                    "[E] Leave classroom\n[A/D] Peek left/right\n[S] Step back into the room");
+                // Touch: the hold-to-peek and STEP BACK context buttons (UpdateHidingView) stand in for A/D and S;
+                // the leading [E] becomes the INTERACT button (InputPrompts.Adapt).
+                return MobilePlatform.IsMobile
+                    ? GameLocalization.Pair("[E] Ra ngoài\nGiữ HÉ CỬA TRÁI/PHẢI để hé cửa\nBấm LÙI VÀO LỚP để lùi vào trong lớp",
+                        "[E] Leave classroom\nHold PEEK LEFT/RIGHT to peek\nTap STEP BACK to step back into the room")
+                    : GameLocalization.Pair("[E] Ra ngoài\n[A/D] Hé cửa trái/phải\n[S] Lùi vào trong lớp",
+                        "[E] Leave classroom\n[A/D] Peek left/right\n[S] Step back into the room");
             if (!HasBlackoutThisShift)
                 return door.TogglePrompt;
             bool hunting = IsActive && shift.CurrentGameHour >= huntStartHour;

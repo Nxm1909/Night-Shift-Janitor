@@ -22,13 +22,13 @@ Lon soda	Soda can
 Lon Cola	Cola can
 Đèn Pin	Flashlight
 Flash Light	Đèn pin	Flashlight
-Đèn bin	Flashlight
+Đèn bin	Đèn pin để soi đường trong bóng tối.	A flashlight to light your way in the dark.
 Giáo Trình Python	Python textbook
 Gấu Bông	Teddy bear
 Teddy bear	Gấu bông	Teddy bear
 Coca cola	Coca cola	Coca-Cola
 cô cà cốt la	Coca-Cola
-day la gau bong hihi	A teddy bear
+day la gau bong hihi	Ôm gấu bông để bình tĩnh lại và giảm căng thẳng.	Hug the teddy bear to calm down and lower your stress.
 [E] Nhặt {0}	[E] Pick up {0}
 [E] để nhặt vật phẩm	[E] Pick up item
 [E] để tương tác	[E] Interact
@@ -67,3 +67,16 @@ Hoàn thành ngày	Day complete
 Căng thẳng: {0}	Stress: {0}
 Thu nhập: ${0}	Earned: ${0}
 Mua ${0}	Buy ${0}
+cô cà cố la	Lon cola mát lạnh: đi nhanh và làm việc nhanh hơn trong một lúc.	An ice-cold cola: move and work faster for a while.
+Lon nước	Soda can
+Bịch snack	Snack bag
+Ly cà phê	Coffee cup
+Ly nước ngọt	Soda cup
+Đừng hé cửa khi nó còn quá gần.	Don't peek out when it's too close.
+Đừng trốn khi nó đã ở quá gần.	Don't hide when it's too close.
+Trốn trong lớp học có thể giúp bạn thoát.	Hiding in the classrooms might help.
+Lẽ ra bạn nên chơi với cô bé.	You should have played with her.
+Hãy tắt đèn trước khi chạy đến thang máy.	Turn off the lights before heading for the elevator.
+Đừng rời mắt khỏi bức tượng.	Keep your eyes on the statue.
+Đừng để căng thẳng lên tới 100.	Don't let your stress reach 100.
+Coca cola đặc biệt	Special Coca-Cola

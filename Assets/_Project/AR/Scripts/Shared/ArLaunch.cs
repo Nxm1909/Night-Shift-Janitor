@@ -14,8 +14,8 @@ namespace NightShiftJanitor.AR
         public float Seconds;
         public int ByGesture;
         public int ByButton;
-        /// <summary>Why AR could not run (no ARCore, camera refused...), or null.</summary>
-        public string Failure;
+        /// <summary>Why AR could not run (no ARCore, camera refused...) in both languages, or null.</summary>
+        public ArPhrase Failure;
     }
 
     /// <summary>What the mobile game asks the AR scene to play.</summary>

@@ -19,9 +19,15 @@ namespace NightShiftJanitor.UI
                 RefreshLightCheckObjective();
                 return;
             }
-            if (_powerOutageText == null) _powerOutageText = Instantiate(objectiveTextTemplate, objectivesHolder);
+            if (_powerOutageText == null)
+            {
+                _powerOutageText = Instantiate(objectiveTextTemplate, objectivesHolder);
+                // Same row style as the other objectives (no wrapping, outline): the template's own settings wrap
+                // the longer English line ("Repair the main electrical panel").
+                StyleObjectiveRow(_powerOutageText, false, false);
+            }
             _powerOutageText.text = text;
-            _powerOutageText.color = Color.white;
+            _powerOutageText.color = HudStyle.Text;
             _powerOutageText.fontStyle = FontStyles.Normal;
             _powerOutageText.transform.SetAsLastSibling();
             _powerOutageText.gameObject.SetActive(true);

@@ -83,10 +83,15 @@ namespace NightShiftJanitor.UI
                 float leftWidth = string.IsNullOrEmpty(row.Right) ? width : width - 110f * k;
                 TMP_Text l = NoteText(note, "NoteText_L" + i, left, size, TextAlignmentOptions.BottomLeft,
                     new Vector2(leftX, -baseline + height), new Vector2(leftWidth, height), row.Done ? InkDim : Ink);
-                // Long task names shrink to fit their line instead of running into the count.
+                // Long task names shrink to fit their line instead of running into the count; one still too long
+                // at the smallest size (English "Pick up 7 pieces of trash and put them in the trash bin") takes two
+                // small lines inside its ruled row rather than spilling over the count.
                 l.enableAutoSizing = true;
                 l.fontSizeMax = size;
-                l.fontSizeMin = size * 0.6f;
+                l.fontSizeMin = size * 0.55f;
+                l.textWrappingMode = TextWrappingModes.Normal;
+                l.overflowMode = TextOverflowModes.Ellipsis;
+                l.lineSpacing = -12f;
                 l.rectTransform.pivot = new Vector2(0f, 1f);
                 l.rectTransform.anchoredPosition = new Vector2(leftX, -baseline + height);
                 if (!string.IsNullOrEmpty(row.Right))

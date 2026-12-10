@@ -47,6 +47,8 @@ namespace NightShiftJanitor.UI
         private RectTransform _videoRect, _canvasRect, _sparkleLayer, _cursorRect;
         private Image _holdRing, _cursor, _armRing;
         private TMP_Text _holdLabel, _status, _feedback, _penHint;
+        // Fixed labels, rewritten by RefreshTexts when the language changes (also mid-shift from the pause menu).
+        private TMP_Text _title, _subtitle, _noteTitle, _cameraLabel, _submitLabel, _clearLabel, _leaveLabel, _keys, _hint;
         private readonly List<List<Vector2>> _strokes = new List<List<Vector2>>();
         private readonly List<Vector2> _pending = new List<Vector2>();
         private List<Vector2> _stroke;
@@ -76,7 +78,9 @@ namespace NightShiftJanitor.UI
             // TryGetComponent: in the editor GetComponent returns a fake null that "??" would keep.
             if (drawingHand == null && !TryGetComponent(out drawingHand)) drawingHand = gameObject.AddComponent<FirstPersonDrawingHand>();
             Build();
+            RefreshTexts();
             _root.SetActive(false);
+            GameLocalization.Changed += RefreshTexts;
         }
 
         // ── open / close ──────────────────────────────────────────────────────
@@ -98,6 +102,7 @@ namespace NightShiftJanitor.UI
             if (drawingHand != null && (PlayerLook.Instance == null || !drawingHand.Begin(PlayerLook.Instance.BodyAnimator)))
                 Debug.LogWarning("[Hand sigil] No humanoid first-person body with a right arm: the drawing arm is not shown.", this);
             ResetDrawing();
+            RefreshTexts();
             _feedback.text = string.Empty;
             _closeAt = -1f;
             _root.SetActive(true);
@@ -125,6 +130,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
+            GameLocalization.Changed -= RefreshTexts;
             _bones?.Dispose();
             _joints?.Dispose();
             _ink?.Dispose();
@@ -634,12 +640,11 @@ namespace NightShiftJanitor.UI
             scrimImage.raycastTarget = false;
 
             // Title and subtitle, where the shop shows "CỬA HÀNG" and the balance.
-            TopLeft(Label("Title", root, Vector2.zero, Vector2.zero, font, 60f,
-                GameLocalization.Pair("KÝ HIỆU", "THE SIGIL"), TextAlignmentOptions.MidlineLeft), new Vector2(74f, -58f), new Vector2(760f, 80f));
-            var subtitle = Label("Subtitle", root, Vector2.zero, Vector2.zero, font, 26f,
-                GameLocalization.Pair("Vẽ lại ký hiệu trên tường bằng tay", "Draw the wall sigil with your hand"), TextAlignmentOptions.MidlineLeft);
-            TopLeft(subtitle, new Vector2(76f, -128f), new Vector2(760f, 36f));
-            subtitle.color = HorrorScreens.MenuDim;
+            _title = Label("Title", root, Vector2.zero, Vector2.zero, font, 60f, string.Empty, TextAlignmentOptions.MidlineLeft);
+            TopLeft(_title, new Vector2(74f, -58f), new Vector2(760f, 80f));
+            _subtitle = Label("Subtitle", root, Vector2.zero, Vector2.zero, font, 26f, string.Empty, TextAlignmentOptions.MidlineLeft);
+            TopLeft(_subtitle, new Vector2(76f, -128f), new Vector2(760f, 36f));
+            _subtitle.color = HorrorScreens.MenuDim;
 
             // The sigil close-up, a photo taped onto the shift note. The title sits a little lower than on the shift
             // note, clear of the binder rings.
@@ -650,7 +655,10 @@ namespace NightShiftJanitor.UI
             HorrorScreens.FillNote(note, GameLocalization.Pair("Ký hiệu trên tường", "The wall sigil"),
                 new List<HorrorScreens.NoteRow>(), 28f, 20f);
             if (note.Find("NoteText_Title") is RectTransform noteTitle)
+            {
                 noteTitle.anchoredPosition += new Vector2(0f, -32f * noteWidth / 512f);
+                _noteTitle = noteTitle.GetComponent<TMP_Text>();
+            }
             var photo = Panel("SigilPhoto", note, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Color(0.93f, 0.91f, 0.86f, 1f));
             photo.pivot = new Vector2(0.5f, 1f);
             photo.anchoredPosition = new Vector2(0f, -150f);
@@ -677,24 +685,23 @@ namespace NightShiftJanitor.UI
             _videoRect = _video.rectTransform;
             _bones = HandSkeleton.BonesLayer(RawImageIn("Bones", _videoRect, Vector2.zero, Vector2.one));
             _joints = HandSkeleton.JointsLayer(RawImageIn("Joints", _videoRect, Vector2.zero, Vector2.one));
-            var cameraLabel = Label("CameraLabel", videoFrame, new Vector2(0f, 1f), new Vector2(1f, 1f), font, 18f,
-                GameLocalization.Pair("TAY CỦA BẠN", "YOUR HAND"), TextAlignmentOptions.TopLeft);
-            cameraLabel.rectTransform.pivot = new Vector2(0f, 1f);
-            cameraLabel.rectTransform.sizeDelta = new Vector2(-20f, 30f);
-            cameraLabel.rectTransform.anchoredPosition = new Vector2(10f, -8f);
-            cameraLabel.color = HorrorScreens.MenuDim;
+            _cameraLabel = Label("CameraLabel", videoFrame, new Vector2(0f, 1f), new Vector2(1f, 1f), font, 18f,
+                string.Empty, TextAlignmentOptions.TopLeft);
+            _cameraLabel.rectTransform.pivot = new Vector2(0f, 1f);
+            _cameraLabel.rectTransform.sizeDelta = new Vector2(-20f, 30f);
+            _cameraLabel.rectTransform.anchoredPosition = new Vector2(10f, -8f);
+            _cameraLabel.color = HorrorScreens.MenuDim;
             _status = Label("Status", _videoRect, new Vector2(0f, 0.4f), new Vector2(1f, 0.6f), font, 24f, string.Empty, TextAlignmentOptions.Center);
 
             // Options beside the webcam, with the pause screen's red ▶ cursor.
-            Option("Submit", root, new Vector2(470f, -760f), font, GameLocalization.Pair("NỘP", "SUBMIT"), Submit);
-            Option("Clear", root, new Vector2(470f, -832f), font, GameLocalization.Pair("XÓA", "CLEAR"), EraseStrokes);
-            Option("Leave", root, new Vector2(470f, -904f), font, GameLocalization.Pair("RỜI ĐI", "LEAVE"), Close);
-            var keys = Label("Keys", root, Vector2.zero, Vector2.zero, font, 18f,
-                GameLocalization.Pair("ESC  RỜI ĐI   ·   ENTER  NỘP", "ESC  LEAVE   ·   ENTER  SUBMIT"), TextAlignmentOptions.BottomLeft);
-            keys.rectTransform.anchorMin = keys.rectTransform.anchorMax = keys.rectTransform.pivot = Vector2.zero;
-            keys.rectTransform.anchoredPosition = new Vector2(74f, 50f);
-            keys.rectTransform.sizeDelta = new Vector2(760f, 30f);
-            keys.color = HorrorScreens.MenuDim;
+            _submitLabel = Option("Submit", root, new Vector2(470f, -760f), font, Submit);
+            _clearLabel = Option("Clear", root, new Vector2(470f, -832f), font, EraseStrokes);
+            _leaveLabel = Option("Leave", root, new Vector2(470f, -904f), font, Close);
+            _keys = Label("Keys", root, Vector2.zero, Vector2.zero, font, 18f, string.Empty, TextAlignmentOptions.BottomLeft);
+            _keys.rectTransform.anchorMin = _keys.rectTransform.anchorMax = _keys.rectTransform.pivot = Vector2.zero;
+            _keys.rectTransform.anchoredPosition = new Vector2(74f, 50f);
+            _keys.rectTransform.sizeDelta = new Vector2(760f, 30f);
+            _keys.color = HorrorScreens.MenuDim;
 
             // Right: the game view. The drawing area keeps the webcam's aspect so shapes are not stretched.
             var drawArea = Panel("DrawArea", root, new Vector2(0.44f, 0.16f), new Vector2(0.96f, 0.93f), Color.clear);
@@ -739,11 +746,34 @@ namespace NightShiftJanitor.UI
 
             // What the hand does next (follows the pen), then every gesture in one dim line, like the key hint.
             _penHint = Label("PenHint", root, new Vector2(0.44f, 0.085f), new Vector2(0.96f, 0.145f), font, 28f, string.Empty, TextAlignmentOptions.Center);
-            var hint = Label("Hint", root, new Vector2(0.44f, 0.03f), new Vector2(0.96f, 0.08f), font, 18f,
-                GameLocalization.Pair("GIƠ NGÓN TRỎ rồi CHỤM cái + trỏ: vẽ   ·   NẮM TAY 1s: nộp   ·   XÒE TAY 1.5s: xóa",
-                    "RAISE the INDEX, then PINCH: draw   ·   FIST 1s: submit   ·   OPEN hand 1.5s: clear"),
-                TextAlignmentOptions.Center);
-            hint.color = HorrorScreens.MenuDim;
+            _hint = Label("Hint", root, new Vector2(0.44f, 0.03f), new Vector2(0.96f, 0.08f), font, 18f,
+                string.Empty, TextAlignmentOptions.Center);
+            _hint.color = HorrorScreens.MenuDim;
+        }
+
+        /// <summary>
+        /// Writes every fixed label in the current language: once after Build, on every Open and whenever the player
+        /// switches language (GameLocalization.Changed). The per-frame texts (status, pen hint, hold label) follow on
+        /// their own.
+        /// </summary>
+        private void RefreshTexts()
+        {
+            if (_root == null) return;
+            SetText(_title, GameLocalization.Pair("KÝ HIỆU", "THE SIGIL"));
+            SetText(_subtitle, GameLocalization.Pair("Vẽ lại ký hiệu trên tường bằng tay", "Draw the wall sigil with your hand"));
+            SetText(_noteTitle, GameLocalization.Pair("Ký hiệu trên tường", "The wall sigil"));
+            SetText(_cameraLabel, GameLocalization.Pair("TAY CỦA BẠN", "YOUR HAND"));
+            SetText(_submitLabel, GameLocalization.Pair("NỘP", "SUBMIT"));
+            SetText(_clearLabel, GameLocalization.Pair("XÓA", "CLEAR"));
+            SetText(_leaveLabel, GameLocalization.Pair("RỜI ĐI", "LEAVE"));
+            SetText(_keys, GameLocalization.Pair("ESC  RỜI ĐI   ·   ENTER  NỘP", "ESC  LEAVE   ·   ENTER  SUBMIT"));
+            SetText(_hint, GameLocalization.Pair("GIƠ NGÓN TRỎ rồi CHỤM cái + trỏ: vẽ   ·   NẮM TAY 1s: nộp   ·   XÒE TAY 1.5s: xóa",
+                "RAISE the INDEX, then PINCH: draw   ·   FIST 1s: submit   ·   OPEN hand 1.5s: clear"));
+        }
+
+        private static void SetText(TMP_Text label, string text)
+        {
+            if (label != null) label.text = text;
         }
 
         private static void TopLeft(Component item, Vector2 position, Vector2 size)
@@ -817,7 +847,7 @@ namespace NightShiftJanitor.UI
         }
 
         /// <summary>A menu option like the shop's MUA / RỜI ĐI: left-aligned text, the red ▶ cursor on focus.</summary>
-        private static void Option(string name, RectTransform parent, Vector2 topLeft, TMP_FontAsset font, string text,
+        private static TMP_Text Option(string name, RectTransform parent, Vector2 topLeft, TMP_FontAsset font,
             UnityEngine.Events.UnityAction onClick)
         {
             var rect = Panel(name, parent, Vector2.zero, Vector2.zero, Color.clear);
@@ -827,8 +857,9 @@ namespace NightShiftJanitor.UI
             var button = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = hitArea;
             button.onClick.AddListener(onClick);
-            Label("Label", rect, Vector2.zero, Vector2.one, font, 40f, text, TextAlignmentOptions.MidlineLeft);
+            TMP_Text label = Label("Label", rect, Vector2.zero, Vector2.one, font, 40f, string.Empty, TextAlignmentOptions.MidlineLeft);
             HorrorMenuCursor.Attach(button, 30f);
+            return label;
         }
 
         /// <summary>Soft round dot, used for sparkles, the cursor and the hold ring.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NightShiftJanitor.AR.Gestures;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -90,6 +91,14 @@ namespace NightShiftJanitor.AR
         readonly Vector2[] _skeletonPoints = new Vector2[GestureFeatures.LandmarkCount];
         RectTransform _safe;
         Rect _appliedSafeArea;
+        // Language: fixed labels with both wordings, the state behind the labels that change, and where the title, hint
+        // and result came from, so all of them follow a language change (ArText.Changed).
+        readonly List<(Text label, string vietnamese, string english)> _bound = new List<(Text, string, string)>();
+        bool _embedded;
+        bool? _handsOn;
+        bool _lightKnown;
+        float _battery;
+        Func<string> _titleSource, _statsSource, _hintSource, _resultSource;
 
         /// <summary>Layout size the coordinates below are written for; Expand keeps all of it on screen at any aspect.</summary>
         static readonly Vector2 Design = new Vector2(1920, 1080);
@@ -98,6 +107,8 @@ namespace NightShiftJanitor.AR
 
         public void Build()
         {
+            ArText.Changed -= RefreshTexts;
+            ArText.Changed += RefreshTexts;
             _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             _circle = MakeCircleSprite(64);
             var canvas = gameObject.AddComponent<Canvas>();
@@ -153,7 +164,7 @@ namespace NightShiftJanitor.AR
             clean.pivot = new Vector2(1, 0);
             clean.sizeDelta = new Vector2(240, 240);
             clean.anchoredPosition = new Vector2(-Design.x * 0.03f, Design.y * 0.08f);
-            Label(clean, "Text", "TRỪ TÀ\n(giữ)", 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            Label(clean, "Text", "TRỪ TÀ\n(giữ)", "BANISH\n(hold)", 40, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             CleanButton = clean.gameObject.AddComponent<HoldButton>();
 
             var light = Rect("Light", controls, new Vector2(1, 0), new Vector2(1, 0), new Color(0.95f, 0.8f, 0.3f, 0.75f), _circle);
@@ -161,26 +172,27 @@ namespace NightShiftJanitor.AR
             light.sizeDelta = new Vector2(170, 170);
             light.anchoredPosition = new Vector2(-Design.x * 0.03f - 260f, Design.y * 0.08f);
             _lightButton = light.GetComponent<Image>();
-            _lightLabel = Label(light, "Text", "ĐÈN", 34, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            _lightLabel = Label(light, "Text", "", 34, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             light.gameObject.AddComponent<Button>().onClick.AddListener(() => ToggleLight?.Invoke());
 
-            Button(controls, "+", new Vector2(0.9f, 0.62f), new Vector2(0.98f, 0.76f), () => ZoomIn?.Invoke(), Right);
-            Button(controls, "−", new Vector2(0.9f, 0.46f), new Vector2(0.98f, 0.6f), () => ZoomOut?.Invoke(), Right);
-            Button(controls, "Đặt lại map", new Vector2(0.02f, 0.76f), new Vector2(0.2f, 0.87f), () => Replace?.Invoke(), TopLeft);
+            Button(controls, "+", "+", new Vector2(0.9f, 0.62f), new Vector2(0.98f, 0.76f), () => ZoomIn?.Invoke(), Right);
+            Button(controls, "−", "−", new Vector2(0.9f, 0.46f), new Vector2(0.98f, 0.6f), () => ZoomOut?.Invoke(), Right);
+            Button(controls, "Đặt lại map", "Reset map", new Vector2(0.02f, 0.76f), new Vector2(0.2f, 0.87f), () => Replace?.Invoke(), TopLeft);
             // view: turn the map around its centre and tilt it towards the viewer (hold)
-            RotateLeft = HoldRect(controls, "Xoay ←", new Vector2(0.02f, 0.62f), new Vector2(0.11f, 0.73f), Left);
-            RotateRight = HoldRect(controls, "Xoay →", new Vector2(0.12f, 0.62f), new Vector2(0.21f, 0.73f), Left);
-            TiltUp = HoldRect(controls, "Nghiêng ↑", new Vector2(0.02f, 0.5f), new Vector2(0.11f, 0.61f), Left);
-            TiltDown = HoldRect(controls, "Nghiêng ↓", new Vector2(0.12f, 0.5f), new Vector2(0.21f, 0.61f), Left);
-            Button(controls, "Góc gốc", new Vector2(0.22f, 0.5f), new Vector2(0.3f, 0.73f), () => ResetView?.Invoke(), Left);
-            _rescanLabel = Button(controls, "Quét khu khác", new Vector2(0.21f, 0.76f), new Vector2(0.39f, 0.87f), () => Rescan?.Invoke(), TopLeft);
-            _handsLabel = Button(controls, "", new Vector2(0.62f, 0.76f), new Vector2(0.8f, 0.87f), () => ToggleHands?.Invoke(), TopRight);
-            Button(controls, "Chẩn đoán", new Vector2(0.81f, 0.76f), new Vector2(0.98f, 0.87f), () => ToggleDebug?.Invoke(), TopRight);
+            RotateLeft = HoldRect(controls, "Xoay ←", "Turn ←", new Vector2(0.02f, 0.62f), new Vector2(0.11f, 0.73f), Left);
+            RotateRight = HoldRect(controls, "Xoay →", "Turn →", new Vector2(0.12f, 0.62f), new Vector2(0.21f, 0.73f), Left);
+            TiltUp = HoldRect(controls, "Nghiêng ↑", "Tilt ↑", new Vector2(0.02f, 0.5f), new Vector2(0.11f, 0.61f), Left);
+            TiltDown = HoldRect(controls, "Nghiêng ↓", "Tilt ↓", new Vector2(0.12f, 0.5f), new Vector2(0.21f, 0.61f), Left);
+            Button(controls, "Góc gốc", "Reset view", new Vector2(0.22f, 0.5f), new Vector2(0.3f, 0.73f), () => ResetView?.Invoke(), Left);
+            _rescanLabel = Button(controls, "Quét khu khác", null, new Vector2(0.21f, 0.76f), new Vector2(0.39f, 0.87f), () => Rescan?.Invoke(), TopLeft);
+            _handsLabel = Button(controls, "", null, new Vector2(0.62f, 0.76f), new Vector2(0.8f, 0.87f), () => ToggleHands?.Invoke(), TopRight);
+            Button(controls, "Chẩn đoán", "Diagnostics", new Vector2(0.81f, 0.76f), new Vector2(0.98f, 0.87f), () => ToggleDebug?.Invoke(), TopRight);
 
             _gesturePanel = Pin(Rect("Gesture", controls, new Vector2(0.62f, 0.5f), new Vector2(0.88f, 0.75f), Panel), Right).gameObject;
             var gp = (RectTransform)_gesturePanel.transform;
             _gesture = Label(gp, "State", "", 34, TextAnchor.UpperLeft, new Vector2(0.04f, 0.55f), new Vector2(0.96f, 0.96f));
             string[] names = { "không", "mở", "nắm", "chụm" };
+            string[] englishNames = { "none", "open", "fist", "pinch" };
             for (int i = 0; i < 4; i++)
             {
                 float x0 = 0.04f + i * 0.24f;
@@ -190,7 +202,7 @@ namespace NightShiftJanitor.AR
                 fill.fillMethod = Image.FillMethod.Vertical;
                 fill.sprite = MakeWhiteSprite();
                 _bars[i] = fill;
-                Label(gp, "Name" + i, names[i], 26, TextAnchor.MiddleCenter, new Vector2(x0, 0.02f), new Vector2(x0 + 0.2f, 0.2f));
+                Label(gp, "Name" + i, names[i], englishNames[i], 26, TextAnchor.MiddleCenter, new Vector2(x0, 0.02f), new Vector2(x0 + 0.2f, 0.2f));
             }
 
             // developer diagnostics, shown with "Chẩn đoán"
@@ -198,7 +210,7 @@ namespace NightShiftJanitor.AR
             var dp = (RectTransform)_debugPanel.transform;
             var debugBox = Rect("Text", dp, new Vector2(0, 0.42f), Vector2.one, Panel);
             _debug = Label(debugBox, "Text", "", 24, TextAnchor.MiddleLeft, new Vector2(0.04f, 0), new Vector2(0.96f, 1));
-            Button(dp, "Lưu khung", new Vector2(0.4f, 0f), new Vector2(1f, 0.36f), () => SaveFrame?.Invoke());
+            Button(dp, "Lưu khung", "Save frame", new Vector2(0.4f, 0f), new Vector2(1f, 0.36f), () => SaveFrame?.Invoke());
             _debugPanel.SetActive(false);
 
             _progress = Pin(Rect("CleanProgress", controls, new Vector2(0.35f, 0.15f), new Vector2(0.65f, 0.19f), new Color(1, 1, 1, 0.2f)), Bottom).gameObject;
@@ -210,16 +222,17 @@ namespace NightShiftJanitor.AR
             _resultPanel = Pin(Rect("Result", _safe, new Vector2(0.28f, 0.22f), new Vector2(0.72f, 0.82f), new Color(0.02f, 0.04f, 0.05f, 0.92f)), Centre).gameObject;
             var rp = (RectTransform)_resultPanel.transform;
             _result = Label(rp, "Text", "", 48, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.3f), new Vector2(0.95f, 0.95f));
-            _resultButtonLabel = Button(rp, "Quét khu khác", new Vector2(0.2f, 0.06f), new Vector2(0.8f, 0.24f), () => PlayAgain?.Invoke());
+            _resultButtonLabel = Button(rp, "Quét khu khác", null, new Vector2(0.2f, 0.06f), new Vector2(0.8f, 0.24f), () => PlayAgain?.Invoke());
             _resultPanel.SetActive(false);
 
             // after a scan: where to show the map
             _choicePanel = Pin(Rect("PlaceChoice", _safe, new Vector2(0.25f, 0.2f), new Vector2(0.75f, 0.85f), new Color(0.02f, 0.04f, 0.05f, 0.9f)), Centre).gameObject;
             var cp = (RectTransform)_choicePanel.transform;
-            Label(cp, "Title", "Hiện map ở đâu?", 52, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.8f), new Vector2(0.95f, 0.96f));
-            Button(cp, "Trên mã QR\n(map nổi ngay trước mã trên màn hình PC)", new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.76f), () => PlaceOnQr?.Invoke());
-            Button(cp, "Tự chọn chỗ đặt\n(chạm lên mặt bàn)", new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.46f), () => PlaceOnTable?.Invoke());
-            Button(cp, "Quét lại", new Vector2(0.3f, 0.04f), new Vector2(0.7f, 0.17f), () => Rescan?.Invoke());
+            Label(cp, "Title", "Hiện map ở đâu?", "Where to show the map?", 52, TextAnchor.MiddleCenter, new Vector2(0.05f, 0.8f), new Vector2(0.95f, 0.96f));
+            Button(cp, "Trên mã QR\n(map nổi ngay trước mã trên màn hình PC)",
+                "On the QR code\n(the map floats in front of the code on the PC screen)", new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.76f), () => PlaceOnQr?.Invoke());
+            Button(cp, "Tự chọn chỗ đặt\n(chạm lên mặt bàn)", "Choose a spot\n(tap a table top)", new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.46f), () => PlaceOnTable?.Invoke());
+            Button(cp, "Quét lại", "Rescan", new Vector2(0.3f, 0.04f), new Vector2(0.7f, 0.17f), () => Rescan?.Invoke());
             _choicePanel.SetActive(false);
 
             // while the QR code is being located in 3D
@@ -232,8 +245,8 @@ namespace NightShiftJanitor.AR
             _locatingFill.sprite = MakeWhiteSprite();
             var textBox = Rect("Text", lp, new Vector2(0f, 0f), new Vector2(0.58f, 0.58f), Panel);
             _locatingText = Label(textBox, "Text", "", 30, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
-            Button(lp, "Tự chọn chỗ đặt", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => PlaceOnTable?.Invoke());
-            Button(lp, "Quét lại", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
+            Button(lp, "Tự chọn chỗ đặt", "Choose a spot", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => PlaceOnTable?.Invoke());
+            Button(lp, "Quét lại", "Rescan", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
             _locatingPanel.SetActive(false);
 
             // mobile game: looking for the code hidden in the room
@@ -246,8 +259,8 @@ namespace NightShiftJanitor.AR
             _huntFill.sprite = MakeWhiteSprite();
             var huntBox = Rect("Text", hp, new Vector2(0f, 0f), new Vector2(0.58f, 0.58f), Panel);
             _huntText = Label(huntBox, "Text", "", 30, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
-            Button(hp, "Hiện mã\ntrước mặt", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => ShowQrHere?.Invoke());
-            Button(hp, "Thoát", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
+            Button(hp, "Hiện mã\ntrước mặt", "Show code\nhere", new Vector2(0.61f, 0f), new Vector2(0.8f, 0.9f), () => ShowQrHere?.Invoke());
+            Button(hp, "Thoát", "Exit", new Vector2(0.82f, 0f), new Vector2(1f, 0.9f), () => Rescan?.Invoke());
             _huntPanel.SetActive(false);
 
             _arrow = Rect("Finder Arrow", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(1f, 0.25f, 0.2f, 0.9f), MakeArrowSprite(64));
@@ -259,13 +272,14 @@ namespace NightShiftJanitor.AR
             _flash.raycastTarget = false;
             _flash.gameObject.SetActive(false);
             SetMode(false, false, false);
+            RefreshTexts();
         }
 
         /// <summary>Inside the mobile game: leave instead of scanning another zone.</summary>
         public void SetEmbedded(bool embedded)
         {
-            _rescanLabel.text = embedded ? "Thoát" : "Quét khu khác";
-            _resultButtonLabel.text = embedded ? "Quay lại game" : "Quét khu khác";
+            _embedded = embedded;
+            RefreshStateLabels();
         }
 
         public void ShowHunt(bool on)
@@ -296,7 +310,9 @@ namespace NightShiftJanitor.AR
 
         public void SetLight(bool on, float battery)
         {
-            _lightLabel.text = $"ĐÈN\n{Mathf.RoundToInt(battery * 100f)}%";
+            _lightKnown = true;
+            _battery = battery;
+            RefreshLightLabel();
             _lightButton.color = on ? new Color(1f, 0.88f, 0.35f, 0.95f) : new Color(0.35f, 0.33f, 0.28f, 0.75f);
         }
 
@@ -331,14 +347,42 @@ namespace NightShiftJanitor.AR
             if (!playing) _dotLayer.gameObject.SetActive(false);
         }
 
+        /// <summary>Fixed text (set again soon by the caller, e.g. every frame).</summary>
         public void SetTitle(string title, string stats)
         {
+            _titleSource = _statsSource = null;
             _title.text = title;
             _stats.text = stats;
         }
 
-        public void SetHint(string hint) => _hint.text = hint;
-        public void SetHandsEnabled(bool on) => _handsLabel.text = on ? "Cử chỉ tay: BẬT" : "Cử chỉ tay: TẮT";
+        /// <summary>Text that stays: resolved now and again when the language changes.</summary>
+        public void SetTitle(Func<string> title, Func<string> stats)
+        {
+            _titleSource = title;
+            _statsSource = stats;
+            _title.text = title != null ? title() : "";
+            _stats.text = stats != null ? stats() : "";
+        }
+
+        /// <summary>Fixed text (set again soon by the caller, e.g. every frame).</summary>
+        public void SetHint(string hint)
+        {
+            _hintSource = null;
+            _hint.text = hint;
+        }
+
+        /// <summary>Text that stays: resolved now and again when the language changes.</summary>
+        public void SetHint(Func<string> hint)
+        {
+            _hintSource = hint;
+            _hint.text = hint != null ? hint() : "";
+        }
+
+        public void SetHandsEnabled(bool on)
+        {
+            _handsOn = on;
+            RefreshStateLabels();
+        }
         public void ShowGesturePanel(bool on) => _gesturePanel.SetActive(on);
 
         public void SetGesture(string state, float[] probabilities)
@@ -359,10 +403,40 @@ namespace NightShiftJanitor.AR
             _progressFill.fillAmount = progress;
         }
 
-        public void ShowResult(string text)
+        /// <summary>Result text, resolved now and again when the language changes.</summary>
+        public void ShowResult(Func<string> text)
         {
-            _result.text = text;
+            _resultSource = text;
+            _result.text = text != null ? text() : "";
             SetMode(false, false, true);
+        }
+
+        /// <summary>Every text on screen again, in the current language.</summary>
+        void RefreshTexts()
+        {
+            if (_title == null) return;
+            foreach (var (label, vietnamese, english) in _bound)
+                if (label != null) label.text = ArText.T(vietnamese, english);
+            RefreshStateLabels();
+            RefreshLightLabel();
+            if (_titleSource != null) _title.text = _titleSource();
+            if (_statsSource != null) _stats.text = _statsSource();
+            if (_hintSource != null) _hint.text = _hintSource();
+            if (_resultSource != null) _result.text = _resultSource();
+        }
+
+        void RefreshStateLabels()
+        {
+            _rescanLabel.text = _embedded ? ArText.T("Thoát", "Exit") : ArText.T("Quét khu khác", "Scan new area");
+            _resultButtonLabel.text = _embedded ? ArText.T("Quay lại game", "Back to game") : ArText.T("Quét khu khác", "Scan new area");
+            _handsLabel.text = _handsOn == null ? ""
+                : _handsOn.Value ? ArText.T("Cử chỉ tay: BẬT", "Gestures: ON") : ArText.T("Cử chỉ tay: TẮT", "Gestures: OFF");
+        }
+
+        void RefreshLightLabel()
+        {
+            string name = ArText.T("ĐÈN", "LIGHT");
+            _lightLabel.text = _lightKnown ? $"{name}\n{Mathf.RoundToInt(_battery * 100f)}%" : name;
         }
 
         /// <summary>landmarks: normalised camera-image coordinates (x right, y down), drawn full screen as the hand
@@ -399,6 +473,7 @@ namespace NightShiftJanitor.AR
 
         void OnDestroy()
         {
+            ArText.Changed -= RefreshTexts;
             _bones?.Dispose();
             _joints?.Dispose();
         }
@@ -416,6 +491,14 @@ namespace NightShiftJanitor.AR
             image.sprite = sprite;
             image.raycastTarget = color.a > 0f && name != "Landmarks" && !name.StartsWith("Dot");
             return rect;
+        }
+
+        /// <summary>Fixed label in both languages; follows language changes.</summary>
+        Text Label(RectTransform parent, string name, string vietnamese, string english, int size, TextAnchor anchor, Vector2 min, Vector2 max)
+        {
+            var label = Label(parent, name, ArText.T(vietnamese, english), size, anchor, min, max);
+            _bound.Add((label, vietnamese, english));
+            return label;
         }
 
         Text Label(RectTransform parent, string name, string text, int size, TextAnchor anchor, Vector2 min, Vector2 max)
@@ -438,21 +521,24 @@ namespace NightShiftJanitor.AR
             return label;
         }
 
+        /// <param name="english">English wording; null when the caller sets the label itself (it then changes with state)</param>
         /// <param name="pin">screen corner / edge to pin a top-level control to (design size kept), or null to stretch with the parent</param>
-        Text Button(RectTransform parent, string text, Vector2 min, Vector2 max, Action onClick, Vector2? pin = null)
+        Text Button(RectTransform parent, string vietnamese, string english, Vector2 min, Vector2 max, Action onClick, Vector2? pin = null)
         {
-            var rect = Rect("Button " + text, parent, min, max, new Color(0.1f, 0.14f, 0.17f, 0.85f));
+            var rect = Rect("Button " + vietnamese, parent, min, max, new Color(0.1f, 0.14f, 0.17f, 0.85f));
             if (pin.HasValue) Pin(rect, pin.Value);
             var button = rect.gameObject.AddComponent<Button>();
             button.onClick.AddListener(() => onClick());
-            return Label(rect, "Text", text, 36, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            return english != null
+                ? Label(rect, "Text", vietnamese, english, 36, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one)
+                : Label(rect, "Text", vietnamese, 36, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
         }
 
-        HoldButton HoldRect(RectTransform parent, string text, Vector2 min, Vector2 max, Vector2? pin = null)
+        HoldButton HoldRect(RectTransform parent, string vietnamese, string english, Vector2 min, Vector2 max, Vector2? pin = null)
         {
-            var rect = Rect("Hold " + text, parent, min, max, new Color(0.1f, 0.14f, 0.17f, 0.85f));
+            var rect = Rect("Hold " + vietnamese, parent, min, max, new Color(0.1f, 0.14f, 0.17f, 0.85f));
             if (pin.HasValue) Pin(rect, pin.Value);
-            Label(rect, "Text", text, 32, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
+            Label(rect, "Text", vietnamese, english, 32, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one);
             return rect.gameObject.AddComponent<HoldButton>();
         }
 

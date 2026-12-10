@@ -121,7 +121,18 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool IsStressVisionActive => _targetBlurStrength > 0f || _targetDistortionStrength > 0f;
         public bool IsFaintSequenceStarted => _faintSequenceStarted;
         public bool IsGameOverVisible => _gameOverVisible;
-        public string GameOverHint { get; private set; }
+        /// <summary>The death hint in the current language: translated when read, so a language switch between the
+        /// death and the game-over screen (or a menu rebuild that reads it again) shows the right words.</summary>
+        public string GameOverHint => _gameOverHint.Resolve();
+        private DeathHintText _gameOverHint;
+
+        /// <summary>A death hint kept as its source (both wordings), translated only when it is shown.</summary>
+        private readonly struct DeathHintText
+        {
+            private readonly string _vietnamese, _english;
+            public DeathHintText(string vietnamese, string english) { _vietnamese = vietnamese; _english = english; }
+            public string Resolve() => _vietnamese == null ? null : GameLocalization.Pair(_vietnamese, _english);
+        }
 
         public void UseMenuGameOver() => _useMenuGameOver = true;
 
@@ -378,36 +389,36 @@ namespace NightShiftJanitor.Gameplay.Stress
         public bool PlayTheThingDeath(bool caughtInClassroom, IEnumerator capture, bool caughtWhilePeeking = false)
         {
             if (_faintSequenceStarted || !isActiveAndEnabled) return false;
-            string hint = caughtWhilePeeking
-                ? GameLocalization.Pair("Đừng hé cửa khi nó còn quá gần.", "Don't peek when it too near")
+            DeathHintText hint = caughtWhilePeeking
+                ? new DeathHintText("Đừng hé cửa khi nó còn quá gần.", "Don't peek when it's too close.")
                 : caughtInClassroom
-                ? GameLocalization.Pair("Đừng trốn khi nó đã ở quá gần.", "Don't hide when it's too close.")
-                : GameLocalization.Pair("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help.");
+                ? new DeathHintText("Đừng trốn khi nó đã ở quá gần.", "Don't hide when it's too close.")
+                : new DeathHintText("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help.");
             BeginFaintSequence(hint: hint, capture: capture);
             return true;
         }
 
-        private static string MarceDeathHint() =>
-            GameLocalization.Pair("Lẽ ra bạn nên chơi với cô bé.", "You should have played with her.");
+        private static DeathHintText MarceDeathHint() =>
+            new DeathHintText("Lẽ ra bạn nên chơi với cô bé.", "You should have played with her.");
         public void PlayCampusDismissal()
         {
-            if(!_faintSequenceStarted)BeginFaintSequence(hint:"Why???",capture:CampusDismissalFade());
+            if(!_faintSequenceStarted)BeginFaintSequence(hint:new DeathHintText("Why???","Why???"),capture:CampusDismissalFade());
         }
         private IEnumerator CampusDismissalFade(){yield return null;}
 
-        private static string DeathHint(Object source) => source switch
+        private static DeathHintText DeathHint(Object source) => source switch
         {
             MarceClassroomEncounter or MarceLittleGame => MarceDeathHint(),
             SmillyChaseEncounter chase when chase.UsesNightHunter =>
-                GameLocalization.Pair("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help."),
+                new DeathHintText("Trốn trong lớp học có thể giúp bạn thoát.", "Hiding in the classes might help."),
             SmillyChaseEncounter =>
-                GameLocalization.Pair("Hãy tắt đèn trước khi chạy đến thang máy.", "Turn off the lights before heading for the elevator."),
+                new DeathHintText("Hãy tắt đèn trước khi chạy đến thang máy.", "Turn off the lights before heading for the elevator."),
             WeepingAngelEncounter =>
-                GameLocalization.Pair("Đừng rời mắt khỏi bức tượng.", "Keep your eyes on the statue."),
-            _ => GameLocalization.Pair("Đừng để căng thẳng lên tới 100.", "Don't let your stress reach 100.")
+                new DeathHintText("Đừng rời mắt khỏi bức tượng.", "Keep your eyes on the statue."),
+            _ => new DeathHintText("Đừng để căng thẳng lên tới 100.", "Don't let your stress reach 100.")
         };
 
-        private void BeginFaintSequence(VideoClip deathClip = null, Material greenScreen = null, string hint = null,
+        private void BeginFaintSequence(VideoClip deathClip = null, Material greenScreen = null, DeathHintText hint = default,
             IEnumerator capture = null)
         {
             if (_faintSequenceStarted || (_useMenuGameOver && !_gameplaySessionActive))
@@ -455,7 +466,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private Coroutine _videoFall;
 
-        private IEnumerator CaptureDeathRoutine(IEnumerator capture, string hint)
+        private IEnumerator CaptureDeathRoutine(IEnumerator capture, DeathHintText hint)
         {
             yield return capture;
             SetCanvasGroup(blinkOverlay, 1f, false);
@@ -463,7 +474,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             yield return ShowGameOver(hint);
         }
 
-        private IEnumerator VideoDeathRoutine(VideoClip clip, Material greenScreen, string hint)
+        private IEnumerator VideoDeathRoutine(VideoClip clip, Material greenScreen, DeathHintText hint)
         {
             SetCanvasGroup(blinkOverlay, 0f, false);
             yield return DeathVideoUI.Play(clip, greenScreen, () => _videoFall = StartCoroutine(FallCamera()));
@@ -479,7 +490,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         /// (dizziness), the knees give way, the body topples sideways from the knees with gravity, hits the floor and
         /// settles, and the eyes close in a few failing blinks before the black.
         /// </summary>
-        private IEnumerator FaintSequenceRoutine(string hint)
+        private IEnumerator FaintSequenceRoutine(DeathHintText hint)
         {
             SetCanvasGroup(blinkOverlay, 0f, false);
             HorrorScreens.HideGameplayHud(this);
@@ -575,10 +586,10 @@ namespace NightShiftJanitor.Gameplay.Stress
             _hiddenBody.Clear();
         }
 
-        private IEnumerator ShowGameOver(string hint)
+        private IEnumerator ShowGameOver(DeathHintText hint)
         {
             yield return FadeCanvasGroup(blinkOverlay, 1f, finalFadeSeconds);
-            GameOverHint = hint;
+            _gameOverHint = hint;
             if (!_useMenuGameOver)
             {
                 SetCanvasGroup(gameOverPanel, 1f, true);

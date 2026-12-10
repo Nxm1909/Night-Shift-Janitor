@@ -82,22 +82,48 @@ namespace NightShiftJanitor.UI
             }
         }
 
+        // Bilingual(vi, en) packs both wordings into one string: BilingualStart + vi + BilingualSplit + en. Control characters
+        // never typed in a line, and never shown: every text the dialogue draws goes through Resolve first.
+        private const char BilingualStart = '\u001E', BilingualSplit = '\u001F';
+
+        /// <summary>
+        /// A line, speaker name or choice for this dialogue that follows the language when the player switches it
+        /// mid-line (GameLocalization.Pair picks one wording up front, so a line or an open choice would stay in the
+        /// old language). Only meaningful as an argument to PlayerDialogueUI: elsewhere use GameLocalization.Pair.
+        /// Plain strings still work everywhere (they are looked up with GameLocalization.Text, as before).
+        /// </summary>
+        public static string Bilingual(string vietnamese, string english) =>
+            BilingualStart + (vietnamese ?? string.Empty) + BilingualSplit + (english ?? string.Empty);
+
+        /// <summary>The words to show now for a dialogue source: a Bilingual pair, or a table lookup.</summary>
+        private static string Resolve(string source)
+        {
+            if (string.IsNullOrEmpty(source)) return source ?? string.Empty;
+            if (source[0] == BilingualStart)
+            {
+                int split = source.IndexOf(BilingualSplit, 1);
+                if (split > 0) return GameLocalization.Pair(source.Substring(1, split - 1), source.Substring(split + 1));
+                return GameLocalization.Text(source.Substring(1));
+            }
+            return GameLocalization.Text(source);
+        }
+
         private void UpdateLocalizedLine()
         {
             string localized = _currentLine switch
             {
                 "gì thế nhỉ" => GameLocalization.Pair(_currentLine, "What was that?"),
                 "mình cần bật đèn..." => GameLocalization.Pair(_currentLine, "I need to turn on the lights..."),
-                _ => GameLocalization.Text(_currentLine)
+                _ => Resolve(_currentLine)
             };
-            string speaker = _currentSpeaker;
+            string speaker = string.IsNullOrEmpty(_currentSpeaker) ? _currentSpeaker : Resolve(_currentSpeaker);
             // Older Marce lines still include the name in their localized text.
             if (localized.StartsWith("Marce:", System.StringComparison.Ordinal))
             {
                 speaker = "Marce";
                 localized = localized.Substring("Marce:".Length).TrimStart();
             }
-            _speakerText.text = string.IsNullOrEmpty(speaker) ? string.Empty : GameLocalization.Text(speaker);
+            _speakerText.text = string.IsNullOrEmpty(speaker) ? string.Empty : speaker;
             _speakerText.gameObject.SetActive(!string.IsNullOrEmpty(speaker));
             if(_currentIsThought&&!localized.StartsWith("(",System.StringComparison.Ordinal))localized="("+localized+")";
             if (_text.text == localized) return;
@@ -257,6 +283,14 @@ namespace NightShiftJanitor.UI
             _speakerText.alignment = TextAlignmentOptions.Center;
             _speakerText.raycastTarget = false;
             nameLabel.SetActive(false);
+            GameLocalization.Changed += OnLanguageChanged;
+        }
+
+        /// <summary>The line re-resolves every LateUpdate; open choices and the warning follow here.</summary>
+        private void OnLanguageChanged()
+        {
+            RefreshChoiceTexts();
+            RefreshWarningText();
         }
 
         private void ResizeFrame(bool force = false)
@@ -326,8 +360,10 @@ namespace NightShiftJanitor.UI
                         PlayerLook.Instance?.FocusOn(_lookTargets[i], 0.45f);
                 }
                 _currentLine = lines[i] ?? string.Empty;
+                // The source, not the translation: UpdateLocalizedLine resolves it every frame, so it follows a
+                // language switch ("You" could not be looked up back to "Bạn").
                 _currentSpeaker = playerLines != null && playerLines[i]
-                    ? GameLocalization.Pair("Bạn", "You") : speaker;
+                    ? Bilingual("Bạn", "You") : speaker;
                 _currentIsThought = playerLines==null&&playTypingSound;
                 _playTypingSound = playerLines == null ? playTypingSound : playerLines[i];
                 _text.maxVisibleCharacters = 0;
@@ -336,7 +372,7 @@ namespace NightShiftJanitor.UI
                 UpdateLocalizedLine();
                 _group.alpha = 1;
                 bool npcLine = playerLines != null ? !playerLines[i] : !_currentIsThought && _speakerText.gameObject.activeSelf;
-                _npcVoicePitch = npcLine && !string.IsNullOrWhiteSpace(_currentLine) ? VoicePitch(_currentSpeaker) : 0f;
+                _npcVoicePitch = npcLine && !string.IsNullOrWhiteSpace(_currentLine) ? VoicePitch(Resolve(_currentSpeaker)) : 0f;
                 _lettersSinceSyllable = 1;   // the first letter of a line already speaks
                 yield return RevealLine();
                 if (holdLastUntil != null && i == lines.Length - 1)
@@ -581,6 +617,7 @@ namespace NightShiftJanitor.UI
 
         private void OnDestroy()
         {
+            GameLocalization.Changed -= OnLanguageChanged;
             if (_gameplayDialogue == this) _gameplayDialogue = null;
             if (_frameSprite == null) return;
             Destroy(_frameSprite.texture);

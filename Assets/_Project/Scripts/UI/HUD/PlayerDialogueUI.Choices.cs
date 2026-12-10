@@ -20,6 +20,10 @@ namespace NightShiftJanitor.UI
         private Action<int> _choiceResult;
         private TextMeshProUGUI _npcWarning;
         private float _warningUntil;
+        // Sources of the open choices and of the warning (plain text or Bilingual), re-resolved on a language switch.
+        private string[] _choiceSources;
+        private TextMeshProUGUI[] _choiceTexts;
+        private string _warningSource;
         public bool IsChoosing => _choiceResult!=null;
         public int ChoiceCount => IsChoosing?_choiceButtons.Length:0;
         public static PlayerDialogueUI Current => _gameplayDialogue;
@@ -76,6 +80,8 @@ namespace NightShiftJanitor.UI
             _choicesRoot.GetComponent<Image>().color=new Color(.012f,.012f,.015f,.94f);
             _choiceButtons=new Button[options.Length];
             _choiceBorders=new Outline[options.Length];
+            _choiceSources=(string[])options.Clone();
+            _choiceTexts=new TextMeshProUGUI[options.Length];
             for(int i=0;i<options.Length;i++)
             {
                 int index=i;var row=new GameObject("Response "+(i+1),typeof(RectTransform),typeof(Image),typeof(Button));row.transform.SetParent(rect,false);
@@ -90,10 +96,22 @@ namespace NightShiftJanitor.UI
                 button.onClick.AddListener(()=>SelectChoice(index));_choiceButtons[i]=button;
                 var label=new GameObject("Response text",typeof(RectTransform),typeof(TextMeshProUGUI));label.transform.SetParent(r,false);
                 var lr=(RectTransform)label.transform;lr.anchorMin=Vector2.zero;lr.anchorMax=Vector2.one;lr.offsetMin=new Vector2(24,8);lr.offsetMax=new Vector2(-24,-8);
-                var text=label.GetComponent<TextMeshProUGUI>();text.font=_text.font;text.fontSize=34;text.alignment=TextAlignmentOptions.MidlineLeft;text.color=Color.white;text.text=$"{i+1}. {options[i]}";text.raycastTarget=false;
+                var text=label.GetComponent<TextMeshProUGUI>();text.font=_text.font;text.fontSize=34;text.alignment=TextAlignmentOptions.MidlineLeft;text.color=Color.white;text.raycastTarget=false;
+                // Long (English) answers shrink to fit their row on up to two lines instead of clipping.
+                text.textWrappingMode=TextWrappingModes.Normal;text.enableAutoSizing=true;text.fontSizeMax=34;text.fontSizeMin=20;
+                _choiceTexts[i]=text;
             }
+            RefreshChoiceTexts();
             _choiceResult=selected;_focusedChoice=0;PlayerInputs.Instance?.SwitchUIActionMap();FocusChoice(0);
         }
+        private void RefreshChoiceTexts()
+        {
+            if(_choiceTexts==null||_choiceSources==null)return;
+            for(int i=0;i<_choiceTexts.Length&&i<_choiceSources.Length;i++)
+                if(_choiceTexts[i])_choiceTexts[i].text=$"{i+1}. {Resolve(_choiceSources[i])}";
+        }
+        private void RefreshWarningText()
+        {if(_npcWarning&&_warningSource!=null)_npcWarning.text=Resolve(_warningSource);}
         private void FocusChoice(int index)
         {UpdateChoiceBorder((index+_choiceButtons.Length)%_choiceButtons.Length);EventSystem.current?.SetSelectedGameObject(_choiceButtons[_focusedChoice].gameObject);}
         private void UpdateChoiceBorder(int index)
@@ -132,7 +150,7 @@ namespace NightShiftJanitor.UI
                 ui._npcWarning=go.GetComponent<TextMeshProUGUI>();ui._npcWarning.font=ui._text.font;ui._npcWarning.fontSize=36;ui._npcWarning.fontStyle=FontStyles.Bold;ui._npcWarning.alignment=TextAlignmentOptions.Top;
                 ui._npcWarning.color=new Color(1,.22f,.22f);ui._npcWarning.raycastTarget=false;
             }
-            ui._npcWarning.text=message;ui._warningUntil=Time.time+seconds;ui._npcWarning.gameObject.SetActive(true);
+            ui._warningSource=message??string.Empty;ui._npcWarning.text=Resolve(ui._warningSource);ui._warningUntil=Time.time+seconds;ui._npcWarning.gameObject.SetActive(true);
         }
     }
 }

@@ -169,7 +169,8 @@ namespace NightShiftJanitor.UI
 
             Image signature = HorrorScreens.Sprite(_note, "Signature", "signature");
             HorrorScreens.Place(signature.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(66f, 84f), new Vector2(200f, 55f));
-            Image stamp = HorrorScreens.Sprite(_note, "Stamp", "stamp_out");
+            // The stamp's words are part of the artwork: an English one ("CLOCKED OUT") for English.
+            Image stamp = HorrorScreens.Sprite(_note, "Stamp", GameLocalization.Language == 1 ? "stamp_out_en" : "stamp_out");
             HorrorScreens.Place(stamp.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40f, 66f), new Vector2(240f, 64f));
             stamp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 9f);
         }

@@ -81,6 +81,7 @@ namespace NightShiftJanitor.UI
                     label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
                     label.alignment = TextAnchor.MiddleLeft;
                     label.fontSize = 42;
+                    MenuLabelFit.Attach(label);
                 }
                 HorrorMenuCursor.Attach(button, 30f);
             }

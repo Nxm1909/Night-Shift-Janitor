@@ -111,7 +111,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 2754650130
-    m_Localized: Flashlight
+    m_Localized: A flashlight to light your way in the dark.
     m_Metadata:
       m_Items: []
   - m_Id: 2754650131
@@ -135,7 +135,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 2754650136
-    m_Localized: A teddy bear
+    m_Localized: Hug the teddy bear to calm down and lower your stress.
     m_Metadata:
       m_Items: []
   - m_Id: 2754650137
@@ -350,7 +350,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 2758844456
-    m_Localized: CHECKPOINT
+    m_Localized: DAY START
     m_Metadata:
       m_Items: []
   - m_Id: 2763038720
@@ -620,7 +620,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 22063215600144385
-    m_Localized: An ice-cold cola
+    m_Localized: 'An ice-cold cola: move and work faster for a while.'
     m_Metadata:
       m_Items: []
   - m_Id: 22063215600144386
@@ -665,6 +665,202 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 22063215600144396
     m_Localized: Building H lobby (AHB)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033767235584
+    m_Localized: Soda can
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984320
+    m_Localized: Snack bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984321
+    m_Localized: Coffee cup
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984322
+    m_Localized: Soda cup
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984323
+    m_Localized: Don't peek out when it's too close.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984324
+    m_Localized: Don't hide when it's too close.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984325
+    m_Localized: Hiding in the classrooms might help.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984326
+    m_Localized: You should have played with her.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984327
+    m_Localized: Turn off the lights before heading for the elevator.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984328
+    m_Localized: Keep your eyes on the statue.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984329
+    m_Localized: Don't let your stress reach 100.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984330
+    m_Localized: SAVE GAME
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984331
+    m_Localized: Record on Selected Tape
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984332
+    m_Localized: Play Selected Tape
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984333
+    m_Localized: Controls
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984334
+    m_Localized: Audio
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984335
+    m_Localized: Display
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984336
+    m_Localized: MOUSE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984337
+    m_Localized: MIXER
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984338
+    m_Localized: Master volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984339
+    m_Localized: SCREEN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984340
+    m_Localized: Brightness
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984341
+    m_Localized: VOLUME IS SAVED WHEN APPLIED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984342
+    m_Localized: Save & Quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984343
+    m_Localized: Quit to Main Menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984344
+    m_Localized: EMPTY
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984345
+    m_Localized: AUTOSAVE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984346
+    m_Localized: 'SHIFT START '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984347
+    m_Localized: "DAY {0:00} \xB7 {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984348
+    m_Localized: Saved {0:yyyy-MM-dd HH:mm}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984349
+    m_Localized: Stress {0}%
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984350
+    m_Localized: CONTROLS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984351
+    m_Localized: AUDIO
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984352
+    m_Localized: DISPLAY
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984353
+    m_Localized: MIXER
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984354
+    m_Localized: Start a new game? The autosave will be overwritten.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984355
+    m_Localized: The game couldn't start. Please try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984356
+    m_Localized: Record over tape {0:00}?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984357
+    m_Localized: Overwrite
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984358
+    m_Localized: 'This tape can''t be resumed where it was recorded.
+
+      Replay
+      day {0:00} from the start? Money and stress are kept.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033804984359
+    m_Localized: Replay day
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178624
+    m_Localized: This save couldn't be opened. Pick another one.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178625
+    m_Localized: Couldn't save. Try again in a moment.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178626
+    m_Localized: Quit to the main menu? Unsaved progress will be lost.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178627
+    m_Localized: 'Tips: '
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178628
+    m_Localized: Retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178629
+    m_Localized: The new day couldn't be saved. Try again, or quit to the main menu
+      and replay this day later.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 22927033809178630
+    m_Localized: This run is already over and cannot be continued.
     m_Metadata:
       m_Items: []
   references:

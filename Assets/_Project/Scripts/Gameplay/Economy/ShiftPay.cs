@@ -28,11 +28,14 @@ namespace NightShiftJanitor.Gameplay.Economy
         [Min(0)] public int earlyBonus = 15000;
     }
 
+    /// <summary>One pay-slip line. Keeps both wordings so the slip follows a language change after it was worked out.</summary>
     public readonly struct ShiftPayLine
     {
-        public readonly string Label;
+        public readonly string Vietnamese;
+        public readonly string English;
         public readonly int Amount;
-        public ShiftPayLine(string label, int amount) { Label = label; Amount = amount; }
+        public ShiftPayLine(string vietnamese, string english, int amount) { Vietnamese = vietnamese; English = english; Amount = amount; }
+        public string Label => GameLocalization.Pair(Vietnamese, English);
     }
 
     public static class ShiftPay
@@ -43,14 +46,14 @@ namespace NightShiftJanitor.Gameplay.Economy
             lines?.Clear();
             int Round(float value) => Mathf.RoundToInt(value / 1000f) * 1000;
             int total = 0;
-            void Add(string label, int amount)
+            void Add(string vietnamese, string english, int amount)
             {
                 if (amount <= 0) return;
                 total += amount;
-                lines?.Add(new ShiftPayLine(label, amount));
+                lines?.Add(new ShiftPayLine(vietnamese, english, amount));
             }
 
-            Add(GameLocalization.Pair("Lương cơ bản", "Base pay"),
+            Add("Lương cơ bản", "Base pay",
                 Round(rates.baseWage * (1f + rates.baseGrowthPerDay * (Mathf.Max(1, day) - 1))));
             int work = 0;
             bool allDone = mission != null && mission.AreAllObjectivesCompleted;
@@ -70,10 +73,10 @@ namespace NightShiftJanitor.Gameplay.Economy
                     };
                     work += done * rate;
                 }
-            Add(GameLocalization.Pair("Công việc đã làm", "Work done"), work);
-            if (allDone) Add(GameLocalization.Pair("Thưởng hoàn thành", "All tasks bonus"), rates.completionBonus);
-            if (allDone && handInHour < rates.veryEarlyHour) Add(GameLocalization.Pair("Thưởng xong sớm", "Early finish"), rates.veryEarlyBonus);
-            else if (allDone && handInHour < rates.earlyHour) Add(GameLocalization.Pair("Thưởng xong sớm", "Early finish"), rates.earlyBonus);
+            Add("Công việc đã làm", "Work done", work);
+            if (allDone) Add("Thưởng hoàn thành", "All tasks bonus", rates.completionBonus);
+            if (allDone && handInHour < rates.veryEarlyHour) Add("Thưởng xong sớm", "Early finish", rates.veryEarlyBonus);
+            else if (allDone && handInHour < rates.earlyHour) Add("Thưởng xong sớm", "Early finish", rates.earlyBonus);
             return total;
         }
     }

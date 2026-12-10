@@ -82,6 +82,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnEnable()
         {
+            // "NGÀY 03" / "DAY 03" follows a language switch (also mid-shift from the pause menu).
+            NightShiftJanitor.Localization.GameLocalization.Changed += RefreshDay;
             if (eventChannel == null) return;
             eventChannel.OnPhaseChanged += HandlePhaseChanged;
             eventChannel.OnTimeProgress += HandleTimeProgress;
@@ -89,6 +91,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
 
         private void OnDisable()
         {
+            NightShiftJanitor.Localization.GameLocalization.Changed -= RefreshDay;
             if (eventChannel == null) return;
             eventChannel.OnPhaseChanged -= HandlePhaseChanged;
             eventChannel.OnTimeProgress -= HandleTimeProgress;

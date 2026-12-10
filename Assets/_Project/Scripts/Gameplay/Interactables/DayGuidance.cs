@@ -269,8 +269,8 @@ public sealed class DayGuidance : MonoBehaviour
                     {
                         _classroomDialogue = PlayerDialogueUI.ShowThoughtUntil(
                             () => _stage != LightSwitchStage || classroomLightSwitch == null || classroomLightSwitch.LightsOn,
-                            GameLocalization.Pair("Sao tối vậy ta", "It's so dark in here"),
-                            GameLocalization.Pair("Nên mở đèn lên mới được", "I should turn on the lights"));
+                            PlayerDialogueUI.Bilingual("Sao tối vậy ta", "It's so dark in here"),
+                            PlayerDialogueUI.Bilingual("Nên mở đèn lên mới được", "I should turn on the lights"));
                     }
                 }
                 else _stage = ObjectiveStage;
