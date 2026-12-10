@@ -80,6 +80,7 @@ namespace NightShiftJanitor.Gameplay.Stress
         private IAbnormalPreparedPresentation _preparedPresentation;
 
         public bool IsActive => _isActive;
+        public MonoBehaviour Presentation => presentationBehaviour;
         public bool RequiresAllMissionObjectivesCompleted => requireAllMissionObjectivesCompleted;
         public bool IsResetComplete => !_isActive
             && (_preparedPresentation == null || _preparedPresentation.IsResetComplete);

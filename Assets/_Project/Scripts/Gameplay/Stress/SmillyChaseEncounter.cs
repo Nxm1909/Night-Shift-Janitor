@@ -436,6 +436,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     _pathTimer = 0f;
                     if (chaseMusicSource != null && chaseMusic != null)
                     {
+                        NightShiftJanitor.Audio.AudioVolumes.Route(chaseMusicSource, NightShiftJanitor.Audio.AudioCategory.Music);
                         chaseMusicSource.clip = chaseMusic;
             chaseMusicSource.volume = chaseMusicVolume;
                         chaseMusicSource.loop = true;
@@ -1508,6 +1509,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             chaseMusicSource.volume = chaseMusicVolume;
             if (!chaseMusicSource.isPlaying || chaseMusicSource.clip != chaseMusic)
             {
+                NightShiftJanitor.Audio.AudioVolumes.Route(chaseMusicSource, NightShiftJanitor.Audio.AudioCategory.Music);
                 chaseMusicSource.clip = chaseMusic;
                 chaseMusicSource.loop = true;
                 chaseMusicSource.Play();

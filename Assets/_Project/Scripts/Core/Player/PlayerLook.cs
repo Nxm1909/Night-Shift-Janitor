@@ -29,6 +29,9 @@ namespace NightShiftJanitor.Core
         [SerializeField] private float maxPitchAngle = 70f;
         [Tooltip("While a cutscene steers the body, the head may only turn this far left/right of it (a real neck turns ~70-80°).")]
         [SerializeField, Range(0f, 180f)] private float freeLookYawLimit = 90f;
+        [Tooltip("While a cutscene walks the player after someone, the view eases back onto them this long after the mouse stops.")]
+        [SerializeField, Min(0f)] private float followRecenterDelay = 1.2f;
+        [SerializeField, Range(.05f, 1f)] private float followSmoothTime = .3f;
 
         [Header("Camera FOV")]
         [SerializeField, Range(60f, 65f)] private float baseFov = 62f;
@@ -68,6 +71,9 @@ namespace NightShiftJanitor.Core
         private bool _scriptedFreeLook;
         private float _freeLookYaw;
         private float _freeLookHeading;
+        private Transform _followTarget;
+        private float _lastLookInputTime = float.NegativeInfinity;
+        private float _followYawVelocity, _followPitchVelocity;
         private Vector3 _standingEyeLocalPosition;
         private Vector3 _freeLookRestCameraLocalPosition;
         private bool _freeLookBodyWasVisible;
@@ -250,6 +256,8 @@ namespace NightShiftJanitor.Core
             _cameraPitch = Mathf.Clamp(_cameraPitch, minPitchAngle, maxPitchAngle);
             if (_scriptedFreeLook)
             {
+                _lastLookInputTime = Time.unscaledTime;
+                _followYawVelocity = _followPitchVelocity = 0f;
                 _freeLookYaw = _freeLookHeading + Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading,_freeLookYaw)+mouseX,-freeLookYawLimit,freeLookYawLimit);
                 ApplyScriptedFreeLook();
                 return;
@@ -318,6 +326,8 @@ namespace NightShiftJanitor.Core
                 }
                 else if (_freeLookBodyWasVisible) view.cullingMask |= mask;
             }
+            _followTarget = null;
+            _followYawVelocity = _followPitchVelocity = 0f;
             if (active)
             {
                 _freeLookRestCameraLocalPosition=playerCamera.localPosition;
@@ -351,6 +361,27 @@ namespace NightShiftJanitor.Core
             }
         }
 
+        /// <summary>
+        /// While free-looking in a cutscene, keep the view on this transform (eye level on the person being followed):
+        /// it eases there smoothly and, after the player looks around, drifts back once the mouse rests.
+        /// Cleared when the scripted free look ends.
+        /// </summary>
+        public void SetScriptedLookTarget(Transform target) => _followTarget = target;
+
+        private void FollowScriptedTarget()
+        {
+            if (_followTarget == null || playerCamera == null || Time.deltaTime <= 0f ||
+                Time.unscaledTime - _lastLookInputTime < followRecenterDelay) return;
+            Vector3 to = _followTarget.position - playerCamera.position;
+            float across = new Vector2(to.x, to.z).magnitude;
+            if (across < .1f) return;
+            float yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
+            float pitch = Mathf.Clamp(-Mathf.Atan2(to.y, across) * Mathf.Rad2Deg, minPitchAngle, maxPitchAngle);
+            _freeLookYaw = Mathf.SmoothDampAngle(_freeLookYaw, yaw, ref _followYawVelocity, followSmoothTime);
+            _cameraPitch = Mathf.SmoothDamp(_cameraPitch, pitch, ref _followPitchVelocity, followSmoothTime);
+            _freeLookYaw = _freeLookHeading + Mathf.Clamp(Mathf.DeltaAngle(_freeLookHeading, _freeLookYaw), -freeLookYawLimit, freeLookYawLimit);
+        }
+
         public void SetScriptedLookHeading(Vector3 direction)
         {
             if(!_scriptedFreeLook||Vector3.ProjectOnPlane(direction,Vector3.up).sqrMagnitude<.001f)return;
@@ -377,7 +408,7 @@ namespace NightShiftJanitor.Core
                 _bodyActionPitch = Mathf.Lerp(_bodyActionPitch, targetBend, 1f - Mathf.Exp(-12f * Time.deltaTime));
                 _cameraHolder.localRotation = _holderRestRotation * Quaternion.Euler(_bodyActionPitch, 0f, 0f);
             }
-            if (_scriptedFreeLook) { ApplyScriptedFreeLook(); return; }
+            if (_scriptedFreeLook) { FollowScriptedTarget(); ApplyScriptedFreeLook(); return; }
             if (playerCamera == null || _movement == null) return;
 
             bool grounded = _movement.IsGrounded;

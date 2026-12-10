@@ -62,12 +62,31 @@ namespace NightShiftJanitor.Gameplay
         public string InteractionPrompt => NightShiftJanitor.Core.SceneLookup.Find<CampusArrivalCutscene>()?.GuardInteractionPrompt ?? string.Empty;
         public void Interact(GameObject interactor) => NightShiftJanitor.Core.SceneLookup.Find<CampusArrivalCutscene>()?.InteractWithGuard(interactor);
         public Vector3 FingerDirection => hand ? hand.TransformDirection(fingerAxis).normalized : transform.forward;
+        /// <summary>Ground speed the Walk clip covers at normal playback (GuardWalkClipBuilder builds it to this).</summary>
+        public const float WalkClipSpeed = 2.6f;
+        private const float RunClipSpeed = 5.2f;
+        private float locomotionTarget, locomotionSpeed;
+        private bool locomotionRun = true;
+        public Transform Head => head ? head : transform;
+        /// <summary>
+        /// The guard's ground speed this frame. The Animator follows it with a short deceleration, so a frame where the
+        /// capsule catches on a step edge does not drop him into Idle (the crossed-arms pose) mid-walk.
+        /// </summary>
         public void SetWalking(float speed, bool allowRun = true)
         {
+            locomotionTarget=Mathf.Max(0f,speed);locomotionRun=allowRun;
+        }
+        private void Update()
+        {
             if(!animator)return;
-            animator.SetFloat("Speed",allowRun ? speed : Mathf.Min(speed,2.4f));
-            float referenceSpeed=allowRun && speed>3.6f?5.2f:2.4f;
-            animator.speed=speed>.1f?Mathf.Clamp(speed/referenceSpeed,.65f,1.5f):1f;
+            float dt=Time.deltaTime;
+            // Speeding up is immediate; slowing down takes ~0.2 s from a walk, about one footfall.
+            locomotionSpeed=locomotionTarget>=locomotionSpeed?locomotionTarget:Mathf.MoveTowards(locomotionSpeed,locomotionTarget,12f*dt);
+            float speed=locomotionSpeed;
+            animator.SetFloat("Speed",locomotionRun ? speed : Mathf.Min(speed,2.4f));
+            // Play the clip at the rate its feet cover the ground, so the planted foot does not skate.
+            bool running=locomotionRun&&speed>3.6f;
+            animator.speed=speed>.1f?Mathf.Clamp(speed/(running?RunClipSpeed:WalkClipSpeed),running?.65f:.5f,1.5f):1f;
         }
         private void Awake()
         {
@@ -237,10 +256,14 @@ namespace NightShiftJanitor.Gameplay
                 Vector3 direction=Quaternion.Inverse(transform.rotation)*(lookView.position-head.position);
                 float yaw=Mathf.Atan2(direction.x,direction.z)*Mathf.Rad2Deg;
                 float pitch=-Mathf.Atan2(direction.y,new Vector2(direction.x,direction.z).magnitude)*Mathf.Rad2Deg;
+                // Walking, a person mostly looks where he is going: only glance at someone near the front of
+                // the view, and with less neck twist, instead of craning sideways over the shoulder every step.
+                float walking=Mathf.InverseLerp(.3f,1.5f,locomotionSpeed);
+                float window=Mathf.Lerp(120f,75f,walking),maxYaw=Mathf.Lerp(headMaximumYaw,35f,walking);
                 // Let a player walking behind leave the guard's view instead of twisting the neck backwards.
-                if(Mathf.Abs(yaw)<120f)
+                if(Mathf.Abs(yaw)<window)
                     desired=Quaternion.Euler(Mathf.Clamp(pitch,-headMaximumPitch,headMaximumPitch),
-                        Mathf.Clamp(yaw,-headMaximumYaw,headMaximumYaw),0f);
+                        Mathf.Clamp(yaw,-maxYaw,maxYaw),0f);
             }
             headOffset=Quaternion.RotateTowards(headOffset,desired,headTurnSpeed*Time.deltaTime);
             headAnimationPose=head.localRotation;
@@ -256,7 +279,7 @@ namespace NightShiftJanitor.Gameplay
                 head.localRotation=headAnimationPose;
             headPoseApplied=false;
         }
-        private void OnDisable(){ClearHeadOffset();headOffset=Quaternion.identity;}
+        private void OnDisable(){ClearHeadOffset();headOffset=Quaternion.identity;locomotionTarget=locomotionSpeed=0f;}
         private static void SolveArm(Transform upper,Transform lower,Transform end,Vector3 goal,Vector3 pole)
         {
             Vector3 origin=upper.position,delta=goal-origin;

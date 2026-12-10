@@ -67,6 +67,7 @@ namespace NightShiftJanitor.UI
 
             gameObject.SetActive(true);
             UITransitionAudio.Play(transitionSfx, transitionVolume);
+            NightShiftJanitor.Audio.GameAudioDirector.PlayCue(NightShiftJanitor.Audio.MusicCue.DaySplash);
 
             if (canvasGroup != null)
                 canvasGroup.alpha = 1f;

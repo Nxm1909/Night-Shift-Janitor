@@ -73,6 +73,8 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     public bool IsActive => _active;
     public bool IsHuntActive => _active && _huntMode;
     public bool IsKilling => _active && brain != null && brain.IsKilling;
+    /// <summary>False while it is watched (frozen): the dread drone holds still with it.</summary>
+    public bool IsMoving => _active && brain != null && brain.IsMoving;
     public Transform Body => brain != null ? brain.transform : null;
     public int AgentTypeId => brain != null && brain.TryGetComponent(out NavMeshAgent agent) ? agent.agentTypeID : 0;
 

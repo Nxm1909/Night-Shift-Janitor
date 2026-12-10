@@ -149,7 +149,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             source.loop = false;
             source.ignoreListenerPause = true;
             source.volume = menuElevatorSpeakerVolume;
-            if (menuMusicSource != null) source.outputAudioMixerGroup = menuMusicSource.outputAudioMixerGroup;
+            NightShiftJanitor.Audio.AudioVolumes.Route(source, NightShiftJanitor.Audio.AudioCategory.Music);
             source.spatialBlend = spatial ? 0.85f : 0f;
             source.rolloffMode = AudioRolloffMode.Logarithmic;
             source.minDistance = 2.5f;
@@ -190,6 +190,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             _menuMusicTimeline = GetComponent<MenuMusicTimeline>();
             if (_menuMusicTimeline == null) _menuMusicTimeline = gameObject.AddComponent<MenuMusicTimeline>();
             AudioSource elevatorSpeakerSource = CreateElevatorSpeakerSource();
+            NightShiftJanitor.Audio.AudioVolumes.Route(menuMusicSource, NightShiftJanitor.Audio.AudioCategory.Music);
             if (menuMusicSource != null && menuHorrorBedClip != null) menuMusicSource.clip = menuHorrorBedClip;
             _menuMusicTimeline.Configure(elevatorSpeakerSource, menuButtonSource,
                 menuHorrorBedClip != null ? menuMusicSource : null);

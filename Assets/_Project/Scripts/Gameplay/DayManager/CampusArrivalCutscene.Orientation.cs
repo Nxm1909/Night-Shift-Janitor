@@ -214,9 +214,10 @@ namespace NightShiftJanitor.Gameplay
             originalPlayerStep=capsule.stepOffset;originalGuardStep=guardCapsule.stepOffset;changedStepOffsets=true;
             capsule.stepOffset=Mathf.Max(capsule.stepOffset,.4f);guardCapsule.stepOffset=Mathf.Max(guardCapsule.stepOffset,.4f);
             escortTrail.Clear();escortTrailCursor=1;
-            foreach(var point in elevatorPath){yield return EscortTo(point,true);if(!IsPlaying)yield break;}
+            for(int i=0;i<elevatorPath.Length;i++)
+            {yield return EscortLeg(elevatorPath[i],true,i<elevatorPath.Length-1);if(!IsPlaying)yield break;}
             look.SetScriptedFreeLook(false);player.SetScriptedControlPermissions(this,allowLook:false);
-            StopArrivalMotion();FacePlayer();yield return ElevatorBriefing();
+            StopArrivalMotion();yield return TurnGuardToPlayer();yield return ElevatorBriefing();
         }
         private IEnumerator ElevatorBriefing()
         {
@@ -267,12 +268,28 @@ namespace NightShiftJanitor.Gameplay
         }
         private void FacePlayer()
         {var direction=Vector3.ProjectOnPlane(player.transform.position-guard.transform.position,Vector3.up);if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.LookRotation(direction);}
+        /// <summary>Turns round to the player over a moment (~300°/s, eased) instead of snapping in place after a walk.</summary>
+        private IEnumerator TurnGuardToPlayer()
+        {
+            Vector3 direction=Vector3.ProjectOnPlane(player.transform.position-guard.transform.position,Vector3.up);
+            if(direction.sqrMagnitude<.001f)yield break;
+            Quaternion from=guard.transform.rotation,to=Quaternion.LookRotation(direction);
+            float seconds=Mathf.Lerp(.15f,.6f,Quaternion.Angle(from,to)/180f);
+            for(float t=0;t<seconds;t+=Time.deltaTime){guard.transform.rotation=Quaternion.Slerp(from,to,Mathf.SmoothStep(0,1,t/seconds));yield return null;}
+            guard.transform.rotation=to;
+        }
         private IEnumerator StepAsideFromNotebook()
         {
             Vector3 start=guard.transform.position,direction=Vector3.ProjectOnPlane(start-notebook.FocusPoint,Vector3.up).normalized;
-            for(float time=0;time<1&&Vector3.ProjectOnPlane(guard.transform.position-start,Vector3.up).magnitude<.9f;time+=Time.deltaTime)
-            {guard.SetWalking(walkSpeed);guardCapsule.Move((direction*walkSpeed+Vector3.down*2)*Time.deltaTime);yield return null;}
-            guard.SetWalking(0);FacePlayer();
+            // Turn and walk off forwards (the guard was facing the book: moving straight back read as a moonwalk).
+            Quaternion away=direction.sqrMagnitude>.001f?Quaternion.LookRotation(direction):guard.transform.rotation;
+            for(float time=0;time<1.4f&&Vector3.ProjectOnPlane(guard.transform.position-start,Vector3.up).magnitude<.9f;time+=Time.deltaTime)
+            {
+                guard.transform.rotation=Quaternion.RotateTowards(guard.transform.rotation,away,400f*Time.deltaTime);
+                float pace=Quaternion.Angle(guard.transform.rotation,away)<60f?guardWalkSpeed:0f;
+                guard.SetWalking(pace);guardCapsule.Move((direction*pace+Vector3.down*2)*Time.deltaTime);yield return null;
+            }
+            guard.SetWalking(0);yield return TurnGuardToPlayer();
         }
         private void FollowEvictedPlayer()
         {

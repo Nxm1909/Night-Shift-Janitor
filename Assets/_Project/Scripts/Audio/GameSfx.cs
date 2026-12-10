@@ -122,6 +122,7 @@ namespace NightShiftJanitor.Audio
             _flat = NewSource("Sfx 2D", false);
             _flatUnpaused = NewSource("Sfx 2D (menus)", true);
             _voice = NewSource("NPC voice", true);
+            AudioVolumes.Route(_voice, AudioCategory.Voice);
             _tiredBreath = NewLoop("Breathing (tired)", tiredBreathLoop);
             _exhaustedBreath = NewLoop("Breathing (exhausted)", exhaustedBreathLoop);
             _settledAt = Time.time + settleSeconds;

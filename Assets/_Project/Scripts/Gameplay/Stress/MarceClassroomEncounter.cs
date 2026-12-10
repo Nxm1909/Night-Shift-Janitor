@@ -92,6 +92,12 @@ namespace NightShiftJanitor.Gameplay.Stress
                     IsPlayerInClassroom(InventorySystem.Instance.transform)))));
         public bool IsAngry => _stage == Stage.Haunt || _stage == Stage.Theft ||
             (_rageVisit && (_stage == Stage.RepeatInvitation || _stage == Stage.Farewell));
+        /// <summary>Where the music box plays from: Marce while she is calm, else Humbie waiting on the desk.</summary>
+        public Transform LullabyAnchor => IsAngry ? null
+            : _marce != null && _marce.activeInHierarchy ? _marce.transform
+            : _stage == Stage.BearOnDesk && deskBear != null && deskBear.activeInHierarchy ? deskBear.transform : null;
+        public bool HasBeenIgnored => Run != null && Run.marceDeclinedVisits + Run.marceMissedVisits > 0;
+        public int TimesIgnored => Run != null ? Run.marceDeclinedVisits + Run.marceMissedVisits : 0;
         private GameObject VisitingMarce => _rageVisit && rageMarce != null ? rageMarce : normalMarce;
         private bool BlackoutStarted => blackoutEncounter != null && blackoutEncounter.HasBlackoutThisShift;
         private bool IsPlayable => (shift == null || shift.CanStartEncounter(this)) && SnatcherPowerOutage.Active == null && isActiveAndEnabled && Time.timeScale > 0f &&

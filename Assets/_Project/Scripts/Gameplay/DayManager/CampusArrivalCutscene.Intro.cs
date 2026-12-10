@@ -75,6 +75,7 @@ namespace NightShiftJanitor.Gameplay
             voice.spatialBlend = 0f;
             voice.ignoreListenerPause = true;
             voice.volume = introVoiceVolume;
+            NightShiftJanitor.Audio.AudioVolumes.Route(voice, NightShiftJanitor.Audio.AudioCategory.Voice);
             int nextVoice = 0;
             double voiceFreeAt = 0;
             var music = _introRoot.AddComponent<AudioSource>();
@@ -82,6 +83,7 @@ namespace NightShiftJanitor.Gameplay
             music.spatialBlend = 0f;
             music.ignoreListenerPause = true;
             music.clip = introSoundtrack;
+            NightShiftJanitor.Audio.AudioVolumes.Route(music, NightShiftJanitor.Audio.AudioCategory.Music);
 
             bool ended = false, failed = false;
             video.loopPointReached += _ => ended = true;

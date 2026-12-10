@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using NightShiftJanitor.Audio;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -29,6 +30,12 @@ namespace NightShiftJanitor.UI
         private Vector2 _settingsPageRest;
         private float _draftCurvature;
         private float _committedCurvature;
+        private static readonly AudioCategory[] AudioCategories =
+            { AudioCategory.Music, AudioCategory.Ambience, AudioCategory.Effects, AudioCategory.Voice };
+        private readonly Slider[] _audioSliders = new Slider[4];
+        private readonly Text[] _audioValues = new Text[4];
+        private readonly float[] _draftAudio = new float[4];
+        private readonly float[] _committedAudio = new float[4];
 
         private void LayoutSettings()
         {
@@ -97,6 +104,22 @@ namespace NightShiftJanitor.UI
             Text soundValue = AddText(audio, "VolumePercent", $"{Mathf.RoundToInt(_soundSlider.value)}%", 32, PrimaryText,
                 new Vector2(.87f, .83f), new Vector2(.975f, .93f), TextAnchor.MiddleRight);
             _soundSlider.onValueChanged.AddListener(value => soundValue.text = $"{Mathf.RoundToInt(value)}%");
+            string[] audioCaptions =
+            {
+                L("Âm nhạc", "Music"), L("Âm thanh môi trường", "Ambience"),
+                L("Hiệu ứng", "Sound effects"), L("Giọng nói NPC", "NPC voices")
+            };
+            for (int i = 0; i < AudioCategories.Length; i++)
+            {
+                int index = i;
+                AudioCategory category = AudioCategories[i];
+                (_audioSliders[i], _audioValues[i]) = AddDisplaySlider(audio, i + 1, .175f, "Audio" + category,
+                    audioCaptions[i], 100f, value =>
+                    {
+                        _draftAudio[index] = value;
+                        AudioVolumes.Set(category, value, false);
+                    });
+            }
 
             Transform display = _settingsPages[(int)SettingsPage.Display].transform;
             HideSetting(display, "DisplaySection");
@@ -150,8 +173,30 @@ namespace NightShiftJanitor.UI
         private void RefreshDisplaySliders()
         {
             if (_curvatureSlider == null || _vhsSlider == null) return;
+            for (int i = 0; i < AudioCategories.Length; i++)
+                if (_audioSliders[i] != null)
+                    UpdatePercent(_audioSliders[i], _audioValues[i], _settingsEditing ? _draftAudio[i] : AudioVolumes.Get(AudioCategories[i]));
             UpdatePercent(_curvatureSlider, _curvatureValue, _settingsEditing ? _draftCurvature : DisplayCurvature.UserValue);
             UpdatePercent(_vhsSlider, _vhsValue, _settingsEditing ? _draftVhs : DisplayVhs.Strength);
+        }
+
+        private void LoadAudioDrafts()
+        {
+            for (int i = 0; i < AudioCategories.Length; i++)
+                _committedAudio[i] = _draftAudio[i] = AudioVolumes.Get(AudioCategories[i]);
+        }
+
+        private bool AudioDirty()
+        {
+            for (int i = 0; i < AudioCategories.Length; i++)
+                if (Mathf.Abs(_draftAudio[i] - _committedAudio[i]) > .1f) return true;
+            return false;
+        }
+
+        /// <summary>Puts every category back to <paramref name="values"/> live; <paramref name="save"/> also writes the prefs.</summary>
+        private void ApplyAudio(float[] values, bool save)
+        {
+            for (int i = 0; i < AudioCategories.Length; i++) AudioVolumes.Set(AudioCategories[i], values[i], save);
         }
 
         private static void UpdatePercent(Slider slider, Text label, float value)

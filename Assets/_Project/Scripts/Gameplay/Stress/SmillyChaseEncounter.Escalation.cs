@@ -88,6 +88,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private float _baseHuntAcceleration;
 
         private bool IsRaging => _escalation == HuntEscalation.Rage;
+        /// <summary>0 = The Thing alone, 1 = the Snatcher has joined, 2 = both berserk. Read by the music.</summary>
+        public int EscalationStage => (int)_escalation;
         private float HuntSpeedScale => _escalation switch
         {
             HuntEscalation.Snatcher => snatcherSpeedBoost,

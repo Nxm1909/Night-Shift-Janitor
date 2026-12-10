@@ -32,6 +32,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
         [SerializeField, Range(0f, 1f)] private float buttonPressVolume = 1f;
         [SerializeField] private AudioClip rideMusic;
         [SerializeField, Range(0f, 1f)] private float rideMusicVolume = 0.45f;
+        [SerializeField, Range(0f, .1f)] private float rideMusicPitchDropPerDay = 0.025f;
+        [SerializeField, Range(.5f, 1f)] private float rideMusicLowestPitch = 0.88f;
         [SerializeField] private AudioClip arrivalSfx;
         [SerializeField, Range(0f, 1f)] private float arrivalVolume = 1f;
 
@@ -127,6 +129,9 @@ namespace NightShiftJanitor.Gameplay.TimeShift
             {
                 RideAudio.clip = rideMusic;
                 RideAudio.volume = rideMusicVolume;
+                // The cabin speaker wears down a little every night: the same song, slower and lower.
+                int day = PlayerDataManager.Instance?.Data?.run?.currentDay ?? 1;
+                RideAudio.pitch = Mathf.Max(rideMusicLowestPitch, 1f - rideMusicPitchDropPerDay * (day - 1));
                 RideAudio.loop = false;
                 RideAudio.Play();
             }
@@ -145,6 +150,7 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 if (arrivalSfx != null && !_npcRide)
                 {
                     RideAudio.volume = 1f;
+                    RideAudio.pitch = 1f;
                     RideAudio.PlayOneShot(arrivalSfx, arrivalVolume);
                 }
                 yield return _destinationDoor.OpenDoorsRoutine();
@@ -201,6 +207,8 @@ namespace NightShiftJanitor.Gameplay.TimeShift
                 if (_rideAudio == null)
                 {
                     _rideAudio = gameObject.AddComponent<AudioSource>();
+                    // Mostly the cabin speaker's song: it follows the music slider.
+                    NightShiftJanitor.Audio.AudioVolumes.Route(_rideAudio, NightShiftJanitor.Audio.AudioCategory.Music);
                     _rideAudio.playOnAwake = false;
                     _rideAudio.spatialBlend = 0f;
                 }

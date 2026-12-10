@@ -92,7 +92,7 @@ namespace NightShiftJanitor.Gameplay
             for(int i=1;i<elevatorPath.Length;i++)
                 if((elevatorPath[i]-guard.transform.position).sqrMagnitude<(elevatorPath[nearest]-guard.transform.position).sqrMagnitude)nearest=i;
             for(int i=nearest;i<elevatorPath.Length;i++)
-            {yield return EscortTo(elevatorPath[i],true);if(!IsPlaying)yield break;}
+            {yield return EscortLeg(elevatorPath[i],true,true);if(!IsPlaying)yield break;}
             yield return EscortTo(GuardCabinFloor(boardingElevator),true);
             if(!IsPlaying)yield break;
             Vector3 cabinFloor=boardingElevator.GetComponent<Collider>().bounds.center;

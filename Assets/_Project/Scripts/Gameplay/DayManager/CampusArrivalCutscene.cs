@@ -16,6 +16,11 @@ namespace NightShiftJanitor.Gameplay
         [SerializeField] private Vector3[] entrancePath, escortPath;
         [SerializeField] private Vector3 notebookStandPoint;
         [SerializeField, Min(.2f)] private float walkSpeed=2.4f;
+        [Tooltip("The guard's walking pace when he leads the player or steps around (a brisk adult walk). The Walk clip is " +
+                 "built for GuardPresentation.WalkClipSpeed, so pace far from it makes the steps hurried or slow.")]
+        [SerializeField, Min(.5f)] private float guardWalkSpeed=GuardPresentation.WalkClipSpeed;
+        private const float GuardAcceleration=4f,GuardDeceleration=5f;
+        private float escortPace;
         private Coroutine sequence;
         private PlayerLook look;
         private PlayerMovement movement;
@@ -219,38 +224,59 @@ namespace NightShiftJanitor.Gameplay
             }
             movement.RestoreVelocity(Vector3.zero);
         }
-        private IEnumerator EscortTo(Vector3 floorPoint,bool followPlayer)
+        private IEnumerator EscortTo(Vector3 floorPoint,bool followPlayer)=>EscortLeg(floorPoint,followPlayer,false);
+        /// <param name="continueRoute">Another leg of the same route follows: keep walking through this point
+        /// instead of stopping on it (stopping on every stair waypoint dropped the guard into Idle each step).</param>
+        private IEnumerator EscortLeg(Vector3 floorPoint,bool followPlayer,bool continueRoute)
         {
             keepGuardInFrame=false;
             float stalled=0,elapsed=0;Vector3 previous=guard.transform.position;
             var navigation=new GuardRoutePlanner(guardCapsule,player.transform);
-            float timeout=Vector3.Distance(floorPoint,previous)/walkSpeed*3+12;
+            // Pulling the player along by the hand is hurried (the Run clip); leading is a brisk walk.
+            float cruise=draggingPlayer?walkSpeed:guardWalkSpeed;
+            float timeout=Vector3.Distance(floorPoint,previous)/cruise*3+12;
             while(Vector3.ProjectOnPlane(floorPoint-guard.transform.position,Vector3.up).magnitude>.18f)
             {
                 bool hasRoute=navigation.Next(floorPoint,out var steeringPoint);
                 Vector3 direction=Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).normalized;
-                if(followPlayer)look.SetScriptedLookHeading(direction);
                 float separation=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up).magnitude;
-                float speed=!hasRoute||followPlayer&&separation>3f?0:walkSpeed;
-                if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.Slerp(guard.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5);
+                if(followPlayer)
+                {
+                    // The view follows the guard himself, not the route heading (which left him at the edge of the frame).
+                    look.SetScriptedLookTarget(guard.Head);
+                    look.SetScriptedLookHeading(guard.transform.position-player.transform.position);
+                }
+                // A person leading someone eases off as they fall behind and waits once they are well back, rather than
+                // stopping dead at an exact distance (which flickered walk/stop every frame on the stairs).
+                float pace=!hasRoute?0f:cruise*(followPlayer?1f-Mathf.InverseLerp(3.3f,4.6f,separation):1f);
+                // Slow into sharp turns instead of sliding sideways while the body comes round.
+                float turn=direction.sqrMagnitude>.001f?Vector3.Angle(guard.transform.forward,direction):0f;
+                pace*=Mathf.Lerp(1f,.35f,Mathf.InverseLerp(30f,100f,turn));
+                if(!continueRoute)pace=Mathf.Min(pace,Mathf.Sqrt(2f*GuardDeceleration*Vector3.ProjectOnPlane(floorPoint-guard.transform.position,Vector3.up).magnitude)+.5f);
+                escortPace=Mathf.MoveTowards(escortPace,pace,(pace>escortPace?GuardAcceleration:GuardDeceleration)*Time.deltaTime);
+                float speed=escortPace;
+                if(direction.sqrMagnitude>.001f)guard.transform.rotation=Quaternion.RotateTowards(guard.transform.rotation,
+                    Quaternion.Slerp(guard.transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*8),360f*Time.deltaTime);
                 Vector3 step=Vector3.ClampMagnitude(direction*speed*Time.deltaTime,Vector3.ProjectOnPlane(steeringPoint-guard.transform.position,Vector3.up).magnitude);
                 guardCapsule.Move(step+Vector3.down*2*Time.deltaTime);
                 guard.SetWalking(Vector3.ProjectOnPlane(guard.transform.position-previous,Vector3.up).magnitude/Mathf.Max(.001f,Time.deltaTime),allowRun:draggingPlayer);
                 Vector3 trailTarget=FollowEscortTrail(draggingPlayer?1.25f:2.2f);
                 Vector3 follow=(followPlayer?trailTarget:guard.transform.position-direction*1.65f)-player.transform.position;
-                if(followPlayer&&Vector3.ProjectOnPlane(follow,Vector3.up).magnitude>.12f)
+                float gap=Vector3.ProjectOnPlane(follow,Vector3.up).magnitude;
+                if(followPlayer&&gap>.12f)
                 {
-                    MovePlayer(follow,walkSpeed*1.08f);
+                    // Keep pace with the guard and close any gap gently (no stop-go behind him).
+                    MovePlayer(follow,Mathf.Min(walkSpeed*1.08f,speed+gap*1.5f));
                 }
                 else movement.ProcessMovement(Vector2.zero,false,false);
                 Vector3 view=Vector3.ProjectOnPlane(guard.transform.position-player.transform.position,Vector3.up);
                 if(view.sqrMagnitude>.01f)player.transform.rotation=Quaternion.Slerp(player.transform.rotation,Quaternion.LookRotation(view),Time.deltaTime*4);
-                stalled=Vector3.Distance(previous,guard.transform.position)<.001f&&(speed>0||!hasRoute)?stalled+Time.deltaTime:0;previous=guard.transform.position;
+                stalled=Vector3.Distance(previous,guard.transform.position)<.001f&&(speed>.05f||!hasRoute)?stalled+Time.deltaTime:0;previous=guard.transform.position;
                 if(stalled>15){Debug.LogWarning("Guard could not find a clear route; controls returned to the player.",this);Abort();yield break;}
-                elapsed+=speed>0?Time.deltaTime:0f;if(elapsed>timeout){Debug.LogError("Guard escort timed out; controls returned to the player.",this);Abort();yield break;}
+                elapsed+=speed>.05f?Time.deltaTime:0f;if(elapsed>timeout){Debug.LogError("Guard escort timed out; controls returned to the player.",this);Abort();yield break;}
                 yield return null;
             }
-            StopArrivalMotion();
+            if(!continueRoute)StopArrivalMotion();
         }
         private void MovePlayer(Vector3 direction,float speed)
         {
@@ -261,7 +287,7 @@ namespace NightShiftJanitor.Gameplay
         {
             movement?.RestoreVelocity(Vector3.zero);
             player.GetComponent<NightShiftJanitor.Core.Animation.PlayerAnimationPresenter>()?.StopLocomotion();
-            guard.SetWalking(0f);
+            guard.SetWalking(0f);escortPace=0f;
         }
         private IEnumerator Focus(Vector3 point,float seconds)
         {

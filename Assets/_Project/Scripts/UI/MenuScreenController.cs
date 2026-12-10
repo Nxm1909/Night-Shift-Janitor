@@ -1047,6 +1047,7 @@ namespace NightShiftJanitor.UI
             _committedBrightness = DisplayBrightness.Current;
             _committedCurvature = _draftCurvature = DisplayCurvature.UserValue;
             _committedVhs = _draftVhs = DisplayVhs.Strength;
+            LoadAudioDrafts();
             _draftBrightness = _committedBrightness;
             _draftSensitivity = _committedSensitivity;
             _draftVolume = _committedVolume;
@@ -1096,7 +1097,7 @@ namespace NightShiftJanitor.UI
         {
             return Mathf.Abs(_draftBrightness - _committedBrightness) > .01f ||
                    Mathf.Abs(_draftCurvature - _committedCurvature) > .01f ||
-                   Mathf.Abs(_draftVhs - _committedVhs) > .01f ||
+                   Mathf.Abs(_draftVhs - _committedVhs) > .01f || AudioDirty() ||
                    Mathf.Abs(_draftSensitivity - _committedSensitivity) > .001f ||
                    Mathf.Abs(_draftVolume - _committedVolume) > .1f || _draftLanguage != _committedLanguage ||
                    SettingsOptionsDirty() ||
@@ -1116,6 +1117,8 @@ namespace NightShiftJanitor.UI
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_committedLanguage);
             AudioListener.volume = _committedVolume / 100f;
+            ApplyAudio(_committedAudio, false);
+            System.Array.Copy(_committedAudio, _draftAudio, _draftAudio.Length);
             DisplayBrightness.Set(_committedBrightness);
             DisplayCurvature.Set(_committedCurvature);
             DisplayVhs.Strength = _committedVhs;
@@ -1247,6 +1250,8 @@ namespace NightShiftJanitor.UI
             _settingsEditing = false;
             NightShiftJanitor.Localization.GameLocalization.SetLanguage(_draftLanguage);
             AudioListener.volume = _draftVolume / 100f;
+            ApplyAudio(_draftAudio, true);
+            System.Array.Copy(_draftAudio, _committedAudio, _committedAudio.Length);
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(_draftSensitivity);
             if (_settingsPanel != null && _settingsPanel.activeSelf) RebuildKeepingMode();
         }
@@ -1268,6 +1273,8 @@ namespace NightShiftJanitor.UI
             _draftResolution = _resolutions.FindIndex(r => r.width == Screen.currentResolution.width && r.height == Screen.currentResolution.height);
             if (_draftResolution < 0) _draftResolution = FindCurrentResolution();
             AudioListener.volume = 1f;
+            for (int i = 0; i < _draftAudio.Length; i++) _draftAudio[i] = 100f;
+            ApplyAudio(_draftAudio, false);
             if (PlayerLook.Instance != null) PlayerLook.Instance.SetSensitivityMultiplier(1f);
             RebuildKeepingMode();
             SetPanels(_settingsPanel);

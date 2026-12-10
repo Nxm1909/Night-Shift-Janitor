@@ -50,6 +50,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                 _nightRevealAudio = gameObject.AddComponent<AudioSource>();
                 _nightRevealAudio.playOnAwake = false;
                 _nightRevealAudio.spatialBlend = 0f;
+                NightShiftJanitor.Audio.AudioVolumes.Route(_nightRevealAudio, NightShiftJanitor.Audio.AudioCategory.Ambience);
             }
             if (_nightRevealAudio.isPlaying) return;
             _nightRevealAudio.volume = nightAmbienceVolume;

@@ -85,6 +85,10 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (bone.name == "head") { _smillyHead = bone; break; }
         }
 
+        /// <summary>The player stands in the classroom with its lights off: the building hum drops away.</summary>
+        public bool PlayerInDarkClassroom => isActiveAndEnabled && classroomSwitch != null && !classroomSwitch.LightsOn &&
+            PlayerInsideClassroom();
+
         private bool PlayerInsideClassroom()
         {
             if (classroomPlayer == null || _classroom == null) return false;
@@ -365,6 +369,7 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private IEnumerator PlayCameraScare()
         {
+            NightShiftJanitor.Audio.GameAudioDirector.PlayCue(NightShiftJanitor.Audio.MusicCue.Scare);
             _scareCinematic = new EncounterCinematic(this, shift);
             _stunned = true;
             classroomPlayer.LockScriptedControls(this, blockInteraction: true);
