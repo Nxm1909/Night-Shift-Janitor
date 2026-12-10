@@ -147,8 +147,8 @@ namespace NightShiftJanitor.Gameplay.Stress
             { reason = "The power outage cannot start in the current gameplay state."; return false; }
             foreach (var marce in FindObjectsByType<MarceLittleGame>(FindObjectsSortMode.None))
                 if (marce.IsCloudAbnormalActive) { reason = "Marce's encounter is active."; return false; }
-            if (!HasRestroomPath(out _))
-            { reason = "The restroom spawn must have a complete NavMesh path to the player."; return false; }
+            if (!TryFindClassroomSpawn(out var spawn, requireOutOfView: false) && !HasRestroomPath(out spawn, requireOutOfView: false))
+            { reason = "No unlocked classroom or restroom spawn has a complete NavMesh path to the player."; return false; }
             foreach (var lightSwitch in powerSwitches)
                 if (lightSwitch != null && lightSwitch.IsSmillyBlackout)
                 { reason = "A classroom light scare is still active."; return false; }
@@ -173,12 +173,69 @@ namespace NightShiftJanitor.Gameplay.Stress
             return true;
         }
 
-        private bool HasRestroomPath(out Vector3 spawn)
+        private bool TryFindClassroomSpawn(out Vector3 spawn, bool requireOutOfView = true)
+        {
+            spawn = default;
+            var filter = new NavMeshQueryFilter { agentTypeID = snatcher.AgentTypeId, areaMask = NavMesh.AllAreas };
+            Vector3 playerPos = player.transform.position;
+            if (!NavMesh.SamplePosition(playerPos, out var to, 3f, filter)) return false;
+            var candidates = new System.Collections.Generic.List<Vector3>();
+            var doors = FindObjectsByType<ClassroomHidingDoor>(FindObjectsSortMode.None);
+            foreach (var door in doors)
+            {
+                if (door == null || !door.IsPrimaryLeaf || door.IsLocked) continue;
+                string doorName = door.name;
+                if (doorName.IndexOf("Laboratory", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    doorName.IndexOf("Computer", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                Bounds room = door.Shelter;
+                if (room.size == Vector3.zero) continue;
+                Vector3 playerAtRoomY = new Vector3(playerPos.x, room.center.y, playerPos.z);
+                if (door.BelongsToRoomAt(playerPos) || room.Contains(playerAtRoomY)) continue;
+                Vector3 center = new Vector3(room.center.x, playerPos.y, room.center.z);
+                if (candidates.Exists(p => (p - center).sqrMagnitude < 4f)) continue;
+                candidates.Add(center);
+            }
+            if (candidates.Count == 0) return false;
+            var path = new NavMeshPath();
+            for (int i = candidates.Count - 1; i > 0; i--)
+            {
+                int swap = UnityEngine.Random.Range(0, i + 1);
+                (candidates[i], candidates[swap]) = (candidates[swap], candidates[i]);
+            }
+            Vector3 camForward = Vector3.ProjectOnPlane(playerCamera.transform.forward, Vector3.up);
+            Vector3? tier2 = null, tier3 = null, anyValid = null;
+            foreach (var candidate in candidates)
+            {
+                if (!NavMesh.SamplePosition(candidate, out var from, 4f, filter)) continue;
+                if (!NavMesh.CalculatePath(from.position, to.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                anyValid ??= from.position;
+                bool inView = snatcher.IsPointInPlayerView(from.position);
+                if (inView) continue;
+                Vector3 toSpawn = Vector3.ProjectOnPlane(from.position - playerPos, Vector3.up);
+                float dist = toSpawn.magnitude;
+                float forwardDot = camForward.sqrMagnitude > 0.001f && dist > 0.01f
+                    ? Vector3.Dot(camForward.normalized, toSpawn / dist) : 0f;
+                if (dist >= 10f && forwardDot <= 0.2f)
+                {
+                    spawn = from.position;
+                    return true;
+                }
+                if (dist >= 6f) tier2 ??= from.position;
+                tier3 ??= from.position;
+            }
+            Vector3? chosen = tier2 ?? tier3 ?? (requireOutOfView ? null : anyValid);
+            if (!chosen.HasValue) return false;
+            spawn = chosen.Value;
+            return true;
+        }
+
+        private bool HasRestroomPath(out Vector3 spawn, bool requireOutOfView = true)
         {
             spawn = default;
             var filter = new NavMeshQueryFilter { agentTypeID = snatcher.AgentTypeId, areaMask = NavMesh.AllAreas };
             if (!NavMesh.SamplePosition(restroomSpawn.position, out var from, 1.5f, filter) ||
                 !NavMesh.SamplePosition(player.transform.position, out var to, 3f, filter)) return false;
+            if (requireOutOfView && snatcher.IsPointInPlayerView(from.position)) return false;
             var path = new NavMeshPath();
             if (!NavMesh.CalculatePath(from.position, to.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) return false;
             spawn = from.position;
@@ -187,7 +244,11 @@ namespace NightShiftJanitor.Gameplay.Stress
 
         private void CutPower()
         {
-            if (!HasRestroomPath(out var spawn) || !snatcher.TrySpawnForPowerOutage(spawn, this, out _))
+            if ((!TryFindClassroomSpawn(out var spawn, requireOutOfView: true) &&
+                 !HasRestroomPath(out spawn, requireOutOfView: true) &&
+                 !TryFindClassroomSpawn(out spawn, requireOutOfView: false) &&
+                 !HasRestroomPath(out spawn, requireOutOfView: false)) ||
+                !snatcher.TrySpawnForPowerOutage(spawn, this, out _))
             { Cancel(); return; }
             snatcher.SetSpeedMultiplier(repairHuntSpeedMultiplier);
             // Include runtime ceiling/bounce lights too, before any switch disables its fixtures.

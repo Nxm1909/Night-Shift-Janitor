@@ -14,7 +14,8 @@ namespace NightShiftJanitor.Gameplay.Stress
         private const float StrikeSeconds = 0.18f;
 
         public static IEnumerator Play(Transform hunter, Animator animator, CharacterController body, Transform camera,
-            ClassroomHidingDoor door, AudioClip strikeSfx, float strikeVolume)
+            ClassroomHidingDoor door, AudioClip strikeSfx, float strikeVolume,
+            AudioClip grabScreamSfx = null, float grabScreamVolume = 1f)
         {
             using var cinematic = new EncounterCinematic(hunter, NightShiftJanitor.Core.SceneLookup.Find<NightShiftJanitor.Gameplay.TimeShift.ShiftTimeManager>());
             Transform victim = body.transform;
@@ -94,6 +95,7 @@ namespace NightShiftJanitor.Gameplay.Stress
                     yield return null;
                 }
                 // Face to face: it holds the player up and pulls closer while they struggle.
+                if (grabScreamSfx != null) AudioSource.PlayClipAtPoint(grabScreamSfx, hunter.position, grabScreamVolume);
                 lift = FaceHold(.95f);
                 for (float time = 0f; time < FaceSeconds; time += Time.unscaledDeltaTime * (cinematic.SkipRequested ? 20f : 1f))
                 {

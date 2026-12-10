@@ -28,7 +28,7 @@ public class WeepingAngelController : MonoBehaviour
 
     [Header("Visibility")]
     public LayerMask occluders = ~0;
-    [Range(0f, 0.3f)] public float viewportMargin = 0.08f;
+    [Range(0f, 0.3f)] public float viewportMargin = 0f;
     [Tooltip("Set by an eyes-closed / lights-out system: while true the player sees nothing.")]
     public bool playerEyesClosed;
     public Light observationLight;
@@ -613,15 +613,24 @@ public class WeepingAngelController : MonoBehaviour
     {
         Vector3 delta = to - from;
         if (delta.sqrMagnitude < 0.0001f) return true;
-        int count = Physics.RaycastNonAlloc(from, delta.normalized, sightHits, delta.magnitude, occluders, QueryTriggerInteraction.Ignore);
-        if (count == sightHits.Length) return false;
-        for (int i = 0; i < count; i++)
+        bool previousBackfaces = Physics.queriesHitBackfaces;
+        Physics.queriesHitBackfaces = true;
+        try
         {
-            var hit = sightHits[i].transform;
-            if (hit.IsChildOf(transform) || (player && hit.IsChildOf(player))) continue;
-            return false;
+            int count = Physics.RaycastNonAlloc(from, delta.normalized, sightHits, delta.magnitude, occluders, QueryTriggerInteraction.Ignore);
+            if (count == sightHits.Length) return false;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = sightHits[i].transform;
+                if (hit.IsChildOf(transform) || (player && hit.IsChildOf(player))) continue;
+                return false;
+            }
+            return true;
         }
-        return true;
+        finally
+        {
+            Physics.queriesHitBackfaces = previousBackfaces;
+        }
     }
 
     static Vector3 Flat(Vector3 v) { v.y = 0; return v; }

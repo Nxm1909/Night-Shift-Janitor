@@ -33,7 +33,8 @@ namespace NightShiftJanitor.Gameplay
             var view = outage.PlayerCamera.transform;
             // Starting still uses the ordinary interaction reach; 4 m is the continuation leash.
             Vector3 surface = interactionSurface != null ? interactionSurface.bounds.ClosestPoint(view.position) : RepairPoint;
-            if (Vector3.Distance(view.position, surface) > 2.05f || !CanContinue(view.position, view.forward) || !HasClearAccess(view.position)) return;
+            float startReach = Mathf.Max(2.6f, standingDistance + 0.6f);
+            if (Vector3.Distance(view.position, surface) > startReach || !CanContinue(view.position, view.forward) || !HasClearAccess(view.position)) return;
             AlignPlayer();
             if (RepairProgressSeconds <= 0f) NightShiftJanitor.Audio.GameSfx.PlayAt(NightShiftJanitor.Audio.SfxId.BreakerPanelOpen, RepairPoint);
             IsRepairing = true;

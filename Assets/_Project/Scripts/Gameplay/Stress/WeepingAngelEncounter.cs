@@ -38,6 +38,9 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     [Tooltip("Played when the bite lands. Empty = The Thing's kill sound.")]
     [SerializeField] private AudioClip killSfx;
     [SerializeField, Range(0f, 1f)] private float killSfxVolume = 1f;
+    [Tooltip("Played during the kill grab cutscene before the bite.")]
+    [SerializeField] private AudioClip killRoarSfx;
+    [SerializeField, Range(0f, 1f)] private float killRoarVolume = 1f;
     [Header("Night Hunt")]
     [Tooltip("Hunting unseen this long without getting closer (a ledge, a dead end) makes it reappear elsewhere, out of sight.")]
     [SerializeField, Min(0.5f)] private float stuckRelocateSeconds = 3f;
@@ -77,6 +80,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     {
         if (brain == null) return;
         brain.onKill.AddListener(BeginKill);
+        brain.onKill.AddListener(PlayKillRoarSfx);
         brain.onBite.AddListener(PlayKillSfx);
         brain.onBlackout.AddListener(Blackout);
         brain.onFinished.AddListener(FinishKill);
@@ -144,7 +148,8 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         _huntMode = false;
         _powerOutageOwner = owner;
         _outageAwakened = false;
-        brain.BeginEncounter();             // it may creep while unseen (stalkDistance), not bite
+        brain.BeginEncounter();             // stays stationary until the player first interacts with the electrical cabinet
+        brain.SetPaused(true);
         brain.stalkDistance = outageStalkDistance;
         brain.holdCatch = true;
         return true;
@@ -154,7 +159,8 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     {
         if (!_active || _powerOutageOwner != owner || _outageAwakened) return;
         _outageAwakened = true;
-        // Already stalking: from now on it may close in and bite (no reset, which would snap it to a new pose).
+        brain.SetPaused(false);
+        // From now on it may move, close in and bite (no reset, which would snap it to a new pose).
         brain.stalkDistance = 0f;
         brain.holdCatch = false;
     }
@@ -215,16 +221,45 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         }
     }
 
+    public bool IsPointInPlayerView(Vector3 floorPoint) => InPlayerView(floorPoint);
+
     private bool InPlayerView(Vector3 floorPoint)
     {
+        if (playerCamera == null) return false;
         Vector3 eye = playerCamera.transform.position;
-        for (float height = 0.4f; height <= 2.2f; height += 0.9f)
+        LayerMask occluders = brain != null ? brain.occluders : ~0;
+        bool previousBackfaces = Physics.queriesHitBackfaces;
+        Physics.queriesHitBackfaces = true;
+        try
         {
-            Vector3 point = floorPoint + Vector3.up * height;
-            Vector3 viewport = playerCamera.WorldToViewportPoint(point);
-            if (viewport.z <= 0f || viewport.x < -0.1f || viewport.x > 1.1f || viewport.y < -0.1f || viewport.y > 1.1f)
+            for (float height = 0.4f; height <= 2.2f; height += 0.9f)
+            {
+                Vector3 point = floorPoint + Vector3.up * height;
+                Vector3 viewport = playerCamera.WorldToViewportPoint(point);
+                if (viewport.z <= 0f || viewport.x < -0.05f || viewport.x > 1.05f || viewport.y < -0.05f || viewport.y > 1.05f)
+                    continue;
+                if (!IsOccluded(eye, point, occluders)) return true;
+            }
+        }
+        finally
+        {
+            Physics.queriesHitBackfaces = previousBackfaces;
+        }
+        return false;
+    }
+
+    private bool IsOccluded(Vector3 from, Vector3 to, LayerMask occluders)
+    {
+        Vector3 delta = to - from;
+        float dist = delta.magnitude;
+        if (dist < 0.0001f) return false;
+        foreach (var hit in Physics.RaycastAll(from, delta / dist, dist, occluders, QueryTriggerInteraction.Ignore))
+        {
+            Transform hitTransform = hit.transform;
+            if ((player != null && hitTransform.IsChildOf(player.transform)) ||
+                (brain != null && hitTransform.IsChildOf(brain.transform)))
                 continue;
-            if (!Physics.Linecast(eye, point, brain.occluders, QueryTriggerInteraction.Ignore)) return true;
+            return true;
         }
         return false;
     }
@@ -258,6 +293,13 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         // One-shots share the source pitch; the scream is the only sound this source plays before the kill.
         Sfx.pitch = spawnScream != null ? 1f : fallbackScreamPitch;
         Sfx.PlayOneShot(clip, spawnScreamVolume);
+    }
+
+    private void PlayKillRoarSfx()
+    {
+        if (killRoarSfx == null) return;
+        Sfx.pitch = 1f;
+        Sfx.PlayOneShot(killRoarSfx, killRoarVolume);
     }
 
     private void PlayKillSfx()
@@ -358,9 +400,8 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
         bool paused = bootstrapper.IsGameplayPaused || Time.timeScale <= 0f;
         if (_powerOutageOwner != null)
         {
-            // Before the repair it already obeys the angel rule: unseen it creeps closer, but it keeps its distance
-            // and cannot bite until the player starts on the breaker.
-            brain.SetPaused(paused);
+            // Before the player first touches the electrical cabinet, Snatcher stays stationary at its spawn.
+            brain.SetPaused(paused || !_outageAwakened);
             brain.stalkDistance = _outageAwakened ? 0f : outageStalkDistance;
             if (!_outageAwakened) brain.holdCatch = true;
             _flashlight = CurrentFlashlight();
@@ -497,6 +538,7 @@ public sealed class WeepingAngelEncounter : MonoBehaviour
     {
         if (brain == null) return;
         brain.onKill.RemoveListener(BeginKill);
+        brain.onKill.RemoveListener(PlayKillRoarSfx);
         brain.onBite.RemoveListener(PlayKillSfx);
         brain.onBlackout.RemoveListener(Blackout);
         brain.onFinished.RemoveListener(FinishKill);

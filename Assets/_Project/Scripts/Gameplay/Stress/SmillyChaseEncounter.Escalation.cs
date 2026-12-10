@@ -192,6 +192,8 @@ namespace NightShiftJanitor.Gameplay.Stress
 
             var path = new NavMeshPath();
             Vector3 towardThing = Vector3.ProjectOnPlane(chaser.transform.position - target, Vector3.up);
+            Vector3 camForward = Vector3.ProjectOnPlane(
+                playerCamera != null ? playerCamera.transform.forward : player.transform.forward, Vector3.up);
             float bestScore = float.NegativeInfinity;
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -201,13 +203,16 @@ namespace NightShiftJanitor.Gameplay.Stress
                 if (!huntArea.Contains(point) || IsSheltered(point) ||
                     Vector3.ProjectOnPlane(point - target, Vector3.up).sqrMagnitude < 15f * 15f ||
                     Vector3.ProjectOnPlane(point - chaser.transform.position, Vector3.up).sqrMagnitude < 12f * 12f ||
+                    snatcherEncounter.IsPointInPlayerView(point) ||
                     !NavMesh.CalculatePath(point, playerFloor.position, filter, path) ||
                     path.status != NavMeshPathStatus.PathComplete)
                     continue;
 
                 Vector3 towardSpawn = Vector3.ProjectOnPlane(point - target, Vector3.up);
+                float behindBonus = camForward.sqrMagnitude > 0.01f && towardSpawn.sqrMagnitude > 0.01f
+                    ? Vector3.Angle(camForward, towardSpawn) * 0.75f : 0f;
                 float score = (towardThing.sqrMagnitude > 0.01f ? Vector3.Angle(towardSpawn, towardThing) : 90f) +
-                    (corner ? 60f : 0f) + Random.Range(0f, 45f);
+                    behindBonus + (corner ? 60f : 0f) + Random.Range(0f, 45f);
                 if (score <= bestScore) continue;
                 bestScore = score;
                 spawn = point;

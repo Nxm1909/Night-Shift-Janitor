@@ -1973,7 +1973,7 @@ namespace NightShiftJanitor.Gameplay.Stress
             agent.enabled = false;
             yield return TheThingCaptureAnimation.Play(chaser.transform, _chaserAnimator, _playerBody,
                 playerCamera != null ? playerCamera.transform : player.GetComponent<PlayerLook>()?.PlayerCamera,
-                door, captureSfx, captureVolume);
+                door, captureSfx, captureVolume, scream, screamVolume);
             // The blackout routine covers the last pose before the monster is hidden.
             stress.UnlockIncreases(this);
             stress.SetStress(stress.MaximumStress, this);
